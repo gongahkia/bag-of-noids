@@ -151,7 +151,7 @@ async function takeover(current) {
   if (!peer || !current || !current.key || group !== current) return;
   lock(current);
   const binding = peer;
-  view = { ...view, paused: true };
+  view = { ...view, paused: true, pausing: true };
   publish();
   await post(binding, { op: 'pause', session: current.session }).catch(() => end(binding, 'Takeover interrupted. Check the page before reconnecting.'));
 }

@@ -93,6 +93,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     return {
       version, paired: !!peer, issue, pairing: !!offer, opening: !!controller && !session,
       session: session?.id, policy: controller?.policy, paused: !!controller?.blocked,
+      pausing: !!(controller?.takingOver || controller?.blocked && session && !session.paused),
+      resuming: !!controller?.resuming,
       tabs: session?.selected_tabs || [], uploads: session?.allowed_uploads || [],
       capture: !!session?.visual_capture, running: !!busy, review: userReview,
       activity: command && { action: command.method, tab: command.params.tab_id },
@@ -109,6 +111,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   }
   function stop(reason = '') {
     const old = controller;
+    const owner = active(), id = owner?.state.stop_id;
     if (old?.pending && actions.has(old.pending.command.method)) {
       record(old.pending.command.method, old.pending.command.params.tab_id, 'uncertain');
       reason = problems.uncertain;
@@ -128,6 +131,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       record('stop', undefined, 'stopped');
     }
     changed();
+    if (id) return owner.controlRun({ request_id: randomUUID(), id, action: 'stop' }).catch(() => {});
   }
   function revoke(reason = '') {
     stop(reason);
@@ -279,7 +283,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       c.targets.delete(params.tab_id);
       issue = problems[error];
     } else {
-      issue = '';
+      if (method !== 'access' || !params.paused) issue = '';
       if (Array.isArray(body.result.elements)) {
         c.targets.set(params.tab_id, new Map(body.result.elements.slice(0, 128).map(e => [e.ref, e.name || e.role])));
       } else if (method !== 'screenshot') c.targets.delete(params.tab_id);
@@ -312,9 +316,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     const c = controller;
     if (!c?.session || c.session.id !== body.session) fail('Open the current shared browser session.');
     if (body.op === 'stop') {
-      const owner = active(), id = owner?.state.stop_id;
-      stop();
-      if (id) await owner.controlRun({ request_id: randomUUID(), id, action: 'stop' }).catch(() => {});
+      await stop();
       return status();
     }
     if (body.op === 'pause') {
@@ -324,13 +326,14 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       changed();
       try { await invoke(['pause', c.session.id]); }
       catch { if (c === controller) stop(disconnected); fail(disconnected); }
-      finally { c.takingOver = false; }
+      finally { c.takingOver = false; changed(); }
     } else if (body.op === 'resume') {
       if (!c.session.paused || c.takingOver || c.policy !== body.policy || c.resuming) fail('Review the current sharing scope again.');
       c.resuming = true;
+      changed();
       try { await invoke(['resume', c.session.id]); }
       catch { if (c === controller) stop(disconnected); fail(disconnected); }
-      finally { c.resuming = false; }
+      finally { c.resuming = false; changed(); }
     } else if (body.op === 'review') {
       await serialized(async () => {
         const pending = review();

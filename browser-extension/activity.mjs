@@ -73,16 +73,18 @@ export function activity(send) {
     root.hidden = !view.paired;
     const { session, running, paused, tabs = [], uploads = [], history = [], activity, review: proposal } = view;
     controls.hidden = sites.hidden = !session;
-    pause.hidden = paused;
-    resume.hidden = !paused;
+    const changing = view.pausing || view.resuming;
+    pause.hidden = paused || changing;
+    resume.hidden = !paused || changing;
     stop.textContent = running ? 'Stop task and sharing' : 'Stop sharing';
     live.dataset.state = !session ? 'connected' : paused ? 'paused' : proposal ? 'review' : 'active';
-    const now = !session ? 'Chat connected' : paused ? 'Paused · you’re in control' :
+    const now = !session ? 'Chat connected' : changing ? (view.pausing ? 'Pausing…' : 'Resuming…') : paused ? 'Paused · you’re in control' :
       proposal ? 'Your approval is needed' : activity ? (verbs[activity.action] || 'Working') + ' · ' + tabName(view, activity.tab) :
       running ? 'Checking the next step' : 'Ready for a task';
-    const after = !session ? 'Choose individual tabs in the side panel.' : paused ?
+    const after = !session ? 'Choose individual tabs in the side panel.' : changing ?
+      'Wait for confirmation before entering private details.' : paused ?
       'Sign in privately now. Resume to allow fresh observations.' : proposal ?
-      'Review the highlighted target before allowing this step.' : running ?
+      proposal.stale ? 'A fresh page check is required.' : proposal.target ? 'Review the highlighted target before allowing this step.' : 'Check the site and action before allowing this step.' : running ?
       'Esc or a click on a shared page pauses control.' : 'Access applies only to messages you send with tabs.';
     if (heading.textContent !== now) heading.textContent = now;
     if (next.textContent !== after) next.textContent = after;
@@ -101,9 +103,9 @@ export function activity(send) {
         const detail = action === 'upload' ? uploads.find(item => item.id === field)?.name || 'Unregistered file' :
           ['select', 'fill', 'navigate', 'press'].includes(action) ? field : '';
         const target = proposal.target || (['click', 'download', 'fill', 'upload', 'select'].includes(action) ? 'unidentified target' : '');
-        review.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'), el('strong', (verbs[action] || action) + ' ' + target));
-        if (detail) review.append(el('div', detail, 'hcb-value'));
-        if (stale) review.append(el('p', 'This review expired. Decline it and inspect the page again.'));
+        review.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'), el('strong', stale ? 'Action expired' : (verbs[action] || action) + ' ' + target));
+        if (detail && !stale) review.append(el('div', detail, 'hcb-value'));
+        if (stale) review.append(el('p', 'Decline this request. HCB must inspect the page again.'));
         const buttons = el('div', '', 'hcb-row');
         buttons.append(button('Decline', () => send({ ...binding, approved: false })));
         if (!stale) buttons.append(button('Allow once', () => send({ ...binding, approved: true }), 'hcb-main'));
@@ -151,11 +153,11 @@ export function composer(send) {
   row.append(label, submit);
   root.append(input, row);
   const update = value => {
-    if (view.policy !== value.policy || !value.session || value.paused || !value.paired) check.checked = false;
+    if (view.policy !== value.policy || !value.session || value.paused || value.pausing || value.resuming || !value.paired) check.checked = false;
     if (!value.paired) input.value = '';
     view = value;
     root.hidden = !view.paired;
-    check.disabled = inFlight || !view.session || view.paused;
+    check.disabled = inFlight || !view.session || view.paused || !!view.pausing || !!view.resuming;
     submit.disabled = inFlight || !input.value.trim() || !!(view.chatBusy || view.running || view.review);
   };
   input.addEventListener('input', () => update(view));
