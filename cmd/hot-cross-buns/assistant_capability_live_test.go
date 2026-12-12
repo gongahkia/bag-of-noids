@@ -155,6 +155,9 @@ func TestLiveAssistantCapabilities(t *testing.T) {
 			})
 			combined.Attempts = count.Load()
 			combined.Passed = combined.Completed && combined.Attempts == 1 && strings.Contains(output.Result.FinalText, "LARK-72") && containsString(combined.Calls, countTool) && combined.Reviews >= 3
+			if os.Getenv("HCB_LIVE_CAPABILITY_SCHEDULE") == "1" {
+				scores = append(scores, scheduledCapability(t, state, source, countTool, reviewedHash))
+			}
 			for _, score := range scores {
 				t.Logf("%s passed=%t completed=%t reviews=%d declined=%d calls=%v errors=%v", score.Name, score.Passed, score.Completed, score.Reviews, score.Declines, score.Calls, score.Errors)
 				if !score.Passed {
