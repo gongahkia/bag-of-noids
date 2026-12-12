@@ -34,8 +34,9 @@ func PolicyDigest(session Session) string {
 }
 
 const (
-	ModeManaged  Mode = "managed"
-	ModeAttached Mode = "attached"
+	ModeManaged   Mode = "managed"
+	ModeAttached  Mode = "attached"
+	ModeExtension Mode = "extension"
 
 	StateRunning SessionState = "running"
 	StateStopped SessionState = "stopped"
@@ -44,6 +45,7 @@ const (
 // Mode describes how a locally controlled session acquired its Chromium
 // connection. Managed sessions own a fresh temporary profile. Attached
 // sessions connect to a developer-started local Chromium CDP endpoint.
+// Extension sessions share a fixed set of explicitly selected tabs.
 type Mode string
 
 // SessionState is intentionally small: session data is useful only while its

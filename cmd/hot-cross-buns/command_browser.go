@@ -47,6 +47,11 @@ func browserCommand(arguments []string, out io.Writer) error {
 		return err
 	}
 	switch arguments[0] {
+	case "link":
+		if len(arguments) != 1 || os.Getenv("HOT_CROSS_BUNS_INTERNAL_COMMANDS") != "1" {
+			return errors.New("browser pairing must start in the local app")
+		}
+		return hotcrossbunsbrowser.ServeExtension(context.Background(), store, os.Stdin, out)
 	case "install":
 		if len(arguments) != 1 {
 			return errors.New("usage: hot-cross-buns browser install")

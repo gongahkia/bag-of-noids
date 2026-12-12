@@ -29,7 +29,14 @@ type SidecarConfig struct {
 	CDPEndpoint string
 }
 
+// driverCommands keeps the typed browser protocol identical across the
+// private Playwright and paired extension transports.
+type driverCommands struct {
+	call func(context.Context, string, any, any) error
+}
+
 type sidecar struct {
+	driverCommands
 	process   *exec.Cmd
 	input     io.WriteCloser
 	output    *bufio.Reader
@@ -116,6 +123,7 @@ func startSidecarProcess(ctx context.Context, command *exec.Cmd, scratchRoot str
 	}
 	started = true
 	driver := &sidecar{process: command, input: input, pipe: output, output: bufio.NewReaderSize(output, 64*1024), gate: make(chan struct{}, 1), closed: make(chan struct{}), exited: make(chan struct{}), done: make(chan struct{}), directory: directory}
+	driver.driverCommands.call = driver.call
 	go func() {
 		_ = command.Wait()
 		close(driver.exited)
@@ -131,25 +139,25 @@ func startSidecarProcess(ctx context.Context, command *exec.Cmd, scratchRoot str
 	return driver, nil
 }
 
-func (driver *sidecar) SetOrigins(ctx context.Context, origins []Origin) error {
+func (driver driverCommands) SetOrigins(ctx context.Context, origins []Origin) error {
 	var ignored map[string]any
 	return driver.call(ctx, "set_origins", struct {
 		Origins []Origin `json:"origins"`
 	}{origins}, &ignored)
 }
 
-func (driver *sidecar) InvalidateReferences(ctx context.Context) error {
+func (driver driverCommands) InvalidateReferences(ctx context.Context) error {
 	var ignored map[string]any
 	return driver.call(ctx, "invalidate_references", nil, &ignored)
 }
 
-func (driver *sidecar) CandidateTabs(ctx context.Context) ([]Tab, error) {
+func (driver driverCommands) CandidateTabs(ctx context.Context) ([]Tab, error) {
 	var result []Tab
 	err := driver.call(ctx, "candidate_tabs", nil, &result)
 	return result, err
 }
 
-func (driver *sidecar) Snapshot(ctx context.Context, tabID string) (Snapshot, error) {
+func (driver driverCommands) Snapshot(ctx context.Context, tabID string) (Snapshot, error) {
 	var result Snapshot
 	err := driver.call(ctx, "snapshot", struct {
 		TabID string `json:"tab_id"`
@@ -157,7 +165,7 @@ func (driver *sidecar) Snapshot(ctx context.Context, tabID string) (Snapshot, er
 	return result, err
 }
 
-func (driver *sidecar) Screenshot(ctx context.Context, tabID string) ([]byte, error) {
+func (driver driverCommands) Screenshot(ctx context.Context, tabID string) ([]byte, error) {
 	var result struct {
 		PNG []byte `json:"png"`
 	}
@@ -170,7 +178,7 @@ func (driver *sidecar) Screenshot(ctx context.Context, tabID string) ([]byte, er
 	return result.PNG, err
 }
 
-func (driver *sidecar) Navigate(ctx context.Context, tabID, target string) (Snapshot, error) {
+func (driver driverCommands) Navigate(ctx context.Context, tabID, target string) (Snapshot, error) {
 	var result Snapshot
 	err := driver.call(ctx, "navigate", struct {
 		TabID string `json:"tab_id"`
@@ -179,19 +187,19 @@ func (driver *sidecar) Navigate(ctx context.Context, tabID, target string) (Snap
 	return result, err
 }
 
-func (driver *sidecar) Click(ctx context.Context, tabID, ref string) (Snapshot, error) {
+func (driver driverCommands) Click(ctx context.Context, tabID, ref string) (Snapshot, error) {
 	return driver.elementAction(ctx, "click", tabID, ref, "")
 }
 
-func (driver *sidecar) Fill(ctx context.Context, tabID, ref, value string) (Snapshot, error) {
+func (driver driverCommands) Fill(ctx context.Context, tabID, ref, value string) (Snapshot, error) {
 	return driver.elementAction(ctx, "fill", tabID, ref, value)
 }
 
-func (driver *sidecar) Select(ctx context.Context, tabID, ref, value string) (Snapshot, error) {
+func (driver driverCommands) Select(ctx context.Context, tabID, ref, value string) (Snapshot, error) {
 	return driver.elementAction(ctx, "select", tabID, ref, value)
 }
 
-func (driver *sidecar) Press(ctx context.Context, tabID, key string) (Snapshot, error) {
+func (driver driverCommands) Press(ctx context.Context, tabID, key string) (Snapshot, error) {
 	var result Snapshot
 	err := driver.call(ctx, "press", struct {
 		TabID string `json:"tab_id"`
@@ -200,7 +208,7 @@ func (driver *sidecar) Press(ctx context.Context, tabID, key string) (Snapshot, 
 	return result, err
 }
 
-func (driver *sidecar) Download(ctx context.Context, tabID, ref string) (Download, error) {
+func (driver driverCommands) Download(ctx context.Context, tabID, ref string) (Download, error) {
 	var result Download
 	err := driver.call(ctx, "download", struct {
 		TabID string `json:"tab_id"`
@@ -209,7 +217,7 @@ func (driver *sidecar) Download(ctx context.Context, tabID, ref string) (Downloa
 	return result, err
 }
 
-func (driver *sidecar) Upload(ctx context.Context, tabID, ref, path string) (Snapshot, error) {
+func (driver driverCommands) Upload(ctx context.Context, tabID, ref, path string) (Snapshot, error) {
 	var result Snapshot
 	err := driver.call(ctx, "upload", struct {
 		TabID string `json:"tab_id"`
@@ -219,7 +227,7 @@ func (driver *sidecar) Upload(ctx context.Context, tabID, ref, path string) (Sna
 	return result, err
 }
 
-func (driver *sidecar) elementAction(ctx context.Context, method, tabID, ref, value string) (Snapshot, error) {
+func (driver driverCommands) elementAction(ctx context.Context, method, tabID, ref, value string) (Snapshot, error) {
 	var result Snapshot
 	parameters := struct {
 		TabID string `json:"tab_id"`

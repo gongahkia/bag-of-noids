@@ -102,31 +102,17 @@ func (s *Store) Get(id string) (Session, error) {
 }
 
 func (s *Store) Start(options StartOptions) (Session, error) {
-	unlock, err := s.lock()
-	if err != nil {
-		return Session{}, err
-	}
-	defer unlock()
-	record, err := s.loadLocked()
-	if err != nil {
-		return Session{}, err
-	}
-	id, err := s.newIDLocked(record.Sessions)
-	if err != nil {
-		return Session{}, err
-	}
-	session := Session{ID: id, Mode: ModeManaged, State: StateRunning, Headed: options.Headed, Paused: options.Paused, VisualCapture: options.VisualCapture, CreatedAt: s.now().UTC()}
-	record.Sessions = append(record.Sessions, session)
-	if err := s.saveLocked(record); err != nil {
-		return Session{}, err
-	}
-	return cloneSession(session), nil
+	return s.start(Session{Mode: ModeManaged, Headed: options.Headed, Paused: options.Paused, VisualCapture: options.VisualCapture})
 }
 
 func (s *Store) Attach(options AttachOptions) (Session, error) {
 	if err := ValidateCDPEndpoint(options.CDPEndpoint); err != nil {
 		return Session{}, err
 	}
+	return s.start(Session{Mode: ModeAttached, VisualCapture: options.VisualCapture})
+}
+
+func (s *Store) start(session Session) (Session, error) {
 	unlock, err := s.lock()
 	if err != nil {
 		return Session{}, err
@@ -140,7 +126,10 @@ func (s *Store) Attach(options AttachOptions) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	session := Session{ID: id, Mode: ModeAttached, State: StateRunning, VisualCapture: options.VisualCapture, CreatedAt: s.now().UTC()}
+	session.ID, session.State, session.CreatedAt = id, StateRunning, s.now().UTC()
+	if err := validateStoredSession(session); err != nil {
+		return Session{}, err
+	}
 	record.Sessions = append(record.Sessions, session)
 	if err := s.saveLocked(record); err != nil {
 		return Session{}, err
@@ -166,6 +155,9 @@ func (s *Store) SelectTabs(id string, tabs []Tab) (Session, error) {
 		seen[tab.ID] = struct{}{}
 	}
 	return s.update(id, func(session *Session) error {
+		if session.Mode == ModeExtension {
+			return ErrFixedScope
+		}
 		session.SelectedTabs = append([]Tab(nil), tabs...)
 		return nil
 	})
@@ -179,6 +171,9 @@ func (s *Store) AddOrigin(ctx context.Context, id, value string, resolver interf
 		return Session{}, err
 	}
 	return s.update(id, func(session *Session) error {
+		if session.Mode == ModeExtension {
+			return ErrFixedScope
+		}
 		for _, existing := range session.Origins {
 			if existing.URL == origin.URL {
 				return nil
@@ -196,6 +191,9 @@ func (s *Store) RemoveOrigin(id, value string) (Session, error) {
 		return Session{}, err
 	}
 	return s.update(id, func(session *Session) error {
+		if session.Mode == ModeExtension {
+			return ErrFixedScope
+		}
 		filtered := session.Origins[:0]
 		for _, existing := range session.Origins {
 			if existing.URL != origin.URL {
@@ -209,6 +207,9 @@ func (s *Store) RemoveOrigin(id, value string) (Session, error) {
 
 func (s *Store) SetVisualCapture(id string, allowed bool) (Session, error) {
 	return s.update(id, func(session *Session) error {
+		if session.Mode == ModeExtension {
+			return ErrFixedScope
+		}
 		session.VisualCapture = allowed
 		return nil
 	})
@@ -397,7 +398,7 @@ func validateStoredSession(session Session) error {
 	if err := validateSessionID(session.ID); err != nil {
 		return err
 	}
-	if session.Mode != ModeManaged && session.Mode != ModeAttached {
+	if session.Mode != ModeManaged && session.Mode != ModeAttached && session.Mode != ModeExtension {
 		return errors.New("browser session mode is invalid")
 	}
 	if session.State != StateRunning && session.State != StateStopped {

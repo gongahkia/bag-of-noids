@@ -307,7 +307,11 @@ func browserControlScreen(ctx context.Context, store *browser.Store, id string) 
 		for _, origin := range current.Origins {
 			lines = append(lines, "Allowed site: "+origin.URL)
 		}
-		lines = append(lines, "Sign in in the browser window while access is paused. Add any sign-in redirect sites explicitly.", "Browser changes invalidate previously reviewed task grants. A stopped window cannot recover its temporary login state.")
+		hint := "Sign in in the browser window while access is paused. Add any sign-in redirect sites explicitly."
+		if current.Mode == browser.ModeExtension {
+			hint = "Sign in while paused. To change the tabs, sites or screenshots, stop sharing and make a new selection in the extension."
+		}
+		lines = append(lines, hint, "Browser changes invalidate previously reviewed task grants. A stopped window cannot recover its temporary login state.")
 		screen.Panel.Blocks = []uisnapshot.Block{{Title: "Current access", Lines: lines}}
 		review := strings.Join(lines[:len(lines)-2], "\n")
 		if current.Paused {
@@ -318,14 +322,18 @@ func browserControlScreen(ctx context.Context, store *browser.Store, id string) 
 				screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "G", Label: "Use for next task", Action: "grant", Args: args, Review: true, Description: review + "\nShare these selected tabs with only the next task you submit in this chat. Page text may be sent to the selected model. This does not grant browser access to Code specialists."})
 			}
 		}
-		screen.Actions = append(screen.Actions,
-			workapp.ControlAction{Key: "A", Label: "Add allowed site", Action: "add-origin", Args: args, Review: true, Description: "Allow this browser to access the entire site origin, including its subresources. This affects the shared browser session and invalidates earlier task grants.", Fields: []workapp.ControlField{{Label: "Site URL", Kind: "text", Help: "For example https://example.com; approval covers the origin, not only a page."}}},
-			workapp.ControlAction{Key: "T", Label: "Choose shared tab", Action: "tabs", Args: args},
-			workapp.ControlAction{Key: "V", Label: map[bool]string{true: "Turn screenshots off", false: "Allow screenshots"}[current.VisualCapture], Action: "visual", Args: args, Review: true, Description: review + "\nToggle whether agent screenshots may be sent to the model. Page text remains readable when access is enabled."},
-			workapp.ControlAction{Key: "S", Label: "Stop browser", Action: "stop", Args: args, Review: true, Description: "Stop and revoke this session. A managed window closes; a new window starts with fresh sign-in state. An attached browser is disconnected. Already completed external actions are not undone."})
-		for i, origin := range current.Origins {
-			screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: "Remove " + origin.URL, Action: "remove-origin", Args: []string{id, policy, origin.URL}, Review: true, Description: "Remove this allowed site and invalidate earlier task grants."})
+		if current.Mode != browser.ModeExtension {
+			screen.Actions = append(screen.Actions,
+				workapp.ControlAction{Key: "A", Label: "Add allowed site", Action: "add-origin", Args: args, Review: true, Description: "Allow this browser to access the entire site origin, including its subresources. This affects the shared browser session and invalidates earlier task grants.", Fields: []workapp.ControlField{{Label: "Site URL", Kind: "text", Help: "For example https://example.com; approval covers the origin, not only a page."}}},
+				workapp.ControlAction{Key: "T", Label: "Choose shared tab", Action: "tabs", Args: args},
+				workapp.ControlAction{Key: "V", Label: map[bool]string{true: "Turn screenshots off", false: "Allow screenshots"}[current.VisualCapture], Action: "visual", Args: args, Review: true, Description: review + "\nToggle whether agent screenshots may be sent to the model. Page text remains readable when access is enabled."},
+			)
+			for i, origin := range current.Origins {
+				screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: "Remove " + origin.URL, Action: "remove-origin", Args: []string{id, policy, origin.URL}, Review: true, Description: "Remove this allowed site and invalidate earlier task grants."})
+			}
 		}
+		screen.Actions = append(screen.Actions,
+			workapp.ControlAction{Key: "S", Label: "Stop browser", Action: "stop", Args: args, Review: true, Description: "Stop and revoke this session. A managed window closes; a new window starts with fresh sign-in state. An attached browser is disconnected. Already completed external actions are not undone."})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "C", Label: "Clear next-task browser", Action: "clear-grant", Args: []string{id}}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status", Args: []string{id}}, workapp.ControlAction{Key: "B", Label: "All browsers", Action: "status"})
 	return screen, nil

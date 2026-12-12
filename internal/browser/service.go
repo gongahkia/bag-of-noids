@@ -26,8 +26,7 @@ const (
 )
 
 // Driver is the controller-side browser engine boundary. The production
-// implementation is a pinned local Playwright sidecar; tests inject this
-// interface so policy behavior is independently verifiable without Chromium.
+// implementations use the pinned Playwright sidecar or a paired extension.
 type Driver interface {
 	SetOrigins(context.Context, []Origin) error
 	InvalidateReferences(context.Context) error
@@ -245,6 +244,14 @@ func (service *Service) handle(ctx context.Context, request rpcRequest) rpcRespo
 	}
 	var result any
 	var err error
+	linked, paired := service.driver.(*linkedDriver)
+	if paired {
+		switch request.Method {
+		case "select_tabs", "add_origin", "remove_origin", "set_visual_capture":
+			response.Error = ErrFixedScope.Error()
+			return response
+		}
+	}
 	switch request.Method {
 	case "set_paused":
 		var parameters struct {
@@ -258,11 +265,11 @@ func (service *Service) handle(ctx context.Context, request rpcRequest) rpcRespo
 			// Persist the denial first; an invalidation failure must remain paused.
 			result, err = service.store.SetPaused(service.sessionID, true)
 			if err == nil {
-				err = service.driver.InvalidateReferences(ctx)
+				err = service.changeAccess(ctx, true)
 			}
 		} else if err == nil {
 			// Old refs cannot become usable again after the person changes a page.
-			err = service.driver.InvalidateReferences(ctx)
+			err = service.changeAccess(ctx, false)
 			if err == nil {
 				result, err = service.store.SetPaused(service.sessionID, false)
 			}
@@ -372,12 +379,26 @@ func (service *Service) handle(ctx context.Context, request rpcRequest) rpcRespo
 	default:
 		err = errors.New("browser controller method is unsupported")
 	}
+	if paired && (request.Method == "set_paused" || request.Method == "allow_upload") {
+		session, readErr := service.store.Get(service.sessionID)
+		if readErr == nil {
+			readErr = linked.publish("state", session)
+		}
+		err = errors.Join(err, readErr)
+	}
 	if err != nil {
 		response.Error = err.Error()
 		return response
 	}
 	response.Result = result
 	return response
+}
+
+func (service *Service) changeAccess(ctx context.Context, paused bool) error {
+	if link, ok := service.driver.(*linkedDriver); ok {
+		return link.setAccess(ctx, paused)
+	}
+	return service.driver.InvalidateReferences(ctx)
 }
 
 func (service *Service) action(ctx context.Context, method string, raw []byte) (any, error) {
