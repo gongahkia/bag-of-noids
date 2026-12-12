@@ -265,3 +265,32 @@ It cannot predict adoption or measure another product's success rate.
 The acceptance criteria describe capabilities visible to users. They
 exclude copying another product's interface, changing HCB's approval rules,
 asking for the user's normal browser profile and installing cloud services.
+
+## Live evaluator correction before opening any reserved results
+
+The first development runs exposed a mismatch in the configured Work
+service. The evaluator seeded the current goal, plan and memory after the
+factory created a service with empty defaults. On execution the defaults
+overwrote the request's goal ID, plan and memory. The goal description
+remained. Both saved revisions of the calendar diagnostic had context
+length 120 and zero-length goal ID, plan and memory. Its no-goal control
+had all four fields empty. These runs measure a description-only condition
+and must stay separate from a full continuity comparison.
+
+Keep the policy and permission handling in the product unchanged. For
+this evaluation only, project the current synthetic goal fields onto a copy
+of service defaults before each turn, including reviewed changes. Place
+any shadow goal used for a no-goal control outside the running profile.
+A request-recording double must verify both turns with a service that has
+defaults and with a service that has none. Check the opposite control for
+absence of the goal, plan and seeded memory. Check retained replay metadata
+before claiming a model saw the intended context.
+
+For the original runtime, build a second binary from its archived sources
+using a Go overlay limited to the evaluator correction in
+`internal/eval/work.go` and `internal/eval/work_goal.go`. Keep the
+untouched original binary and every earlier result. Use the same corrected
+evaluator, original story generator, original scoring, budgets and splits
+for both sides of the matched comparison. Report the two hashes and the
+overlay. This change affects measurement and does not establish a product
+improvement. No reserved outcome informed it.
