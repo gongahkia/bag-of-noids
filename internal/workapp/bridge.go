@@ -127,6 +127,7 @@ type BridgeState struct {
 	SpecialistResult      *BridgeSpecialistResult    `json:"specialist_result,omitempty"`
 	GuidanceID            string                     `json:"guidance_id,omitempty"`
 	StopID                string                     `json:"stop_id,omitempty"`
+	ActiveBrowserSession  string                     `json:"active_browser_session,omitempty"`
 	Home                  bool                       `json:"home"`
 	FirstRun              bool                       `json:"first_run"`
 	SupervisorNeedsStart  bool                       `json:"supervisor_needs_start"`
@@ -331,6 +332,17 @@ func (m Model) BridgeState() BridgeState {
 	}
 	state.GuidanceID = m.bridgeGuidanceID()
 	state.StopID = m.bridgeStopID()
+	if m.running && m.activeRequest != "" {
+		for _, request := range m.requests.Requests {
+			if request.ID == m.activeRequest && request.State == "running" {
+				var options RunOptions
+				if json.Unmarshal(request.Options, &options) == nil {
+					state.ActiveBrowserSession = options.BrowserSession
+				}
+				break
+			}
+		}
+	}
 	switch {
 	case m.recallBusy:
 		state.PendingOperation = "Installing local recall…"

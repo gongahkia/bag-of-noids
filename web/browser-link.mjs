@@ -1,0 +1,412 @@
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { helper } from '../app-host/src/native.mjs';
+
+const actions = new Set(['navigate', 'click', 'select', 'fill', 'press', 'upload', 'download']);
+const allowed = new Set([...actions, 'access', 'snapshot', 'screenshot']);
+const problems = {
+  stale: 'The page changed. Check the current page before continuing.',
+  scope: 'The tab or site is outside your selection. Share again to change access.',
+  private: 'Private control. Pause and complete this step yourself.',
+  blocked: 'This operation needs different access. Review your selection.',
+  paused: 'You took over. Resume when you are ready.',
+  timeout: 'The page did not settle. Check the result before continuing.',
+  uncertain: 'The action may have happened. Verify it before continuing.',
+};
+const disconnected = 'Browser disconnected. Verify any pending action before starting again.';
+const fail = (message, status = 409) => { throw Object.assign(new Error(message), { status }); };
+const denied = () => fail('Connect from the paired browser extension.', 403);
+const credential = () => randomBytes(32).toString('base64url');
+const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length > 0 &&
+  a.length === b.length && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export const extensionOrigin = value => /^chrome-extension:\/\/[a-p]{32}$/.test(value);
+const safeText = text => String(text || '').slice(0, 4000)
+  .replace(/https?:\/\/[^\s<>"']+/gi, value => { try { return new URL(value).origin; } catch { return '[site]'; } })
+  .replace(/\b(?:Authorization|Bearer|password|passcode|api[_ -]?key|token|secret|one[- ]time code|cookie|otp)\b[^\n]*/gi, '[private]')
+  .replace(/\b(?:sk-|ghp_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
+
+function dialogue(state) {
+  const messages = [];
+  const add = (role, text, time) => {
+    if (!text || typeof text !== 'string') return;
+    const value = safeText(text);
+    if (!messages.some(item => item.role === role && item.text === value && item.at === time)) {
+      messages.push({ role, text: value, at: time || '' });
+    }
+  };
+  for (const row of (state?.dialogue || []).slice(-6)) {
+    add('You', row.text, row.created_at);
+    add('HCB', row.response, row.completed_at || row.created_at);
+    if (row.task_result?.text) add('HCB', row.task_result.text, row.task_result.created_at || row.created_at);
+  }
+  for (const row of (state?.messages || []).slice(-12)) {
+    if (row.result || row.introduction || !row.text || !['You', 'Hot Cross Buns', 'Assistant'].includes(row.role)) continue;
+    add(row.role === 'You' ? 'You' : 'HCB', row.text, row.created_at);
+  }
+  return messages.sort((a, b) => a.at.localeCompare(b.at)).slice(-12);
+}
+
+// One connection can see one conversation. No bearer tokens, page content,
+// form values or absolute paths go into activity history or the event stream.
+export function browserLink({ host, reviewFor, serialized, now = Date.now }) {
+  let offer, peer, controller, polling, wake, issue = '', version = 0;
+  const history = [];
+  const children = new Set();
+  const changed = () => { version++; wake?.(); };
+  const bound = binding => binding && binding.owner === host.backend && !binding.owner.closed &&
+    binding.context === host.context && !host.sessions.switching;
+  const current = () => controller?.session;
+  const env = { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot, HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1' };
+  const invoke = args => helper(host.binary, ['browser', ...args], {
+    cwd: host.workspace, env, maxBytes: 4096, signal: AbortSignal.timeout(25000),
+  });
+  const owners = () => [...host.sessions.workers].filter(owner => !owner.closed && (owner === host.backend ||
+    owner.state?.dialogue_task?.parent_id === host.backend?.state?.conversation_id && host.backend?.state?.conversation_id));
+  const active = () => current() && owners().find(owner => owner.state?.running && owner.state.active_browser_session === current().id);
+  function review() {
+    const session = current();
+    if (!session) return;
+    for (const owner of owners()) {
+      const context = owner === host.backend ? host.context : 'conversation:' + owner.state.conversation_id;
+      const item = reviewFor(owner.state, context);
+      const preview = item?.result?.preview;
+      if (item?.kind !== 'browser' || !Array.isArray(preview) || preview.length !== 5) continue;
+      const [kind, action, id, tab, detail] = preview;
+      const site = session.selected_tabs.find(t => t.id === tab)?.url;
+      if (kind !== 'browser' || id !== session.id || !site || !actions.has(action) || typeof detail !== 'string') continue;
+      const ref = detail.split(' ')[0];
+      const target = controller.targets.get(tab)?.get(ref);
+      const stale = controller.stale.has(item.id) || controller.blocked;
+      return { owner, view: { id: item.id, action, tab, site, stale,
+        target: safeText(target || '').slice(0, 140), detail: safeText(detail).slice(0, 600) } };
+    }
+  }
+  function status(includeChat = false) {
+    const session = current();
+    const command = controller?.pending?.command;
+    const userReview = review()?.view;
+    const busy = active();
+    return {
+      version, paired: !!peer, issue, pairing: !!offer, opening: !!controller && !session,
+      session: session?.id, policy: controller?.policy, paused: !!controller?.blocked,
+      tabs: session?.selected_tabs || [], uploads: session?.allowed_uploads || [],
+      capture: !!session?.visual_capture, running: !!busy, review: userReview,
+      activity: command && { action: command.method, tab: command.params.tab_id },
+      history: history.slice(-20), canStop: !!busy?.state.stop_id,
+      ...(includeChat && bound(peer) ? { messages: dialogue(peer.owner.state),
+        chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
+        otherReview: !userReview && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
+    };
+  }
+  function record(action, tab, status) {
+    history.push({ action, tab, status, at: now(), site: current()?.selected_tabs.find(t => t.id === tab)?.url });
+    if (history.length > 20) history.shift();
+    changed();
+  }
+  function stop(reason = '') {
+    const old = controller;
+    if (old?.pending && actions.has(old.pending.command.method)) {
+      record(old.pending.command.method, old.pending.command.params.tab_id, 'uncertain');
+      reason = problems.uncertain;
+    }
+    controller = undefined;
+    issue = reason;
+    if (old) {
+      clearTimeout(old.deadline);
+      clearTimeout(old.pending?.timer);
+      old.reject?.(new Error('Browser sharing could not start. Check tabs and sites.'));
+      old.targets.clear();
+      old.child.stdin.end();
+      if (!old.closed) {
+        old.kill = setTimeout(() => { if (!old.closed) old.child.kill(); }, 3000);
+        old.kill.unref();
+      }
+      record('stop', undefined, 'stopped');
+    }
+    changed();
+  }
+  function revoke(reason = '') {
+    stop(reason);
+    peer = offer = undefined;
+    history.length = 0;
+    changed();
+  }
+  function expire() {
+    if (offer && (!bound(offer) || offer.until <= now())) { offer = undefined; changed(); }
+    if (peer && (!bound(peer) || peer.last + 30000 <= now() || peer.until <= now())) revoke(disconnected);
+  }
+  const watch = setInterval(expire, 3000);
+  watch.unref();
+  function hostChanged() {
+    expire();
+    if (peer) changed();
+  }
+  host.on('change', hostChanged);
+
+  function receive(c, frame) {
+    if (c !== controller) return;
+    if (frame.event) {
+      if ((!c.session ? frame.event !== 'ready' : frame.event !== 'state') || frame.session?.mode !== 'extension' ||
+          !frame.session.selected_tabs?.length || !frame.policy || c.session && c.session.id !== frame.session.id) {
+        stop(disconnected);
+        return;
+      }
+      c.session = frame.session;
+      c.policy = frame.policy;
+      c.blocked = !!c.session.paused || c.takingOver;
+      if (frame.event === 'ready') {
+        clearTimeout(c.deadline);
+        c.resolve();
+        delete c.reject;
+        record('share', undefined, 'paused');
+      }
+      changed();
+      return;
+    }
+    if (!c.session || c.pending || !Number.isSafeInteger(frame.id) || !allowed.has(frame.method) ||
+        frame.method !== 'access' && !c.session.selected_tabs.some(tab => tab.id === frame.params?.tab_id)) {
+      stop(disconnected);
+      return;
+    }
+    if (frame.method === 'access') {
+      c.targets.clear();
+      if (frame.params.paused) {
+        c.blocked = true;
+        const pending = review();
+        if (pending) c.stale.add(pending.view.id);
+      }
+    } else if (c.blocked) {
+      c.child.stdin.write(JSON.stringify({ id: frame.id, error: 'paused' }) + '\n');
+      return;
+    }
+    c.pending = { command: frame, delivered: false, timer: setTimeout(() => {
+      if (c === controller && c.pending?.command === frame) stop(disconnected);
+    }, 18000) };
+    changed();
+  }
+
+  function share(body, port) {
+    if (controller) fail('Stop the current browser session before sharing again.');
+    if (!Array.isArray(body.tabs) || !body.tabs.length || body.tabs.length > 8 || typeof body.capture !== 'boolean') {
+      fail('Select up to eight tabs.');
+    }
+    const tabs = body.tabs.map(({ id, url }) => {
+      let site;
+      try { site = new URL(url); } catch { fail('Choose a valid site.'); }
+      if (site.origin !== url || !/^tab-[a-z0-9-]{8,60}$/.test(id) ||
+          !['https:', 'http:'].includes(site.protocol) || Number(site.port) === port && ['127.0.0.1', '[::1]', 'localhost'].includes(site.hostname)) {
+        fail('Share only site origins outside the HCB control page.');
+      }
+      return { id, url };
+    });
+    if (new Set(tabs.map(tab => tab.id)).size !== tabs.length) fail('Choose distinct tabs.');
+    issue = '';
+    const child = spawn(host.binary, ['browser', 'link'], { cwd: host.workspace, env, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    const c = { child, blocked: true, targets: new Map(), stale: new Set(), dirs: new Set() };
+    controller = c;
+    changed();
+    const ready = new Promise((resolve, reject) => { c.resolve = resolve; c.reject = reject; });
+    c.deadline = setTimeout(() => { if (c === controller) stop(disconnected); }, 12000);
+    const lost = () => { if (c === controller) stop(disconnected); };
+    child.on('error', lost);
+    child.stdin.on('error', lost);
+    child.stdout.on('error', lost);
+    let buffer = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', text => {
+      buffer += text;
+      if (buffer.length > 4 * 1024 * 1024) return lost();
+      for (let end; (end = buffer.indexOf('\n')) >= 0;) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        try { receive(c, JSON.parse(line)); } catch { lost(); return; }
+      }
+    });
+    const cleanup = new Promise(resolve => child.once('close', async () => {
+      c.closed = true;
+      clearTimeout(c.kill);
+      lost();
+      await Promise.allSettled([...c.dirs].map(path => rm(path, { recursive: true, force: true })));
+      children.delete(cleanup);
+      resolve();
+    }));
+    children.add(cleanup);
+    child.stdin.write(JSON.stringify({ tabs, visual_capture: body.capture }) + '\n');
+    return ready;
+  }
+  async function next(binding, versionSeen) {
+    if (polling) fail('A request is already waiting for browser activity.');
+    const ticket = {};
+    polling = ticket;
+    try {
+      if (binding === peer && (!controller?.pending || controller.pending.delivered) && versionSeen === version) {
+        await new Promise(resolve => {
+          const timer = setTimeout(resolve, 3500);
+          wake = () => { clearTimeout(timer); resolve(); };
+        });
+      }
+      if (binding !== peer || !bound(binding)) denied();
+      const pending = controller?.pending;
+      let command;
+      if (pending && !pending.delivered) {
+        pending.delivered = true;
+        command = { ...pending.command, session: current().id };
+      }
+      return { view: status(true), command };
+    } finally {
+      if (polling === ticket) polling = wake = undefined;
+    }
+  }
+  function reply(body) {
+    const c = controller, pending = c?.pending;
+    if (!pending?.delivered || pending.command.id !== body.id || c.session.id !== body.session) {
+      fail('This browser operation has expired.');
+    }
+    const { id, method, params } = pending.command;
+    clearTimeout(pending.timer);
+    c.pending = undefined;
+    let error = body.error;
+    if (c.blocked && method !== 'access') error = actions.has(method) ? 'uncertain' : 'paused';
+    if (error && !Object.hasOwn(problems, error) || !error && (!body.result || typeof body.result !== 'object')) {
+      stop(disconnected);
+      fail(disconnected);
+    }
+    if (error) {
+      c.targets.delete(params.tab_id);
+      issue = problems[error];
+    } else {
+      issue = '';
+      if (Array.isArray(body.result.elements)) {
+        c.targets.set(params.tab_id, new Map(body.result.elements.slice(0, 128).map(e => [e.ref, e.name || e.role])));
+      } else if (method !== 'screenshot') c.targets.delete(params.tab_id);
+    }
+    c.child.stdin.write(JSON.stringify(error ? { id, error } : { id, result: body.result }) + '\n');
+    record(method === 'access' ? (params.paused ? 'pause' : 'resume') : method, params.tab_id, error || 'observed');
+  }
+
+  async function upload(c, body) {
+    if (typeof body.name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N}_. -]{0,125}$/u.test(body.name) ||
+        typeof body.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.data) || c.dirs.size >= 8) {
+      fail('Choose a file with a simple name, up to eight files.');
+    }
+    const data = Buffer.from(body.data, 'base64');
+    if (!data.length || data.length > 2 * 1024 * 1024 || data.toString('base64') !== body.data) fail('Choose a file up to 2 MiB.');
+    const dir = await mkdtemp(join(host.userData, 'browser-share-'));
+    if (controller !== c) { await rm(dir, { recursive: true, force: true }); fail(disconnected); }
+    c.dirs.add(dir);
+    const path = join(dir, body.name);
+    await writeFile(path, data, { flag: 'wx', mode: 0o600 });
+    if (controller !== c) fail(disconnected);
+    await invoke(['allow-upload', c.session.id, path]);
+  }
+
+  async function control(body, binding) {
+    if (!peer || binding !== peer || !bound(peer)) denied();
+    if (body.op === 'revoke') { revoke(); return {}; }
+    const c = controller;
+    if (!c?.session || c.session.id !== body.session) fail('Open the current shared browser session.');
+    if (body.op === 'stop') {
+      const owner = active(), id = owner?.state.stop_id;
+      stop();
+      if (id) await owner.controlRun({ request_id: randomUUID(), id, action: 'stop' }).catch(() => {});
+      return status();
+    }
+    if (body.op === 'pause') {
+      c.blocked = c.takingOver = true;
+      const pending = review();
+      if (pending) c.stale.add(pending.view.id);
+      changed();
+      try { await invoke(['pause', c.session.id]); }
+      catch { if (c === controller) stop(disconnected); fail(disconnected); }
+      finally { c.takingOver = false; }
+    } else if (body.op === 'resume') {
+      if (!c.session.paused || c.takingOver || c.policy !== body.policy || c.resuming) fail('Review the current sharing scope again.');
+      c.resuming = true;
+      try { await invoke(['resume', c.session.id]); }
+      catch { if (c === controller) stop(disconnected); fail(disconnected); }
+      finally { c.resuming = false; }
+    } else if (body.op === 'review') {
+      await serialized(async () => {
+        const pending = review();
+        if (binding !== peer || c !== controller || !pending || body.id !== pending.view.id ||
+            typeof body.approved !== 'boolean' || body.approved && (pending.view.stale || c.policy !== body.policy)) {
+          fail('The proposed action changed. Check the page and current review.');
+        }
+        const approval = pending.owner.state.pending_approval;
+        await pending.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved });
+      });
+    } else if (body.op === 'upload') {
+      if (c.policy !== body.policy || active() || c.uploading) fail('Finish the current task before selecting a file.');
+      c.uploading = true;
+      try { await upload(c, body); } catch { fail('The file could not be registered. Check its name and size.'); }
+      finally { c.uploading = false; }
+    } else fail('Unknown browser control.', 400);
+    return status();
+  }
+
+  async function send(binding, body) {
+    if (typeof body.text !== 'string' || !body.text.trim() || Buffer.byteLength(body.text) > 16000 ||
+        typeof body.id !== 'string' || !/^[a-f0-9-]{36}$/.test(body.id) || typeof body.useTabs !== 'boolean') {
+      fail('Enter a short message and review the shared sites.');
+    }
+    return serialized(async () => {
+      if (!bound(binding) || binding !== peer) denied();
+      if (binding.submitted.has(body.id)) fail('Check the chat before sending this message again.');
+      if (active() || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval) fail('Finish the current review or task in Hot Cross Buns.');
+      if (body.useTabs && (!current() || controller.blocked || controller.uploading || current().id !== body.session || controller.policy !== body.policy)) {
+        fail('Resume sharing and confirm the current tabs and sites.');
+      }
+      host.mutable();
+      const frame = { type: 'upload_submit', upload: { context: binding.context, request_id: body.id, text: body.text.trim(), files: [] } };
+      binding.submitted.add(body.id);
+      try {
+        await binding.owner.submitBrowserTask(frame, body.useTabs ? current().id : '', body.useTabs ? controller.policy : '');
+      } catch { fail('Check the conversation in Hot Cross Buns before sending again.'); }
+      return { accepted: true };
+    });
+  }
+
+  return {
+    async desktop(body, port) {
+      expire();
+      if (body.op === 'status') return status();
+      if (body.op === 'begin') {
+        if (peer || !host.backend?.state || host.context !== body.context || host.sessions.switching) fail('Select the intended chat before pairing.');
+        offer = { owner: host.backend, context: host.context, secret: credential(), until: now() + 120000 };
+        issue = '';
+        changed();
+        return { code: port + '-' + offer.secret, expires: offer.until };
+      }
+      if (body.op === 'revoke') { revoke(); return {}; }
+      return control(body, peer);
+    },
+    async extension(origin, authorization, body, port) {
+      expire();
+      if (!extensionOrigin(origin)) denied();
+      if (body.op === 'pair') {
+        if (!bound(offer) || !equal(body.code, offer.secret) || peer) denied();
+        peer = { owner: offer.owner, context: offer.context, origin, token: credential(), last: now(), until: now() + 12 * 3600000, submitted: new Set() };
+        offer = undefined;
+        changed();
+        return { token: peer.token, view: status(true) };
+      }
+      if (!peer || origin !== peer.origin || !equal(authorization, 'Bearer ' + peer.token)) denied();
+      peer.last = now();
+      const binding = peer;
+      if (body.op === 'next') return next(binding, body.version);
+      if (body.op === 'reply') { reply(body); return {}; }
+      if (body.op === 'share') { await share(body, port); return status(); }
+      if (body.op === 'send') return send(binding, body);
+      return control(body, binding);
+    },
+    async close() {
+      clearInterval(watch);
+      host.off('change', hostChanged);
+      revoke();
+      await Promise.allSettled([...children]);
+    },
+  };
+}

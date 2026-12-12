@@ -25,6 +25,7 @@ import { attachmentLimit, uploadLimits } from "../app-host/src/attachment-limits
 
 import { memorySync } from "../app-host/src/memory-sync.mjs";
 import { browserVoice } from "./voice-service.mjs";
+import { browserLink, extensionOrigin } from './browser-link.mjs';
 import { eventHooks } from './event-hooks.mjs';
 import * as backgroundService from './service.mjs';
 import { helper } from '../app-host/src/native.mjs';
@@ -286,6 +287,25 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     tail = result.catch(() => {});
     return result;
   };
+  const link = browserLink({ host, reviewFor, serialized });
+  async function linkRequest(req, res, extension) {
+    if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') throw new RequestError(415, 'Use a JSON browser request.');
+    let body;
+    try { body = JSON.parse(await readBody(req, 4 * 1024 * 1024)); }
+    catch { throw new RequestError(400, 'Invalid browser request.'); }
+    if (!body || typeof body.op !== 'string' || Array.isArray(body)) throw new RequestError(400, 'Choose a browser operation.');
+    const port = server.address()?.port;
+    if (!port || closing) throw new RequestError(409, 'This browser connection has closed.');
+    try {
+      const result = extension
+        ? await link.extension(req.headers.origin, req.headers.authorization, body, port)
+        : await link.desktop(body, port);
+      return json(res, 200, result);
+    } catch (error) {
+      if (error.status) throw error;
+      throw new RequestError(409, 'Browser operation interrupted. Check the current page before continuing.');
+    }
+  }
   function requireContext(context) {
     if (!context || context !== host.context || host.sessions.switching) {
       throw new RequestError(409, "The conversation changed. Return to it before trying again.");
@@ -934,6 +954,20 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         origin = "http://" + expected;
       }
       const url = new URL(req.url, origin);
+      if (remote && ['/api/browser-link', '/api/browser-panel'].includes(url.pathname)) {
+        throw new RequestError(404, 'This page does not exist.');
+      }
+      if (!remote && req.url === '/api/browser-link') {
+        if (closing || url.origin !== origin || !extensionOrigin(req.headers.origin)) throw new RequestError(403, 'Use the paired browser extension.');
+        res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        res.setHeader('Vary', 'Origin');
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, { ...headers, 'Access-Control-Allow-Headers': 'content-type, authorization, x-hcb-link', 'Access-Control-Allow-Methods': 'POST' });
+          return res.end();
+        }
+        if (req.headers['x-hcb-link'] !== '1') throw new RequestError(403, 'Use the paired browser extension.');
+        return await linkRequest(req, res, true);
+      }
       if (remote && (url.pathname === '/api/notification-profile' || url.pathname.startsWith('/events/'))) throw new RequestError(404, "This page does not exist.");
       if (remote && url.pathname === '/api/push' && (req.method === 'GET' || req.method === 'POST')) {
         if (req.method === 'GET') return json(res, 200, { key: (await pushKeys()).publicKey });
@@ -976,6 +1010,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
           req.method === "POST" && req.headers.origin !== origin) {
         throw new RequestError(403, "Use this app from its local browser page.");
       }
+      if (!remote && req.url === '/api/browser-panel') return await linkRequest(req, res, false);
       if (req.method === "GET" && req.url === "/api/events") {
         if (streams.size >= 8) throw new RequestError(429, "Too many browser tabs are connected.");
         res.writeHead(200, { ...headers, "Content-Type": "text/event-stream", "Connection": "keep-alive" });
@@ -1093,6 +1128,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       }
     }
   } catch (error) {
+    await link.close();
     voice.close();
     await host.close().catch(() => {});
     throw error;
@@ -1103,6 +1139,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     get backendProcessId() { return host.backend?.closed ? undefined : host.backend?.processId; },
     async close() {
       closing = true;
+      await link.close();
       // keep the port until the last in-flight update has a saved cursor.
       await phoneOutbox?.stop();
       voice.close();
