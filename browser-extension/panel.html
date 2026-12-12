@@ -9,7 +9,7 @@
   <script type="module" src="panel.mjs"></script>
 </head>
 <body class="hcb">
-  <header><img src="icon.png" alt="" width="32" height="32"><h1>Hot Cross Buns</h1><span id="badge">Offline</span></header>
+  <header><img src="icon.png" alt="" width="32" height="32"><div><h1>Hot Cross Buns</h1><div id="conversation"></div></div><span id="badge">Offline</span></header>
   <p id="error" class="hcb-problem" role="alert"></p>
   <main>
     <section id="setup" aria-labelledby="connect-title">
@@ -23,15 +23,21 @@
       </form>
       <p class="note">This panel shows recent messages in that chat. You select tabs separately and approve each change. Closing the panel disconnects it.</p>
     </section>
-    <section id="selection" hidden aria-label="Select tabs">
-      <h2>Choose tabs</h2>
-      <p>On each site, click the HCB toolbar icon, then add that tab. Each stays on its own site while shared.</p>
-      <ul id="choices"></ul>
-      <button id="add">+ Add current tab</button>
-      <label><input type="checkbox" id="capture"> Allow visible page captures</label>
-      <button id="share" class="hcb-main" disabled>Group and share</button>
+    <section id="chat" aria-label="Shared conversation" tabindex="0" hidden>
+      <button id="older" type="button" class="hcb-quiet" hidden>Earlier messages</button>
+      <div id="messages" role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions"></div>
+      <div id="live" role="status"></div>
     </section>
-    <section id="chat" aria-label="Recent messages" aria-live="polite" hidden></section>
+    <button id="latest" type="button" hidden>Jump to latest ↓</button>
+    <section id="selection" hidden aria-label="Select tabs">
+      <div class="hcb-row"><button id="add" type="button">+ Add current tab</button><span>Chat only</span></div>
+      <div id="selection-options" hidden>
+        <p>Click the HCB icon on each site before adding a tab. Each tab stays on its own site.</p>
+        <ul id="choices"></ul>
+        <label><input type="checkbox" id="capture"> Allow visible page captures</label>
+        <button id="share" class="hcb-main" disabled>Group and share</button>
+      </div>
+    </section>
   </main>
 </body>
 </html>

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { transcriptItems } from './public/transcript.mjs';
 import { helper } from '../app-host/src/native.mjs';
 
 const actions = new Set(['navigate', 'click', 'select', 'fill', 'press', 'upload', 'download']);
@@ -28,26 +29,41 @@ const safeText = text => String(text || '').slice(0, 4000)
   .replace(/\b(?:Authorization|Bearer|password|passcode|api[_ -]?key|token|secret|one[- ]time code|cookie|otp)\b[^\n]*/gi, '[private]')
   .replace(/\b(?:sk-|ghp_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
 
-function dialogue(state) {
-  const messages = [];
+function chatView(binding) {
+  const state = binding.owner.state;
+  const messages = [], seen = new Set();
   const add = (role, text, time) => {
     if (!text || typeof text !== 'string') return;
-    const value = safeText(text);
-    if (!messages.some(item => item.role === role && item.text === value && item.at === time)) {
-      messages.push({ role, text: value, at: time || '' });
-    }
+    const value = safeText(text) + (text.length > 4000 ? '\n… Open the full reply in Hot Cross Buns.' : '');
+    const at = time || '';
+    const key = JSON.stringify([role, value, at]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    messages.push({ role, text: value, at });
   };
-  for (const row of (state?.dialogue || []).slice(-6)) {
-    add('You', row.text, row.created_at);
-    add('HCB', row.response, row.updated_at || row.created_at);
-    add('HCB', row.task_result, row.updated_at || row.created_at);
-    if (row.issue || row.state === 'failed') add('HCB', 'Message failed. See the original chat for details before retrying.', row.updated_at || row.created_at);
+  const recent = values => (values || []).slice(-binding.limit);
+  const items = transcriptItems(recent(state.messages), recent(state.dialogue), recent(state.chat_updates));
+  for (const { type, value: row } of items) {
+    if (type === 'talk') {
+      add('You', row.text, row.created_at);
+      add('HCB', row.response, row.updated_at || row.created_at);
+      add('HCB', row.task_result, row.updated_at || row.created_at);
+      if (row.issue || row.state === 'failed') add('HCB', 'Message failed. See the original chat for details before retrying.', row.updated_at || row.created_at);
+    } else if (type === 'update') {
+      if (row.delivered) add('Update', [row.title, row.summary, row.next_step].filter(Boolean).join('\n'), row.created_at);
+    } else if (row.result?.kind !== 'approval' && ['You', 'Hot Cross Buns', 'Assistant'].includes(row.role)) {
+      add(row.role === 'You' ? 'You' : 'HCB', row.text, row.created_at);
+    }
   }
-  for (const row of (state?.messages || []).slice(-12)) {
-    if (row.result?.kind === 'approval' || row.introduction || !row.text || !['You', 'Hot Cross Buns', 'Assistant'].includes(row.role)) continue;
-    add(row.role === 'You' ? 'You' : 'HCB', row.text, row.created_at);
-  }
-  return messages.sort((a, b) => a.at.localeCompare(b.at)).slice(-12);
+  const last = state.running && state.activity?.entries?.at(-1);
+  const stream = last?.kind === 'text' && last.text ? safeText(last.text) : '';
+  return {
+    title: safeText(state.primary ? 'Main chat' : state.title || 'Shared chat').slice(0, 110),
+    messages: messages.slice(-binding.limit),
+    more: binding.limit < 120 && (messages.length > binding.limit || state.dialogue_more ||
+      state.messages?.length > binding.limit || state.dialogue?.length > binding.limit),
+    stream,
+  };
 }
 
 // One connection can see one conversation. No bearer tokens, page content,
@@ -99,7 +115,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       capture: !!session?.visual_capture, running: !!busy, review: userReview,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
-      ...(includeChat && bound(peer) ? { messages: dialogue(peer.owner.state),
+      ...(includeChat && bound(peer) ? { ...chatView(peer),
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
         otherReview: !userReview && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
     };
@@ -398,7 +414,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       if (!extensionOrigin(origin)) denied();
       if (body.op === 'pair') {
         if (!bound(offer) || !equal(body.code, offer.secret) || peer) denied();
-        peer = { owner: offer.owner, context: offer.context, origin, token: credential(), last: now(), until: now() + 12 * 3600000, submitted: new Set() };
+        peer = { owner: offer.owner, context: offer.context, origin, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
         offer = undefined;
         changed();
         return { token: peer.token, view: status(true) };
@@ -408,6 +424,19 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const binding = peer;
       if (body.op === 'next') return next(binding, body.version);
       if (body.op === 'reply') { reply(body); return {}; }
+      if (body.op === 'older') {
+        return serialized(async () => {
+          if (peer !== binding || !bound(binding) || !chatView(binding).more) denied();
+          const state = binding.owner.state;
+          const before = state.dialogue?.[0]?.sequence;
+          if (state.dialogue_more && Number.isSafeInteger(before) && before > 1) {
+            await binding.owner.apply({ type: 'dialogue_page', dialogue_before: before });
+          }
+          binding.limit += 24;
+          changed();
+          return {};
+        });
+      }
       if (body.op === 'share') { await share(body, port); return status(); }
       if (body.op === 'send') return send(binding, body);
       return control(body, binding);

@@ -29,7 +29,7 @@ const tabName = (view, tab) => {
 const scope = view => ({ session: view.session, policy: view.policy });
 const stamp = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export function activity(send) {
+export function activity(send, { compact = false } = {}) {
   let view = {}, previousScope, previousHistory, previousReview;
   const root = el('section', '', 'hcb-activity');
   root.setAttribute('aria-label', 'Browser controls');
@@ -66,13 +66,18 @@ export function activity(send) {
   const log = el('details', '', 'hcb-log'), summary = el('summary'), events = el('ol');
   log.append(summary, events);
   const revoke = button('Disconnect chat and revoke access', () => send({ op: 'revoke' }), 'hcb-quiet');
-  root.append(live, controls, problem, review, sites, log, revoke);
+  const shelf = el('div', '', 'hcb-shelf');
+  shelf.append(sites, log);
+  if (compact) root.append(live, problem, review, controls, shelf);
+  else root.append(live, controls, problem, review, shelf, revoke);
 
   function update(value) {
     view = value;
     root.hidden = !view.paired;
     const { session, running, paused, tabs = [], uploads = [], history = [], activity, review: proposal } = view;
     controls.hidden = sites.hidden = !session;
+    live.hidden = compact && (!session || !running && !paused && !activity || !!proposal && !paused) && !view.pausing && !view.resuming;
+    shelf.hidden = !session && !history.length;
     const changing = view.pausing || view.resuming;
     pause.hidden = paused || changing;
     resume.hidden = !paused || changing;
@@ -103,7 +108,7 @@ export function activity(send) {
         const detail = action === 'upload' ? uploads.find(item => item.id === field)?.name || 'Unregistered file' :
           ['select', 'fill', 'navigate', 'press'].includes(action) ? field : '';
         const target = proposal.target || (['click', 'download', 'fill', 'upload', 'select'].includes(action) ? 'unidentified target' : '');
-        review.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'), el('strong', stale ? 'Action expired' : (verbs[action] || action) + ' ' + target));
+        review.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'), el('strong', stale ? 'Action expired' : [verbs[action] || action, target].filter(Boolean).join(' ')));
         if (detail && !stale) review.append(el('div', detail, 'hcb-value'));
         if (stale) review.append(el('p', 'Decline this request. HCB must inspect the page again.'));
         const buttons = el('div', '', 'hcb-row');
@@ -114,7 +119,8 @@ export function activity(send) {
     }
     if (previousScope !== view.policy) {
       previousScope = view.policy;
-      label.textContent = tabs.length + (tabs.length === 1 ? ' tab' : ' tabs') + ' · ' + (view.capture ? 'Capture allowed' : 'No capture');
+      label.textContent = tabs.length + (tabs.length === 1 ? ' tab' : ' tabs') + ' · ' +
+        (view.capture ? (compact ? 'Capture on' : 'Capture allowed') : 'No capture');
       scopeText.replaceChildren(...tabs.map((item, index) => el('p', 'Tab ' + (index + 1) + ' · ' + new URL(item.url).origin)),
         ...uploads.map(file => el('p', 'Upload · ' + file.name)));
     }
@@ -123,7 +129,7 @@ export function activity(send) {
     const key = JSON.stringify(history);
     if (previousHistory !== key) {
       previousHistory = key;
-      summary.textContent = 'Recent activity · ' + history.length;
+      summary.textContent = (compact ? 'Activity · ' : 'Recent activity · ') + history.length;
       events.replaceChildren(...history.slice().reverse().map(item => {
         const row = el('li');
         const verb = verbs[item.action] || 'Activity';
@@ -134,7 +140,7 @@ export function activity(send) {
     }
   }
   update({});
-  return { root, update };
+  return { root, update, revoke };
 }
 
 export function composer(send) {

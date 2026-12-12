@@ -1,3 +1,4 @@
+import { conversation } from './chat.mjs';
 import { activity, button, composer, el } from './activity.mjs';
 
 const $ = id => document.getElementById(id);
@@ -10,10 +11,16 @@ const send = data => new Promise(resolve => {
   port.postMessage({ request, data });
 });
 
-const monitor = activity(send), editor = composer(send);
-$('setup').after(monitor.root);
+const monitor = activity(send, { compact: true }), editor = composer(send), chat = conversation(send);
+$('selection').after(monitor.root);
+const revoke = monitor.revoke;
+revoke.setAttribute('aria-label', revoke.textContent);
+revoke.title = revoke.textContent;
+revoke.textContent = 'Unpair';
+revoke.hidden = true;
+document.querySelector('header').append(revoke);
 document.body.append(editor.root);
-let view = {}, chat, tabs;
+let view = {}, tabs;
 
 function render(state) {
   view = state.view;
@@ -21,6 +28,9 @@ function render(state) {
   $('badge').textContent = !view.paired ? 'Offline' : !view.session ? 'Connected' : view.paused ? 'Paused' : 'Shared';
   $('badge').dataset.active = String(!!view.paired);
   $('setup').hidden = !!view.paired;
+  revoke.hidden = !view.paired;
+  $('selection-options').hidden = !state.choices.length;
+  document.body.classList.toggle('paired', !!view.paired);
   $('selection').hidden = !view.paired || !!view.session;
   $('add').disabled = state.opening || state.choices.length >= 8;
   $('share').disabled = state.opening || !state.choices.length;
@@ -39,18 +49,7 @@ function render(state) {
   }
   monitor.update(view);
   editor.update(view);
-  const messages = JSON.stringify(view.messages || []);
-  if (chat === messages) return;
-  chat = messages;
-  const log = $('chat');
-  log.hidden = !view.paired || !view.messages?.length;
-  const nearEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
-  log.replaceChildren(...(view.messages || []).map(message => {
-    const row = el('article', '', message.role === 'You' ? 'mine' : '');
-    row.append(el('strong', message.role), el('p', message.text));
-    return row;
-  }));
-  if (nearEnd) log.scrollTop = log.scrollHeight;
+  chat(view);
 }
 port.onMessage.addListener(message => {
   if (message.type === 'state') return render(message);

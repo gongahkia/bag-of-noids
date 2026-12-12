@@ -201,3 +201,43 @@ test('registering an upload on the first task changes the policy without exposin
   assert.doesNotMatch(JSON.stringify(current), /Friday|browser-share-/);
   await extension({ ...upload, name: 'other.csv' }, 409);
 });
+
+test('only the paired dialogue, public stream and delivered updates travel to the panel', async t => {
+  const state = {
+    title: 'Kitchen rota', running: true,
+    dialogue: Array.from({ length: 21 }, (_, i) => ({ sequence: i + 1, text: 'Ask ' + i, response: 'Reply ' + i })),
+    messages: [
+      { role: 'Assistant', text: 'Review detail', result: { kind: 'approval' } },
+      { role: 'Tool', text: 'unshared result' },
+    ],
+    chat_updates: [
+      { title: 'Quiet update', summary: 'do not show' },
+      { delivered: true, title: 'Rota', summary: 'Room 3', next_step: 'Bring tea' },
+    ],
+    activity: { entries: [{ kind: 'reasoning', text: 'never visible' }, { kind: 'text', text: 'Writing **now**. password: hidden' }] },
+  };
+  const host = Object.assign(new EventEmitter(), {
+    context: 'conversation:rota', backend: { state }, sessions: { workers: new Set() },
+  });
+  const link = browserLink({ host, serialized: fn => fn() });
+  t.after(() => link.close());
+  const code = (await link.desktop({ op: 'begin', context: host.context }, 50808)).code.slice(6);
+  const { view, token } = await link.extension(origin, '', { op: 'pair', code });
+  const request = op => link.extension(origin, 'Bearer ' + token, { op });
+  assert.equal(view.title, state.title);
+  assert.equal(view.messages.length, 24);
+  assert.equal(view.more, true);
+  assert.match(view.stream, /^Writing/);
+  assert.doesNotMatch(JSON.stringify(view), /never visible|Quiet update|hidden|unshared|Review detail/);
+  assert.equal(view.messages.at(-1).text, 'Rota\nRoom 3\nBring tea');
+  state.activity.entries.push({ kind: 'thinking', text: 'private draft' });
+  await request('older');
+  const full = (await request('next')).view;
+  assert.equal(full.stream, '');
+  assert.equal(full.messages.length, 43);
+  assert.equal(full.more, false);
+  await assert.rejects(request('older'), { status: 403 });
+  host.context = 'conversation:other';
+  host.backend = { state: { title: 'New private conversation' } };
+  await assert.rejects(request('next'), { status: 403 });
+});

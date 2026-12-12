@@ -336,3 +336,46 @@ test('disconnect after a real site effect records uncertainty and never sends a 
   assert.equal(plan.transcript.filter(item => item.request === 'click').length, 1);
   assert.equal((await link.worker.evaluate(() => chrome.declarativeNetRequest.getSessionRules())).length, 0);
 });
+
+test('a chat can be read, paged and continued in both directions without sharing a tab', options, async t => {
+  const { panel, desktop, pair, status, errors } = await companion(t, {
+    introductionStatus: 'skipped', conversationalReplies: true, dialogueCount: 38,
+  });
+  await pair();
+  const chat = panel.locator('#chat'), turns = panel.locator('#messages article');
+  const input = panel.getByLabel('Message this chat');
+  await panel.getByText("You're welcome.", { exact: true }).waitFor();
+  assert.equal(await turns.count(), 24);
+  assert.ok(await panel.getByLabel('Use these tabs once').isDisabled());
+  await click(panel, 'Earlier messages');
+  await until(async () => (await turns.count()) === 48, 'first older page');
+  await click(panel, 'Earlier messages');
+  await until(async () => (await turns.count()) >= 72, 'second older page');
+  await click(panel, 'Earlier messages');
+  await panel.getByText('A thought for the day 1', { exact: true }).waitFor();
+  await chat.evaluate(el => { el.scrollTop = 300; });
+  await panel.locator('#latest').waitFor();
+  const offset = await chat.evaluate(el => el.scrollTop);
+  const desktopInput = desktop.getByLabel('Message this chat');
+  await desktopInput.fill('What should I take along?');
+  await desktopInput.press('Enter');
+  await panel.getByText('What should I take along?', { exact: true }).waitFor();
+  await panel.getByText('A continuing conversation.', { exact: true }).waitFor();
+  assert.ok(Math.abs(await chat.evaluate(el => el.scrollTop) - offset) <= 1, 'keeps reading position');
+  await click(panel, 'Jump to latest ↓');
+  await input.fill('And for a rainy afternoon?');
+  await input.press('Enter');
+  await until(async () => await panel.getByText('A continuing conversation.', { exact: true }).count() === 2, 'panel reply');
+  await until(async () => chat.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop <= 1), 'latest reply in view');
+  await shot(panel, 'panel-chat');
+  const view = await status();
+  assert.equal(view.session, undefined);
+  assert.deepEqual(view.history, []);
+  await desktop.keyboard.press('Escape');
+  await desktop.getByText('And for a rainy afternoon?', { exact: true }).first().waitFor();
+  await click(panel, 'Disconnect chat and revoke access');
+  await panel.locator('#setup').waitFor();
+  assert.equal(await turns.count(), 0);
+  assert.equal(await input.inputValue(), '');
+  assert.deepEqual(errors, []);
+});

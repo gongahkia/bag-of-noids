@@ -2,7 +2,7 @@
   --ink: #272d29;
   --quiet: #58645e;
   --green: #175747;
-  --edge: #dfE4de;
+  --edge: #dfe4de;
   --mist: #eef6f0;
   color: var(--ink);
   font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -54,6 +54,7 @@
 .hcb summary { padding: 7px 0; cursor: pointer; color: #394d41; font-weight: 540; }
 .hcb details { padding: 0 4px; border-bottom: 1px solid var(--edge); }
 .hcb details[open] { padding-bottom: 10px; }
+.hcb .hcb-shelf { min-width: 0; display: grid; gap: 6px; }
 .hcb .hcb-sites p { margin: 0 0 8px; }
 .hcb .hcb-log ol { margin: 0; padding: 0; list-style: none; max-height: 12rem; overflow: auto; }
 .hcb .hcb-log li { display: flex; gap: 8px; padding-block: 5px; font-size: .92em; }

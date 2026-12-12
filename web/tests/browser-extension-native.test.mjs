@@ -50,23 +50,28 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   }, 'resumed session');
   assert.equal(view.capture, true);
   tab_id = view.tabs[0].id;
-  await panel.value('.hcb-compose textarea', 'Check the calendar for conflicts and show me a visual confirmation.');
+  const request = 'Check the calendar for conflicts and show me a visual confirmation.';
+  await panel.value('.hcb-compose textarea', request);
   await panel.click('.hcb-compose input');
   await panel.click('.hcb-compose button', 'Send');
   await until(async () => (await link.status()).review?.action === 'click', 'review');
   await page.waitForFunction(() => !!document.querySelector('html > div[aria-hidden=true]'));
   await panel.wait('.hcb-review button', 'Allow once');
+  await panel.visibleMessage(request);
   if (HCB_BROWSER_EVAL_SHOTS) execFileSync('import',
     ['-display', DISPLAY, '-window', 'root', join(HCB_BROWSER_EVAL_SHOTS, 'native-review.png')], { timeout: 5000 });
   await panel.click('.hcb-review button', 'Allow once');
   await page.getByText('No conflicts').waitFor();
   await until(async () => (await link.status()).review?.action === 'screenshot', 'separate capture review');
   assert.equal((await link.status()).history.some(item => item.action === 'screenshot'), false);
-  await panel.wait('.hcb-review strong', 'Capture visible page ');
+  await panel.wait('.hcb-review strong', 'Capture visible page');
   await panel.click('.hcb-review button', 'Allow once');
   await until(async () => !(await link.status()).running, 'native task completion');
   assert.deepEqual(plan.issues, []);
   assert.ok((await link.status()).history.some(item => item.action === 'screenshot' && item.status === 'observed'));
+  await panel.visibleMessage('Checked the latest fixture evidence.');
+  if (HCB_BROWSER_EVAL_SHOTS) execFileSync('import',
+    ['-display', DISPLAY, '-window', 'root', join(HCB_BROWSER_EVAL_SHOTS, 'native-chat.png')], { timeout: 5000 });
   await panel.click('.hcb-activity button', 'Stop sharing');
   await until(async () => !(await link.status()).session, 'native stop');
 });
@@ -106,6 +111,14 @@ async function panelControls(context, page, url) {
     return !!node;
   }
   return {
+    visibleMessage: text => until(() => evaluate(value => {
+      const chat = document.querySelector('#chat').getBoundingClientRect();
+      const line = [...document.querySelectorAll('#messages p')].find(row => row.textContent === value);
+      const rect = line?.getBoundingClientRect();
+      const compose = document.querySelector('.hcb-compose textarea').getBoundingClientRect();
+      return !!rect && rect.height > 0 && rect.top >= chat.top && rect.bottom <= chat.bottom &&
+        chat.bottom <= compose.top && compose.bottom <= innerHeight;
+    }, text), 'chat in view'),
     wait: (selector, text) => until(() => evaluate(find, selector, text, false), selector),
     click: (selector, text) => until(() => evaluate(find, selector, text, true), selector),
     value: (selector, value) => evaluate((name, text) => {

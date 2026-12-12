@@ -308,7 +308,7 @@ async function input(data) {
   if (data.op === 'revoke') return end(binding, '');
   if (data.op === 'pause') return takeover(group);
   if (data.op === 'stop') lock(group);
-  if (['send', 'stop', 'review', 'resume', 'upload'].includes(data.op)) return post(binding, data);
+  if (['older', 'send', 'stop', 'review', 'resume', 'upload'].includes(data.op)) return post(binding, data);
   fault('Unavailable browser operation.');
 }
 
