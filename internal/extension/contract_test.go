@@ -96,3 +96,39 @@ func TestExtensionOutputContractAndLegacyText(t *testing.T) {
 		t.Fatalf("lost legacy response: %s %v", content, err)
 	}
 }
+
+func TestBindingPreflightChecksOnlyProvableConflicts(t *testing.T) {
+	mk := func(input, output string) SidecarTool {
+		t.Helper()
+		spec := ToolManifest{Name: "fixture", Parameters: json.RawMessage(input), OutputSchema: json.RawMessage(output)}
+		if err := spec.compile(); err != nil {
+			t.Fatal(err)
+		}
+		return SidecarTool{specification: spec}
+	}
+	before := mk(`{}`, `{"type":"object","properties":{"size":{"type":"integer"},"word":{"type":"string"},"variant":{"type":["integer","null"]}},"additionalProperties":false}`)
+	next := mk(`{"type":"object","properties":{"total":{"type":"number"},"separator":{"enum":["-",":"]}},"additionalProperties":false,"required":["total","separator"]}`, "")
+	valid := map[string]json.RawMessage{"separator": json.RawMessage(`"-"`)}
+	for _, bad := range []map[string]string{
+		{"unknown": "size"}, {"total": "unknown"}, {"total": "word"}, {"total": "$text"}, {"total": "$"},
+	} {
+		if err := next.ValidateBindings(before, valid, bad); err == nil {
+			t.Errorf("invalid binding accepted: %v", bad)
+		}
+	}
+	for _, bad := range []map[string]json.RawMessage{nil, {"separator": json.RawMessage(`"wrong"`)}, {"separator": json.RawMessage(`"-"`), "undeclared": json.RawMessage("1")}} {
+		if err := next.ValidateBindings(before, bad, map[string]string{"total": "size"}); err == nil {
+			t.Errorf("literal mismatch not caught")
+		}
+	}
+	for _, source := range []string{"size", "variant"} {
+		if err := next.ValidateBindings(before, valid, map[string]string{"total": source}); err != nil {
+			t.Errorf("compatible field %s: %v", source, err)
+		}
+	}
+	for _, schema := range []string{"", `{"type":"object","patternProperties":{"^qty":{"type":"integer"}},"additionalProperties":false}`, `{"oneOf":[{"type":"string"},{"type":"object"}]}`} {
+		if err := next.ValidateBindings(mk("{}", schema), valid, map[string]string{"total": "qty"}); err != nil {
+			t.Errorf("unexpected rejection for %s: %v", schema, err)
+		}
+	}
+}

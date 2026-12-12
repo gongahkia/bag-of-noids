@@ -32,6 +32,13 @@ func (t compositionTool) ValidateArguments(data json.RawMessage) error {
 	return nil
 }
 
+func (t compositionTool) ValidateBindings(_ agent.Tool, _ map[string]json.RawMessage, bind map[string]string) error {
+	if t.name == "extension_ledger_format" && bind["total"] != "count" {
+		return errors.New("expected a binding for the total")
+	}
+	return nil
+}
+
 func TestExtensionCompositionScopesEveryStep(t *testing.T) {
 	state := t.TempDir()
 	store, err := extensionaccess.Open(state)
@@ -89,6 +96,7 @@ func TestExtensionCompositionScopesEveryStep(t *testing.T) {
 	plan := `{"steps":[{"tool":"extension_reading_count","arguments":{}},{"tool":"extension_ledger_format","arguments":{},"bind":{"total":"count"}}]}`
 	for _, bad := range []string{
 		strings.Replace(plan, secondScope.Tool, "browser_click", 1),
+		strings.Replace(plan, `"total":"count"`, `"total":"missing"`, 1),
 		strings.Replace(plan, secondScope.Tool, "compose_extension_tools", 1),
 		strings.Replace(plan, `{},"bind"`, `{"total":4},"bind"`, 1),
 		strings.Replace(plan, `"total":"count"`, `"total":"count","total":"instruction"`, 1),

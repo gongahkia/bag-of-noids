@@ -54,6 +54,17 @@ func (c extensionComposition) Execute(ctx context.Context, arguments json.RawMes
 				return agent.ToolResult{}, fmt.Errorf("step %d needs a nonempty binding that does not overwrite an argument", i+1)
 			}
 		}
+		if i == 0 {
+			continue
+		}
+		if validator, ok := c[step.Tool].inner.(interface {
+			ValidateBindings(agent.Tool, map[string]json.RawMessage, map[string]string) error
+		}); ok {
+			previous := c[plan.Steps[i-1].Tool].inner
+			if err := validator.ValidateBindings(previous, step.Arguments, step.Bind); err != nil {
+				return agent.ToolResult{}, fmt.Errorf("step %d (%s): %w", i+1, step.Tool, err)
+			}
+		}
 	}
 	var result agent.ToolResult
 	for i, step := range plan.Steps {

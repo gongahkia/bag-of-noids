@@ -216,9 +216,11 @@ a specific tool and provides an `arguments` object. Starting with the
 second, `bind` maps a new input name to a field of the previous JSON
 result. `$` selects the complete parsed value and `$text` the original
 string. Up to 16 bindings can supply at most 64 KiB per step. A binding
-cannot overwrite a constant. The full set of tool names is checked before
-starting. The host then checks the resolved arguments and current grant at
-each step. Only the final output returns to the manager. Refusal, a failed
+cannot overwrite a constant. Before starting, HCB checks tool names,
+required arguments, literal values and provable mismatches between the
+declared result and the next input. Undeclared outputs and conditional
+schemas can require the actual result to decide compatibility. The host
+checks the resolved arguments and current grant again at each step. Only the final output returns to the manager. Refusal, a failed
 contract or a revoked grant stops the chain. Earlier effects may already
 have occurred. Verify those effects before deciding whether to continue.
 Browser, shell and other host tools cannot participate in this operation.

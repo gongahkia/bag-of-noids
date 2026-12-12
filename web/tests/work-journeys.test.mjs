@@ -1098,6 +1098,12 @@ test('a tool trial, installation and each bound step have separate reviews acros
     const source = current.context;
     await action(app, { op: 'navigate', context: source, route: '/new' });
     current = await live.until(s => s.context && s.context !== source, 'a different chat');
+    const mismatched = compose('pineapple');
+    mismatched[1].steps[1].bind.count = 'unavailable_field';
+    await request('Check the parcel tools with pineapple.', [discover, mismatched]);
+    await done();
+    assert.match(results.at(-1), /does not produce field/);
+
     await request('Use the parcel tools to format the letter count of mango.', [discover, compose('mango')]);
     const first = await review('Run extension tool: parcel', 'always', '1 of 2');
     assert.equal(first.fields.Tool, 'extension_parcel_count');
