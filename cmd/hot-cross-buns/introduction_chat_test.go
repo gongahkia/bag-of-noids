@@ -238,3 +238,37 @@ func TestIntroductionFollowsInstalledExtensionsAndHandsTheirToolsToNormalChat(t 
 		t.Fatalf("onboarding prompt lacks the installed extension: %s", system[len(introductionSystem):])
 	}
 }
+
+func TestExplicitTaskYieldsIntroductionBeforeConsent(t *testing.T) {
+	for _, kind := range []string{"browser", "desktop", "attachment"} {
+		t.Run(kind, func(t *testing.T) {
+			state, store, _, intake := introductionFixture(t)
+			intake.Proposal = map[string]string{"profile.name": "Alice"}
+			if err := store.Update(func(s *config.Settings) error { s.Desktop.IntroductionChat = &intake; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			input := workapp.ConversationInput{ConversationID: intake.ConversationID}
+			switch kind {
+			case "browser":
+				input.RunOptions.BrowserSession = "browser-123456"
+			case "desktop":
+				input.RunOptions.DesktopSession = "app-123456"
+			case "attachment":
+				input.RunOptions.Attachments = []string{"synthetic.txt"}
+			}
+			_, handled, err := routeIntroduction(context.Background(), state, workrun.ConversationRequest{Text: "yes"}, input)
+			if err != nil || handled {
+				t.Fatalf("scoped task intercepted: %v %v", handled, err)
+			}
+			settings, _ := store.Load()
+			if settings.Desktop.Introduction != "skipped" || len(settings.Desktop.IntroductionChat.Proposal) > 0 {
+				t.Fatal("old review persisted after starting a task")
+			}
+			memories, _ := memory.Open(state)
+			records, _ := memories.List("", true)
+			if len(records) != 0 {
+				t.Fatal("task approved introductory memory")
+			}
+		})
+	}
+}

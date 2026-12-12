@@ -42,6 +42,11 @@ func routeIntroduction(ctx context.Context, stateDir string, request workrun.Con
 	if err != nil {
 		return workrun.ConversationDecision{}, true, err
 	}
+	// A scoped submission is already an explicit task. Treat it like an
+	// ordinary request to move on, before interpreting any words as consent.
+	if input.RunOptions.BrowserSession != "" || input.RunOptions.DesktopSession != "" || len(input.RunOptions.Uploads)+len(input.RunOptions.Attachments) != 0 {
+		return finishIntroduction(ctx, stateDir, store, *intake, "continue", nil)
+	}
 	if len(intake.Proposal) > 0 && introductionConsent.MatchString(strings.TrimSpace(request.Text)) {
 		return confirmIntroduction(ctx, stateDir, store, *intake)
 	}
@@ -173,21 +178,25 @@ func answerIntroduction(ctx context.Context, stateDir string, store config.Store
 			}
 		}
 	}
+	return finishIntroduction(ctx, stateDir, store, intake, decision.Kind, decision.Answers)
+}
+
+func finishIntroduction(ctx context.Context, stateDir string, store config.Store, intake config.IntroductionChat, kind string, answers map[string]string) (workrun.ConversationDecision, bool, error) {
 	release, err := lockIntroduction(stateDir)
 	if err != nil {
-		return fail(err)
+		return workrun.ConversationDecision{}, true, err
 	}
 	defer release()
 	if err := ctx.Err(); err != nil {
-		return fail(err)
+		return workrun.ConversationDecision{}, true, err
 	}
 	err = store.Update(func(s *config.Settings) error {
 		if s.Desktop.Introduction != "started" || !reflect.DeepEqual(s.Desktop.IntroductionChat, &intake) {
 			return errors.New("your introduction changed; send a new reply")
 		}
 		next := intake
-		if decision.Kind == "propose" {
-			next.Proposal = decision.Answers
+		if kind == "propose" {
+			next.Proposal = answers
 		} else {
 			next.Proposal = nil
 			s.Desktop.Introduction = "skipped"
@@ -196,15 +205,15 @@ func answerIntroduction(ctx context.Context, stateDir string, store config.Store
 		return nil
 	})
 	if err != nil {
-		return fail(err)
+		return workrun.ConversationDecision{}, true, err
 	}
-	if decision.Kind == "continue" {
+	if kind == "continue" {
 		return workrun.ConversationDecision{}, false, nil
 	}
-	if decision.Kind == "skip" {
+	if kind == "skip" {
 		return workrun.ConversationDecision{Kind: "reply", Text: "No problem—we can skip the introduction. I haven’t saved these answers to memory. What would you like to do?"}, true, nil
 	}
-	return workrun.ConversationDecision{Kind: "reply", Text: introductionSummary(decision.Answers)}, true, nil
+	return workrun.ConversationDecision{Kind: "reply", Text: introductionSummary(answers)}, true, nil
 }
 
 func confirmIntroduction(ctx context.Context, stateDir string, store config.Store, intake config.IntroductionChat) (workrun.ConversationDecision, bool, error) {
