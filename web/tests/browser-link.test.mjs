@@ -171,3 +171,19 @@ test('a browser task needs the exact action review, never sends a second command
   assert.doesNotMatch(JSON.stringify(history), /cedar-731|Private fixture|Town/);
   assert.ok(app.payloads.length);
 });
+
+test('paired chat surfaces a failed admission and retained child response without approval details', async t => {
+  const backend = { state: { dialogue: [
+    { text: 'Try one', state: 'failed', issue: 'internal path should stay here', created_at: '2030-02-02T02:00:00Z' },
+    { text: 'Try two', state: 'completed', task_result: 'The pickup was confirmed.', created_at: '2030-02-03T03:00:00Z' },
+  ], messages: [{ role: 'Hot Cross Buns', text: 'internal approval payload', result: { kind: 'approval' } }] } };
+  const host = Object.assign(new EventEmitter(), { context: 'chat', backend, sessions: { workers: new Set([backend]) } });
+  const link = browserLink({ host });
+  t.after(() => link.close());
+  const { code } = await link.desktop({ op: 'begin', context: 'chat' }, 50123);
+  const { view } = await link.extension(origin, '', { op: 'pair', code: code.slice(6) });
+  const serialized = JSON.stringify(view.messages);
+  assert.match(serialized, /Message failed/);
+  assert.match(serialized, /pickup was confirmed/);
+  assert.doesNotMatch(serialized, /internal/);
+});

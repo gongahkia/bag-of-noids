@@ -1,0 +1,182 @@
+// Shared between the unpacked side panel and the local HCB app. Page and
+// model strings are always rendered as text, never interpreted as controls.
+export function el(tag, text, style) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (style) node.className = style;
+  return node;
+}
+
+export function button(label, action, style) {
+  const control = el('button', label, style);
+  control.type = 'button';
+  control.addEventListener('click', async () => {
+    control.disabled = true;
+    try { await action(); }
+    finally { control.disabled = false; }
+  });
+  return control;
+}
+
+const verbs = { click: 'Click', fill: 'Fill in', select: 'Choose', press: 'Press', download: 'Download',
+  upload: 'Upload', navigate: 'Open', snapshot: 'Read page', screenshot: 'Capture visible page',
+  resume: 'Resume', pause: 'Pause', share: 'Share tabs', stop: 'Stop', access: 'Update access' };
+const displaySite = url => { try { return new URL(url).host; } catch { return ''; } };
+const tabName = (view, tab) => {
+  const index = view.tabs?.findIndex(item => item.id === tab) ?? -1;
+  return index < 0 ? '' : 'Tab ' + (index + 1) + ' · ' + displaySite(view.tabs[index].url);
+};
+const scope = view => ({ session: view.session, policy: view.policy });
+const stamp = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+export function activity(send) {
+  let view = {}, previousScope, previousHistory, previousReview;
+  const root = el('section', '', 'hcb-activity');
+  root.setAttribute('aria-label', 'Browser controls');
+  const live = el('div', '', 'hcb-progress'), heading = el('strong'), next = el('p');
+  live.setAttribute('role', 'status');
+  live.append(heading, next);
+  const controls = el('div', '', 'hcb-row');
+  const pause = button('Pause', () => send({ op: 'pause', ...scope(view) }));
+  const resume = button('Resume sharing', () => send({ op: 'resume', ...scope(view) }), 'hcb-main');
+  const stop = button('Stop sharing', () => send({ op: 'stop', ...scope(view) }), 'hcb-stop');
+  controls.append(pause, resume, stop);
+  const problem = el('p', '', 'hcb-problem');
+  problem.setAttribute('role', 'alert');
+  const review = el('div', '', 'hcb-review');
+  review.setAttribute('role', 'region');
+  review.setAttribute('aria-label', 'Review browser action');
+  const sites = el('details', '', 'hcb-sites'), label = el('summary'), scopeText = el('div');
+  const transfer = el('input');
+  transfer.type = 'file';
+  transfer.hidden = true;
+  transfer.addEventListener('change', async () => {
+    const [file] = transfer.files;
+    transfer.value = '';
+    if (!file) return;
+    if (!file.size || file.size > 2097152) { problem.textContent = 'Choose a non-empty file up to 2 MiB.'; return; }
+    const binding = scope(view);
+    let data = '';
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    await send({ op: 'upload', ...binding, name: file.name, data: btoa(data) });
+  });
+  const choose = button('Choose file for upload', () => transfer.click());
+  sites.append(label, scopeText, transfer, choose);
+  const log = el('details', '', 'hcb-log'), summary = el('summary'), events = el('ol');
+  log.append(summary, events);
+  const revoke = button('Disconnect chat and revoke access', () => send({ op: 'revoke' }), 'hcb-quiet');
+  root.append(live, controls, problem, review, sites, log, revoke);
+
+  function update(value) {
+    view = value;
+    root.hidden = !view.paired;
+    const { session, running, paused, tabs = [], uploads = [], history = [], activity, review: proposal } = view;
+    controls.hidden = sites.hidden = !session;
+    pause.hidden = paused;
+    resume.hidden = !paused;
+    stop.textContent = running ? 'Stop task and sharing' : 'Stop sharing';
+    live.dataset.state = !session ? 'connected' : paused ? 'paused' : proposal ? 'review' : 'active';
+    const now = !session ? 'Chat connected' : paused ? 'Paused · you’re in control' :
+      proposal ? 'Your approval is needed' : activity ? (verbs[activity.action] || 'Working') + ' · ' + tabName(view, activity.tab) :
+      running ? 'Checking the next step' : 'Ready for a task';
+    const after = !session ? 'Choose individual tabs in the side panel.' : paused ?
+      'Sign in privately now. Resume to allow fresh observations.' : proposal ?
+      'Review the highlighted target before allowing this step.' : running ?
+      'Esc or a click on a shared page pauses control.' : 'Access applies only to messages you send with tabs.';
+    if (heading.textContent !== now) heading.textContent = now;
+    if (next.textContent !== after) next.textContent = after;
+    problem.textContent = view.issue || (view.otherReview ? 'Finish the current review in Hot Cross Buns.' : '');
+
+    const reviewKey = JSON.stringify([proposal, paused, view.policy]);
+    if (previousReview !== reviewKey) {
+      previousReview = reviewKey;
+      review.replaceChildren();
+      review.hidden = !proposal;
+      if (proposal) {
+        const binding = { ...scope(view), id: proposal.id, op: 'review' };
+        const stale = proposal.stale || paused;
+        const action = proposal.action;
+        const field = proposal.detail.replace(/^\S+ (value|upload)=/, '');
+        const detail = action === 'upload' ? uploads.find(item => item.id === field)?.name || 'Unregistered file' :
+          ['select', 'fill', 'navigate', 'press'].includes(action) ? field : '';
+        const target = proposal.target || (['click', 'download', 'fill', 'upload', 'select'].includes(action) ? 'unidentified target' : '');
+        review.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'), el('strong', (verbs[action] || action) + ' ' + target));
+        if (detail) review.append(el('div', detail, 'hcb-value'));
+        if (stale) review.append(el('p', 'This review expired. Decline it and inspect the page again.'));
+        const buttons = el('div', '', 'hcb-row');
+        buttons.append(button('Decline', () => send({ ...binding, approved: false })));
+        if (!stale) buttons.append(button('Allow once', () => send({ ...binding, approved: true }), 'hcb-main'));
+        review.append(buttons);
+      }
+    }
+    if (previousScope !== view.policy) {
+      previousScope = view.policy;
+      label.textContent = tabs.length + (tabs.length === 1 ? ' tab' : ' tabs') + ' · ' + (view.capture ? 'Capture allowed' : 'No capture');
+      scopeText.replaceChildren(...tabs.map((item, index) => el('p', 'Tab ' + (index + 1) + ' · ' + new URL(item.url).origin)),
+        ...uploads.map(file => el('p', 'Upload · ' + file.name)));
+    }
+    choose.disabled = !!running;
+    log.hidden = !history.length;
+    const key = JSON.stringify(history);
+    if (previousHistory !== key) {
+      previousHistory = key;
+      summary.textContent = 'Recent activity · ' + history.length;
+      events.replaceChildren(...history.slice().reverse().map(item => {
+        const row = el('li');
+        const verb = verbs[item.action] || 'Activity';
+        const site = tabName(view, item.tab) || displaySite(item.site);
+        row.append(el('time', stamp.format(item.at)), el('span', [verb, site, item.status].filter(Boolean).join(' · ')));
+        return row;
+      }));
+    }
+  }
+  update({});
+  return { root, update };
+}
+
+export function composer(send) {
+  let view = {}, inFlight = false;
+  const root = el('form', '', 'hcb-compose');
+  const input = el('textarea');
+  input.placeholder = 'Ask Hot Cross Buns…';
+  input.setAttribute('aria-label', 'Message this chat');
+  input.maxLength = 4000;
+  input.rows = 2;
+  const row = el('div', '', 'hcb-row'), label = el('label'), check = el('input');
+  check.type = 'checkbox';
+  label.append(check, ' Use these tabs once');
+  const submit = el('button', 'Send', 'hcb-main');
+  submit.type = 'submit';
+  row.append(label, submit);
+  root.append(input, row);
+  const update = value => {
+    if (view.policy !== value.policy || !value.session || value.paused || !value.paired) check.checked = false;
+    if (!value.paired) input.value = '';
+    view = value;
+    root.hidden = !view.paired;
+    check.disabled = inFlight || !view.session || view.paused;
+    submit.disabled = inFlight || !input.value.trim() || !!(view.chatBusy || view.running || view.review);
+  };
+  input.addEventListener('input', () => update(view));
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!submit.disabled) root.requestSubmit();
+    }
+  });
+  root.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const text = input.value, useTabs = check.checked;
+    inFlight = true;
+    check.checked = false;
+    update(view);
+    try {
+      const ok = await send({ op: 'send', ...scope(view), text, useTabs, id: crypto.randomUUID() });
+      if (ok && input.value === text) input.value = '';
+    } finally { inFlight = false; update(view); }
+  });
+  update({});
+  return { root, update };
+}

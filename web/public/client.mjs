@@ -18,6 +18,7 @@ import { introduction } from './introduction.mjs';
 import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { fileReferences } from './file-references.mjs';
+import { browserSharing } from './browser-sharing.mjs';
 import { localBrowser } from './local-browser.mjs';
 import { agentEditFollower } from './agent-activity.mjs';
 import {contextMeter} from './context-meter.mjs';
@@ -985,6 +986,12 @@ function renderPanel(panel) {
   const context = snapshot.context, id = panel.id, nodes = [], fields = new Map();
   const customUsage = panel.kind === 'usage' && panel.usage;
   if (customUsage) nodes.push(usageView(panel.usage));
+  if (panel.kind === 'browser' && sharing) {
+    const link = element('button', 'Share tabs with the browser extension', 'quiet');
+    link.type = 'button';
+    link.addEventListener('click', sharing.enter);
+    nodes.push(link);
+  }
   const controlStart = nodes.length;
   const act = (action, rest = {}, key) => frame({ type: "panel", ...(key ? { key } : {}), panel: { id, action, ...rest } }, context);
   if (panel.subtitle) nodes.push(element("p", panel.subtitle, "hint"));
@@ -1380,6 +1387,9 @@ function renderStreaming(state) {
   reading.after();
 }
 const events = new EventSource("/api/events");
+const sharing = browserSharing({ context: () => snapshot.context, events, dialog,
+  open: root => { showHistory(false); openDetail('Browser sharing', root); },
+});
 events.addEventListener('capture', async ({ data }) => {
   const context = JSON.parse(data);
   if (draft?.context !== context || draft.correction || pending) return;

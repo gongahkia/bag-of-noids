@@ -1,0 +1,26 @@
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #fff; }
+header { display: flex; align-items: center; gap: 9px; padding: 13px 15px; border-bottom: 1px solid var(--edge); }
+header h1 { margin: 0; font-size: 1.1em; letter-spacing: -.03em; font-weight: 660; }
+header img { border-radius: 10px; }
+#badge { margin-left: auto; padding: 4px 9px; border-radius: 30px; font-size: .82em; font-weight: 620; color: var(--quiet); background: #f3f4f2; }
+#badge[data-active=true] { background: var(--mist); color: var(--green); }
+main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; }
+#setup { padding: clamp(15px, 9vh, 105px) 5px; max-width: 32em; margin: auto; }
+#setup h2 { font-size: clamp(1.6em, 6vw, 2.2em); font-weight: 640; letter-spacing: -.04em; line-height: 1.16; margin: 12px 0 18px; text-wrap: balance; }
+#setup .hcb-kicker { text-transform: uppercase; letter-spacing: .09em; }
+#pair, #selection { display: grid; gap: 12px; margin: 22px 0; }
+#pair label { font-weight: 610; }
+#pair button, #selection button:not(.hcb-quiet) { min-height: 42px; }
+#setup .note { font-size: .9em; padding: 16px; border-radius: 12px; background: #f7f8f5; }
+#selection { padding-top: 14px; border-top: 1px solid var(--edge); margin-top: 10px; }
+#choices { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; }
+#choices:empty { display: none; }
+#choices li { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 3px 10px; background: #f6f7f4; border-radius: 10px; font-size: .92em; }
+#chat { margin-top: 14px; padding: 12px 3px; border-top: 1px solid var(--edge); max-height: 36vh; overflow-y: auto; }
+#chat article { margin-bottom: 14px; width: fit-content; max-width: 95%; }
+#chat article.mine { margin-left: auto; padding: 8px 12px; background: var(--mist); border-radius: 12px 12px 3px 12px; }
+#chat strong { color: var(--green); font-size: .83em; }
+#chat p { margin-top: 4px; white-space: pre-wrap; color: var(--ink); unicode-bidi: plaintext; }
+#error { margin: 6px 12px; }
+.hcb .hcb-compose { margin: 0; padding: 12px 14px; border-top: 1px solid var(--edge); box-shadow: 0 -6px 18px #142b1905; }
+@media (max-height: 500px) { body { height: auto; } main { flex: auto; } }

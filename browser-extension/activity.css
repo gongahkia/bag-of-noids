@@ -1,0 +1,72 @@
+.hcb {
+  --ink: #272d29;
+  --quiet: #58645e;
+  --green: #175747;
+  --edge: #dfE4de;
+  --mist: #eef6f0;
+  color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.hcb *, .hcb *::before, .hcb *::after { box-sizing: border-box; }
+.hcb [hidden], .hcb .hcb-problem:empty { display: none !important; }
+.hcb p, .hcb h2 { margin: 0; }
+.hcb p, .hcb summary { font-size: .96em; color: var(--quiet); }
+.hcb h2 { font-size: 1.12em; line-height: 1.28; letter-spacing: -.022em; }
+.hcb strong { font-weight: 650; }
+.hcb :focus-visible { outline: 3px solid #3178bb; outline-offset: 2px; }
+.hcb button, .hcb input, .hcb textarea { font: inherit; color: inherit; }
+.hcb button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 36px;
+  border: 1px solid var(--edge); border-radius: 9px; background: white; padding: 7px 12px;
+  font-size: .95em; font-weight: 570; text-align: center; cursor: pointer;
+}
+.hcb button:hover:not(:disabled) { background: #f2f6f2; border-color: #a8bcb0; }
+.hcb button:disabled { opacity: .55; cursor: default; }
+.hcb button.hcb-main { background: var(--green); border-color: transparent; color: white; }
+.hcb button.hcb-main:hover:not(:disabled) { background: #0d4135; }
+.hcb button.hcb-stop { color: #8a322a; }
+.hcb button.hcb-quiet { color: var(--quiet); border-color: transparent; background: transparent; font-size: .91em; }
+.hcb label { font-size: .95em; display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.hcb input[type=checkbox] { width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--green); }
+.hcb input:is([type=password],[type=text]), .hcb textarea {
+  width: 100%; padding: 11px 12px; background: white; resize: vertical; border-radius: 10px;
+  border: 1px solid #bdc9c0; line-height: 1.4;
+}
+.hcb .hcb-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.hcb .hcb-activity { display: grid; gap: 10px; min-width: 0; }
+.hcb .hcb-activity > .hcb-row button, .hcb .hcb-review button { flex: 1 auto; }
+.hcb .hcb-progress { background: var(--mist); padding: 13px 15px; border-radius: 14px; }
+.hcb .hcb-progress strong { display: flex; align-items: baseline; gap: 9px; font-size: 1.07em; }
+.hcb .hcb-progress strong::before {
+  content: ""; width: 8px; height: 8px; flex: none; margin-left: 3px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 0 4px #bbdeca;
+}
+.hcb .hcb-progress p { margin-top: 4px; }
+.hcb .hcb-progress:is([data-state=paused],[data-state=review]) { background: #fff5df; }
+.hcb .hcb-progress:is([data-state=paused],[data-state=review]) strong::before { background: #995006; box-shadow: 0 0 0 4px #f5d394; }
+.hcb .hcb-problem { padding: 10px 12px; color: #872d20; background: #fff0eb; border-radius: 10px; }
+.hcb .hcb-kicker { color: var(--green); font-size: .82em; font-weight: 680; letter-spacing: .054em; }
+.hcb .hcb-review { display: grid; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid #c4d7ca; background: #fff; box-shadow: 0 4px 14px #1033210a; }
+.hcb .hcb-review strong { font-size: 1.2em; unicode-bidi: plaintext; }
+.hcb .hcb-value { padding: 8px 10px; background: #f6f6f4; border-radius: 7px; white-space: pre-wrap; unicode-bidi: plaintext; max-height: 10em; overflow: auto; }
+.hcb summary { padding: 7px 0; cursor: pointer; color: #394d41; font-weight: 540; }
+.hcb details { padding: 0 4px; border-bottom: 1px solid var(--edge); }
+.hcb details[open] { padding-bottom: 10px; }
+.hcb .hcb-sites p { margin: 0 0 8px; }
+.hcb .hcb-log ol { margin: 0; padding: 0; list-style: none; max-height: 12rem; overflow: auto; }
+.hcb .hcb-log li { display: flex; gap: 8px; padding-block: 5px; font-size: .92em; }
+.hcb .hcb-log time { color: var(--quiet); font-variant-numeric: tabular-nums; flex: none; }
+.hcb .hcb-compose { display: grid; gap: 10px; margin: 14px 0 0; }
+.hcb .hcb-compose textarea { max-height: 22vh; min-height: 48px; }
+.hcb .hcb-compose label:has(:disabled) { color: var(--quiet); cursor: default; }
+.hcb .hcb-compose button { min-width: 70px; }
+.hcb .hcb-setup { display: grid; gap: 12px; }
+.hcb .hcb-setup ol { margin: 0; padding-left: 1.3em; }
+.hcb .hcb-setup li { padding: 0 0 6px 6px; }
+.hcb .hcb-setup li::marker { color: var(--green); font-weight: 650; }
+.hcb .hcb-setup code { background: #f2f5f2; padding: 1px 4px; border-radius: 5px; }
+.hcb .hcb-setup output { font-size: .94em; }
+.hcb .hcb-setup .hcb-row { justify-content: flex-start; }
+@media (forced-colors: active) { .hcb .hcb-progress, .hcb .hcb-review { border: 1px solid; } }

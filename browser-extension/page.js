@@ -1,0 +1,256 @@
+// Runs in the extension's isolated world, in one approved top-level document.
+// No page-to-extension message bridge, selectors from the model or bearer token.
+(() => {
+  if (globalThis.hcbPage) return;
+  const selector = 'button,a[href],input,textarea,select,summary,[contenteditable="true"],[role="button"],[role="link"],[role="checkbox"],[role="tab"],[role="option"],[role="menuitem"]';
+  const privateControl = /username|user[-_ ]?id|password|passwd|passkey|webauthn|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
+  const refs = new Map();
+  const bytes = new TextEncoder();
+  let gate, observed, marker, cleanup, manual = false;
+
+  function bounded(input, max = 480) {
+    let value = String(input || '').slice(0, max).replace(/\s+/g, ' ').trim()
+      .replace(/https?:\/\/[^\s<>"']+/gi, raw => { try { return new URL(raw).origin; } catch { return '[site]'; } })
+      .replace(/\b(?:authorization|bearer|password|passcode|api[_ -]?key|token|secret|one[- ]time code|cookie|otp)\b.*/i, '[private]')
+      .replace(/\b(?:sk-|ghp_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
+    while (bytes.encode(value).length > max) value = value.slice(0, Math.ceil(value.length * 0.75));
+    return value;
+  }
+
+  function sensitive(el) {
+    return !!el && (el.matches('input[type=password],[data-private]') ||
+      privateControl.test(['name', 'autocomplete', 'id', 'aria-label', 'placeholder'].map(n => el.getAttribute(n)).join(' ')) ||
+      [...(el.labels || [])].some(label => privateControl.test(label.innerText)));
+  }
+  function visible(el) {
+    if (!el?.isConnected || el.closest('[hidden],[inert],[aria-hidden=true]') || !el.getClientRects().length) return false;
+    return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  }
+  function privatePage() {
+    return [...document.querySelectorAll('input,textarea,[contenteditable=true],[data-private]')].some(el => visible(el) && sensitive(el));
+  }
+  function describe(el) {
+    const role = el.getAttribute('role') || (el instanceof HTMLInputElement ? el.type : el.localName);
+    const name = el.getAttribute('aria-label') || el.labels?.[0]?.innerText || el.placeholder ||
+      (!el.matches('input,textarea,select,[contenteditable]') && el.innerText) || el.title || el.name;
+    const options = el instanceof HTMLSelectElement ? ' · ' + [...el.options].slice(0, 20).map(item => item.label).join(' / ') : '';
+    return { role: bounded(role, 60), name: bounded((name || '') + options), disabled: el.matches(':disabled,[aria-disabled=true]') };
+  }
+  function fingerprint(el) {
+    const row = el.closest('tr,li,[role=row]');
+    return JSON.stringify([describe(el), el.href, el.target, el.type, el.name, el.checked, el.formAction,
+      el.form?.action, el.form?.method, el.form?.target, el.download, row?.innerText.slice(0, 512),
+      el instanceof HTMLSelectElement && [...el.options].map(option => [option.value, option.disabled])]);
+  }
+  function clearMarker() {
+    cleanup?.();
+    cleanup = null;
+    marker?.remove();
+    marker = null;
+  }
+  function highlight(el, action) {
+    clearMarker();
+    marker = document.createElement('div');
+    marker.setAttribute('aria-hidden', 'true');
+    marker.style.cssText = 'all:initial!important;display:block!important;pointer-events:none!important;position:fixed!important;inset:0!important;z-index:2147483647!important';
+    const shadow = marker.attachShadow({ mode: 'closed' });
+    const frame = document.createElement('div');
+    const label = document.createElement('span');
+    frame.style.cssText = 'box-sizing:border-box;position:absolute;border:3px solid #135b4d;border-radius:8px;box-shadow:0 0 0 3px #fff,0 0 0 6px #54cead88;pointer-events:none';
+    label.style.cssText = 'position:absolute;font:600 13px/1.4 system-ui;letter-spacing:.01em;padding:4px 10px;background:#124e44;color:white;box-shadow:0 1px 4px #0003;border:1px solid white;border-radius:7px;pointer-events:none';
+    label.textContent = 'HCB · ' + action;
+    shadow.append(frame, label);
+    (el.closest('dialog[open]') || document.documentElement).append(marker);
+    const place = () => {
+      if (!el.isConnected) return clearMarker();
+      const box = el.getBoundingClientRect();
+      Object.assign(frame.style, { left: box.x - 4 + 'px', top: box.y - 4 + 'px', width: box.width + 8 + 'px', height: box.height + 8 + 'px' });
+      Object.assign(label.style, { left: Math.max(0, Math.min(box.x, innerWidth - 130)) + 'px',
+        top: Math.max(0, Math.min(box.y < 45 ? box.bottom + 10 : box.y - 40, innerHeight - 33)) + 'px' });
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    cleanup = () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+    place();
+  }
+
+  function disable() {
+    gate = observed = undefined;
+    refs.clear();
+    clearMarker();
+  }
+  function intervene(event) {
+    if (!gate || !event.isTrusted) return;
+    const key = gate;
+    disable();
+    manual = true;
+    chrome.runtime.sendMessage({ type: 'takeover', key }).catch(() => {});
+  }
+  for (const event of ['pointerdown', 'keydown', 'wheel', 'beforeinput', 'touchstart', 'click']) {
+    window.addEventListener(event, intervene, { capture: true, passive: true });
+  }
+  window.addEventListener('pagehide', disable, true);
+
+  function snapshot(tab_id) {
+    refs.clear();
+    observed = location.href;
+    const elements = [];
+    const parts = [];
+    let size = 0, count = 0, truncated = false;
+    const modal = document.querySelector('dialog:modal') || document.body;
+    if (!modal) return { error: 'stale' };
+    const walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
+      if (++count > 6000 || size >= 32000) { truncated = true; break; }
+      const el = node.parentElement;
+      if (!el || el.closest('script,style,template,noscript,input,textarea,select,[contenteditable],[data-private]') || !visible(el)) continue;
+      const value = bounded(node.nodeValue, 2000);
+      if (value) { parts.push(value); size += bytes.encode(value).length + 1; }
+    }
+    for (const el of modal.querySelectorAll(selector)) {
+      if (elements.length === 128 || ++count > 9000) { truncated = true; break; }
+      if (!visible(el) || sensitive(el) || el.closest('[data-private]')) continue;
+      const ref = 'r-' + crypto.randomUUID();
+      refs.set(ref, { el, mark: fingerprint(el) });
+      elements.push({ ref, ...describe(el) });
+    }
+    return { result: { tab_id, url: location.origin, title: bounded(document.title), text: parts.join('\n'), elements, truncated } };
+  }
+
+  function inScope(destination) {
+    try {
+      const url = new URL(destination);
+      return url.origin === location.origin && url.protocol === location.protocol && !url.username && !url.password;
+    } catch { return false; }
+  }
+  function permitsClick(el) {
+    const link = el.closest('a');
+    if (link && (link.hasAttribute('download') || !inScope(link.href) || link.target && link.target !== '_self')) return false;
+    if (el.form && (el.type === 'submit' || el.type === 'image')) {
+      if (!inScope(el.hasAttribute('formaction') ? el.formAction : el.form.action) ||
+          !['', '_self'].includes(el.formTarget || el.form.target) || [...el.form.elements].some(sensitive)) return false;
+    }
+    return !el.matches('input[type=file],label') && !el.closest('label:has(input[type=file])');
+  }
+  async function download(el, key) {
+    if (!el.matches('a[download]') || !inScope(el.href)) return { error: 'blocked' };
+    const res = await fetch(el.href, { mode: 'same-origin', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(10000) });
+    if (!res.ok || !res.body || Number(res.headers.get('content-length')) > 2097152) return { error: 'blocked' };
+    const reader = res.body.getReader();
+    let data = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (key !== gate || data.length + value.length > 2097152) {
+        await reader.cancel();
+        return { error: 'blocked' };
+      }
+      for (let i = 0; i < value.length; i += 8192) data += String.fromCharCode(...value.subarray(i, i + 8192));
+    }
+    const name = el.download.replace(/[^\w.-]/g, '_').slice(0, 120) || 'download.bin';
+    return key === gate && data ? { result: { name, data: btoa(data) } } : { error: 'blocked' };
+  }
+
+  function fill(el, value) {
+    if (el.matches('input:not([type]),input:is([type=text],[type=search],[type=url],[type=tel],[type=email],[type=number],[type=date],[type=time],[type=datetime-local]),textarea')) {
+      if (el.readOnly) return false;
+      const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+    } else if (el.isContentEditable) el.textContent = value;
+    else return false;
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return (el.isContentEditable ? el.textContent : el.value) === value;
+  }
+  function press(key) {
+    const focused = document.activeElement;
+    if (sensitive(focused)) return { error: 'private' };
+    if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp'].includes(key)) {
+      const target = document.querySelector('dialog:modal') || document.scrollingElement;
+      const amount = key.startsWith('Page') ? target.clientHeight * 0.85 : 48;
+      const top = key === 'Home' ? 0 : key === 'End' ? target.scrollHeight : target.scrollTop + (/Up$/.test(key) ? -amount : amount);
+      target.scrollTo({ top, behavior: 'instant' });
+    } else if (key === 'Escape' && document.querySelector('dialog:modal')) document.querySelector('dialog:modal').close();
+    else if (key === 'Tab') {
+      const focusable = [...refs.values()].map(item => item.el).filter(el => el.tabIndex >= 0 && !el.disabled && visible(el) && !sensitive(el));
+      const next = focusable[focusable.indexOf(focused) + 1];
+      if (!next) return { error: 'blocked' };
+      next.focus();
+    } else if (['Enter', 'Space'].includes(key) && [...refs.values()].some(item => item.el === focused && item.mark === fingerprint(focused)) && permitsClick(focused)) {
+      focused.click();
+    } else return { error: 'blocked' };
+    return { acted: true };
+  }
+
+  globalThis.hcbPage = async ({ op, key, site, params = {} }) => {
+    if (op === 'off') { disable(); return { ok: true }; }
+    if (site !== location.origin || location.username || location.password) return { error: 'scope' };
+    if (op === 'arm') {
+      if (manual && !params.resume) return { error: 'paused' };
+      disable();
+      manual = false;
+      gate = key;
+      return { ok: true };
+    }
+    if (!gate || key !== gate) return { error: 'paused' };
+    if (op === 'clear') { clearMarker(); return { ok: true }; }
+    if (privatePage()) return { error: 'private' };
+    if (op === 'snapshot') return snapshot(params.tab_id);
+    if (!observed || observed !== location.href) return { error: 'stale' };
+    if (op === 'capture') return document.visibilityState === 'visible' &&
+      !document.querySelector('iframe,object,embed,input:not([type=hidden]),textarea,select,[contenteditable]') ? { ok: true } : { error: 'private' };
+    if (op === 'navigate') {
+      if (!inScope(params.url)) return { error: 'scope' };
+      refs.clear();
+      observed = undefined;
+      location.assign(params.url);
+      return { acted: true };
+    }
+    if (op === 'press') {
+      const result = press(params.key);
+      refs.clear();
+      observed = undefined;
+      return result;
+    }
+    const item = refs.get(params.ref), el = item?.el;
+    if (!el || !visible(el) || el.matches(':disabled,[aria-disabled=true]') || item.mark !== fingerprint(el)) return { error: 'stale' };
+    if (sensitive(el)) return { error: 'private' };
+    if (op === 'highlight') {
+      highlight(el, params.action);
+      return { ok: true };
+    }
+    refs.clear();
+    observed = undefined;
+    highlight(el, op);
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+    if (key !== gate || !visible(el) || item.mark !== fingerprint(el)) return { error: 'stale' };
+    if (op === 'download') return download(el, key);
+    if (op === 'click') {
+      if (!permitsClick(el)) return { error: 'blocked' };
+      el.click();
+    } else if (op === 'fill') {
+      if (!fill(el, params.value ?? '')) return { error: 'uncertain' };
+    } else if (op === 'select' && el instanceof HTMLSelectElement) {
+      const option = [...el.options].find(o => o.value === params.value) || [...el.options].find(o => o.label === params.value);
+      if (!option || option.disabled) return { error: 'blocked' };
+      el.value = option.value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (el.value !== option.value) return { error: 'uncertain' };
+    } else if (op === 'upload' && el.matches('input[type=file]')) {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(atob(params.data), c => c.charCodeAt(0))], params.name));
+      el.files = transfer.files;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (el.files[0]?.name !== params.name) return { error: 'uncertain' };
+    } else return { error: 'blocked' };
+    return { acted: true };
+  };
+})();

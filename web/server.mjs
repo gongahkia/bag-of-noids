@@ -38,6 +38,9 @@ import { announceReview, desktopNotify, notificationProfile, openNotification, r
 import brandCatalog from "../internal/branding/catalog.json" with { type: "json" };
 
 const assets = new Map([
+  ['/browser-sharing.mjs', ['browser-sharing.mjs', 'text/javascript; charset=utf-8']],
+  ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
+  ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
  ["/file-types.mjs",["file-types.mjs","text/javascript; charset=utf-8"]],
  ...fileIconNames.map(name=>["/file-icons/"+name+".png",["file-icons/"+name+".png","image/png"]]),
   ["/composer-action.mjs", ["composer-action.mjs", "text/javascript; charset=utf-8"]],
@@ -287,7 +290,12 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     tail = result.catch(() => {});
     return result;
   };
-  const link = browserLink({ host, reviewFor, serialized });
+  const localStreams = new WeakSet();
+  const link = browserLink({ host, reviewFor, serialized, onChange() {
+    for (const stream of streams) {
+      if (localStreams.has(stream) && stream.writableLength < 1024 * 1024) stream.write('event: browser-link\ndata: {}\n\n');
+    }
+  } });
   async function linkRequest(req, res, extension) {
     if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') throw new RequestError(415, 'Use a JSON browser request.');
     let body;
@@ -1016,6 +1024,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         res.writeHead(200, { ...headers, "Content-Type": "text/event-stream", "Connection": "keep-alive" });
         res.write("data: " + JSON.stringify(projection(host, corrections)) + "\n\n");
         streams.add(res);
+        if (!remote) localStreams.add(res);
         res.on("close", () => streams.delete(res));
         return;
       }

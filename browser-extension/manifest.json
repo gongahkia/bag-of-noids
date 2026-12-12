@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Hot Cross Buns",
+  "version": "1.0.0",
+  "description": "Share selected tabs with one local Hot Cross Buns chat. Review each action and take over at any time.",
+  "minimum_chrome_version": "116",
+  "icons": { "192": "icon.png" },
+  "action": { "default_icon": "icon.png", "default_title": "Open Hot Cross Buns for this tab" },
+  "side_panel": { "default_path": "panel.html" },
+  "background": { "service_worker": "worker.mjs", "type": "module" },
+  "permissions": ["activeTab", "scripting", "tabGroups", "sidePanel", "declarativeNetRequest", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src http://127.0.0.1:*"
+  },
+  "incognito": "not_allowed"
+}

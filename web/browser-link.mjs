@@ -39,11 +39,12 @@ function dialogue(state) {
   };
   for (const row of (state?.dialogue || []).slice(-6)) {
     add('You', row.text, row.created_at);
-    add('HCB', row.response, row.completed_at || row.created_at);
-    if (row.task_result?.text) add('HCB', row.task_result.text, row.task_result.created_at || row.created_at);
+    add('HCB', row.response, row.updated_at || row.created_at);
+    add('HCB', row.task_result, row.updated_at || row.created_at);
+    if (row.issue || row.state === 'failed') add('HCB', 'Message failed. See the original chat for details before retrying.', row.updated_at || row.created_at);
   }
   for (const row of (state?.messages || []).slice(-12)) {
-    if (row.result || row.introduction || !row.text || !['You', 'Hot Cross Buns', 'Assistant'].includes(row.role)) continue;
+    if (row.result?.kind === 'approval' || row.introduction || !row.text || !['You', 'Hot Cross Buns', 'Assistant'].includes(row.role)) continue;
     add(row.role === 'You' ? 'You' : 'HCB', row.text, row.created_at);
   }
   return messages.sort((a, b) => a.at.localeCompare(b.at)).slice(-12);
@@ -51,11 +52,11 @@ function dialogue(state) {
 
 // One connection can see one conversation. No bearer tokens, page content,
 // form values or absolute paths go into activity history or the event stream.
-export function browserLink({ host, reviewFor, serialized, now = Date.now }) {
+export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange }) {
   let offer, peer, controller, polling, wake, issue = '', version = 0;
   const history = [];
   const children = new Set();
-  const changed = () => { version++; wake?.(); };
+  const changed = () => { version++; wake?.(); onChange?.(); };
   const bound = binding => binding && binding.owner === host.backend && !binding.owner.closed &&
     binding.context === host.context && !host.sessions.switching;
   const current = () => controller?.session;
@@ -76,7 +77,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now }) {
       if (item?.kind !== 'browser' || !Array.isArray(preview) || preview.length !== 5) continue;
       const [kind, action, id, tab, detail] = preview;
       const site = session.selected_tabs.find(t => t.id === tab)?.url;
-      if (kind !== 'browser' || id !== session.id || !site || !actions.has(action) || typeof detail !== 'string') continue;
+      if (kind !== 'browser' || id !== session.id || !site || !actions.has(action) && action !== 'screenshot' || typeof detail !== 'string') continue;
       const ref = detail.split(' ')[0];
       const target = controller.targets.get(tab)?.get(ref);
       const stale = controller.stale.has(item.id) || controller.blocked;
@@ -381,6 +382,10 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now }) {
         return { code: port + '-' + offer.secret, expires: offer.until };
       }
       if (body.op === 'revoke') { revoke(); return {}; }
+      if (body.op === 'send') {
+        if (!peer || body.context !== peer.context) denied();
+        return send(peer, body);
+      }
       return control(body, peer);
     },
     async extension(origin, authorization, body, port) {

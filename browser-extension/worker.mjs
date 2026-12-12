@@ -1,0 +1,336 @@
+import { eligibleSite, pairCode, rulesFor } from './scope.mjs';
+
+const panelURL = chrome.runtime.getURL('panel.html');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const fault = message => { throw new Error(message); };
+const problem = code => Object.assign(new Error('Check the shared tabs and try again.'), { code });
+const mutations = new Set(['navigate', 'click', 'press', 'fill', 'select', 'download', 'upload']);
+let panel, peer, group, choices = [], view = {}, trouble = '', opening = false, activation = 0;
+
+chrome.action.onClicked.addListener(tab => {
+  if (!tab.incognito) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+});
+
+async function post(binding, body) {
+  const headers = { 'content-type': 'application/json', 'x-hcb-link': '1' };
+  if (binding.token) headers.authorization = 'Bearer ' + binding.token;
+  const res = await fetch('http://127.0.0.1:' + binding.port + '/api/browser-link', {
+    method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', redirect: 'error',
+    cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
+  });
+  if (res.status === 403) fault('Pair again from the selected chat in Hot Cross Buns.');
+  if (!res.ok) fault('Check the current approval, scope or task in Hot Cross Buns.');
+  return res.json();
+}
+
+function publish() {
+  panel?.postMessage({ type: 'state', view, trouble, opening,
+    choices: choices.map(({ id, url }) => ({ id, url })) });
+}
+
+// Only cleanup metadata survives suspension. Never persist access, chat or
+// browser observations. Don't disturb a tab the person moved out of our group.
+async function removeGroup(saved) {
+  if (!saved) return;
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: saved.rules });
+  for (const id of saved.ids) {
+    const tab = await chrome.tabs.get(id).catch(() => {});
+    if (tab && tab.groupId === saved.groupId) await chrome.tabs.ungroup(id).catch(() => {});
+  }
+  await chrome.storage.session.remove('cleanup');
+}
+let cleaning = chrome.storage.session.get('cleanup').then(({ cleanup }) => removeGroup(cleanup));
+
+async function check(item, current) {
+  const actual = await chrome.tabs.get(item.tabId).catch(() => {});
+  if (!actual || !peer || actual.incognito || eligibleSite(actual.url, peer.port) !== item.url ||
+      actual.pendingUrl && eligibleSite(actual.pendingUrl, peer.port) !== item.url ||
+      current && (current !== group || actual.groupId !== current.groupId || actual.windowId !== current.windowId)) throw problem('scope');
+  return actual;
+}
+
+async function run(item, op, params, gate) {
+  if (!item.documentId) throw problem('stale');
+  const [reply] = await chrome.scripting.executeScript({
+    target: { tabId: item.tabId, documentIds: [item.documentId] },
+    world: 'ISOLATED',
+    func: request => globalThis.hcbPage?.(request),
+    args: [{ op, key: gate, site: item.url, params: params || {} }],
+  });
+  if (!reply?.result) throw problem('stale');
+  if (reply.result.error) throw problem(reply.result.error);
+  return reply.result;
+}
+function lock(current) {
+  if (!current) return;
+  current.key = undefined;
+  current.mark = undefined;
+  current.lock = Promise.allSettled(current.items.map(item => {
+    const pending = run(item, 'off');
+    item.documentId = undefined;
+    return pending;
+  }));
+}
+function clearGroup() {
+  const old = group;
+  group = undefined;
+  if (!old) return cleaning;
+  lock(old);
+  cleaning = cleaning.then(() => removeGroup(old.saved));
+  return cleaning;
+}
+
+async function end(binding, message) {
+  if (!binding || binding !== peer) return;
+  peer = undefined;
+  choices = [];
+  view = {};
+  trouble = message;
+  const closed = clearGroup();
+  publish();
+  await Promise.allSettled([closed, post(binding, { op: 'revoke' })]);
+}
+
+async function addTab() {
+  if (group || opening || choices.length >= 8) fault('Stop sharing first or choose up to eight tabs.');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const url = tab && eligibleSite(tab.url, peer.port);
+  if (!url || tab.incognito) fault('On a regular HTTPS page, click the HCB toolbar icon to allow access, then add that tab.');
+  if (tab.groupId !== -1 || tab.pinned || choices.length && choices[0].windowId !== tab.windowId) {
+    fault('Choose an unpinned tab outside a tab group in the same window.');
+  }
+  if (choices.some(item => item.tabId === tab.id)) fault('This tab is already on the list.');
+  choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url });
+}
+
+async function share(binding, capture) {
+  if (opening || group || !choices.length) fault('Choose tabs first.');
+  opening = true;
+  publish();
+  const items = choices.slice();
+  try {
+    await cleaning;
+    for (const item of items) if ((await check(item)).groupId !== -1) throw problem('scope');
+    const ids = items.map(item => item.tabId);
+    const groupId = await chrome.tabs.group({ tabIds: ids });
+    const rules = rulesFor(items);
+    const saved = { ids, groupId, rules: rules.map(rule => rule.id) };
+    if (binding !== peer) { await removeGroup(saved); return; }
+    const current = group = { groupId, saved, items, windowId: items[0].windowId, capture, lastID: 0 };
+    await chrome.storage.session.set({ cleanup: saved });
+    await chrome.declarativeNetRequest.updateSessionRules({ addRules: rules });
+    await chrome.tabGroups.update(groupId, { title: 'HCB · Paused', color: 'grey' });
+    for (const item of items) await check(item, current);
+    await post(binding, { op: 'share', tabs: items.map(({ id, url }) => ({ id, url })), capture });
+    choices = [];
+  } catch {
+    await end(binding, 'Sharing could not start. Check the tabs, then reconnect.');
+  } finally {
+    opening = false;
+    publish();
+  }
+}
+
+function required(current, key) {
+  if (group !== current || !key || key !== current.key) throw problem('paused');
+}
+
+async function attach(item, current, key, resume = false) {
+  await check(item, current);
+  required(current, key);
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId: item.tabId, frameIds: [0] }, world: 'ISOLATED', files: ['page.js'],
+  });
+  required(current, key);
+  item.documentId = frame.documentId;
+  await run(item, 'arm', { resume }, key);
+  required(current, key);
+}
+
+async function takeover(current) {
+  if (!peer || !current || !current.key || group !== current) return;
+  lock(current);
+  const binding = peer;
+  view = { ...view, paused: true };
+  publish();
+  await post(binding, { op: 'pause', session: current.session }).catch(() => end(binding, 'Takeover interrupted. Check the page before reconnecting.'));
+}
+
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message.type !== 'takeover' || sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0 ||
+      !group?.key || message.key !== group.key || !group.items.some(item => item.tabId === sender.tab.id)) return;
+  void takeover(group);
+});
+
+chrome.tabs.onActivated.addListener(() => { activation++; });
+chrome.tabs.onRemoved.addListener(id => {
+  if (group?.items.some(item => item.tabId === id)) void end(peer, 'A shared tab closed. Check the result before reconnecting.');
+  choices = choices.filter(item => item.tabId !== id);
+  publish();
+});
+chrome.tabs.onUpdated.addListener((id, change, tab) => {
+  const current = group;
+  const item = current?.items.find(item => item.tabId === id);
+  if (!item || !peer) return;
+  if (tab.groupId !== current.groupId || change.url && eligibleSite(change.url, peer.port) !== item.url) {
+    void end(peer, 'A tab left its shared group or site. Check the result before reconnecting.');
+    return;
+  }
+  if (change.status === 'loading') item.documentId = undefined;
+  if (change.status === 'complete' && current.key && !item.documentId) {
+    const key = current.key;
+    attach(item, current, key).catch(() => { if (current.key === key) void takeover(current); });
+  }
+});
+
+async function access(current, paused) {
+  if (current.key) lock(current);
+  await current.lock;
+  if (!paused) {
+    const key = current.key = crypto.randomUUID();
+    for (const item of current.items) await attach(item, current, key, true);
+    required(current, key);
+  }
+  await chrome.tabGroups.update(current.groupId, { title: paused ? 'HCB · Paused' : 'HCB · Shared', color: paused ? 'grey' : 'cyan' });
+  return { paused };
+}
+
+async function observe(current, item, key) {
+  for (let i = 0; i < 40; i++) {
+    required(current, key);
+    if ((await check(item, current)).status === 'complete') {
+      if (!item.documentId) await attach(item, current, key);
+      const { result } = await run(item, 'snapshot', { tab_id: item.id }, key);
+      required(current, key);
+      return result;
+    }
+    await wait(125);
+  }
+  throw problem('timeout');
+}
+
+async function capture(current, item, key) {
+  const start = activation;
+  if (!current.capture || !(await check(item, current)).active) throw problem('blocked');
+  await run(item, 'capture', {}, key);
+  required(current, key);
+  const raw = await chrome.tabs.captureVisibleTab(current.windowId, { format: 'png' });
+  if (!(await check(item, current)).active || start !== activation) throw problem('blocked');
+  await run(item, 'capture', {}, key);
+  required(current, key);
+  if (!raw.startsWith('data:image/png;base64,') || raw.length > 2796226) throw problem('blocked');
+  return { png: raw.slice(raw.indexOf(',') + 1) };
+}
+
+async function dispatch(current, command) {
+  const { id, session, method, params } = command;
+  if (!current || current.session !== session || !Number.isSafeInteger(id) || id <= current.lastID) throw problem('stale');
+  current.lastID = id;
+  if (method === 'access') return access(current, params.paused);
+  const key = current.key;
+  required(current, key);
+  const item = current.items.find(item => item.id === params.tab_id);
+  if (!item) throw problem('scope');
+  if (method === 'snapshot') return observe(current, item, key);
+  if (method === 'screenshot') return capture(current, item, key);
+  if (!mutations.has(method)) throw problem('blocked');
+  await check(item, current);
+  required(current, key);
+  const performed = await run(item, method, params, key);
+  required(current, key);
+  if (method === 'download') return performed.result;
+  if (!performed.acted) throw problem('uncertain');
+  await wait(280);
+  try { return await observe(current, item, key); }
+  catch { throw problem('uncertain'); }
+}
+
+async function mark(current, review) {
+  if (!current?.key || current.mark === review?.id) return;
+  current.mark = review?.id;
+  const key = current.key;
+  for (const item of current.items) {
+    if (!item.documentId) continue;
+    if (review && !review.stale && item.id === review.tab && /^r-[a-f0-9-]+ /.test(review.detail + ' ')) {
+      await run(item, 'highlight', { ref: review.detail.split(' ')[0], action: review.action }, key).catch(() => {});
+    } else await run(item, 'clear', {}, key).catch(() => {});
+  }
+}
+async function listen(binding) {
+  while (binding === peer) {
+    const { command, view: update } = await post(binding, { op: 'next', version: view.version });
+    if (binding !== peer) return;
+    if (update.session && !group) throw problem('scope');
+    if (update.session && group) {
+      if (group.session && group.session !== update.session || update.capture !== group.capture ||
+          group.items.length !== update.tabs.length || group.items.some(t => !update.tabs.some(v => v.id === t.id && new URL(v.url).origin === t.url))) throw problem('scope');
+      group.session = update.session;
+    } else if (group?.session) await clearGroup();
+    view = update;
+    publish();
+    if (command) {
+      const frame = { op: 'reply', session: command.session, id: command.id };
+      const current = group;
+      try {
+        frame.result = await dispatch(current, command);
+      } catch (error) {
+        frame.error = error.code || (mutations.has(command.method) ? 'uncertain' : 'blocked');
+        if (command.method === 'access') throw error;
+        if (['private', 'uncertain', 'timeout'].includes(frame.error)) void takeover(current);
+      }
+      await post(binding, frame);
+    } else await mark(group, view.review);
+  }
+}
+
+async function input(data) {
+  trouble = '';
+  if (data.op === 'pair') {
+    const binding = pairCode(data.code);
+    if (peer || !binding) fault('Paste the full pairing code from Hot Cross Buns.');
+    const owner = panel;
+    const { token, view: initial } = await post(binding, { op: 'pair', code: binding.code });
+    delete binding.code;
+    binding.token = token;
+    if (!owner || owner !== panel || peer) return post(binding, { op: 'revoke' });
+    peer = binding;
+    choices = [];
+    view = initial;
+    publish();
+    listen(binding).catch(() => end(binding, 'Disconnected. Verify any unfinished action before pairing again.'));
+    return;
+  }
+  if (!peer) fault('Pair with a local chat first.');
+  const binding = peer;
+  if (data.op === 'add') return addTab();
+  if (data.op === 'remove' && !opening) { choices = choices.filter(item => item.id !== data.id); return; }
+  if (data.op === 'share') return share(binding, !!data.capture);
+  if (data.op === 'revoke') return end(binding, '');
+  if (data.op === 'pause') return takeover(group);
+  if (data.op === 'stop') lock(group);
+  if (['send', 'stop', 'review', 'resume', 'upload'].includes(data.op)) return post(binding, data);
+  fault('Unavailable browser operation.');
+}
+
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== 'hcb-panel' || port.sender?.id !== chrome.runtime.id || port.sender.url !== panelURL || panel) {
+    port.disconnect();
+    return;
+  }
+  panel = port;
+  publish();
+  port.onMessage.addListener(async ({ request, data }) => {
+    if (panel !== port) return;
+    let error = '';
+    try { await input(data); }
+    catch (e) { error = e.name === 'Error' ? e.message : 'Connection interrupted. Check your chat and tabs before trying again.'; }
+    if (panel !== port) return;
+    publish();
+    port.postMessage({ type: 'reply', request, error });
+  });
+  port.onDisconnect.addListener(() => {
+    if (panel !== port) return;
+    panel = undefined;
+    void end(peer, '');
+  });
+});

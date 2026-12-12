@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hot Cross Buns · Browser</title>
+  <link rel="stylesheet" href="activity.css">
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.mjs"></script>
+</head>
+<body class="hcb">
+  <header><img src="icon.png" alt="" width="32" height="32"><h1>Hot Cross Buns</h1><span id="badge">Offline</span></header>
+  <p id="error" class="hcb-problem" role="alert"></p>
+  <main>
+    <section id="setup" aria-labelledby="connect-title">
+      <div class="hcb-kicker">Browser companion</div>
+      <h2 id="connect-title">Bring a chat alongside your tabs</h2>
+      <p>In your local Hot Cross Buns app, open the menu, choose <strong>Browser sharing</strong> and get a code for the current chat.</p>
+      <form id="pair" autocomplete="off">
+        <label for="code">One-time pairing code</label>
+        <input id="code" type="password" autocomplete="off" required maxlength="70" placeholder="Paste code here" spellcheck="false">
+        <button class="hcb-main">Connect this chat</button>
+      </form>
+      <p class="note">This panel shows recent messages in that chat. You select tabs separately and approve each change. Closing the panel disconnects it.</p>
+    </section>
+    <section id="selection" hidden aria-label="Select tabs">
+      <h2>Choose tabs</h2>
+      <p>On each site, click the HCB toolbar icon, then add that tab. Each stays on its own site while shared.</p>
+      <ul id="choices"></ul>
+      <button id="add">+ Add current tab</button>
+      <label><input type="checkbox" id="capture"> Allow visible page captures</label>
+      <button id="share" class="hcb-main" disabled>Group and share</button>
+    </section>
+    <section id="chat" aria-label="Recent messages" aria-live="polite" hidden></section>
+  </main>
+</body>
+</html>
