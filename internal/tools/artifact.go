@@ -92,13 +92,7 @@ func (t WriteJSONArtifact) Execute(_ context.Context, raw json.RawMessage) (agen
 	if err := artifact.WriteJSON(t.Root, t.Contract, arguments.Path, arguments.Value); err != nil {
 		return agent.ToolResult{}, err
 	}
-	content, err := success(struct {
-		Path string `json:"path"`
-	}{Path: arguments.Path})
-	if err != nil {
-		return agent.ToolResult{}, err
-	}
-	return agent.ToolResult{Content: content}, nil
+	return stagedResult(t.Root, t.Contract, arguments.Path, map[string]any{"path": arguments.Path})
 }
 
 // WriteTableArtifact turns bounded rectangular values into valid CSV.
@@ -131,15 +125,7 @@ func (t WriteTableArtifact) Execute(_ context.Context, raw json.RawMessage) (age
 	if err := artifact.WriteTable(t.Root, t.Contract, arguments.Path, arguments.Headers, arguments.Rows); err != nil {
 		return agent.ToolResult{}, err
 	}
-	content, err := success(struct {
-		Path    string `json:"path"`
-		Rows    int    `json:"rows"`
-		Columns int    `json:"columns"`
-	}{Path: arguments.Path, Rows: len(arguments.Rows), Columns: len(arguments.Headers)})
-	if err != nil {
-		return agent.ToolResult{}, err
-	}
-	return agent.ToolResult{Content: content}, nil
+	return stagedResult(t.Root, t.Contract, arguments.Path, map[string]any{"path": arguments.Path, "rows": len(arguments.Rows), "columns": len(arguments.Headers)})
 }
 
 // WriteArtifact stages one text deliverable under the isolated output root.
@@ -167,14 +153,22 @@ func (t WriteArtifact) Execute(_ context.Context, raw json.RawMessage) (agent.To
 	if err := artifact.WriteText(t.Root, t.Contract, arguments.Path, arguments.Content); err != nil {
 		return agent.ToolResult{}, err
 	}
-	content, err := success(struct {
-		Path  string `json:"path"`
-		Bytes int    `json:"bytes"`
-	}{Path: arguments.Path, Bytes: len(arguments.Content)})
-	if err != nil {
-		return agent.ToolResult{}, err
+	return stagedResult(t.Root, t.Contract, arguments.Path, map[string]any{"path": arguments.Path, "bytes": len(arguments.Content)})
+}
+
+// Include the same trusted inspection as artifact_status when this writer
+// is responsible for the sole required file. A write is still a write if
+// inspection fails. Sealing independently validates the final workspace.
+func stagedResult(root workspace.Root, contract artifact.Contract, path string, fields map[string]any) (agent.ToolResult, error) {
+	if len(contract.Artifacts) == 1 && contract.Artifacts[0].Path == path {
+		if inspection, err := artifact.Inspect(root, contract); err == nil {
+			fields["artifact_status"] = inspection
+		} else {
+			fields["inspection_error"] = "Saved the file, but could not validate output. Check artifact_status before reporting completion."
+		}
 	}
-	return agent.ToolResult{Content: content}, nil
+	content, err := success(fields)
+	return agent.ToolResult{Content: content}, err
 }
 
 // ArtifactStatus evaluates staged output using trusted deterministic

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -122,5 +123,59 @@ func TestTypedArtifactToolsProduceValidStructuredFiles(t *testing.T) {
 	contents, err := os.ReadFile(filepath.Join(root.Path(), "table.csv"))
 	if err != nil || !strings.Contains(string(contents), `"south, east",20`) {
 		t.Fatalf("table contents = %q, %v", contents, err)
+	}
+}
+
+func TestSingleArtifactWritesReturnCurrentHostInspection(t *testing.T) {
+	for _, check := range []struct {
+		name, path, arguments string
+	}{
+		{"write_artifact", "overview.md", `{"path":"overview.md","content":"current"}`},
+		{"write_json_artifact", "settings.json", `{"path":"settings.json","value":{"entry":"current"}}`},
+		{"write_table_artifact", "log.csv", `{"path":"log.csv","headers":["event"],"rows":[["current"]]}`},
+	} {
+		t.Run(check.name, func(t *testing.T) {
+			source, err := workspace.Open(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			output, err := workspace.Open(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"missing", "current", "multiple"} {
+				contract := artifact.DefaultContract(check.path)
+				contract.Artifacts[0].Validations = append(contract.Artifacts[0].Validations, artifact.Validation{Kind: artifact.Contains, Value: want})
+				if want == "multiple" {
+					contract = artifact.DefaultContract(check.path, "additional.md")
+				}
+				surface, err := WorkFiles(source, output, contract, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				written := executeTool(t, toolNamed(t, surface, check.name), check.arguments)
+				var reply struct {
+					Result struct {
+						Inspection *artifact.Inspection `json:"artifact_status"`
+					}
+				}
+				if err := json.Unmarshal([]byte(written), &reply); err != nil {
+					t.Fatal(err)
+				}
+				if want == "multiple" {
+					if reply.Result.Inspection != nil {
+						t.Fatal("partial work reported full validation")
+					}
+					continue
+				}
+				expected, err := artifact.Inspect(output, contract)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := reply.Result.Inspection; got == nil || got.Passed != (want == "current") || !reflect.DeepEqual(expected, *got) {
+					t.Fatalf("host inspection mismatch: %s", written)
+				}
+			}
+		})
 	}
 }
