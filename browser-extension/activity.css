@@ -36,7 +36,9 @@
 }
 .hcb .hcb-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
 .hcb .hcb-activity { display: grid; gap: 10px; min-width: 0; }
-.hcb .hcb-activity > .hcb-row button, .hcb .hcb-review button { flex: 1 auto; }
+.hcb .hcb-activity > .hcb-row button, .hcb .hcb-review .hcb-row:last-child button { flex: 1 auto; }
+.hcb .hcb-review button.hcb-quiet { min-height: 26px; padding: 2px 5px; color: var(--green); text-decoration: underline; }
+.hcb .hcb-sites .hcb-quiet { display: block; padding: 4px 0; text-align: left; color: var(--green); text-decoration: underline; }
 .hcb .hcb-progress { background: var(--mist); padding: 13px 15px; border-radius: 14px; }
 .hcb .hcb-progress strong { display: flex; align-items: baseline; gap: 9px; font-size: 1.07em; }
 .hcb .hcb-progress strong::before {

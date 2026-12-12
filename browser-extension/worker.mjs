@@ -24,7 +24,7 @@ async function post(binding, body) {
 }
 
 function publish() {
-  panel?.postMessage({ type: 'state', view, trouble, opening,
+  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active }, trouble, opening,
     choices: choices.map(({ id, url }) => ({ id, url })) });
 }
 
@@ -49,14 +49,24 @@ async function check(item, current) {
   return actual;
 }
 
+// A native dialog can block the renderer. Expire queued calls in both
+// contexts and keep the worker responsive enough to relinquish access.
+async function bounded(promise, ms, code) {
+  let timer;
+  const expiry = new Promise((_, reject) => { timer = setTimeout(() => reject(problem(code)), ms); });
+  try { return await Promise.race([promise, expiry]); }
+  finally { clearTimeout(timer); }
+}
+
 async function run(item, op, params, gate) {
   if (!item.documentId) throw problem('stale');
-  const [reply] = await chrome.scripting.executeScript({
+  const timeout = ['highlight', 'clear'].includes(op) ? 1800 : 11500;
+  const [reply] = await bounded(chrome.scripting.executeScript({
     target: { tabId: item.tabId, documentIds: [item.documentId] },
     world: 'ISOLATED',
     func: request => globalThis.hcbPage?.(request),
-    args: [{ op, key: gate, site: item.url, params: params || {} }],
-  });
+    args: [{ op, key: gate, site: item.url, params: params || {}, expires: Date.now() + timeout }],
+  }), timeout, mutations.has(op) ? 'uncertain' : 'timeout');
   if (!reply?.result) throw problem('stale');
   if (reply.result.error) throw problem(reply.result.error);
   return reply.result;
@@ -76,7 +86,12 @@ function clearGroup() {
   group = undefined;
   if (!old) return cleaning;
   lock(old);
-  cleaning = cleaning.then(() => removeGroup(old.saved));
+  // The panel may close while rules are still being installed. Cleanup
+  // must happen after that attempt, including a partially failed install.
+  cleaning = cleaning.then(async () => {
+    await old.install?.catch(() => {});
+    await removeGroup(old.saved);
+  });
   return cleaning;
 }
 
@@ -117,10 +132,15 @@ async function share(binding, capture) {
     const saved = { ids, groupId, rules: rules.map(rule => rule.id) };
     if (binding !== peer) { await removeGroup(saved); return; }
     const current = group = { groupId, saved, items, windowId: items[0].windowId, capture, lastID: 0 };
-    await chrome.storage.session.set({ cleanup: saved });
-    await chrome.declarativeNetRequest.updateSessionRules({ addRules: rules });
-    await chrome.tabGroups.update(groupId, { title: 'HCB · Paused', color: 'grey' });
-    for (const item of items) await check(item, current);
+    current.install = (async () => {
+      await chrome.storage.session.set({ cleanup: saved });
+      if (binding !== peer || group !== current) throw problem('scope');
+      await chrome.declarativeNetRequest.updateSessionRules({ addRules: rules });
+      if (binding !== peer || group !== current) throw problem('scope');
+      await chrome.tabGroups.update(groupId, { title: 'HCB · Paused', color: 'grey' });
+    })();
+    await current.install;
+    for (const item of items) if ((await check(item, current)).active) current.active = item.id;
     await post(binding, { op: 'share', tabs: items.map(({ id, url }) => ({ id, url })), capture });
     choices = [];
   } catch {
@@ -162,7 +182,16 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   void takeover(group);
 });
 
-chrome.tabs.onActivated.addListener(() => { activation++; });
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  activation++;
+  if (group?.windowId === windowId) {
+    group.active = group.items.find(item => item.tabId === tabId)?.id;
+    publish();
+  }
+});
+chrome.tabs.onDetached.addListener(id => {
+  if (group?.items.some(item => item.tabId === id)) void end(peer, 'A shared tab moved to another window. Check the result before reconnecting.');
+});
 chrome.tabs.onRemoved.addListener(id => {
   if (group?.items.some(item => item.tabId === id)) void end(peer, 'A shared tab closed. Check the result before reconnecting.');
   choices = choices.filter(item => item.tabId !== id);
@@ -273,7 +302,7 @@ async function listen(binding) {
       const frame = { op: 'reply', session: command.session, id: command.id };
       const current = group;
       try {
-        frame.result = await dispatch(current, command);
+        frame.result = await bounded(dispatch(current, command), 14000, mutations.has(command.method) ? 'uncertain' : 'timeout');
       } catch (error) {
         frame.error = error.code || (mutations.has(command.method) ? 'uncertain' : 'blocked');
         if (command.method === 'access') throw error;
@@ -303,6 +332,14 @@ async function input(data) {
   }
   if (!peer) fault('Pair with a local chat first.');
   const binding = peer;
+  if (data.op === 'show') {
+    const current = group, item = current?.items.find(tab => tab.id === data.tab);
+    if (!item || !current.session || current.session !== data.session || view.policy !== data.policy) fault('That selection has changed.');
+    await check(item, current);
+    if (group !== current || peer !== binding) fault('Sharing has ended.');
+    await chrome.tabs.update(item.tabId, { active: true });
+    return;
+  }
   if (data.op === 'add') return addTab();
   if (data.op === 'remove' && !opening) { choices = choices.filter(item => item.id !== data.id); return; }
   if (data.op === 'share') return share(binding, !!data.capture);

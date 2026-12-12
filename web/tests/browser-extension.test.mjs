@@ -77,11 +77,12 @@ test('two changing sites, the side panel and HCB agree on every step through a r
     if (!t.passed) t.diagnostic(JSON.stringify({ issues: plan.issues, steps: plan.transcript.map(row => row.request), modelCalls: app.payloads.length, errors }));
   });
   await pair();
-  await add(source);
+  const sourcePage = await add(source);
   const page = await add(target);
   const view = await share();
   [first, second] = view.tabs.map(t => t.id);
   await send('Read the move notice. Book one afternoon pickup in the new town. Verify the confirmation.');
+  await sourcePage.bringToFront();
   let previous;
   for (const [index, action] of ['fill', 'select', 'press', 'click', 'click'].entries()) {
     const review = await until(async () => {
@@ -108,6 +109,8 @@ test('two changing sites, the side panel and HCB agree on every step through a r
         assert.match(await p.locator('.hcb-review').innerText(), /Cedar/);
         assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       }
+      await click(panel, 'Show tab');
+      await until(async () => page.evaluate(() => document.visibilityState === 'visible'), 'reviewed tab selected');
       assert.equal(await page.locator('#town').inputValue(), '');
       await page.waitForFunction(() => !!document.querySelector('html > div[aria-hidden=true]'));
       await shot(page, 'page-highlight');
@@ -485,4 +488,105 @@ test('a page cannot redirect a pending keyboard activation or hide an approved t
   assert.equal(posts, 0);
   const history = (await link.status()).history;
   for (const action of ['press', 'click']) assert.ok(history.some(e => e.action === action && e.status === 'stale'));
+});
+
+test('dynamic web components expose their public controls, then shield a nested sign-in challenge', options, async t => {
+  let tab_id;
+  const host = await site(t, (req, res) => res.end('<title>Library</title><main><lending-desk></lending-desk></main>' +
+    '<script>const pane=document.querySelector("lending-desk").attachShadow({mode:"open"});' +
+    'setTimeout(()=>{pane.innerHTML=\x60<h1>Room selection</h1><span id=title>Desk</span>' +
+    '<input aria-labelledby=title><button>Check</button><output></output>\x60;' +
+    'pane.querySelector("button").onclick=()=>pane.querySelector("output").textContent="Located "+pane.querySelector("input").value},500)</script>'));
+  const plan = scenario([
+    () => ['snapshot', { tab_id, wait_for: 'Room selection' }],
+    ({ ref }) => ['fill', { tab_id, ref: ref('Desk'), value: 'Marble' }],
+    ({ ref }) => ['click', { tab_id, ref: ref('Check') }],
+    ({ result }) => { assert.match(result.text, /Located Marble/); },
+    () => ['snapshot', { tab_id }],
+    ({ last }) => { assert.match(last, /private|paused/i); },
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Look up the Marble desk.');
+  const first = await approval(link, plan, 'fill');
+  assert.equal(first.target, 'Desk');
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await approval(link, plan, 'click', first.id);
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await until(async () => {
+    assert.deepEqual(plan.issues, []);
+    return plan.transcript.length === 4 && !(await link.status()).running;
+  }, 'web component result');
+  assert.equal(await page.locator('output').textContent(), 'Located Marble');
+  await page.evaluate(() => {
+    const pane = document.querySelector('lending-desk').shadowRoot;
+    pane.innerHTML = '<div>Page canary HIDDEN-379</div><secure-field></secure-field>';
+    pane.querySelector('secure-field').attachShadow({ mode: 'open' }).innerHTML = '<input type=password value="fixture-pass-421">';
+  });
+  await link.send('Check the library page again.');
+  await until(async () => (await link.status()).paused, 'nested private pause');
+  assert.doesNotMatch(JSON.stringify(link.app.payloads), /HIDDEN-379|fixture-pass-421/);
+  assert.deepEqual(plan.issues, []);
+});
+
+test('closing during group setup cannot leave a late network rule behind', options, async t => {
+  const host = await site(t, (req, res) => res.end('<p>Group race</p>'));
+  const link = await companion(t);
+  await link.pair();
+  const tab = await link.add(host);
+  await link.worker.evaluate(() => {
+    const api = chrome.declarativeNetRequest;
+    const update = api.updateSessionRules.bind(api);
+    api.updateSessionRules = async change => {
+      if (change.addRules) await new Promise(resolve => { globalThis.finishInstall = resolve; });
+      return update(change);
+    };
+  });
+  await click(link.panel, 'Group and share');
+  await until(async () => link.worker.evaluate(() => !!globalThis.finishInstall), 'pending installation');
+  await link.panel.close();
+  await until(async () => !(await link.status()).paired, 'connection revoked');
+  await link.worker.evaluate(() => globalThis.finishInstall());
+  await until(async () => link.worker.evaluate(async () =>
+    !(await chrome.tabGroups.query({})).length && !(await chrome.declarativeNetRequest.getSessionRules()).length &&
+    !(await chrome.storage.session.get('cleanup')).cleanup), 'late rule cleanup');
+  assert.equal(tab.isClosed(), false);
+});
+
+test('a blocked native dialog requires human intervention and never replays the click', options, async t => {
+  let tab_id, posts = 0, prompts = 0;
+  const host = await site(t, (req, res) => {
+    if (req.method === 'POST') { posts++; res.end('Unexpected'); return; }
+    res.end('<button onclick="if(confirm(\'Review locally\'))fetch(\'/submit\',{method:\'POST\'})">Choose</button>');
+  });
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    ({ ref }) => ['click', { tab_id, ref: ref('Choose') }],
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const tab = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  let dialog;
+  tab.on('dialog', d => { dialog = d; prompts++; });
+  await link.send('Choose once, leave any private confirmation to me.');
+  await approval(link, plan, 'click');
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await until(() => dialog, 'native dialog');
+  try {
+    await until(async () => {
+      const state = await link.status();
+      return state.history.some(e => e.action === 'click' && e.status === 'uncertain');
+    }, 'uncertain result before manual dismissal', 22000);
+    assert.equal(posts, 0);
+  } finally { await dialog.dismiss(); }
+  await until(async () => {
+    const state = await link.status();
+    return !state.session || state.paused && !state.pausing;
+  }, 'control returned to user');
+  assert.equal(posts, 0);
+  assert.equal(prompts, 1);
+  assert.equal(plan.transcript.filter(step => step.request === 'click').length, 1);
 });

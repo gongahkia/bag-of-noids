@@ -98,7 +98,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const activation = action === 'press' && ['Enter', 'Space'].includes(detail);
       const ref = activation ? elements?.find(item => item.focused)?.ref : detail.split(' ')[0];
       const target = ref && elements?.find(item => item.ref === ref)?.name;
-      const stale = controller.stale.has(item.id) || controller.blocked;
+      const needsTarget = activation || ['click', 'fill', 'select', 'upload', 'download'].includes(action);
+      const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target;
       return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined,
         target: safeText(target || '').slice(0, 140), detail: safeText(detail).slice(0, 600) } };
     }

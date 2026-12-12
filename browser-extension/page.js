@@ -29,11 +29,39 @@
       [...(el.labels || [])].some(label => privateControl.test(label.innerText)));
   }
   function visible(el) {
-    if (!el?.isConnected || el.closest('[hidden],[inert],[aria-hidden=true]') || !el.getClientRects().length) return false;
+    if (!el?.isConnected || !el.getClientRects().length) return false;
+    for (let node = el; node; node = node.getRootNode().host) {
+      if (node.closest('[hidden],[inert],[aria-hidden=true]')) return false;
+    }
     return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   }
-  function privatePage() {
-    return [...document.querySelectorAll('input,textarea,[contenteditable=true],[data-private]')].some(el => visible(el) && sensitive(el));
+  function rootsFor(scope) {
+    const roots = [scope];
+    let count = 0;
+    for (const root of roots) {
+      const nodes = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      for (let el; (el = nodes.nextNode());) {
+        if (++count > 50000) return;
+        if (el.shadowRoot) roots.push(el.shadowRoot);
+      }
+    }
+    return roots;
+  }
+  function privatePage(roots, capture) {
+    if (!roots) return true;
+    for (const root of roots) {
+      const fields = root.querySelectorAll('iframe,object,embed,input,textarea,select,[contenteditable],[data-private]');
+      for (const el of fields) {
+        if ((capture || sensitive(el)) && el.getClientRects().length &&
+            el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return true;
+      }
+    }
+    return false;
+  }
+  function activeControl() {
+    let el = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    return el;
   }
   function describe(el) {
     const role = el.getAttribute('role') || (el instanceof HTMLInputElement ? el.type : el.localName);
@@ -103,29 +131,34 @@
   }
   window.addEventListener('pagehide', disable, true);
 
-  function snapshot(tab_id) {
+  function snapshot(tab_id, roots) {
     refs.clear();
     observed = location.href;
-    observedFocus = document.activeElement;
+    observedFocus = activeControl();
     const elements = [];
     const parts = [];
     let size = 0, count = 0, truncated = false;
-    const modal = document.querySelector('dialog:modal') || document.body;
-    if (!modal) return { error: 'stale' };
-    const walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT);
-    for (let node; (node = walker.nextNode());) {
-      if (++count > 6000 || size >= 32000) { truncated = true; break; }
-      const el = node.parentElement;
-      if (!el || el.closest('script,style,template,noscript,input,textarea,select,[contenteditable],[data-private]') || !visible(el)) continue;
-      const value = bounded(node.nodeValue, 2000);
-      if (value) { parts.push(value); size += bytes.encode(value).length + 1; }
+    const modal = roots.map(root => root.querySelector('dialog:modal')).find(Boolean);
+    if (!document.body) return { error: 'stale' };
+    const scopes = modal ? rootsFor(modal) : [document.body, ...roots.slice(1)];
+    for (const root of scopes) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node; (node = walker.nextNode());) {
+        if (++count > 6000 || size >= 32000) { truncated = true; break; }
+        const el = node.parentElement || root.host;
+        if (!el || el.closest('script,style,template,noscript,input,textarea,select,[contenteditable],[data-private]') || !visible(el)) continue;
+        const value = bounded(node.nodeValue, 2000);
+        if (value) { parts.push(value); size += bytes.encode(value).length + 1; }
+      }
     }
-    for (const el of modal.querySelectorAll(selector)) {
-      if (elements.length === 128 || ++count > 9000) { truncated = true; break; }
-      if (!visible(el) || sensitive(el) || el.closest('[data-private]')) continue;
-      const ref = 'r-' + crypto.randomUUID();
-      refs.set(ref, { el, mark: fingerprint(el) });
-      elements.push({ ref, ...describe(el), focused: el === observedFocus });
+    for (const root of scopes) {
+      for (const el of root.querySelectorAll(selector)) {
+        if (elements.length === 128 || ++count > 9000) { truncated = true; break; }
+        if (!visible(el) || sensitive(el) || el.closest('[data-private]')) continue;
+        const ref = 'r-' + crypto.randomUUID();
+        refs.set(ref, { el, mark: fingerprint(el) });
+        elements.push({ ref, ...describe(el), focused: el === observedFocus });
+      }
     }
     return { result: { tab_id, url: location.origin, title: bounded(document.title), text: parts.join('\n'), elements, truncated } };
   }
@@ -135,7 +168,13 @@
     const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
     const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
     if (left >= right || top >= bottom) return false;
-    const front = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const x = (left + right) / 2, y = (top + bottom) / 2;
+    let front = document.elementFromPoint(x, y);
+    while (front?.shadowRoot) {
+      const child = front.shadowRoot.elementFromPoint(x, y);
+      if (!child || child === front) break;
+      front = child;
+    }
     return front === el || el.contains(front);
   }
 
@@ -185,7 +224,7 @@
     return (el.isContentEditable ? el.textContent : el.value) === value;
   }
   function press(key) {
-    const focused = document.activeElement;
+    const focused = activeControl();
     if (sensitive(focused)) return { error: 'private' };
     if (focused !== observedFocus) return { error: 'stale' };
     if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp'].includes(key)) {
@@ -206,8 +245,9 @@
     return { acted: true };
   }
 
-  globalThis.hcbPage = async ({ op, key, site, params = {} }) => {
+  globalThis.hcbPage = async ({ op, key, site, params = {}, expires }) => {
     if (op === 'off') { disable(); return { ok: true }; }
+    if (!Number.isFinite(expires) || Date.now() >= expires) return { error: 'timeout' };
     if (site !== location.origin || location.username || location.password) return { error: 'scope' };
     if (op === 'arm') {
       if (manual && !params.resume) return { error: 'paused' };
@@ -218,11 +258,11 @@
     }
     if (!gate || key !== gate) return { error: 'paused' };
     if (op === 'clear') { clearMarker(); return { ok: true }; }
-    if (privatePage()) return { error: 'private' };
-    if (op === 'snapshot') return snapshot(params.tab_id);
+    const roots = rootsFor(document);
+    if (privatePage(roots, op === 'capture')) return { error: 'private' };
+    if (op === 'snapshot') return snapshot(params.tab_id, roots);
     if (!observed || observed !== location.href) return { error: 'stale' };
-    if (op === 'capture') return document.visibilityState === 'visible' &&
-      !document.querySelector('iframe,object,embed,input:not([type=hidden]),textarea,select,[contenteditable]') ? { ok: true } : { error: 'private' };
+    if (op === 'capture') return document.visibilityState === 'visible' ? { ok: true } : { error: 'private' };
     if (op === 'navigate') {
       if (!inScope(params.url)) return { error: 'scope' };
       refs.clear();
@@ -248,6 +288,7 @@
     highlight(el, op);
     el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
     if (key !== gate || !visible(el) || !unobstructed(el) || item.mark !== fingerprint(el)) return { error: 'stale' };
+    if (Date.now() >= expires) return { error: 'timeout' };
     if (op === 'download') return download(el, key);
     if (op === 'click') {
       if (!permitsClick(el)) return { error: 'blocked' };

@@ -95,7 +95,7 @@ export function activity(send, { compact = false } = {}) {
     if (next.textContent !== after) next.textContent = after;
     problem.textContent = view.issue || (view.otherReview ? 'Finish the current review in Hot Cross Buns.' : '');
 
-    const reviewKey = JSON.stringify([proposal, paused, view.policy]);
+    const reviewKey = JSON.stringify([proposal, paused, view.policy, view.activeTab]);
     if (previousReview !== reviewKey) {
       previousReview = reviewKey;
       review.replaceChildren();
@@ -108,8 +108,16 @@ export function activity(send, { compact = false } = {}) {
         const detail = action === 'upload' ? uploads.find(item => item.id === field)?.name || 'Unregistered file' :
           ['select', 'fill', 'navigate', 'press'].includes(action) ? field : '';
         const target = proposal.target || (['click', 'download', 'fill', 'upload', 'select'].includes(action) ? 'unidentified target' : '');
-        review.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'), el('strong', stale ? 'Action expired' : [verbs[action] || action, target].filter(Boolean).join(' ')));
-        if (detail && !stale) review.append(el('div', detail, 'hcb-value'));
+        const title = el('div', '', 'hcb-row');
+        title.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'));
+        if (compact && view.activeTab !== proposal.tab) {
+          const grant = scope(view);
+          title.append(button('Show tab', () => send({ op: 'show', ...grant, tab: proposal.tab }), 'hcb-quiet'));
+        }
+        const label = action === 'press' ? 'Press ' + detail + (target ? ' on ' + target : '') :
+          [verbs[action] || action, target].filter(Boolean).join(' ');
+        review.append(title, el('strong', stale ? 'Action expired' : label));
+        if (detail && !stale && action !== 'press') review.append(el('div', detail, 'hcb-value'));
         if (stale) review.append(el('p', 'Decline this request. HCB must inspect the page again.'));
         const buttons = el('div', '', 'hcb-row');
         buttons.append(button('Decline', () => send({ ...binding, approved: false })));
@@ -121,8 +129,11 @@ export function activity(send, { compact = false } = {}) {
       previousScope = view.policy;
       label.textContent = tabs.length + (tabs.length === 1 ? ' tab' : ' tabs') + ' · ' +
         (view.capture ? (compact ? 'Capture on' : 'Capture allowed') : 'No capture');
-      scopeText.replaceChildren(...tabs.map((item, index) => el('p', 'Tab ' + (index + 1) + ' · ' + new URL(item.url).origin)),
-        ...uploads.map(file => el('p', 'Upload · ' + file.name)));
+      const grant = scope(view);
+      scopeText.replaceChildren(...tabs.map((item, index) => {
+        const name = 'Tab ' + (index + 1) + ' · ' + new URL(item.url).origin;
+        return compact ? button('Show ' + name, () => send({ op: 'show', ...grant, tab: item.id }), 'hcb-quiet') : el('p', name);
+      }), ...uploads.map(file => el('p', 'Upload · ' + file.name)));
     }
     choose.disabled = !!running;
     log.hidden = !history.length;
