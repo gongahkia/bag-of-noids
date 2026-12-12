@@ -144,6 +144,20 @@ func applyEvalGoalContext(state, goalID string, request *workrun.Request) error 
 	return nil
 }
 
+// The configured service takes these fields from trusted defaults. The
+// evaluator seeds the project after creating that service and can change it
+// between turns. Keep each projection local to this execution.
+func withEvalGoal(service workrun.Service, request workrun.Request, goalID string) workrun.Service {
+	if service.Defaults != nil && goalID != "" {
+		defaults := *service.Defaults
+		defaults.GoalID = request.GoalID
+		defaults.GoalPlanContext = request.GoalPlanContext
+		defaults.MemoryContext = request.MemoryContext
+		service.Defaults = &defaults
+	}
+	return service
+}
+
 func applyWorkFollowupChanges(state, source, goalID string, followup WorkFollowup) error {
 	for _, edit := range followup.SourceEdits {
 		path := filepath.Join(source, edit.Path)

@@ -366,10 +366,15 @@ func RunWorkExperiment(ctx context.Context, datasetPath string, dataset WorkData
 			}
 			request := workrun.Request{RunID: item.ID, Budget: budget, Provider: options.Provider + "/" + options.Model, WebOrigins: c.WebOrigins, SourcePath: runSource, Objective: c.Objective, MaxSteps: c.MaxSteps, Contract: c.Contract, Mode: c.Mode, Code: c.Code, EnableCode: c.EnableCode, Limits: c.Limits, DisableDelegation: !options.Delegation, DisabledRoles: options.DisabledRoles}
 			var evalGoalID string
+			goalState := state
+			if setupErr == nil && c.Goal != nil && options.BaselineNoGoal {
+				// Preserve followup edits without exposing the seed in a control profile.
+				goalState, setupErr = os.MkdirTemp(options.ReportDir, "control-")
+			}
 			if setupErr == nil && c.Goal != nil {
-				evalGoalID, setupErr = seedWorkGoal(state, runSource, *c.Goal)
+				evalGoalID, setupErr = seedWorkGoal(goalState, runSource, *c.Goal)
 				if setupErr == nil && !options.BaselineNoGoal {
-					setupErr = applyEvalGoalContext(state, evalGoalID, &request)
+					setupErr = applyEvalGoalContext(goalState, evalGoalID, &request)
 				}
 			}
 			var outcome workrun.Outcome
@@ -400,7 +405,7 @@ func RunWorkExperiment(ctx context.Context, datasetPath string, dataset WorkData
 					}
 				}
 			} else {
-				outcome, runErr = service.Execute(ctx, request)
+				outcome, runErr = withEvalGoal(service, request, evalGoalID).Execute(ctx, request)
 				item.Metrics.observe(outcome)
 				usageAdd(&item.Usage, outcome.Manifest.Usage)
 				revisions := []string{outcome.RevisionID}
@@ -409,13 +414,13 @@ func RunWorkExperiment(ctx context.Context, datasetPath string, dataset WorkData
 						break
 					}
 					request.RunID = fmt.Sprintf("%s-rev%d", item.ID, followIndex+1)
-					if err := applyWorkFollowupChanges(state, runSource, evalGoalID, follow); err != nil {
+					if err := applyWorkFollowupChanges(goalState, runSource, evalGoalID, follow); err != nil {
 						runErr = err
 						followupSetupFailed = true
 						break
 					}
 					if evalGoalID != "" && !options.BaselineNoGoal {
-						if err := applyEvalGoalContext(state, evalGoalID, &request); err != nil {
+						if err := applyEvalGoalContext(goalState, evalGoalID, &request); err != nil {
 							runErr = err
 							followupSetupFailed = true
 							break
@@ -428,7 +433,7 @@ func RunWorkExperiment(ctx context.Context, datasetPath string, dataset WorkData
 					if !options.Live {
 						service.Executor.Model = &ScriptedModel{Turns: append([]agent.Turn(nil), follow.Turns...)}
 					}
-					outcome, runErr = service.Execute(ctx, request)
+					outcome, runErr = withEvalGoal(service, request, evalGoalID).Execute(ctx, request)
 					item.Metrics.observe(outcome)
 					usageAdd(&item.Usage, outcome.Manifest.Usage)
 					revisions = append(revisions, outcome.RevisionID)
