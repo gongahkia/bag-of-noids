@@ -13,9 +13,9 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// Decode the same object the tool will see. Ordinary unmarshalling silently
+// DecodeValue reads the same object the tool will see. Ordinary unmarshalling silently
 // accepts duplicate keys, which can change the meaning of a reviewed call.
-func strictJSON(data []byte) (any, error) {
+func DecodeValue(data []byte) (any, error) {
 	if len(data) > maxToolOutputBytes || !utf8.Valid(data) {
 		return nil, errors.New("expected at most 64 KiB of UTF-8 JSON")
 	}
@@ -59,7 +59,7 @@ func readValue(d *json.Decoder, depth int) (any, error) {
 		_, err := d.Token()
 		return object, err
 	case json.Delim('['):
-		var array []any
+		array := []any{}
 		for d.More() {
 			child, err := readValue(d, depth+1)
 			if err != nil {
@@ -87,7 +87,7 @@ type toolContract struct {
 }
 
 func compileSchema(data json.RawMessage, object bool) (*jsonschema.Schema, error) {
-	doc, err := strictJSON(data)
+	doc, err := DecodeValue(data)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +146,7 @@ func (t SidecarTool) ValidateArguments(arguments json.RawMessage) error {
 
 // ValidateArguments also checks examples before asking someone to review code.
 func (t ToolManifest) ValidateArguments(arguments json.RawMessage) error {
-	value, err := strictJSON(arguments)
+	value, err := DecodeValue(arguments)
 	if err != nil {
 		return fmt.Errorf("invalid extension arguments: %w", err)
 	}
@@ -162,7 +162,7 @@ func (t ToolManifest) ValidateArguments(arguments json.RawMessage) error {
 }
 
 func (t SidecarTool) response(data []byte) (string, error) {
-	value, err := strictJSON(data)
+	value, err := DecodeValue(data)
 	if err != nil {
 		return "", err
 	}
@@ -172,7 +172,7 @@ func (t SidecarTool) response(data []byte) (string, error) {
 		return "", errors.New("expected only the content string")
 	}
 	if output := t.specification.contract.output; output != nil {
-		result, err := strictJSON([]byte(content))
+		result, err := DecodeValue([]byte(content))
 		if err != nil {
 			return "", errors.New("content must encode one JSON value for output_schema")
 		}

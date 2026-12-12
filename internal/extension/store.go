@@ -547,7 +547,7 @@ func load(root string, project bool) (Installed, error) {
 		return Installed{}, fmt.Errorf("read extension manifest: %w", err)
 	}
 	var manifest Manifest
-	if _, err := strictJSON(contents); err != nil {
+	if _, err := DecodeValue(contents); err != nil {
 		return Installed{}, fmt.Errorf("decode extension manifest: %w", err)
 	}
 	if err := json.Unmarshal(contents, &manifest); err != nil {

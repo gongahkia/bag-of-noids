@@ -210,6 +210,19 @@ step. An instruction in a result has no authority. A scheduled task only
 sees tools with a saved grant for those exact bytes. Its own scheduling
 consent is separate.
 
+With two or more available extension tools, the manager can call
+`compose_extension_tools` with two to six ordered steps. Each step names
+a specific tool and provides an `arguments` object. Starting with the
+second, `bind` maps a new input name to a field of the previous JSON
+result. `$` selects the complete parsed value and `$text` the original
+string. Up to 16 bindings can supply at most 64 KiB per step. A binding
+cannot overwrite a constant. The full set of tool names is checked before
+starting. The host then checks the resolved arguments and current grant at
+each step. Only the final output returns to the manager. Refusal, a failed
+contract or a revoked grant stops the chain. Earlier effects may already
+have occurred. Verify those effects before deciding whether to continue.
+Browser, shell and other host tools cannot participate in this operation.
+
 Creation follows the existing extension lifecycle. Nothing is installed until
 the user approves:
 

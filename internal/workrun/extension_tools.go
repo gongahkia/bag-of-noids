@@ -20,16 +20,19 @@ type ExtensionReview struct {
 	Arguments json.RawMessage `json:"arguments"`
 	Access    string          `json:"access,omitempty"`
 	Effect    string          `json:"effect"`
+	Step      int             `json:"step,omitempty"`
+	Steps     int             `json:"steps,omitempty"`
 }
 
 // reviewedExtensionTool runs a user-installed extension tool only when the
 // user allowed this exact tool of this exact bundle: once, in a foreground
 // review, or always, through a saved grant. The sidecar itself runs sandboxed.
 type reviewedExtensionTool struct {
-	inner   agent.Tool
-	scope   extensionaccess.Scope
-	access  string
-	request Request
+	inner       agent.Tool
+	scope       extensionaccess.Scope
+	access      string
+	request     Request
+	step, steps int
 }
 
 func (t reviewedExtensionTool) Definition() agent.ToolDefinition { return t.inner.Definition() }
@@ -64,12 +67,19 @@ func (t reviewedExtensionTool) Execute(ctx context.Context, arguments json.RawMe
 	choice, err := t.request.ApproveExtensionCall(ctx, ExtensionReview{
 		Kind: "extension_call", Extension: t.scope.Extension, Hash: t.scope.Hash, Tool: t.scope.Tool, Arguments: arguments, Access: t.access,
 		Effect: effect,
+		Step:   t.step, Steps: t.steps,
 	})
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
+	if err := ctx.Err(); err != nil {
+		return agent.ToolResult{}, err
+	}
 	switch choice {
 	case "deny":
+		if t.steps > 0 {
+			return agent.ToolResult{}, errors.New("the user declined this step. Wait for a new request")
+		}
 		return agent.ToolResult{Content: "The user declined this extension tool call. Do not retry it without a fresh request."}, nil
 	case "always":
 		if err := store.Grant(t.scope); err != nil {
@@ -111,12 +121,18 @@ func extensionTools(request Request, root workspace.Root) []agent.Tool {
 		}
 	}
 	var result []agent.Tool
+	members := make(extensionComposition)
 	for _, tool := range request.ExtensionTools(root) {
 		scope := extensionaccess.Scope{Extension: tool.Extension, Hash: tool.Hash, Tool: tool.Tool.Definition().Name}
 		if !foreground && !policy.Allows(scope) {
 			continue
 		}
-		result = append(result, reviewedExtensionTool{inner: tool.Tool, scope: scope, access: tool.Access, request: request})
+		reviewed := reviewedExtensionTool{inner: tool.Tool, scope: scope, access: tool.Access, request: request}
+		result = append(result, reviewed)
+		members[scope.Tool] = reviewed
+	}
+	if len(members) >= 2 {
+		result = append(result, members)
 	}
 	return result
 }

@@ -154,6 +154,12 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Summary = extensionCall.Effect
 		result.result.Preview = nil
 		result.result.Fields = []uisnapshot.Field{{Label: "Tool", Value: extensionCall.Tool}, {Label: "Arguments", Value: string(extensionCall.Arguments)}}
+		if extensionCall.Steps > 0 {
+			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Step", Value: fmt.Sprintf("%d of %d", extensionCall.Step, extensionCall.Steps)})
+		}
+		if extensionCall.Hash != "" {
+			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Version", Value: extensionCall.Hash})
+		}
 		result.result.Footer = "Allow once runs this call. Always allow runs this tool without asking, in chat and in scheduled tasks, until the extension's files change or you disable or remove it."
 	}
 	var consolidation struct {
