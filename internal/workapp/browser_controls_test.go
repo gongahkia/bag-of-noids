@@ -79,6 +79,40 @@ func TestBrowserGrantQueueAndChatBoundary(t *testing.T) {
 	}
 }
 
+func TestBrowserSubmissionChecksTheExactPolicyAndConsumesOnlyItsOwnGrant(t *testing.T) {
+	var captured []RunOptions
+	reviews := 0
+	m := New(Config{Run: func(_, _, _ string, o RunOptions) RunResult { captured = append(captured, o); return RunResult{} }, Controls: func(_ context.Context, family, action string, args []string) (ControlScreen, error) {
+		if family != "browser" || action != "link-grant" || len(args) != 2 {
+			t.Fatal("unexpected review")
+		}
+		reviews++
+		return ControlScreen{BrowserGrant: &BrowserGrant{SessionID: "paired", Policy: "current"}}, nil
+	}})
+	m.conversation = "work-one"
+	submit := func(id, policy string) tea.Cmd {
+		next, cmd := m.SubmitBridgeUploads(BridgeUploadSubmission{RequestID: id, Context: "conversation:work-one", Text: "Compare these pages", BrowserReview: &BridgeBrowserReview{SessionID: "paired", Policy: policy}})
+		m = next.(Model)
+		return cmd
+	}
+	m.options.BrowserSession = "another"
+	if submit("a", "current") != nil || m.options.BrowserSession != "another" || reviews != 0 {
+		t.Fatal("borrowed a preselected grant")
+	}
+	m.options.BrowserSession = ""
+	if submit("b", "stale") != nil || reviews != 1 || m.options.BrowserSession != "" || m.bridgeUploadResult.Error == "" {
+		t.Fatal("stale grant admitted")
+	}
+	cmd := submit("c", "current")
+	if cmd == nil || m.options.BrowserSession != "" || reviews != 2 {
+		t.Fatalf("failed to submit scoped task: %+v", m.bridgeUploadResult)
+	}
+	_ = cmd()
+	if len(captured) != 1 || captured[0].BrowserSession != "paired" || captured[0].BrowserPolicy != "current" {
+		t.Fatalf("lost grant: %+v", captured)
+	}
+}
+
 func TestBrowserTakeoverPanelStaysInRunningChat(t *testing.T) {
 	m := New(Config{ManagedSessions: true, Controls: func(context.Context, string, string, []string) (ControlScreen, error) { return ControlScreen{}, nil }})
 	m.running = true

@@ -87,7 +87,7 @@ func browserControl(ctx context.Context, stateDir, operation string, args []stri
 		}
 		client = client.Reviewed(args[1])
 		switch operation {
-		case "pause", "resume", "visual", "grant", "stop", "tabs":
+		case "pause", "resume", "visual", "grant", "link-grant", "stop", "tabs":
 			if len(args) != 2 {
 				return workapp.ControlScreen{}, errors.New("browser review changed; reopen Browser")
 			}
@@ -151,9 +151,12 @@ func browserControl(ctx context.Context, stateDir, operation string, args []stri
 					}
 				}
 			}
-		case "grant":
+		case "grant", "link-grant":
 			var current browser.Session
 			current, err = client.Session(ctx, id)
+			if err == nil && operation == "link-grant" && current.Mode != browser.ModeExtension {
+				err = errors.New("choose tabs in the paired extension")
+			}
 			if err == nil && (current.State != browser.StateRunning || current.Paused || len(current.SelectedTabs) == 0 || len(current.Origins) == 0) {
 				err = errors.New("resume this browser and select a tab and allowed site before granting access")
 			}

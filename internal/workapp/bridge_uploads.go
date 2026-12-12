@@ -1,6 +1,7 @@
 package workapp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -13,16 +14,22 @@ import (
 )
 
 type BridgeUploadSubmission struct {
-	PreferSteering  bool     `json:"prefer_steering,omitempty"`
-	QueueOnly       bool     `json:"queue_only,omitempty"`
-	PlanFirst       bool     `json:"plan_first,omitempty"`
-	ReplyToTaskID   string   `json:"reply_to_task_id,omitempty"`
-	ReplyToUpdateID string   `json:"reply_to_update_id,omitempty"`
-	RequestID       string   `json:"request_id"`
-	Context         string   `json:"context"`
-	Text            string   `json:"text"`
-	Files           []string `json:"files"`
-	LocalReply      string   `json:"local_reply,omitempty"`
+	BrowserReview   *BridgeBrowserReview `json:"browser_review,omitempty"`
+	PreferSteering  bool                 `json:"prefer_steering,omitempty"`
+	QueueOnly       bool                 `json:"queue_only,omitempty"`
+	PlanFirst       bool                 `json:"plan_first,omitempty"`
+	ReplyToTaskID   string               `json:"reply_to_task_id,omitempty"`
+	ReplyToUpdateID string               `json:"reply_to_update_id,omitempty"`
+	RequestID       string               `json:"request_id"`
+	Context         string               `json:"context"`
+	Text            string               `json:"text"`
+	Files           []string             `json:"files"`
+	LocalReply      string               `json:"local_reply,omitempty"`
+}
+
+type BridgeBrowserReview struct {
+	SessionID string `json:"session_id"`
+	Policy    string `json:"policy"`
 }
 type BridgeUploadResult struct {
 	RequestID string `json:"request_id"`
@@ -32,19 +39,24 @@ type BridgeUploadResult struct {
 func (m Model) SubmitBridgeUploads(request BridgeUploadSubmission) (tea.Model, tea.Cmd) {
 	m.bridgeUploadResult = &BridgeUploadResult{RequestID: request.RequestID}
 	fail := func(text string) (tea.Model, tea.Cmd) { m.bridgeUploadResult.Error = text; return m, nil }
-	context := "workspace:"
+	chatContext := "workspace:"
 	if !m.primary {
-		context += "topic:"
+		chatContext += "topic:"
 	}
-	context += m.source
+	chatContext += m.source
 	if m.conversation != "" {
-		context = "conversation:" + m.conversation
+		chatContext = "conversation:" + m.conversation
 	}
-	if request.Context != context {
+	if request.Context != chatContext {
 		return fail("The conversation changed. Review your attachments before sending.")
 	}
 	if request.RequestID == "" || len(request.RequestID) > 64 || len(request.Files) > attachment.MaxInputs || len(request.Text) > 128*1024 || len(request.Files) == 0 && strings.TrimSpace(request.Text) == "" {
 		return fail("Invalid attachment request.")
+	}
+	if request.BrowserReview != nil && (request.LocalReply != "" || request.PreferSteering || request.QueueOnly || request.PlanFirst ||
+		request.ReplyToTaskID != "" || request.ReplyToUpdateID != "" || len(request.Files) > 0 || m.running ||
+		m.options.BrowserSession != "" || m.options.DesktopSession != "" || len(m.options.Attachments) > 0 || len(m.options.Uploads) > 0) {
+		return fail("Finish the current task or pending selection in Hot Cross Buns before sending from the side panel.")
 	}
 	if request.LocalReply != "" {
 		if !m.config.ManagedSessions || m.background || !m.retainsRequests() || len(request.LocalReply) > 4096 || len(request.Text) > 8192 ||
@@ -144,6 +156,27 @@ func (m Model) SubmitBridgeUploads(request BridgeUploadSubmission) (tea.Model, t
 			return fail(fmt.Sprintf("Couldn’t attach these files: %v", err))
 		}
 	}
+	if review := request.BrowserReview; review != nil && (review.SessionID != "" || review.Policy != "") {
+		if review.SessionID == "" || review.Policy == "" || m.config.Controls == nil {
+			return fail("Review the extension tabs and site access again.")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		screen, err := m.config.Controls(ctx, "browser", "link-grant", []string{review.SessionID, review.Policy})
+		if err != nil || screen.BrowserGrant == nil || screen.BrowserGrant.SessionID != review.SessionID || screen.BrowserGrant.Policy != review.Policy {
+			return fail("Browser access changed. Review the current tabs and sites before sending.")
+		}
+		m.options.BrowserSession, m.options.BrowserPolicy = review.SessionID, review.Policy
+		next, cmd := m.submitBridgeText(request, text)
+		// Failed admissions must not arm an unrelated future message.
+		updated := next.(Model)
+		updated.options.BrowserSession, updated.options.BrowserPolicy = "", ""
+		return updated, cmd
+	}
+	return m.submitBridgeText(request, text)
+}
+
+func (m Model) submitBridgeText(request BridgeUploadSubmission, text string) (tea.Model, tea.Cmd) {
 	if (m.conversationActive() || m.canQuickAcknowledge(request, text)) && !request.QueueOnly {
 		return m.admitConversation(request, text)
 	}

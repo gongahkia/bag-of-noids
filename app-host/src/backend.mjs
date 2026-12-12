@@ -193,6 +193,18 @@ export class Backend extends EventEmitter {
     return this.#submitUpload(validateFrame(frame));
   }
 
+  // Only the authenticated local side panel supplies this field. It is
+  // deliberately absent from the public upload and generic frame schemas.
+  submitBrowserTask(frame, session, policy) {
+    const checked = validateFrame(frame);
+    if (checked.type !== 'upload_submit' || checked.upload.files.length ||
+        (session || policy) && (!/^[a-z0-9-]{8,80}$/.test(session) || !/^[a-f0-9]{64}$/.test(policy))) {
+      throw new Error('Review the shared tabs in the side panel again.');
+    }
+    const browser_review = { session_id: session, policy };
+    return this.#submitUpload({ ...checked, upload: { ...checked.upload, browser_review } });
+  }
+
   recordInterfaceReply(frame, reply) {
     const checked = validateFrame(frame);
     return this.#submitUpload({ ...checked, upload: { ...checked.upload, local_reply: reply } });
