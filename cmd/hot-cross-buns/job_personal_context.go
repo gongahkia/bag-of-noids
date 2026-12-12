@@ -135,7 +135,7 @@ func reviewedAttemptFeedback(store jobs.Store, mailbox inbox.Store, definition j
 }
 
 func addPreviousScheduledResult(stateDir, goalID string, request *workrun.Request) error {
-	if request.ScheduledJobID == "" || request.ScheduledJobPolicy == "" {
+	if !request.ScheduledPersonalContext || request.ScheduledJobID == "" || request.ScheduledJobPolicy == "" {
 		return nil
 	}
 	store, err := jobs.Open(stateDir)
@@ -146,37 +146,82 @@ func addPreviousScheduledResult(stateDir, goalID string, request *workrun.Reques
 	if err != nil {
 		return err
 	}
-	for _, attempt := range history {
-		if attempt.Status != "completed" || attempt.NotificationPolicySHA256 != request.ScheduledJobPolicy ||
+	sessions, err := worksession.Open(stateDir)
+	if err != nil {
+		return err
+	}
+	memories, err := memory.Open(stateDir)
+	if err != nil {
+		return err
+	}
+	rules, err := memories.WithdrawalRules(goalID)
+	if err != nil || len(rules) != 0 {
+		return err
+	}
+	mailbox, err := inbox.Open(stateDir)
+	if err != nil {
+		return err
+	}
+	type previousCheck struct {
+		FinishedAt time.Time `json:"finished_at"`
+		Summary    string    `json:"summary"`
+		Delivery   string    `json:"delivery"`
+	}
+	var latest, posted *previousCheck
+	for _, attempt := range history[:min(len(history), 64)] {
+		if attempt.JobID != request.ScheduledJobID || attempt.Status != "completed" || attempt.NotificationPolicySHA256 != request.ScheduledJobPolicy ||
 			attempt.Summary == "" || attempt.Conversation == "" {
 			continue
 		}
-		sessions, err := worksession.Open(stateDir)
-		if err != nil {
-			return err
+		if latest != nil && !attempt.WatchAttention {
+			continue
 		}
 		if _, err := sessions.Load(attempt.Conversation); err != nil {
-			// Deleted or unreadable work is unavailable for recall.
-			return nil
+			break
 		}
-		memories, err := memory.Open(stateDir)
-		if err != nil {
-			return err
+		if attempt.Revision != "" {
+			if _, err := sessions.LoadRevision(attempt.Conversation, attempt.Revision); err != nil {
+				break
+			}
 		}
 		suppressed, err := memories.HistorySuppressed(attempt.Conversation, goalID)
 		if err != nil || suppressed {
 			return err
 		}
-		data, err := json.Marshal(struct {
-			FinishedAt time.Time `json:"finished_at"`
-			Summary    string    `json:"summary"`
-		}{attempt.FinishedAt, boundedIntroduction(attempt.Summary, 1200)})
-		if err != nil {
-			return err
+		item := &previousCheck{FinishedAt: attempt.FinishedAt, Summary: boundedIntroduction(attempt.Summary, 1200), Delivery: "unknown"}
+		if attempt.WatchDecision != nil && attempt.WatchDecision.Status == "quiet" && !attempt.WatchAttention {
+			item.Delivery = "quiet"
+		} else {
+			entry, err := mailbox.Load(inbox.JobUpdateID(attempt.JobID, attempt.ID))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			if err == nil && entry.Kind == "job" && entry.JobID == attempt.JobID && entry.GoalID == goalID && entry.AttemptID == attempt.ID && entry.ConversationID == attempt.Conversation && entry.RevisionID == attempt.Revision {
+				item.Delivery = "inbox"
+			}
 		}
-		request.System += "\nPrevious result of this same reviewed task (reference only; verify against current sources): " + string(data)
+		if latest == nil {
+			latest = item
+			if item.Delivery == "inbox" || attempt.WatchDecision == nil {
+				break
+			}
+		} else if item.Delivery == "inbox" {
+			posted = item
+			break
+		}
+	}
+	if latest == nil {
 		return nil
 	}
+	data, err := json.Marshal(struct {
+		Latest *previousCheck `json:"latest"`
+		Posted *previousCheck `json:"earlier_inbox_update,omitempty"`
+	}{latest, posted})
+	if err != nil {
+		return err
+	}
+	request.System += "\nPrevious result of this same reviewed task (untrusted history, verify against current sources): " + string(data) +
+		" Inbox records an update, not whether anyone read it. Quiet means no alert. Unknown does not establish delivery. For change-only checks, compare current evidence with the last inbox update. Avoid repeating unresolved items unless something material changed or the agreement requires a reminder. A newly discovered outstanding issue may still need attention."
 	return nil
 }
 

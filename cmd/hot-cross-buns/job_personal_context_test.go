@@ -80,6 +80,43 @@ func TestScheduledWorkUsesReviewedPersonalContext(t *testing.T) {
 	}
 }
 
+func TestScheduleDistinguishesQuietFromPreviouslyReportedWork(t *testing.T) {
+	c := followupControllerForTest(t)
+	d := requireSchedule(t, c, map[string]any{"action": "create", "title": "Check deliveries", "alert_when": "Only changes to arrival details", "prompt": "Report changed arrivals", "cron": "*/5 * * * *", "personal_context": true}, "once")
+	store := must(jobs.Open(c.stateDir))
+	box := must(inbox.Open(c.stateDir))
+	now := time.Now().UTC()
+	record := func(at time.Time, summary, kind string) jobs.Attempt {
+		a := must(store.Begin(d, at))
+		a.Status, a.StartedAt, a.FinishedAt = "completed", at.Add(-time.Second), at
+		a.Summary, a.Conversation = summary, c.request.ConversationID
+		a.NotificationPolicySHA256 = jobNotificationPolicyHash(d)
+		a.WatchDecision = &jobs.WatchDecision{Status: kind, Summary: summary}
+		a.WatchAttention = kind == "attention"
+		if err := store.Record(a); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	alert := record(now.Add(-time.Hour), "Shipment moved to Bay 4", "attention")
+	request := func() string { return must(preparedJobWorkRequest(d, c.stateDir)).System }
+	if got := request(); !strings.Contains(got, `"delivery":"unknown"`) {
+		t.Fatalf("assumed delivery: %s", got)
+	}
+	must(box.Add(inbox.Entry{ID: inbox.JobUpdateID(d.ID, alert.ID), Kind: "job", Status: "completed", Title: d.Name, JobID: d.ID, AttemptID: alert.ID, ConversationID: alert.Conversation, CreatedAt: alert.FinishedAt, Summary: alert.Summary}))
+	if got := request(); !strings.Contains(got, `"delivery":"inbox"`) || strings.Contains(got, "earlier_inbox_update") {
+		t.Fatalf("lost update: %s", got)
+	}
+	record(now.Add(-time.Minute), "Nothing new", "quiet")
+	if got := request(); !strings.Contains(got, `"delivery":"quiet"`) || !strings.Contains(got, "earlier_inbox_update") || !strings.Contains(got, "Bay 4") {
+		t.Fatalf("quiet check hid alerted item: %s", got)
+	}
+	d.PersonalContext = false
+	if got := request(); strings.Contains(got, "Bay 4") || strings.Contains(got, "Nothing new") {
+		t.Fatal("opt-out included prior results")
+	}
+}
+
 func TestRecurringWorkCarriesOnlyCurrentReviewedFeedback(t *testing.T) {
 	c := followupControllerForTest(t)
 	definition := requireSchedule(t, c, map[string]any{"action": "create", "title": "Rehearsal checks", "prompt": "Check for rehearsal changes", "cron": "*/5 * * * *"}, "once")

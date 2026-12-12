@@ -183,7 +183,7 @@ func followupObjective(definition jobs.Definition) string {
 	if strings.TrimSpace(definition.AlertWhen) == "" {
 		return ""
 	}
-	return "\nUser's notification conditions: " + definition.AlertWhen + "\nEvaluate materiality against these conditions; a failed read is not evidence of no change."
+	return "\nUser's notification conditions: " + definition.AlertWhen + "\nEvaluate changes against those conditions. Resolve conflicts by checking dates, current versions and owner corrections. Distinguish completed actions from what is still needed. Cite current records for each material claim. If a read fails, report the coverage gap instead of inferring no change."
 }
 
 // The review binds the chosen connector descriptors, permissions and account
