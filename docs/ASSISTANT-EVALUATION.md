@@ -126,3 +126,41 @@ Run everything at low priority in disposable profiles with synthetic
 services and loopback ports. Keep raw traces out of version control.
 Record commands, deviations, results and outstanding limits alongside the
 implementation.
+
+## Running the matrix
+
+Build with Node 24 and `nice make runtime`. Give each invocation a new
+directory under a private scratch root. The explicit binary can be from an
+archived checkout. Point PATH at the native Codex CLI directory containing
+its code-mode host when a distribution puts a launcher earlier on PATH.
+Use HCB's existing ChatGPT login. The runner selects an isolated configuration
+and the signed-in model route. It does not change the user's HCB settings.
+
+```sh
+nice node --test scripts/assistant-eval/matrix.test.mjs
+nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode calibrate --out "$LAB/calibration"
+nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --out "$LAB/development"
+nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --without-goal --out "$LAB/control"
+nice go test -p 1 -parallel 2 -count=1 ./cmd/hot-cross-buns -run 'Test(AssistantContinuityAcrossModels|RecurringReplayGraderControls|RecurringFeedbackReplayScripted)$'
+```
+
+After freezing both builds, run each of these for each build with distinct
+output roots. Compare case hashes and model settings before interpreting a
+difference. Each live case has its own Work request budget, shared by the
+two turns. Report directories include synthetic model responses. Publish
+only reviewed, aggregate results.
+
+```sh
+nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --split held-out --out "$LAB/reserved"
+nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --split held-out --out "$LAB/reserved-live"
+```
+
+The scripted pass checks fixture replacement, retention, the Work transaction,
+source integrity and score wiring. The five negative passes each perturb only
+one output property. A control must fail the intended check and still finish
+execution. A strict live score requires the requested decision class, a
+controlling record identifier and a keyed fact. Document cases require an
+actual draft. These checks cannot establish semantic correctness or catch
+all unauthorized claims. Inspect the retained final text, draft and event
+records when the score and user outcome differ. Preserve the original
+score alongside this assessment.
