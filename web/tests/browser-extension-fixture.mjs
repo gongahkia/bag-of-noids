@@ -34,7 +34,7 @@ export const call = (id, name, args) => ({ role: 'assistant', tool_calls: [
 ] });
 export const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
 
-export async function companion(t, options) {
+export async function companion(t, options, nativePanel) {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, inlineWork: true, ...options });
   const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-'));
@@ -46,20 +46,23 @@ export async function companion(t, options) {
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: !process.env.HCB_BROWSER_EVAL_HEADED,
-    args: ['--disable-extensions-except=' + path, '--load-extension=' + path, '--disable-background-networking', '--no-first-run'],
-    viewport: { width: 1240, height: 870 },
+    channel: 'chromium', headless: !nativePanel,
+    args: ['--disable-extensions-except=' + path, '--load-extension=' + path, '--disable-background-networking', '--no-first-run',
+      ...(nativePanel ? ['--force-device-scale-factor=1', '--window-size=1260,858', '--window-position=0,0', '--ozone-platform=x11'] : [])],
+    viewport: nativePanel ? null : { width: 1240, height: 870 },
   });
   context.setDefaultTimeout(10000);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
-  const extension = new URL(worker.url()).origin === 'null' ? worker.url().split('/worker.mjs')[0] : new URL(worker.url()).origin;
+  const extension = new URL('panel.html', worker.url()).href;
   const desktop = context.pages()[0];
   const errors = [];
   context.on('weberror', e => errors.push(e.error().message));
   await desktop.goto(app.url);
-  const panel = await context.newPage();
-  await panel.setViewportSize({ width: 354, height: 810 });
-  await panel.goto(extension + '/panel.html');
+  const panel = nativePanel ? await nativePanel({ context, worker, extension }) : await context.newPage();
+  if (!nativePanel) {
+    await panel.setViewportSize({ width: 354, height: 810 });
+    await panel.goto(extension);
+  }
   const post = async body => {
     const response = await fetch(app.url + '/api/browser-panel', {
       method: 'POST', headers: { origin: app.url, 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -68,14 +71,17 @@ export async function companion(t, options) {
     return response.json();
   };
   const status = () => post({ op: 'status' });
-  const pair = async () => {
+  const pairingCode = async () => {
     await desktop.locator('#history-toggle').click();
     await click(desktop, 'Browser sharing');
     await shot(desktop, 'desktop-connect');
     await click(desktop, 'Get pairing code');
     const codeInput = desktop.getByLabel('One-time pairing code');
     await codeInput.waitFor();
-    const code = await codeInput.inputValue();
+    return codeInput.inputValue();
+  };
+  const pair = async () => {
+    const code = await pairingCode();
     await panel.getByLabel('One-time pairing code').fill(code);
     await click(panel, 'Connect this chat');
     await until(async () => (await status()).paired, 'local pairing');
@@ -106,7 +112,7 @@ export async function companion(t, options) {
     await until(async () => !(await page.getByLabel('Message this chat').inputValue()), 'task admission');
     assert.equal(await page.getByLabel('Use these tabs once').isChecked(), false);
   };
-  return { app, context, worker, desktop, panel, post, status, pair, add, share, send, errors };
+  return { app, context, worker, desktop, panel, post, status, pairingCode, pair, add, share, send, errors };
 }
 
 export function scenario(steps) {

@@ -10,7 +10,7 @@ export function browserSharing({ context, events, open, dialog }) {
   install.append('Open ', el('code', 'chrome://extensions'), ', turn on Developer mode and choose Load unpacked. Select the ',
     el('code', 'browser-extension'), ' folder in your local Hot Cross Buns installation.');
   steps.append(install,
-    el('li', 'Click the HCB toolbar icon on a site. Paste the code in the side panel to share recent messages in this chat.'),
+    el('li', 'Click the HCB toolbar icon on a site or press Alt + Shift + H (Option + Shift + H on Mac). Paste the code in the panel to share recent messages in this chat.'),
     el('li', 'Add tabs individually and review the sites. Sharing starts paused. Each browser change needs your approval.'));
   const code = el('input'), expiry = el('output');
   code.type = 'password';
