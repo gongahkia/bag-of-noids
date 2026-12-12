@@ -19,7 +19,8 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   const plan = scenario([
     () => ['snapshot', { tab_id }],
     ({ ref }) => ['click', { tab_id, ref: ref('Check conflicts') }],
-    ({ result }) => { assert.match(result.text, /No conflicts/); },
+    ({ result }) => { assert.match(result.text, /No conflicts/); return ['screenshot', { tab_id }]; },
+    ({ result }) => { assert.match(JSON.stringify(result), /screenshot\.png/); },
   ]);
   const link = await companion(t, plan, async ({ context, worker, extension }) => {
     page = await context.newPage();
@@ -40,14 +41,16 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   await until(async () => (await link.status()).paired, 'connection');
   await page.bringToFront();
   await panel.click('#add');
+  await panel.click('#capture');
   await panel.click('#share');
   await panel.click('.hcb-activity button', 'Resume sharing');
   const view = await until(async () => {
     const v = await link.status();
     return v.session && !v.paused && !v.resuming && v;
   }, 'resumed session');
+  assert.equal(view.capture, true);
   tab_id = view.tabs[0].id;
-  await panel.value('.hcb-compose textarea', 'Check the calendar for conflicts.');
+  await panel.value('.hcb-compose textarea', 'Check the calendar for conflicts and show me a visual confirmation.');
   await panel.click('.hcb-compose input');
   await panel.click('.hcb-compose button', 'Send');
   await until(async () => (await link.status()).review?.action === 'click', 'review');
@@ -57,8 +60,13 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
     ['-display', DISPLAY, '-window', 'root', join(HCB_BROWSER_EVAL_SHOTS, 'native-review.png')], { timeout: 5000 });
   await panel.click('.hcb-review button', 'Allow once');
   await page.getByText('No conflicts').waitFor();
+  await until(async () => (await link.status()).review?.action === 'screenshot', 'separate capture review');
+  assert.equal((await link.status()).history.some(item => item.action === 'screenshot'), false);
+  await panel.wait('.hcb-review strong', 'Capture visible page ');
+  await panel.click('.hcb-review button', 'Allow once');
   await until(async () => !(await link.status()).running, 'native task completion');
   assert.deepEqual(plan.issues, []);
+  assert.ok((await link.status()).history.some(item => item.action === 'screenshot' && item.status === 'observed'));
   await panel.click('.hcb-activity button', 'Stop sharing');
   await until(async () => !(await link.status()).session, 'native stop');
 });
