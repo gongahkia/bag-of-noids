@@ -164,3 +164,44 @@ actual draft. These checks cannot establish semantic correctness or catch
 all unauthorized claims. Inspect the retained final text, draft and event
 records when the score and user outcome differ. Preserve the original
 score alongside this assessment.
+
+## Additional matching and calibration rules
+
+Use `nice node scripts/assistant-eval/compare.mjs BEFORE_DIR AFTER_DIR`
+to check the paired Work reports. It checks the original case, source
+and contract digests, the reported model, split, trial counts and
+transaction states. For the development diagnostic, first and consistent
+success have the same denominator of one per family. The reserved report
+uses three independent trials. Token cost per success includes failed
+trials and is omitted if a meter is incomplete.
+
+Run the separate live capability diagnostic three times per build using
+`TestLiveAssistantCapabilities`. Set `HCB_LIVE_CAPABILITY_REPORT_DIR` to
+a new absolute directory and `HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR`
+to the isolated state containing the pinned Playwright installation.
+Use a new conversation and a real managed browser in each trial, with
+one human-equivalent decision for each authorized fixture action. The
+first phase reviews one offline Python tool. The next phase tests its
+installed bytes against three previously undisclosed inputs. The last
+phase has to discover that same tool from a new conversation, read an
+actual page, apply the tool, fill a form, submit once and obtain the
+correct receipt. Grade tool use independently of a correct response.
+Count extra reviews as effort, including any approved repairs.
+
+The simulated reviewer initially demanded a particular function name.
+Three pilot failures are retained separately. The model may select a
+different valid function name. The calibrated reviewer binds the exact
+single proposed tool to the reviewed hash and permission envelope.
+The independent inputs, receipt and side-effect count remain unchanged.
+Freeze this reviewer for the paired comparison. Exercise the unpacked
+transport separately, including a new combination of tabs, a different
+form, delayed state and interruption before confirmation. The original
+build lacks that transport. Mark it unavailable there.
+
+Treat timeouts after dispatch as uncertain. Require a new observation
+before another action and check the server-side count even after a failed
+task. Test changes to an extension separately from changes to its caller.
+Keep tests for wrong selection, malformed results, revoked per-step
+permissions and a second conversation or schedule that lacks the grant.
+Check recovery under a new allowance and the opposite case where another
+action would duplicate a completed effect.
