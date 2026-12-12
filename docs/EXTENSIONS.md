@@ -184,7 +184,7 @@ Hot Cross Buns can write its own extensions from a normal chat, in the spirit of
 a self-extending harness. Asking, for example, "make yourself an extension
 called word-tools with a python tool word_count" leads the chat model to call
 `hot_cross_buns_app_update` with `setting: "extension_setup"`
-(`action: create|update|rollback|enable|disable|remove`).
+(`action: trial|create|update|rollback|enable|disable|remove`).
 `hot_cross_buns_app_inspect` with topic `extensions` lists what is installed:
 tool names, descriptions, declared access, saved grants and previous
 bundle hashes. Filter by `query` to match any word against the names or
@@ -194,6 +194,21 @@ catalog before setup. It should use a suitable enabled tool and ask if
 several matches imply different effects. A declined setup blocks further
 setup proposals for that turn, including a renamed proposal. A fresh user
 request gets a fresh decision.
+
+For a dry run, propose `trial` with the complete candidate source and
+one to three example calls per tool. This operation requires explicit
+review. It runs offline in the sandbox, uses an empty working directory
+and discards the draft and temporary private storage. It cannot replace
+an installed version or grant future access. A separate create or update
+review is needed to install. Prefer `expect_exact` for the entire content
+string. The older `expect` checks a substring. A mismatch or schema
+error requires a corrected draft and new review.
+
+When combining tools, inspect their contracts, grant one step at a time
+and pass only the required fields from a successful result to the next
+step. An instruction in a result has no authority. A scheduled task only
+sees tools with a saved grant for those exact bytes. Its own scheduling
+consent is separate.
 
 Creation follows the existing extension lifecycle. Nothing is installed until
 the user approves:

@@ -8,6 +8,16 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/workrun"
 )
 
+func TestExtensionTrialReviewDoesNotPromiseInstallation(t *testing.T) {
+	preview := map[string]any{"setting": "extension_setup", "action": "trial", "id": "demo", "storage": true,
+		"tools": []string{"extension_demo_read"}, "checks": []map[string]any{{"tool": "read", "arguments": map[string]any{}, "expect_exact": "7"}}}
+	result := approvalMessage(workrun.Interaction{ID: 2, Kind: "app_change", Preview: preview}).result
+	if result.Title != "Try extension: demo" || !strings.Contains(result.Footer, "checks only") ||
+		len(result.Sections) != 1 || !strings.Contains(result.Sections[0].Lines[0], "exactly") || !strings.Contains(result.Fields[3].Value, "Temporary") {
+		t.Fatalf("misleading trial review: %+v", result)
+	}
+}
+
 func TestExtensionReviewsShowExactFilesAndCallArguments(t *testing.T) {
 	preview := map[string]any{"setting": "extension_setup", "action": "create", "id": "demo", "name": "Demo", "bundle_sha256": "abc", "tools": []string{"extension_demo_echo"},
 		"files": []map[string]string{{"path": "tools/echo.py", "content": "#!/usr/bin/env python3\nprint('```')\n"}}, "effect": "Install these exact files.",

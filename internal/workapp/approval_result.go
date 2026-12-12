@@ -61,13 +61,14 @@ func approvalMessage(interaction workrun.Interaction) message {
 			Tool      string
 			Arguments json.RawMessage
 			Expect    string
+			Exact     *string `json:"expect_exact"`
 		}
 		Network    []string
 		Storage    bool
 		FromAccess string `json:"from_access"`
 	}
 	if interaction.Kind == "app_change" && json.Unmarshal(preview, &extensionSetup) == nil && extensionSetup.Setting == "extension_setup" {
-		titles := map[string]string{"create": "Install extension", "update": "Update extension", "rollback": "Roll back extension", "enable": "Enable extension", "disable": "Disable extension", "remove": "Remove extension"}
+		titles := map[string]string{"trial": "Try extension", "create": "Install extension", "update": "Update extension", "rollback": "Roll back extension", "enable": "Enable extension", "disable": "Disable extension", "remove": "Remove extension"}
 		result.result.Title = titles[extensionSetup.Action] + ": " + extensionSetup.ID
 		result.result.Summary = extensionSetup.Description
 		result.result.Preview = nil
@@ -85,6 +86,9 @@ func approvalMessage(interaction workrun.Interaction) message {
 			}
 			if extensionSetup.Storage {
 				storage = "A private data folder kept between calls"
+				if extensionSetup.Action == "trial" {
+					storage = "Temporary storage discarded after this trial"
+				}
 			}
 			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Network", Value: network}, uisnapshot.Field{Label: "Storage", Value: storage})
 		}
@@ -94,7 +98,9 @@ func approvalMessage(interaction workrun.Interaction) message {
 		if extensionSetup.Hash != "" {
 			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Bundle SHA-256", Value: extensionSetup.Hash})
 		}
-		if extensionSetup.FromHash != "" {
+		if extensionSetup.FromHash != "" && extensionSetup.Action == "trial" {
+			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Compare to", Value: extensionSetup.FromHash})
+		} else if extensionSetup.FromHash != "" {
 			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Replaces version", Value: extensionSetup.FromHash})
 		} else if extensionSetup.Replaces {
 			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Replaces", Value: "the installed extension with this id"})
@@ -121,13 +127,26 @@ func approvalMessage(interaction workrun.Interaction) message {
 				line := check.Tool + " " + string(check.Arguments)
 				if check.Expect != "" {
 					line += " → expects “" + check.Expect + "”"
+				} else if check.Exact != nil {
+					line += " → exactly “" + *check.Exact + "”"
 				}
 				lines = append(lines, line)
 			}
-			result.result.Sections = append(result.result.Sections, uisnapshot.ResultSection{Title: "Example calls run before install", Lines: lines})
+			title := "Example calls run before install"
+			if extensionSetup.Action == "trial" {
+				title = "Temporary example calls"
+			}
+			result.result.Sections = append(result.result.Sections, uisnapshot.ResultSection{Title: title, Lines: lines})
 		}
 		result.result.Lines = []string{extensionSetup.Effect}
-		result.result.Footer = "Approve installs exactly these bytes. Disable, roll back or remove it later by asking in chat."
+		switch extensionSetup.Action {
+		case "trial":
+			result.result.Footer = "Allow once runs these checks only. The installed tools and saved permissions stay unchanged."
+		case "create", "update":
+			result.result.Footer = "Approve installs exactly these bytes. Disable, roll back or remove it later by asking in chat."
+		default:
+			result.result.Footer = "This decision applies only to the version shown."
+		}
 	}
 	var extensionCall workrun.ExtensionReview
 	if (interaction.Kind == "extension_call" || interaction.Kind == "app_change") && json.Unmarshal(preview, &extensionCall) == nil && extensionCall.Kind == "extension_call" {

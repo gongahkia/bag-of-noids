@@ -39,6 +39,7 @@ type chatExtensionTool struct {
 type chatExtensionExample struct {
 	Arguments json.RawMessage `json:"arguments"`
 	Expect    string          `json:"expect,omitempty"`
+	Exact     *string         `json:"expect_exact,omitempty"`
 }
 
 // ExtensionCheck is one example call shown in the review and run before
@@ -47,6 +48,7 @@ type ExtensionCheck struct {
 	Tool      string          `json:"tool"`
 	Arguments json.RawMessage `json:"arguments"`
 	Expect    string          `json:"expect,omitempty"`
+	Exact     *string         `json:"expect_exact,omitempty"`
 }
 
 type chatExtensionChange struct {
@@ -180,7 +182,7 @@ func (c hotCrossBunsAppController) prepareExtensionSetup(ctx context.Context, ch
 		return workrun.AppMutation{}, err
 	}
 	switch value.Action {
-	case "create", "update":
+	case "create", "update", "trial":
 		return c.prepareExtensionCreate(ctx, store, value)
 	case "rollback":
 		if value.Name != "" || value.Description != "" || value.Instructions != "" || len(value.Tools) != 0 || value.Replace {
@@ -193,30 +195,26 @@ func (c hotCrossBunsAppController) prepareExtensionSetup(ctx context.Context, ch
 		}
 		return c.prepareExtensionState(store, value)
 	default:
-		return workrun.AppMutation{}, errors.New("extension_setup action must be create, update, rollback, enable, disable or remove")
+		return workrun.AppMutation{}, errors.New("extension_setup action must be trial, create, update, rollback, enable, disable or remove")
 	}
 }
 
 func (c hotCrossBunsAppController) prepareExtensionState(store extension.Store, value chatExtensionChange) (workrun.AppMutation, error) {
-	installed, err := store.List()
+	installed, err := installedExtension(store, value.ID)
 	if err != nil {
 		return workrun.AppMutation{}, err
-	}
-	found := false
-	for _, item := range installed {
-		found = found || item.Manifest.ID == value.ID
-	}
-	if !found {
-		return workrun.AppMutation{}, fmt.Errorf("extension %q is not installed; inspect extensions first", value.ID)
 	}
 	effects := map[string]string{
 		"enable":  "Add this extension's instructions to future chats and offer its tools. Each tool call still asks for review.",
 		"disable": "Stop using this extension in future chats and scheduled tasks, and forget its always-allowed tools. Its files stay installed so it can be enabled again.",
 		"remove":  "Delete this extension's files, its previous version, its setting and its always-allowed tools. Recreating it needs a new code review.",
 	}
-	review := ExtensionSetupReview{Setting: "extension_setup", Action: value.Action, ID: value.ID, Effect: effects[value.Action]}
+	review := ExtensionSetupReview{Setting: "extension_setup", Action: value.Action, ID: value.ID, Hash: installed.Hash, Effect: effects[value.Action]}
 	return workrun.AppMutation{Review: true, Summary: "Extension " + value.Action + "d: " + value.ID, Preview: review, Apply: func(ctx context.Context) (any, error) {
 		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := requireReviewedExtension(store, value.ID, review.Hash); err != nil {
 			return nil, err
 		}
 		if value.Action != "enable" {
@@ -246,6 +244,10 @@ func (c hotCrossBunsAppController) prepareExtensionState(store extension.Store, 
 
 func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, store extension.Store, value chatExtensionChange) (workrun.AppMutation, error) {
 	update := value.Action == "update"
+	trial := value.Action == "trial"
+	if trial && (value.Replace || len(value.Tools) == 0 || len(value.Network) > 0) {
+		return workrun.AppMutation{}, errors.New("trial requires offline tools, examples and no replacement")
+	}
 	if update {
 		value.Replace = true
 	}
@@ -289,15 +291,25 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	var tools []map[string]any
 	var checks []ExtensionCheck
 	for _, tool := range value.Tools {
+		parameters := tool.Parameters
+		if len(parameters) == 0 {
+			parameters = json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)
+		}
+		contract := extension.ToolManifest{Name: tool.Name, Parameters: parameters, OutputSchema: tool.OutputSchema}
+		if trial && len(tool.Examples) == 0 {
+			return workrun.AppMutation{}, fmt.Errorf("trial requires an example for tool %q", tool.Name)
+		}
 		if len(tool.Examples) > 3 {
 			return workrun.AppMutation{}, fmt.Errorf("tool %q has more than 3 examples", tool.Name)
 		}
-		for _, example := range tool.Examples {
-			var object map[string]any
-			if json.Unmarshal(example.Arguments, &object) != nil || object == nil {
-				return workrun.AppMutation{}, fmt.Errorf("tool %q example arguments must be a JSON object", tool.Name)
+		for i, example := range tool.Examples {
+			if err := contract.ValidateArguments(example.Arguments); err != nil {
+				return workrun.AppMutation{}, fmt.Errorf("tool %q example %d must match its declared parameters: %w", tool.Name, i+1, err)
 			}
-			checks = append(checks, ExtensionCheck{Tool: tool.Name, Arguments: example.Arguments, Expect: example.Expect})
+			if example.Exact != nil && example.Expect != "" {
+				return workrun.AppMutation{}, errors.New("use either expect_exact or expect for each example")
+			}
+			checks = append(checks, ExtensionCheck{Tool: tool.Name, Arguments: example.Arguments, Expect: example.Expect, Exact: example.Exact})
 		}
 		interpreter, ok := chatExtensionInterpreters[tool.Language]
 		if !ok {
@@ -315,10 +327,6 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 		path := "tools/" + tool.Name + interpreter.suffix
 		if err := write(path, source, 0o700); err != nil {
 			return workrun.AppMutation{}, err
-		}
-		parameters := tool.Parameters
-		if len(parameters) == 0 {
-			parameters = json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)
 		}
 		spec := map[string]any{"name": tool.Name, "description": tool.Description, "parameters": parameters, "command": []string{path}}
 		if len(tool.OutputSchema) > 0 {
@@ -352,7 +360,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 		return workrun.AppMutation{}, err
 	}
 	discard := func() { _ = store.DiscardPrepared(prepared.Token) }
-	if prepared.AlreadyInstalled && !value.Replace {
+	if prepared.AlreadyInstalled && !value.Replace && !trial {
 		discard()
 		return workrun.AppMutation{}, fmt.Errorf("extension %q is already installed; use update to change it", value.ID)
 	}
@@ -374,7 +382,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 			discard()
 			return workrun.AppMutation{}, err
 		}
-		if current.Hash == prepared.Hash {
+		if current.Hash == prepared.Hash && !trial {
 			discard()
 			return workrun.AppMutation{}, fmt.Errorf("extension %q already has exactly these files", value.ID)
 		}
@@ -394,18 +402,38 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	if prepared.AlreadyInstalled {
 		summary = "Extension updated: " + prepared.ID
 	}
-	if len(checks) > 0 {
+	if trial {
+		review.Action, review.Replaces = "trial", false
+		review.Effect = "Run only these examples in an offline sandbox with temporary storage. Discard the draft and its data. Installation requires another review."
+		summary = "Extension trial completed: " + prepared.ID
+	} else if len(checks) > 0 {
 		review.Effect += " Before installing, HCB runs the example calls below in the same sandbox; if one fails, nothing is installed."
 	}
 	return workrun.AppMutation{Review: true, Summary: summary, Preview: review, Discard: discard, Apply: func(ctx context.Context) (any, error) {
+		defer discard()
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		if review.FromHash != "" {
+			if err := requireReviewedExtension(store, value.ID, review.FromHash); err != nil {
+				return nil, err
+			}
+		}
 		if err := runExtensionChecks(ctx, store, prepared.Token, prepared.Hash, prepared.ID, checks); err != nil {
-			discard()
 			return nil, err
 		}
-		installed, err := store.CommitPrepared(prepared.Token, prepared.Hash, value.Replace)
+		if trial {
+			return map[string]any{"id": value.ID, "bundle_sha256": prepared.Hash, "examples_passed": len(checks), "installed": false, "note": "Temporary trial finished. Ask for an install or update review before reuse."}, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if review.FromHash != "" {
+			if err := requireReviewedExtension(store, value.ID, review.FromHash); err != nil {
+				return nil, err
+			}
+		}
+		installed, err := store.CommitPrepared(prepared.Token, prepared.Hash, prepared.AlreadyInstalled)
 		if err != nil {
 			return nil, err
 		}
@@ -483,6 +511,9 @@ func (c hotCrossBunsAppController) prepareExtensionRollback(store extension.Stor
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		if err := requireReviewedExtension(store, id, current.Hash); err != nil {
+			return nil, err
+		}
 		restored, err := store.Rollback(id, previous.Hash)
 		if err != nil {
 			return nil, err
@@ -492,6 +523,17 @@ func (c hotCrossBunsAppController) prepareExtensionRollback(store extension.Stor
 		}
 		return map[string]any{"id": id, "bundle_sha256": restored.Hash, "note": "Rolled back. Rolling back again restores the version you just replaced."}, nil
 	}}, nil
+}
+
+func requireReviewedExtension(store extension.Store, id, hash string) error {
+	current, err := installedExtension(store, id)
+	if err != nil {
+		return err
+	}
+	if current.Hash != hash {
+		return errors.New("the installed extension changed during review. Inspect it again before making changes")
+	}
+	return nil
 }
 
 func installedExtension(store extension.Store, id string) (extension.Installed, error) {
@@ -715,6 +757,9 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 		}
 		if check.Expect != "" && !strings.Contains(result.Content, check.Expect) {
 			return fmt.Errorf("not installed: example %d (%s %s) returned %q, which does not contain %q. Fix the tool and send the extension again for review", index+1, check.Tool, check.Arguments, clipText(result.Content, 500), check.Expect)
+		}
+		if check.Exact != nil && result.Content != *check.Exact {
+			return fmt.Errorf("not installed: example %d (%s) did not match the exact expected result. Repair it and request a new review", index+1, check.Tool)
 		}
 	}
 	return nil
