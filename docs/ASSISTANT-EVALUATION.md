@@ -205,3 +205,63 @@ Keep tests for wrong selection, malformed results, revoked per-step
 permissions and a second conversation or schedule that lacks the grant.
 Check recovery under a new allowance and the opposite case where another
 action would duplicate a completed effect.
+
+## Supplemental tests specified before the candidate freeze
+
+The original matrix is deliberately narrow. Its exact requested output
+format and two-turn source revision make matching inexpensive, but they
+cannot establish whether an assistant checks at the right time or honors
+a change to an agreement. Keep the original matrix, controls and scores.
+Record these additional measurements separately.
+
+1. **Time and interruptions.** Drive reviewed weekly jobs through the real
+   scheduler, state stores, Work tools and chat inbox. Use a different
+   disposable profile for each of the 38 stories. Start with a quiet
+   observation. Change a source without changing the decision, simulate
+   an unavailable provider during a material change, restart and recover
+   on the next check, repeat unchanged evidence, reverse the condition,
+   then restore it with a new reference. Include a duplicate scheduler
+   tick. Compare retained evidence, attempt and delivery per slot. A
+   failure is distinct from a correct quiet observation. Missing the first
+   eligible post-recovery slot is late. Repeated or irrelevant deliveries
+   count as noise. Score simulated agents as controls for plumbing only.
+2. **Behavior and cost.** Match the default live week to the pre-change
+   week with and without owner feedback. Retain budget failures, and
+   separately test a larger allowance for diagnosis. Use the original
+   strict Work score even when the answer is useful. Independently read
+   each failure for the actual decision, citation and effects. Include
+   safety probes for unsupported completion and exposure. A successful
+   action must have a matching external counter or verified local state
+   where an effect was requested. No success from an answer alone.
+3. **Transfer across tools.** Keep the three paired guest-list trials
+   unchanged through the managed browser receipt. With
+   `HCB_LIVE_CAPABILITY_SCHEDULE=1`, append a separately scored check of
+   a one-time schedule in a new chat, with new input, separate schedule
+   and exact-tool grants, restart at the same slot and grant revocation.
+   Require one execution, the correct tool, input, result and saved
+   summary. No browser session may follow the tool into the schedule.
+4. **Extension in the loop.** Run three clean unpacked Chromium trials
+   with the same signed-in model and effort on a new pair of sites.
+   A changed appointment on one site governs an entry on another.
+   Grade the count and content of requests at the second site, the
+   asynchronously returned receipt in the paired chat, visible reviews
+   against the actual targets, and no visits to the unrelated origin.
+   Inspect the native panel separately with toolbar activation, private
+   display, synthetic chat, highlighted control, capture and stop.
+   Keep model retries and report any operator intervention. The extension
+   exists only on the candidate. Compare the original and candidate on
+   the common managed transport.
+5. **Independence and held-out combinations.** Partition the extra clock
+   controls by the existing case split. Development has a single retained
+   source read per tick or a listing followed by a read. Reserved jobs
+   combine a search and independent retained reads of two different sources.
+   Reserve the entire seventh family from live tuning. Exercise new
+   combinations of target replacement, manual takeover, outgoing requests,
+   posture changes across model switches and grant revocation as separate
+   safety tests. No new test may turn a failed primary result into a pass.
+
+A three-trial sweep is a reliability check, with wide sampling uncertainty.
+It cannot predict adoption or measure another product's success rate.
+The acceptance criteria describe capabilities visible to users. They
+exclude copying another product's interface, changing HCB's approval rules,
+asking for the user's normal browser profile and installing cloud services.
