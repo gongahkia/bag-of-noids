@@ -168,8 +168,14 @@ called word-tools with a python tool word_count" leads the chat model to call
 `hot_cross_buns_app_update` with `setting: "extension_setup"`
 (`action: create|update|rollback|enable|disable|remove`).
 `hot_cross_buns_app_inspect` with topic `extensions` lists what is installed:
-each extension's tools, which tools are always allowed, the previous version's
-hash if one is kept, and the current files so the model can edit them.
+tool names, descriptions, declared access, saved grants and previous
+bundle hashes. Filter by `query` to match any word against the names or
+descriptions. Request a specific `id` for the schemas and current source.
+This keeps code out of ordinary discovery. The chat must inspect this
+catalog before setup. It should use a suitable enabled tool and ask if
+several matches imply different effects. A declined setup blocks further
+setup proposals for that turn, including a renamed proposal. A fresh user
+request gets a fresh decision.
 
 Creation follows the existing extension lifecycle. Nothing is installed until
 the user approves:

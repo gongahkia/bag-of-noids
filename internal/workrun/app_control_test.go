@@ -113,6 +113,37 @@ func TestAppToolsRejectUnknownAndTrailingArguments(t *testing.T) {
 	}
 }
 
+func TestDeclinedExtensionInstallNeedsANewRequest(t *testing.T) {
+	f := &appControllerFixture{review: true}
+	reviews := 0
+	request := Request{ForegroundApp: true, ApproveAppChange: func(context.Context, any) (bool, error) {
+		reviews++
+		return reviews > 1, nil
+	}}
+	install := json.RawMessage(`{"setting":"extension_setup","value":{"action":"create","id":"letters"}}`)
+	if _, err := applicationTools(f, request)[1].Execute(t.Context(), install); err == nil || !strings.Contains(err.Error(), "inspect") || reviews != 0 {
+		t.Fatalf("setup before discovery: %v reviews=%d", err, reviews)
+	}
+	renamed := json.RawMessage(`{"setting":"extension_setup","value":{"action":"create","id":"letter-tools"}}`)
+	offer := func() agent.Tool {
+		surface := applicationTools(f, request)
+		if _, err := surface[0].Execute(t.Context(), json.RawMessage(`{"topic":"extensions"}`)); err != nil {
+			t.Fatal(err)
+		}
+		return surface[1]
+	}
+	tool := offer()
+	for _, proposal := range []json.RawMessage{install, install, renamed} {
+		result, err := tool.Execute(t.Context(), proposal)
+		if err != nil || !strings.Contains(result.Content, `"status":"declined"`) || reviews != 1 || f.applied != 0 {
+			t.Fatalf("repeated a declined setup: reviews=%d applied=%d result=%q error=%v", reviews, f.applied, result.Content, err)
+		}
+	}
+	if _, err := offer().Execute(t.Context(), install); err != nil || reviews != 2 || f.applied != 1 {
+		t.Fatalf("fresh request did not offer its own decision: %v", err)
+	}
+}
+
 func TestAppInspectionSuppliesScopedUpdateReference(t *testing.T) {
 	tool := applicationTools(&appControllerFixture{}, Request{ForegroundApp: true})[0]
 	result, err := tool.Execute(context.Background(), json.RawMessage(`{"topic":"schedules"}`))

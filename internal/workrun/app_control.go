@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sync"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
@@ -64,18 +65,28 @@ type appTool struct {
 	controller AppController
 	request    Request
 	write      bool
+	extensions *extensionDecisions
+}
+
+// Inspection and setup share one turn. Serialize proposals so concurrent
+// calls cannot queue more install cards behind a decline.
+type extensionDecisions struct {
+	sync.Mutex
+	discovered bool
+	declined   bool
 }
 
 func applicationTools(controller AppController, request Request) []agent.Tool {
 	if controller == nil || !request.ForegroundApp {
 		return nil
 	}
-	return []agent.Tool{appTool{controller: controller, request: request}, appTool{controller: controller, request: request, write: true}}
+	decisions := &extensionDecisions{}
+	return []agent.Tool{appTool{controller: controller, request: request, extensions: decisions}, appTool{controller: controller, request: request, write: true, extensions: decisions}}
 }
 
 func (t appTool) Definition() agent.ToolDefinition {
 	if !t.write {
-		return agent.ToolDefinition{Name: appInspectionTool, Description: "Read Hot Cross Buns's file search root, working and recent folders (topic folders), actual settings, available models, usage, data/retention, recovery, connections, outputs, terminal appearance/navigation, shortcuts, voice preferences, memory sync, schedules, attention (pending reviews, due checks and blockers), routines (optional id and up to 3 example parameter maps), meetings (prepare briefs and draft follow-ups), or this chat's followups. Schedules supports optional id, query (title/id filter), and page (50 tasks per page); inspect the exact id to read its full prompt and expected_digest. Use before answering current-state questions or preparing changes. For feedback such as 'too noisy', inspect followups and identify the affected check; ask which check or what should change when unclear. Offer a scoped notification-condition, frequency or pause change through hot_cross_buns_app_update for review. A saved feedback rating alone does not alter checks. Report the actual mutation outcome. No secrets are returned. Optional id selects a retained output run or an exact follow-up.", Parameters: json.RawMessage(`{"type":"object","properties":{"topic":{"type":"string","enum":["extensions","settings","models","usage","data","recovery","connections","mcp","folders","outputs","terminal","shortcuts","voice","followups","schedules","attention","routines","meetings","memory_sync","memory_synthesis"]},"id":{"type":"string","maxLength":128},"query":{"type":"string","maxLength":256},"page":{"type":"integer","minimum":1,"maximum":1000},"examples":{"type":"array","maxItems":3,"items":{"type":"object","additionalProperties":{"type":"string"}}}},"required":["topic"],"additionalProperties":false}`)}
+		return agent.ToolDefinition{Name: appInspectionTool, Description: "Discover installed extensions by topic extensions and optional query before creating a tool. Inspect an exact extension id for source and schemas. Read Hot Cross Buns's file search root, working and recent folders (topic folders), actual settings, available models, usage, data/retention, recovery, connections, outputs, terminal appearance/navigation, shortcuts, voice preferences, memory sync, schedules, attention (pending reviews, due checks and blockers), routines (optional id and up to 3 example parameter maps), meetings (prepare briefs and draft follow-ups), or this chat's followups. Schedules supports optional id, query (title/id filter), and page (50 tasks per page); inspect the exact id to read its full prompt and expected_digest. Use before answering current-state questions or preparing changes. For feedback such as 'too noisy', inspect followups and identify the affected check; ask which check or what should change when unclear. Offer a scoped notification-condition, frequency or pause change through hot_cross_buns_app_update for review. A saved feedback rating alone does not alter checks. Report the actual mutation outcome. No secrets are returned. Optional id selects a retained output run or an exact follow-up.", Parameters: json.RawMessage(`{"type":"object","properties":{"topic":{"type":"string","enum":["extensions","settings","models","usage","data","recovery","connections","mcp","folders","outputs","terminal","shortcuts","voice","followups","schedules","attention","routines","meetings","memory_sync","memory_synthesis"]},"id":{"type":"string","maxLength":128},"query":{"type":"string","maxLength":256},"page":{"type":"integer","minimum":1,"maximum":1000},"examples":{"type":"array","maxItems":3,"items":{"type":"object","additionalProperties":{"type":"string"}}}},"required":["topic"],"additionalProperties":false}`)}
 	}
 	return agent.ToolDefinition{Name: "hot_cross_buns_app_update", Description: "Change a Hot Cross Buns-owned setting only when the user asks. First inspect its topic: inspection returns current state and the exact update_help reference. Use only existing provider/model and action identities. connection_setup can create reviewed public connection configuration; mcp_setup connect can configure, trust and verify a specified project’s MCP server with one exact review in this chat; no workspace switch is needed. extension_setup creates (from instructions and small script tools you write), updates (reviewed as a diff), rolls back, enables, disables or removes the user's Hot Cross Buns extensions after one exact code review; inspect extensions first. Inspect connections or mcp first; never pass tokens, secrets or secret-bearing command arguments. Changes affect future requests; running work, permissions and external-action approval remain host-controlled. Use snooze_update for an exact retained attention item and routine for an exact reviewed saved routine edit. Schedule and followup support conversational create/edit/pause/resume (schedules also cancel), explicit date windows, reviewed read/draft scope and routines. Inspect before edits; preserve expected_digest. Schedule date bounds must be structured, never only prompt text. Explain schedules in words. Never supply permission decisions in arguments, expose credentials/keys, or claim pending/declined updates succeeded. Respect a decline; do not propose the same action again without fresh user instructions. Higher-impact changes pause for exact review. For credential setup, local downloads and CLI login use their dedicated Models/Connections controls. Do not grant unrequested capabilities", Parameters: json.RawMessage(`{"type":"object","properties":{"setting":{"type":"string","enum":["extension_setup","work_effort","model","specialist_model","theme","terminal","retrieval","usage_limits","usage_pause","retention","connections","connection_setup","mcp_setup","folder","shortcuts","chat_learning","chat_history","voice","recovery","data_action","output_action","followup","schedule","snooze_update","routine","memory_sync","memory_synthesis"]},"value":{"type":"object"}},"required":["setting","value"],"additionalProperties":false}`)}
 }
@@ -123,6 +134,15 @@ func (t appTool) Execute(ctx context.Context, args json.RawMessage) (agent.ToolR
 		} else if err == nil {
 			result = map[string]any{"state": result, "update_help": appUpdateHelp(query.Topic)}
 		}
+		if err == nil && query.Topic == "extensions" && t.extensions != nil {
+			response, encodeErr := appResult(result)
+			if encodeErr == nil {
+				t.extensions.Lock()
+				t.extensions.discovered = true
+				t.extensions.Unlock()
+			}
+			return response, encodeErr
+		}
 	} else {
 		var change AppChange
 		if err = DecodeAppArguments(args, &change); err != nil {
@@ -131,6 +151,16 @@ func (t appTool) Execute(ctx context.Context, args json.RawMessage) (agent.ToolR
 		change.ConversationID = t.request.ConversationID
 		if t.request.OriginConversationID != "" {
 			change.ConversationID = t.request.OriginConversationID
+		}
+		if change.Setting == "extension_setup" && t.extensions != nil {
+			t.extensions.Lock()
+			defer t.extensions.Unlock()
+			if t.extensions.declined {
+				return appResult(map[string]any{"status": "declined", "setting": change.Setting, "note": "The user declined extension setup. Wait for a new request."})
+			}
+			if !t.extensions.discovered {
+				return agent.ToolResult{}, errors.New("inspect topic extensions first. Reuse a suitable installed tool or ask about enabling it before proposing new code")
+			}
 		}
 		prepared, prepareErr := t.controller.Prepare(ctx, change)
 		if prepareErr != nil {
@@ -167,6 +197,9 @@ func (t appTool) Execute(ctx context.Context, args json.RawMessage) (agent.ToolR
 				return agent.ToolResult{}, approvalErr
 			}
 			if !approved {
+				if change.Setting == "extension_setup" && t.extensions != nil {
+					t.extensions.declined = true
+				}
 				return appResult(map[string]any{"status": "declined", "setting": change.Setting})
 			}
 		}

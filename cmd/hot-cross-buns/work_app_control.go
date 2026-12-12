@@ -33,7 +33,7 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 	}
 	switch query.Topic {
 	case "extensions":
-		return c.inspectExtensions()
+		return c.inspectExtensions(query)
 	case "memory_synthesis":
 		return c.inspectMemorySynthesis()
 	case "folders":

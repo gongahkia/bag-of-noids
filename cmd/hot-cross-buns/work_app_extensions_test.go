@@ -193,7 +193,15 @@ func TestChatExtensionUpdateShowsADiffKeepsThePreviousVersionAndResetsGrants(t *
 	if err := grants.Grant(extensionaccess.Scope{Extension: "greet-er", Hash: first.Hash, Tool: tool}); err != nil {
 		t.Fatal(err)
 	}
-	inspected, _ := json.Marshal(must(c.inspectExtensions()))
+	catalog, _ := json.Marshal(must(c.Inspect(t.Context(), workrun.AppQuery{Topic: "extensions", Query: "greet"})))
+	if strings.Contains(string(catalog), "text = 'hi'") || !strings.Contains(string(catalog), "extension_greet_er_greet") || !strings.Contains(string(catalog), "Greet.") {
+		t.Fatalf("discovery should include capability details without the source: %s", catalog)
+	}
+	noMatch, _ := json.Marshal(must(c.Inspect(t.Context(), workrun.AppQuery{Topic: "extensions", Query: "spreadsheet"})))
+	if !strings.Contains(string(noMatch), `"extensions":[]`) {
+		t.Fatalf("irrelevant tool matched a different need: %s", noMatch)
+	}
+	inspected, _ := json.Marshal(must(c.Inspect(t.Context(), workrun.AppQuery{Topic: "extensions", ID: "greet-er"})))
 	if !strings.Contains(string(inspected), `"always_allowed":["`+tool+`"]`) || !strings.Contains(string(inspected), "text = 'hi'") {
 		t.Fatalf("inspection hides grants or code: %s", inspected)
 	}
