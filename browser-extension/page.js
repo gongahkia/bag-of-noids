@@ -6,7 +6,7 @@
   const privateControl = /username|user[-_ ]?id|password|passwd|passkey|webauthn|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
   const refs = new Map();
   const bytes = new TextEncoder();
-  let gate, observed, marker, cleanup, manual = false;
+  let gate, observed, observedFocus, marker, cleanup, manual = false;
 
   function bounded(input, max = 480) {
     let value = String(input || '').slice(0, max).replace(/\s+/g, ' ').trim()
@@ -17,9 +17,15 @@
     return value;
   }
 
+  function linkedLabel(el) {
+    const root = el.getRootNode();
+    return (el.getAttribute('aria-labelledby') || '').split(/\s+/).slice(0, 12)
+      .map(id => id && root.getElementById?.(id)?.textContent).filter(Boolean).join(' ');
+  }
   function sensitive(el) {
     return !!el && (el.matches('input[type=password],[data-private]') ||
-      privateControl.test(['name', 'autocomplete', 'id', 'aria-label', 'placeholder'].map(n => el.getAttribute(n)).join(' ')) ||
+      privateControl.test(['name', 'autocomplete', 'id', 'aria-label', 'placeholder', 'title'].map(n => el.getAttribute(n)).join(' ')) ||
+      privateControl.test(linkedLabel(el)) ||
       [...(el.labels || [])].some(label => privateControl.test(label.innerText)));
   }
   function visible(el) {
@@ -31,7 +37,7 @@
   }
   function describe(el) {
     const role = el.getAttribute('role') || (el instanceof HTMLInputElement ? el.type : el.localName);
-    const name = el.getAttribute('aria-label') || el.labels?.[0]?.innerText || el.placeholder ||
+    const name = el.getAttribute('aria-label') || linkedLabel(el) || el.labels?.[0]?.innerText || el.placeholder ||
       (!el.matches('input,textarea,select,[contenteditable]') && el.innerText) || el.title || el.name;
     const options = el instanceof HTMLSelectElement ? ' · ' + [...el.options].slice(0, 20).map(item => item.label).join(' / ') : '';
     return { role: bounded(role, 60), name: bounded((name || '') + options), disabled: el.matches(':disabled,[aria-disabled=true]') };
@@ -81,7 +87,7 @@
   }
 
   function disable() {
-    gate = observed = undefined;
+    gate = observed = observedFocus = undefined;
     refs.clear();
     clearMarker();
   }
@@ -100,6 +106,7 @@
   function snapshot(tab_id) {
     refs.clear();
     observed = location.href;
+    observedFocus = document.activeElement;
     const elements = [];
     const parts = [];
     let size = 0, count = 0, truncated = false;
@@ -118,9 +125,18 @@
       if (!visible(el) || sensitive(el) || el.closest('[data-private]')) continue;
       const ref = 'r-' + crypto.randomUUID();
       refs.set(ref, { el, mark: fingerprint(el) });
-      elements.push({ ref, ...describe(el) });
+      elements.push({ ref, ...describe(el), focused: el === observedFocus });
     }
     return { result: { tab_id, url: location.origin, title: bounded(document.title), text: parts.join('\n'), elements, truncated } };
+  }
+
+  function unobstructed(el) {
+    const box = el.getBoundingClientRect();
+    const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
+    const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+    if (left >= right || top >= bottom) return false;
+    const front = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return front === el || el.contains(front);
   }
 
   function inScope(destination) {
@@ -171,6 +187,7 @@
   function press(key) {
     const focused = document.activeElement;
     if (sensitive(focused)) return { error: 'private' };
+    if (focused !== observedFocus) return { error: 'stale' };
     if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp'].includes(key)) {
       const target = document.querySelector('dialog:modal') || document.scrollingElement;
       const amount = key.startsWith('Page') ? target.clientHeight * 0.85 : 48;
@@ -183,6 +200,7 @@
       if (!next) return { error: 'blocked' };
       next.focus();
     } else if (['Enter', 'Space'].includes(key) && [...refs.values()].some(item => item.el === focused && item.mark === fingerprint(focused)) && permitsClick(focused)) {
+      if (!unobstructed(focused)) return { error: 'stale' };
       focused.click();
     } else return { error: 'blocked' };
     return { acted: true };
@@ -229,7 +247,7 @@
     observed = undefined;
     highlight(el, op);
     el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
-    if (key !== gate || !visible(el) || item.mark !== fingerprint(el)) return { error: 'stale' };
+    if (key !== gate || !visible(el) || !unobstructed(el) || item.mark !== fingerprint(el)) return { error: 'stale' };
     if (op === 'download') return download(el, key);
     if (op === 'click') {
       if (!permitsClick(el)) return { error: 'blocked' };

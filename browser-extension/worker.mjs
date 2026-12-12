@@ -251,8 +251,9 @@ async function mark(current, review) {
   const key = current.key;
   for (const item of current.items) {
     if (!item.documentId) continue;
-    if (review && !review.stale && item.id === review.tab && /^r-[a-f0-9-]+ /.test(review.detail + ' ')) {
-      await run(item, 'highlight', { ref: review.detail.split(' ')[0], action: review.action }, key).catch(() => {});
+    const ref = review?.focus || review?.detail.split(' ')[0];
+    if (review && !review.stale && item.id === review.tab && /^r-[a-f0-9-]+$/.test(ref)) {
+      await run(item, 'highlight', { ref, action: review.action }, key).catch(() => {});
     } else await run(item, 'clear', {}, key).catch(() => {});
   }
 }

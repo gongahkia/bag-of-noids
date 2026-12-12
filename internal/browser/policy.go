@@ -152,3 +152,20 @@ var nonPublicBrowserPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("240.0.0.0/4"),
 	netip.MustParsePrefix("2001:db8::/32"),
 }
+
+// A shared browser tab is bound to its own starting origin. Selecting a
+// second site in another tab never widens the first tab's authority.
+func (s Session) allowsTabURL(tabID, value string) bool {
+	if !AllowsURL(s.Origins, value) {
+		return false
+	}
+	if s.Mode != ModeExtension {
+		return true
+	}
+	for _, tab := range s.SelectedTabs {
+		if tab.ID == tabID {
+			return AllowsURL([]Origin{{URL: tab.URL}}, value)
+		}
+	}
+	return false
+}

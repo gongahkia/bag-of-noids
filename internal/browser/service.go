@@ -559,7 +559,7 @@ func (service *Service) requireURL(tabID, value string) error {
 	if err != nil {
 		return err
 	}
-	if !AllowsURL(session.Origins, value) {
+	if !session.allowsTabURL(tabID, value) {
 		return errors.New("browser URL origin is not approved for this session")
 	}
 	return nil

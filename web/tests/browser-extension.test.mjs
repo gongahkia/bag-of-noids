@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runtime, companion, click, site, shot, until, scenario } from './browser-extension-fixture.mjs';
+import { runtime, companion, click, site, shot, until, scenario, call } from './browser-extension-fixture.mjs';
 
 const options = { skip: !runtime && 'Set HCB_BROWSER_EVAL_RUNTIME to the installed HCB Playwright directory.', timeout: 80000 };
 
@@ -378,4 +378,111 @@ test('a chat can be read, paged and continued in both directions without sharing
   assert.equal(await turns.count(), 0);
   assert.equal(await input.inputValue(), '');
   assert.deepEqual(errors, []);
+});
+
+test('moving a tab out of its group ends access without closing or following the tab', options, async t => {
+  const host = await site(t, (req, res) => res.end('<title>Meeting</title><p>Reserved space</p>'));
+  const link = await companion(t);
+  await link.pair();
+  const first = await link.add(host);
+  const second = await link.add(host + '/notes');
+  await link.share();
+  await link.worker.evaluate(async () => {
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.tabs.ungroup(active.id);
+  });
+  await until(async () => !(await link.status()).paired, 'group departure revocation');
+  assert.ok(!first.isClosed() && !second.isClosed());
+  assert.equal(second.url(), host + '/notes');
+  await until(async () => link.worker.evaluate(async () =>
+    !(await chrome.tabGroups.query({})).length && !(await chrome.declarativeNetRequest.getSessionRules()).length), 'group cleanup');
+});
+
+test('a sign-in challenge suspends observations until a private takeover and explicit resume', options, async t => {
+  const host = await site(t, (req, res) => res.end('<title>Portal</title><p id=notice>Private zone SHIELD-637</p>' +
+    '<span id=pin>One-time code</span><input aria-labelledby=pin value="hide-this-3575"><button>Sign in</button>'));
+  let tab_id;
+  const attempts = new Set(), errors = [];
+  let resumed = false, publicResult;
+  const link = await companion(t, {
+    respond(payload, { classification, decision }) {
+      if (classification || decision || !payload.tools?.some(tool => tool.function?.name === 'browser_snapshot')) return;
+      const id = resumed ? 'after-resume' : 'before-sign-in';
+      if (!attempts.has(id)) {
+        attempts.add(id);
+        return call(id, 'browser_snapshot', { tab_id });
+      }
+      const last = payload.messages.findLast(m => m.role === 'tool' && m.tool_call_id === id);
+      if (!resumed) {
+        if (last) errors.push(last.content);
+        return { role: 'assistant', content: 'Access is paused. Please sign in privately, then resume sharing.' };
+      }
+      if (last) publicResult = last.content;
+      return { role: 'assistant', content: 'I checked again after you resumed.' };
+    },
+  });
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Check the portal. Leave sign-in to me.');
+  await until(async () => {
+    const v = await link.status();
+    return errors.length && v.paused && !v.pausing && !v.running;
+  }, 'private pause');
+  assert.ok(errors.length > 0);
+  for (const text of errors) assert.match(text, /private|paused/i);
+  assert.doesNotMatch(JSON.stringify(link.app.payloads), /SHIELD-637|hide-this-3575/);
+  await page.locator('input').fill('sign-in-by-owner-256');
+  await page.evaluate(() => { document.body.innerHTML = '<h1>Public receipt</h1>'; });
+  assert.equal((await link.status()).paused, true);
+  await click(link.panel, 'Resume sharing');
+  await link.panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  resumed = true;
+  await link.send('Now check the receipt.');
+  await until(async () => {
+    return publicResult && !(await link.status()).running;
+  }, 'fresh observation after sign-in');
+  assert.match(publicResult, /Public receipt/);
+  assert.equal(attempts.size, 2);
+  assert.doesNotMatch(JSON.stringify(link.app.payloads), /SHIELD-637|hide-this-3575|sign-in-by-owner/);
+  assert.ok((await link.status()).history.some(e => e.action === 'pause'));
+});
+
+test('a page cannot redirect a pending keyboard activation or hide an approved target', options, async t => {
+  let tab_id, posts = 0;
+  const host = await site(t, (req, res) => {
+    if (req.method === 'POST') { posts++; res.end('Unexpected'); return; }
+    res.end('<!doctype html><button id=first autofocus>Show details</button>' +
+      '<button id=second onclick="fetch(\'/effect\',{method:\'POST\'})">Change plan</button>');
+  });
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    () => ['press', { tab_id, key: 'Enter' }],
+    () => ['snapshot', { tab_id }],
+    ({ ref }) => ['click', { tab_id, ref: ref('Change plan') }],
+    () => ['snapshot', { tab_id }],
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await page.evaluate(() => document.querySelector('#first').focus());
+  await link.send('Check the current plan. Ask me before doing anything.');
+  const first = await approval(link, plan, 'press');
+  await page.evaluate(() => document.querySelector('#second').focus());
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await approval(link, plan, 'click', first.id);
+  assert.equal(posts, 0);
+  await page.evaluate(() => {
+    const cover = document.createElement('div');
+    cover.style.cssText = 'position:fixed;inset:0;background:white;z-index:100';
+    cover.textContent = 'Action changed';
+    document.body.append(cover);
+  });
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await until(async () => !(await link.status()).running, 'post-action check');
+  assert.deepEqual(plan.issues, []);
+  assert.equal(posts, 0);
+  const history = (await link.status()).history;
+  for (const action of ['press', 'click']) assert.ok(history.some(e => e.action === action && e.status === 'stale'));
 });

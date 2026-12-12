@@ -42,6 +42,7 @@ type Element struct {
 	Role      string `json:"role"`
 	Name      string `json:"name,omitempty"`
 	Disabled  bool   `json:"disabled,omitempty"`
+	Focused   bool   `json:"focused,omitempty"`
 	Sensitive bool   `json:"sensitive,omitempty"`
 }
 

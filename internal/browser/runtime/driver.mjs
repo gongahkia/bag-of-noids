@@ -190,6 +190,33 @@ async function clearRefs(state) {
   await Promise.allSettled(handles.map(item => item.handle.dispose()));
 }
 
+// Evaluated inside the managed page. Block observations of an authentication
+// step as a whole, including surrounding text and visible one-time codes.
+function privatePage(capture) {
+  const identity = /username|user[-_ ]?id|password|passwd|passkey|webauthn|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|security[-_ ]?code/i;
+  const roots = [document];
+  let count = 0;
+  for (const root of roots) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let el; (el = walker.nextNode());) {
+      if (++count > 50000) return true;
+      if (el.shadowRoot) roots.push(el.shadowRoot);
+      if (!el.matches('iframe,object,embed,input,textarea,select,[contenteditable],[data-private]') ||
+          !el.getClientRects().length || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      if (capture || el.matches('input[type=password],[data-private]')) return true;
+      const linked = (el.getAttribute('aria-labelledby') || '').split(/\s+/).slice(0, 12)
+        .map(id => id && root.getElementById(id)?.textContent);
+      const hints = ['id', 'name', 'autocomplete', 'aria-label', 'title', 'placeholder'].map(key => el.getAttribute(key));
+      if (identity.test([...hints, ...linked, ...Array.from(el.labels || [], label => label.innerText)].join(' '))) return true;
+    }
+  }
+  return false;
+}
+
+async function publicPage(page, capture = false) {
+  if (await page.evaluate(privatePage, capture)) fail('browser refuses a private or sign-in page. Use private takeover first.');
+}
+
 function describeElement(element) {
   if (!element.isConnected || !element.getClientRects().length ||
       !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
@@ -206,7 +233,7 @@ function describeElement(element) {
     element.form?.action, element.form?.method, element.formAction, element.formTarget, element.download,
     element.closest('tr,li,[role=row]')?.innerText.slice(0, 512),
     tag === 'select' && [...element.options].map(option => [option.value, option.disabled])]);
-  return { role, name, disabled: element.matches(':disabled,[aria-disabled=true]'), sensitive, stamp };
+  return { role, name, disabled: element.matches(':disabled,[aria-disabled=true]'), focused: element === document.activeElement, sensitive, stamp };
 }
 
 async function snapshot(tabID) {
@@ -215,6 +242,7 @@ async function snapshot(tabID) {
   const prior = refs.get(tabID);
   const generation = (prior?.generation || 0) + 1;
   await clearRefs(prior);
+  await publicPage(page);
   const url = page.url();
   const text = truncate(await page.evaluate(maximum => {
     const root = document.querySelector('dialog:modal') || document.body;
@@ -249,6 +277,7 @@ async function snapshot(tabID) {
     const { stamp, ...publicFields } = description;
     return { ref, ...publicFields };
   }));
+  await publicPage(page);
   if (url !== page.url()) {
     await clearRefs(state);
     fail('browser page changed while reading it; request a fresh browser snapshot');
@@ -258,6 +287,7 @@ async function snapshot(tabID) {
 }
 
 async function locatorFor(tabID, ref, method) {
+  await publicPage(pageFor(tabID));
   const state = refs.get(tabID);
   const item = state?.entries.get(ref);
   const current = item && await item.handle.evaluate(describeElement).catch(() => null);
@@ -329,7 +359,10 @@ async function dispatch(method, params = {}) {
     case 'screenshot': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      return { png: (await page.screenshot({ type: 'png' })).toString('base64') };
+      await publicPage(page, true);
+      const png = (await page.screenshot({ type: 'png' })).toString('base64');
+      await publicPage(page, true);
+      return { png };
     }
     case 'navigate': {
       if (!(await safeRequestURL(params.url))) fail('browser URL origin is not approved for this session or no longer resolves to an approved address');
@@ -375,7 +408,14 @@ async function dispatch(method, params = {}) {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
       if (!['Enter', 'Space', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageDown', 'PageUp'].includes(params.key)) fail('browser key is not permitted');
-      if (refs.get(params.tab_id)?.url !== page.url()) fail('browser keyboard target is stale; request a fresh browser snapshot');
+      await publicPage(page);
+      const state = refs.get(params.tab_id);
+      if (state?.url !== page.url()) fail('browser keyboard target is stale; request a fresh browser snapshot');
+      const focused = [...state.entries].find(([, item]) => item.description.focused);
+      if (focused) await locatorFor(params.tab_id, focused[0], 'press');
+      else if (['Enter', 'Space'].includes(params.key) || !await page.evaluate(() => document.activeElement === document.body)) {
+        fail('browser keyboard target is stale; request a fresh browser snapshot');
+      }
       if (await page.evaluate(() => document.activeElement?.matches('input[type=password],input[type=file],[autocomplete=username],[autocomplete=one-time-code],[data-private]'))) fail('browser refuses keyboard input on private controls');
       await page.keyboard.press(params.key);
       return snapshot(params.tab_id);

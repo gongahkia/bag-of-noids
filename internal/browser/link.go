@@ -219,7 +219,7 @@ func (d *linkedDriver) call(ctx context.Context, method string, params, target a
 				TabID string `json:"tab_id"`
 			}
 			raw, _ := json.Marshal(params)
-			if json.Unmarshal(raw, &request) != nil || view.TabID != request.TabID || !AllowsURL(d.session.Origins, view.URL) ||
+			if json.Unmarshal(raw, &request) != nil || view.TabID != request.TabID || !d.session.allowsTabURL(view.TabID, view.URL) ||
 				len(view.Text) > 65536 || len(view.Elements) > 128 || len(view.Title) > 512 {
 				return unknown()
 			}
@@ -229,7 +229,12 @@ func (d *linkedDriver) call(ctx context.Context, method string, params, target a
 			}
 			view.URL = origin.URL
 			seen := map[string]bool{}
+			focused := false
 			for _, e := range view.Elements {
+				if e.Focused && focused {
+					return unknown()
+				}
+				focused = focused || e.Focused
 				if !linkedRef.MatchString(e.Ref) || seen[e.Ref] || len(e.Name) > 512 || len(e.Role) > 64 || e.Sensitive {
 					return unknown()
 				}

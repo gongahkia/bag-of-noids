@@ -94,10 +94,12 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const [kind, action, id, tab, detail] = preview;
       const site = session.selected_tabs.find(t => t.id === tab)?.url;
       if (kind !== 'browser' || id !== session.id || !site || !actions.has(action) && action !== 'screenshot' || typeof detail !== 'string') continue;
-      const ref = detail.split(' ')[0];
-      const target = controller.targets.get(tab)?.get(ref);
+      const elements = controller.targets.get(tab);
+      const activation = action === 'press' && ['Enter', 'Space'].includes(detail);
+      const ref = activation ? elements?.find(item => item.focused)?.ref : detail.split(' ')[0];
+      const target = ref && elements?.find(item => item.ref === ref)?.name;
       const stale = controller.stale.has(item.id) || controller.blocked;
-      return { owner, view: { id: item.id, action, tab, site, stale,
+      return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined,
         target: safeText(target || '').slice(0, 140), detail: safeText(detail).slice(0, 600) } };
     }
   }
@@ -301,7 +303,9 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     } else {
       if (method !== 'access' || !params.paused) issue = '';
       if (Array.isArray(body.result.elements)) {
-        c.targets.set(params.tab_id, new Map(body.result.elements.slice(0, 128).map(e => [e.ref, e.name || e.role])));
+        c.targets.set(params.tab_id, body.result.elements.slice(0, 128).map(e => ({
+          ref: e.ref, name: e.name || e.role, focused: e.focused === true,
+        })));
       } else if (method !== 'screenshot') c.targets.delete(params.tab_id);
     }
     c.child.stdin.write(JSON.stringify(error ? { id, error } : { id, result: body.result }) + '\n');

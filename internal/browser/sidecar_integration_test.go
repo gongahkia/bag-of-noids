@@ -45,6 +45,8 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 			replaced <- struct{}{}
 		case "/data":
 			_, _ = writer.Write([]byte("ok"))
+		case "/sign-in":
+			_, _ = writer.Write([]byte(`<!doctype html><title>Private page</title><p>Private zone SHIELD-637</p><span id="pin">One-time code</span><input aria-labelledby="pin" value="secret-721"><button>Sign in</button>`))
 		case "/form":
 			_, _ = writer.Write([]byte(`<!doctype html><title>RSVP</title><form action="/submit" method="post"><label>Attendee name <input name="attendee" aria-label="Attendee name"></label><output></output><button>Submit RSVP</button></form><script>document.querySelector('input').addEventListener('input', event => { document.querySelector('output').textContent = 'Attendee: ' + event.target.value })</script>`))
 		default:
@@ -156,6 +158,12 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	capture, err := client.Screenshot(context.Background(), session.ID, tabs[0].ID)
 	if err != nil || len(capture.PNG) == 0 || capture.Artifact.Kind != "screenshot" {
 		t.Fatalf("Screenshot = %#v, %v", capture, err)
+	}
+	if _, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/sign-in"); err == nil || !strings.Contains(err.Error(), "private") {
+		t.Fatalf("managed sign-in surfaced as a public page: %v", err)
+	}
+	if _, err := client.Screenshot(context.Background(), session.ID, tabs[0].ID); err == nil || !strings.Contains(err.Error(), "private") {
+		t.Fatalf("managed sign-in allowed capture: %v", err)
 	}
 	form, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/form")
 	if err != nil || form.Title != "RSVP" {

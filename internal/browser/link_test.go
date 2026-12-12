@@ -51,7 +51,7 @@ func (f *linkFixture) respond(t *testing.T, id uint64, value any) {
 	}
 }
 
-func linkedFixture(t *testing.T) *linkFixture {
+func linkedFixture(t *testing.T, extra ...Tab) *linkFixture {
 	t.Helper()
 	store, err := Open(t.TempDir())
 	if err != nil {
@@ -84,12 +84,12 @@ func linkedFixture(t *testing.T) *linkFixture {
 	if err := host.SetDeadline(time.Now().Add(8 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.send.Encode(linkScope{Tabs: []Tab{{ID: linkTab, URL: linkSite}}}); err != nil {
+	if err := f.send.Encode(linkScope{Tabs: append([]Tab{{ID: linkTab, URL: linkSite}}, extra...)}); err != nil {
 		t.Fatal(err)
 	}
 	ready := f.read(t, "ready")
 	s := ready.Session
-	if s.Mode != ModeExtension || !s.Paused || s.VisualCapture || len(s.SelectedTabs) != 1 || ready.Policy != PolicyDigest(s) {
+	if s.Mode != ModeExtension || !s.Paused || s.VisualCapture || len(s.SelectedTabs) != 1+len(extra) || ready.Policy != PolicyDigest(s) {
 		t.Fatalf("unsafe initial scope: %+v", s)
 	}
 	f.id = s.ID
@@ -195,7 +195,7 @@ func TestLinkedBrowserRequiresReviewedAccessAndRejectsStalePolicy(t *testing.T) 
 }
 
 func TestLinkedBrowserNeverReissuesUncertainAction(t *testing.T) {
-	for _, reason := range []string{"disconnect", "mismatch", "unshared", "sensitive", "wrong-tab"} {
+	for _, reason := range []string{"disconnect", "mismatch", "unshared", "sensitive", "wrong-tab", "ambiguous-focus"} {
 		t.Run(reason, func(t *testing.T) {
 			f := linkedFixture(t)
 			f.pause(t, false)
@@ -212,6 +212,8 @@ func TestLinkedBrowserNeverReissuesUncertainAction(t *testing.T) {
 				result.TabID = "tab-other1234"
 			case "sensitive":
 				result.Elements = []Element{{Ref: "secret", Sensitive: true}}
+			case "ambiguous-focus":
+				result.Elements = []Element{{Ref: "x-321", Focused: true}, {Ref: "x-654", Focused: true}}
 			case "mismatch":
 				call.ID++
 			}
@@ -225,5 +227,25 @@ func TestLinkedBrowserNeverReissuesUncertainAction(t *testing.T) {
 				t.Fatal("link survived uncertain result")
 			}
 		})
+	}
+}
+
+func TestLinkedSitesStayBoundToTheirOwnTabs(t *testing.T) {
+	second := Tab{ID: "tab-abcd9999", URL: "http://127.0.0.1:58481"}
+	f := linkedFixture(t, second)
+	s := f.pause(t, false)
+	if !s.allowsTabURL(second.ID, second.URL+"/room") || s.allowsTabURL(linkTab, second.URL) || s.allowsTabURL("unselected", linkSite) {
+		t.Fatal("tab and site selection did not match")
+	}
+	client := f.Reviewed(PolicyDigest(s))
+	if _, err := client.Navigate(t.Context(), s.ID, linkTab, second.URL); err == nil || !strings.Contains(err.Error(), "origin") {
+		t.Fatalf("first tab could navigate to second origin: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := client.Snapshot(t.Context(), s.ID, linkTab); done <- err }()
+	call := f.read(t, "snapshot")
+	f.respond(t, call.ID, Snapshot{TabID: linkTab, URL: second.URL})
+	if err := <-done; err == nil {
+		t.Fatal("accepted a different site's observation")
 	}
 }
