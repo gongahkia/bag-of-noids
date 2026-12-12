@@ -81,7 +81,7 @@ export async function fixture({ respond, prepareWorkspace, settings = {}, queued
   }));
   const binary = process.env.HOT_CROSS_BUNS_WEB_BINARY || fileURLToPath(new URL(
     "../../runtime/hot-cross-buns-runtime" + (process.platform === "win32" ? ".exe" : ""), import.meta.url));
-  const env = { ...process.env, ...(runtimePath ? { PATH: runtimePath + ":" + process.env.PATH } : {}), XDG_CACHE_HOME: join(root, "cache"), HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1", HOT_CROSS_BUNS_CONFIG_DIR: config, HOT_CROSS_BUNS_STATE_DIR: join(root, "state"), CODEX_HOME: process.env.CODEX_HOME_FOR_TESTS || join(root, "codex"), HOT_CROSS_BUNS_PI: process.env.HOT_CROSS_BUNS_PI || "off", HOT_CROSS_BUNS_ACP: process.env.HOT_CROSS_BUNS_ACP || "off" };
+  const env = { ...process.env, ...(runtimePath ? { PATH: runtimePath + ":" + process.env.PATH } : {}), XDG_CACHE_HOME: join(root, "cache"), HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1", HOT_CROSS_BUNS_CONFIG_DIR: config, HOT_CROSS_BUNS_STATE_DIR: join(root, "state"), HOT_CROSS_BUNS_DATA_DIR: join(root, "data"), CODEX_HOME: process.env.CODEX_HOME_FOR_TESTS || join(root, "codex"), HOT_CROSS_BUNS_PI: process.env.HOT_CROSS_BUNS_PI || "off", HOT_CROSS_BUNS_ACP: process.env.HOT_CROSS_BUNS_ACP || "off" };
   const draftFile = join(root, 'app', 'drafts', createHash('sha256').update(env.HOT_CROSS_BUNS_STATE_DIR).digest('hex') + '.json');
   if (!draftsEnabled) {
     await mkdir(join(root, 'app', 'drafts'), {recursive:true});
@@ -143,6 +143,7 @@ export async function fixture({ respond, prepareWorkspace, settings = {}, queued
     get url() {return app.url;}, get phoneUrl() {return app.phoneUrl;}, payloads, workspace, seededChats, draftFile, historyCache: join(env.HOT_CROSS_BUNS_STATE_DIR, 'hot-cross-buns/cache/conversations-v1.sqlite'),
     traceDirectory: join(env.HOT_CROSS_BUNS_STATE_DIR, 'hot-cross-buns', 'traces'),
     stateDir: env.HOT_CROSS_BUNS_STATE_DIR,
+    dataDir: env.HOT_CROSS_BUNS_DATA_DIR,
     userData: appOptions.userData,
     get backendProcessId() {return app.backendProcessId;},
     crashBackend(pid = app.backendProcessId) {

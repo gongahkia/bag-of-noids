@@ -1000,3 +1000,123 @@ test('a paired phone that turned on notifications hears when a task finishes', {
     await app.close();
   }
 });
+
+test('a tool trial, installation and each bound step have separate reviews across chats', { timeout: 100000 }, async () => {
+  const schema = (key, type) => ({
+    type: 'object', required: [key], properties: { [key]: { type } }, additionalProperties: false,
+  });
+  const program = expression => 'import sys,json\nargs=json.load(sys.stdin)["arguments"]\n' +
+    'print(json.dumps({"content": ' + expression + '}))\n';
+  const bundle = {
+    id: 'parcel', name: 'Parcel labels', description: 'Counts letters and formats a label.',
+    instructions: 'Use the letter count to print a parcel label.',
+    tools: [
+      { name: 'count', language: 'python', description: 'Count letters.', parameters: schema('word', 'string'),
+        output_schema: schema('letters', 'integer'), source: program('json.dumps({"letters":len(args["word"])})'),
+        examples: [{ arguments: { word: 'cat' }, expect_exact: '{"letters": 3}' }] },
+      { name: 'format', language: 'python', description: 'Produce a parcel label.', parameters: schema('count', 'integer'),
+        source: program('"Label " + str(args["count"])'), examples: [{ arguments: { count: 8 }, expect_exact: 'Label 8' }] },
+    ],
+  };
+  const discover = ['hot_cross_buns_app_inspect', { topic: 'extensions', query: 'parcel' }];
+  const change = action => ['hot_cross_buns_app_update', { setting: 'extension_setup', value: { action, ...bundle } }];
+  const compose = word => ['compose_extension_tools', { steps: [
+    { tool: 'extension_parcel_count', arguments: { word } },
+    { tool: 'extension_parcel_format', arguments: {}, bind: { count: 'letters' } },
+  ] }];
+  let steps, results;
+  const missing = [];
+  const app = await fixture({ introductionStatus: 'skipped', chatCount: 1, inlineWork: true,
+    respond(value, { decision, classification }) {
+      if (decision || classification || !value.tools?.length) return;
+      const offered = value.tools.map(t => t.function.name);
+      if (!offered.includes(discover[0]) && !offered.includes('compose_extension_tools')) return;
+      results = value.messages.filter(m => m.role === 'tool').map(m => m.content);
+      const next = steps?.shift();
+      if (!next) return { role: 'assistant', content: 'Finished checking the requested tools.' };
+      const [name, args] = next;
+      if (!offered.includes(name)) missing.push(name);
+      return { role: 'assistant', tool_calls: [{ id: randomUUID(), type: 'function',
+        function: { name, arguments: JSON.stringify(args) } }] };
+    },
+  });
+  let live;
+  try {
+    live = await events(app);
+    let current = await live.until(s => s.state?.conversation_id && !s.state.running, 'ready for an extension request');
+    const request = async (text, sequence) => {
+      steps = [...sequence];
+      results = [];
+      await send(app, current.context, text);
+      current = await live.until(s => s.state?.running, 'running extension request');
+    };
+    const answered = new Set();
+    const review = async (title, choice, expectedStep) => {
+      const pending = s => s.state?.approval?.id && !answered.has(s.state.approval.id);
+      if (!pending(current)) {
+        current = await live.until(s => pending(s) || !s.state?.running && !steps.length, 'new review for ' + title);
+      }
+      const item = current.state.approval;
+      assert.equal(item?.result.title, title, JSON.stringify({ missing, results: results.map(text => text.slice(-250)) }));
+      const fields = Object.fromEntries(item.result.fields.map(f => [f.label, f.value]));
+      if (expectedStep) {
+        assert.equal(item.extension, true);
+        assert.equal(fields.Step, expectedStep);
+        assert.match(fields.Version, /^[a-f0-9]{64}$/);
+      } else {
+        assert.equal(item.extension, false);
+        await action(app, { op: 'approve', context: current.context, id: item.id, approved: true, permission_choice: 'always' }, 400);
+      }
+      answered.add(item.id);
+      const allow = choice !== 'deny';
+      await action(app, { op: 'approve', context: current.context, id: item.id, approved: allow,
+        ...(allow && expectedStep ? { permission_choice: choice } : {}) });
+      return { fields, id: item.id };
+    };
+    const done = async () => {
+      current = await live.until(s => !s.state?.running && !s.state?.approval, 'extension turn completed');
+      assert.deepEqual(missing, []);
+      assert.deepEqual(steps, []);
+    };
+    const manifest = join(app.dataDir, 'hot-cross-buns', 'extensions', 'parcel', 'hot-cross-buns-extension.json');
+    await request('Try the parcel label tool in temporary storage. Do not install it.', [discover, change('trial')]);
+    const trial = await review('Try extension: parcel', process.platform === 'win32' ? 'deny' : 'once');
+    await done();
+    await assert.rejects(readFile(manifest), { code: 'ENOENT' });
+    if (process.platform === 'win32') {
+      // This platform has no strict sidecar sandbox. Verify refusal without executing any trial code.
+      assert.match(results.at(-1), /declin/i);
+      return;
+    }
+    assert.match(results.at(-1), /"examples_passed":\s*2/);
+    await request('Install the reviewed parcel label tools.', [discover, change('create')]);
+    const install = await review('Install extension: parcel', 'once');
+    assert.equal(install.fields['Bundle SHA-256'], trial.fields['Bundle SHA-256']);
+    await done();
+    assert.equal(JSON.parse(await readFile(manifest, 'utf8')).id, 'parcel');
+
+    const source = current.context;
+    await action(app, { op: 'navigate', context: source, route: '/new' });
+    current = await live.until(s => s.context && s.context !== source, 'a different chat');
+    await request('Use the parcel tools to format the letter count of mango.', [discover, compose('mango')]);
+    const first = await review('Run extension tool: parcel', 'always', '1 of 2');
+    assert.equal(first.fields.Tool, 'extension_parcel_count');
+    assert.equal(first.fields.Version, install.fields['Bundle SHA-256']);
+    const second = await review('Run extension tool: parcel', 'deny', '2 of 2');
+    assert.equal(second.fields.Tool, 'extension_parcel_format');
+    assert.deepEqual(JSON.parse(second.fields.Arguments), { count: 5 });
+    assert.notEqual(first.id, second.id);
+    await done();
+    assert.match(results.at(-1), /declin/i);
+    assert.doesNotMatch(results.at(-1), /Label 5/);
+
+    await request('Use the parcel tools again with a different word, sunflower.', [discover, compose('sunflower')]);
+    const fresh = await review('Run extension tool: parcel', 'once', '2 of 2');
+    assert.deepEqual(JSON.parse(fresh.fields.Arguments), { count: 9 });
+    await done();
+    assert.match(results.at(-1), /Label 9/);
+  } finally {
+    live?.close();
+    await app.close();
+  }
+});
