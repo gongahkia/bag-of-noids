@@ -99,9 +99,13 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const ref = activation ? elements?.find(item => item.focused)?.ref : detail.split(' ')[0];
       const target = ref && elements?.find(item => item.ref === ref)?.name;
       const needsTarget = activation || ['click', 'fill', 'select', 'upload', 'download'].includes(action);
-      const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target;
+      const upload = action === 'upload' && detail.split(' upload=')[1];
+      const unknownFile = action === 'upload' && !session.allowed_uploads?.some(file => file.id === upload);
+      const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target || unknownFile;
       return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined,
-        target: safeText(target || '').slice(0, 140), detail: safeText(detail).slice(0, 600) } };
+        // Go has bounded and screened the proposed effect. Its exact text is
+        // needed for this decision only. History records just the operation.
+        target: safeText(target || ''), detail } };
     }
   }
   function status(includeChat = false) {

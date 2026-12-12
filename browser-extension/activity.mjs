@@ -115,9 +115,15 @@ export function activity(send, { compact = false } = {}) {
           title.append(button('Show tab', () => send({ op: 'show', ...grant, tab: proposal.tab }), 'hcb-quiet'));
         }
         const label = action === 'press' ? 'Press ' + detail + (target ? ' on ' + target : '') :
-          [verbs[action] || action, target].filter(Boolean).join(' ');
+          action === 'fill' && !detail ? 'Clear ' + target : [verbs[action] || action, target].filter(Boolean).join(' ');
         review.append(title, el('strong', stale ? 'Action expired' : label));
-        if (detail && !stale && action !== 'press') review.append(el('div', detail, 'hcb-value'));
+        if (detail && !stale && action !== 'press') {
+          const value = el('div', detail, 'hcb-value');
+          value.tabIndex = 0;
+          value.setAttribute('role', 'region');
+          value.setAttribute('aria-label', action === 'navigate' ? 'Full destination' : 'Proposed value');
+          review.append(value);
+        }
         if (stale) review.append(el('p', 'Decline this request. HCB must inspect the page again.'));
         const buttons = el('div', '', 'hcb-row');
         buttons.append(button('Decline', () => send({ ...binding, approved: false })));

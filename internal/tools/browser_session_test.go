@@ -243,3 +243,44 @@ func TestBrowserTabsShowRegisteredUploadsOnly(t *testing.T) {
 		t.Fatalf("missing upload reference: %v %v", result, err)
 	}
 }
+
+func TestBrowserReviewShowsCompleteValueAndOmitsItFromActivity(t *testing.T) {
+	controller := &fakeBrowserController{session: selectedBrowserSession()}
+	var approvals [][]string
+	var history []agent.Event
+	surface := BrowserSessionTools(BrowserSessionOptions{
+		SessionID: controller.session.ID, Controller: controller, Policy: CommandPolicy{
+			Approve: func(_ context.Context, argv []string) (CommandDecision, error) {
+				approvals = append(approvals, argv)
+				return CommandDeny, nil
+			},
+			OnEvent: func(event agent.Event) { history = append(history, event) },
+		},
+	})
+	fill := toolNamed(t, surface, "browser_fill")
+	text := strings.Repeat("Café ", 150) + "hand to Juniper-413\nSecond line."
+	data, _ := json.Marshal(map[string]string{"tab_id": "tab-1", "ref": "e1", "value": text})
+	if _, err := fill.Execute(t.Context(), data); err == nil || len(approvals) != 1 {
+		t.Fatal("expected a single decline")
+	}
+	if !strings.Contains(approvals[0][4], "Juniper-413") || !strings.Contains(approvals[0][4], "Second line.") {
+		t.Fatal("the intended effect was truncated before review")
+	}
+	if len(history) != 2 {
+		t.Fatal("missing activity")
+	}
+	for _, event := range history {
+		if strings.Contains(event.Text+strings.Join(event.Argv, " "), "Café") {
+			t.Fatal("approval activity contains form contents")
+		}
+	}
+	for _, secret := range []string{"Authorization: Bearer fixture-123", "password=fixture-only", "https://example.test/redirect?access_token=fixture-18", "https://user:private@example.test/"} {
+		data, _ := json.Marshal(map[string]string{"tab_id": "tab-1", "ref": "e1", "value": secret})
+		if _, err := fill.Execute(t.Context(), data); err == nil || len(approvals) != 1 || len(history) != 2 {
+			t.Fatal("a credential-like value entered the approval channel")
+		}
+	}
+	if _, err := toolNamed(t, surface, "browser_navigate").Execute(t.Context(), json.RawMessage(`{"tab_id":"tab-1","url":"https://example.test/callback?code=fixture-1"}`)); err == nil || len(approvals) != 1 {
+		t.Fatal("an authorization code entered the approval channel")
+	}
+}

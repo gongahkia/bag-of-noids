@@ -590,3 +590,45 @@ test('a blocked native dialog requires human intervention and never replays the 
   assert.equal(prompts, 1);
   assert.equal(plan.transcript.filter(step => step.request === 'click').length, 1);
 });
+
+test('the original path and full multiline form value are visible only at review', options, async t => {
+  let tab_id, visits = 0;
+  const host = await site(t, (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (req.url === '/edit?mode=letter') {
+      visits++;
+      res.end('<label>Draft<textarea></textarea></label><p>New page</p>');
+    } else res.end('<title>Home</title><p>Start here.</p>');
+  });
+  const destination = host + '/edit?mode=letter';
+  const value = 'Bring a café voucher.\n'.repeat(50) + 'Hand to Juniper-413 at reception.';
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    () => ['navigate', { tab_id, url: destination }],
+    () => ['snapshot', { tab_id, wait_for: 'New page' }],
+    ({ ref }) => ['fill', { tab_id, ref: ref('Draft'), value }],
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Open the editor and fill in my letter. Leave it as a draft.');
+  const nav = await approval(link, plan, 'navigate');
+  assert.equal(visits, 0);
+  assert.equal(nav.detail, destination);
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await approval(link, plan, 'fill', nav.id);
+  for (const surface of [link.panel, link.desktop]) {
+    const preview = surface.locator('.hcb-review .hcb-value');
+    await preview.waitFor();
+    assert.equal(await preview.textContent(), value);
+    assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  assert.equal(await page.locator('textarea').inputValue(), '');
+  await link.panel.locator('.hcb-review').getByText('Allow once').click();
+  await until(async () => (await page.locator('textarea').inputValue()) === value, 'complete value');
+  await until(async () => !(await link.status()).running, 'finished fill');
+  assert.equal(visits, 1);
+  assert.doesNotMatch(JSON.stringify((await link.status()).history), /edit\?|Juniper|voucher/);
+  assert.deepEqual(plan.issues, []);
+});

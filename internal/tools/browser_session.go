@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	hotcrossbunsbrowser "github.com/gongahkia/hot-cross-buns/internal/browser"
@@ -192,10 +195,10 @@ func (tool browserNavigateTool) Execute(ctx context.Context, raw json.RawMessage
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	if !hotcrossbunsbrowser.AllowsURL(session.Origins, arguments.URL) {
+	if len(arguments.URL) > maxBrowserValueBytes || !hotcrossbunsbrowser.AllowsURL(session.Origins, arguments.URL) {
 		return agent.ToolResult{}, errors.New("browser URL origin is not approved for this session; use the CLI or TUI to grant the exact origin")
 	}
-	if err := tool.approve(ctx, "navigate", arguments.TabID, boundedBrowserApprovalValue(arguments.URL)); err != nil {
+	if err := tool.approve(ctx, "navigate", arguments.TabID, arguments.URL); err != nil {
 		return agent.ToolResult{}, err
 	}
 	snapshot, err := tool.controller.Navigate(ctx, tool.sessionID, arguments.TabID, arguments.URL)
@@ -243,7 +246,7 @@ func (tool browserFillTool) Execute(ctx context.Context, raw json.RawMessage) (a
 	if len(arguments.Value) > maxBrowserValueBytes {
 		return agent.ToolResult{}, errors.New("browser field value exceeds 8 KiB")
 	}
-	if err := tool.approve(ctx, "fill", arguments.TabID, arguments.Ref+" value="+boundedBrowserApprovalValue(arguments.Value)); err != nil {
+	if err := tool.approve(ctx, "fill", arguments.TabID, arguments.Ref+" value="+arguments.Value); err != nil {
 		return agent.ToolResult{}, err
 	}
 	snapshot, err := tool.controller.Fill(ctx, tool.sessionID, arguments.TabID, arguments.Ref, arguments.Value)
@@ -272,7 +275,7 @@ func (tool browserSelectTool) Execute(ctx context.Context, raw json.RawMessage) 
 	if strings.TrimSpace(arguments.Value) == "" || len(arguments.Value) > 1024 || strings.ContainsAny(arguments.Value, "\r\n") {
 		return agent.ToolResult{}, errors.New("browser select value is invalid")
 	}
-	if err := tool.approve(ctx, "select", arguments.TabID, arguments.Ref+" value="+boundedBrowserApprovalValue(arguments.Value)); err != nil {
+	if err := tool.approve(ctx, "select", arguments.TabID, arguments.Ref+" value="+arguments.Value); err != nil {
 		return agent.ToolResult{}, err
 	}
 	snapshot, err := tool.controller.Select(ctx, tool.sessionID, arguments.TabID, arguments.Ref, arguments.Value)
@@ -364,9 +367,15 @@ func (tool browserSessionTool) approve(ctx context.Context, action, tabID, detai
 	if tool.policy.Approve == nil {
 		return errors.New("browser action requires developer approval")
 	}
+	if privateBrowserDetail(detail) {
+		return errors.New("browser action contains credentials or hidden characters. Pause for private entry")
+	}
+	// Keep reviewed content out of activity events. Only the approval
+	// channel needs the complete field or destination.
 	argv := []string{"browser", action, tool.sessionID, tabID, detail}
+	eventArgs := []string{"browser", action, tool.sessionID, tabID}
 	if tool.policy.OnEvent != nil {
-		tool.policy.OnEvent(agent.Event{Kind: agent.EventCommandApprovalRequested, ToolCall: &agent.ToolCall{Name: "browser_" + action}, Text: strings.Join(argv, " "), Argv: append([]string(nil), argv...)})
+		tool.policy.OnEvent(agent.Event{Kind: agent.EventCommandApprovalRequested, ToolCall: &agent.ToolCall{Name: "browser_" + action}, Text: strings.Join(eventArgs, " "), Argv: append([]string(nil), eventArgs...)})
 	}
 	decision, err := tool.policy.Approve(ctx, argv)
 	if tool.policy.OnEvent != nil {
@@ -374,7 +383,7 @@ func (tool browserSessionTool) approve(ctx context.Context, action, tabID, detai
 		if err == nil {
 			decisionText = decision.String()
 		}
-		tool.policy.OnEvent(agent.Event{Kind: agent.EventCommandApprovalResolved, ToolCall: &agent.ToolCall{Name: "browser_" + action}, Text: decisionText, Argv: append([]string(nil), argv...)})
+		tool.policy.OnEvent(agent.Event{Kind: agent.EventCommandApprovalResolved, ToolCall: &agent.ToolCall{Name: "browser_" + action}, Text: decisionText, Argv: append([]string(nil), eventArgs...)})
 	}
 	if err != nil {
 		return err
@@ -457,6 +466,21 @@ func validBrowserOpaqueID(value string) bool {
 		}
 	}
 	return true
+}
+
+var credentialInBrowserDetail = regexp.MustCompile(`(?i)(?:\b(?:authorization|password|passcode|passwd|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|id[-_ ]?token|token|cookie|secret|client_secret|otp|one[- ]time code)\s*[:=]|\bbearer\s+\S+|[?&#](?:code|auth|session|signature|sig)=|https?://[^/\s?#]*@|\b(?:sk-|github_pat_|ghp_|eyJ)[\w.-]{10,})`)
+
+func privateBrowserDetail(detail string) bool {
+	if strings.IndexFunc(detail, func(r rune) bool {
+		return (unicode.IsControl(r) && r != '\n' && r != '\t') || unicode.Is(unicode.Bidi_Control, r)
+	}) >= 0 || credentialInBrowserDetail.MatchString(detail) {
+		return true
+	}
+	if strings.Contains(detail, "%") {
+		decoded, err := url.QueryUnescape(detail)
+		return err == nil && credentialInBrowserDetail.MatchString(decoded)
+	}
+	return false
 }
 
 func boundedBrowserApprovalValue(value string) string {
