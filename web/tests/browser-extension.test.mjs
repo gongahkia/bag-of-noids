@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { runtime, companion, click, site, shot, until, scenario } from './browser-extension-fixture.mjs';
 
 const options = { skip: !runtime && 'Set HCB_BROWSER_EVAL_RUNTIME to the installed HCB Playwright directory.', timeout: 80000 };
@@ -129,4 +131,96 @@ test('two changing sites, the side panel and HCB agree on every step through a r
   await panel.locator('.hcb-log summary').click();
   await shot(panel, 'panel-history');
   assert.deepEqual(errors, []);
+});
+
+async function approval(link, plan, action, previous) {
+  return until(async () => {
+    assert.deepEqual(plan.issues, []);
+    const { review } = await link.status();
+    if (!review?.id || previous === review.id) return;
+    assert.equal(review.action, action);
+    await link.panel.locator('.hcb-review').getByText('Allow once').waitFor();
+    return review;
+  }, action + ' review');
+}
+
+test('a shared file goes to the right field and an approved download stays in the session', options, async t => {
+  const uploads = [];
+  let gets = 0;
+  const host = await site(t, (req, res) => {
+    if (req.url === '/get') { gets++; res.end('fixture receipt 241'); return; }
+    if (req.url === '/upload' && req.method === 'POST') {
+      let data = '';
+      req.on('data', chunk => { data += chunk; });
+      req.on('end', () => { uploads.push(data); res.end('Received'); });
+      return;
+    }
+    if (req.url === '/start') return res.end('<h1>Delivery portal</h1>');
+    res.end('<!doctype html><title>Drop</title><p id=statusText>Preparing transfer</p>' +
+      '<label>Itinerary<input type=file></label><a download="receipt.txt" href="/get">Receipt</a>' +
+      '<script>setTimeout(()=>statusText.textContent="Upload ready",1800);' +
+      'document.querySelector("input").onchange=async e=>{const response=await fetch("/upload",{method:"POST",body:e.target.files[0]});' +
+      'statusText.textContent=await response.text()}</script>');
+  });
+  let tab_id, upload_id;
+  const plan = scenario([
+    () => ['tabs', {}],
+    ({ result }) => {
+      assert.deepEqual(result.uploads, [{ id: upload_id, name: 'trip.csv' }]);
+      return ['snapshot', { tab_id }];
+    },
+    () => ['navigate', { tab_id, url: host + '/transfer' }],
+    () => ['snapshot', { tab_id, wait_for: 'Upload ready' }],
+    ({ ref, result }) => {
+      assert.match(result.text, /Upload ready/);
+      return ['upload', { tab_id, ref: ref('Itinerary'), upload_id }];
+    },
+    () => ['snapshot', { tab_id, wait_for: 'Received' }],
+    ({ ref, result }) => {
+      assert.match(result.text, /Received/);
+      return ['download', { tab_id, ref: ref('Receipt') }];
+    },
+    ({ result }) => { assert.match(JSON.stringify(result), /receipt\.txt/); },
+  ]);
+  const link = await companion(t, plan);
+  const { app, desktop, panel, pair, add, share, send, status } = link;
+  t.after(() => { if (!t.passed) t.diagnostic(JSON.stringify({ issues: plan.issues, steps: plan.transcript.map(s => s.request) })); });
+  await pair();
+  await add(host + '/start');
+  const view = await share();
+  tab_id = view.tabs[0].id;
+  await panel.locator('.hcb-sites summary').click();
+  const setFile = buffer => panel.locator('input[type=file]').setInputFiles({ name: 'trip.csv', mimeType: 'text/csv', buffer });
+  await setFile(Buffer.alloc(2097153));
+  assert.equal((await status()).uploads.length, 0);
+  await setFile(Buffer.from('Cedar,Friday'));
+  const registration = await until(async () => (await status()).uploads[0], 'upload registration');
+  upload_id = registration.id;
+  assert.equal(registration.name, 'trip.csv');
+  assert.notEqual((await status()).policy, view.policy);
+  await until(async () => (await desktop.locator('.hcb-sites').textContent()).includes('trip.csv'), 'desktop upload selection');
+  await send('Open the transfer page here, upload my trip and save the receipt.', desktop);
+  let previous;
+  for (const action of ['navigate', 'upload', 'download']) {
+    const review = await approval(link, plan, action, previous);
+    previous = review.id;
+    if (action === 'upload') {
+      assert.equal(uploads.length, 0);
+      assert.match(await panel.locator('.hcb-review').innerText(), /trip\.csv/);
+    }
+    assert.equal(gets, 0);
+    await panel.locator('.hcb-review').getByText('Allow once').click();
+  }
+  await until(async () => { assert.deepEqual(plan.issues, []); return plan.transcript.length === 8 && !(await status()).running; }, 'receipt');
+  assert.deepEqual(uploads, ['Cedar,Friday']);
+  assert.equal(gets, 1);
+  const directory = join(app.stateDir, 'hot-cross-buns', 'browser', 'artifacts', view.session);
+  const files = await readdir(directory);
+  assert.equal(files.length, 1);
+  assert.equal(await readFile(join(directory, files[0]), 'utf8'), 'fixture receipt 241');
+  assert.ok(!JSON.stringify(app.payloads).includes('Cedar,Friday'));
+  assert.doesNotMatch(JSON.stringify((await status()).history), /trip.csv|Cedar|Friday/);
+  await click(panel, 'Stop sharing');
+  await until(async () => !(await readdir(app.userData)).some(name => name.startsWith('browser-share-')), 'private transfer cleanup');
+  assert.equal((await status()).paired, true);
 });

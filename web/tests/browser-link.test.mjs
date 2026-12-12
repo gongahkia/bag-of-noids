@@ -187,3 +187,17 @@ test('paired chat surfaces a failed admission and retained child response withou
   assert.match(serialized, /pickup was confirmed/);
   assert.doesNotMatch(serialized, /internal/);
 });
+
+test('registering an upload on the first task changes the policy without exposing its data or path', { timeout: 40000 }, async t => {
+  const { extension, pair, access, desktop } = await client(t);
+  await pair();
+  const view = await access(await extension({ op: 'share', tabs: [tab], capture: false }), false);
+  const upload = { op: 'upload', session: view.session, policy: view.policy, name: 'trip.csv', data: Buffer.from('Friday').toString('base64') };
+  for (const name of ['../trip.csv', 'NUL.txt', 'aux', 'trip.csv.']) await extension({ ...upload, name }, 409);
+  await extension(upload);
+  const current = await desktop({ op: 'status' });
+  assert.notEqual(current.policy, view.policy);
+  assert.equal(current.uploads[0].name, 'trip.csv');
+  assert.doesNotMatch(JSON.stringify(current), /Friday|browser-share-/);
+  await extension({ ...upload, name: 'other.csv' }, 409);
+});

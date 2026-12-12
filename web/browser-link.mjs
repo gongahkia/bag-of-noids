@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { helper } from '../app-host/src/native.mjs';
 
@@ -290,11 +290,13 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
 
   async function upload(c, body) {
     if (typeof body.name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N}_. -]{0,125}$/u.test(body.name) ||
+        /[ .]$|^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(body.name) ||
         typeof body.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.data) || c.dirs.size >= 8) {
       fail('Choose a file with a simple name, up to eight files.');
     }
     const data = Buffer.from(body.data, 'base64');
     if (!data.length || data.length > 2 * 1024 * 1024 || data.toString('base64') !== body.data) fail('Choose a file up to 2 MiB.');
+    await mkdir(host.userData, { recursive: true, mode: 0o700 });
     const dir = await mkdtemp(join(host.userData, 'browser-share-'));
     if (controller !== c) { await rm(dir, { recursive: true, force: true }); fail(disconnected); }
     c.dirs.add(dir);

@@ -71,7 +71,7 @@ type browserDownloadTool struct{ browserSessionTool }
 type browserUploadTool struct{ browserSessionTool }
 
 func (browserTabsTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_tabs", Description: "List only the developer-selected tabs shared with this local browser session. Unselected browser tabs are never visible.", Parameters: schema(`{"type":"object","additionalProperties":false}`)}
+	return agent.ToolDefinition{Name: "browser_tabs", Description: "List only the tabs shared for this browser task and any registered upload names and opaque upload_id values. File paths and unselected tabs stay private.", Parameters: schema(`{"type":"object","additionalProperties":false}`)}
 }
 
 func (tool browserTabsTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
@@ -82,9 +82,14 @@ func (tool browserTabsTool) Execute(ctx context.Context, raw json.RawMessage) (a
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
+	session, err := tool.controller.Session(ctx, tool.sessionID)
+	if err != nil {
+		return agent.ToolResult{}, err
+	}
 	return browserSuccess(struct {
-		Tabs []hotcrossbunsbrowser.Tab `json:"tabs"`
-	}{Tabs: tabs})
+		Tabs    []hotcrossbunsbrowser.Tab    `json:"tabs"`
+		Uploads []hotcrossbunsbrowser.Upload `json:"uploads,omitempty"`
+	}{Tabs: tabs, Uploads: session.AllowedUploads})
 }
 
 func (browserSnapshotTool) Definition() agent.ToolDefinition {

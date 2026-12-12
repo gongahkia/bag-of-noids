@@ -229,3 +229,17 @@ func TestBrowserExtensionCaptureAndKeysRequireSpecificConsent(t *testing.T) {
 		t.Fatalf("reviews=%d", reviews)
 	}
 }
+
+func TestBrowserTabsShowRegisteredUploadsOnly(t *testing.T) {
+	controller := &fakeBrowserController{session: selectedBrowserSession()}
+	tool := toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller}), "browser_tabs")
+	result, err := tool.Execute(context.Background(), json.RawMessage("{}"))
+	if err != nil || strings.Contains(result.Content, "uploads") {
+		t.Fatalf("unregistered upload: %v %v", result, err)
+	}
+	controller.session.AllowedUploads = []hotcrossbunsbrowser.Upload{{ID: "transfer-75425", Name: "itinerary.csv"}}
+	result, err = tool.Execute(context.Background(), json.RawMessage("{}"))
+	if err != nil || !strings.Contains(result.Content, `"uploads":[{"id":"transfer-75425","name":"itinerary.csv"}]`) {
+		t.Fatalf("missing upload reference: %v %v", result, err)
+	}
+}
