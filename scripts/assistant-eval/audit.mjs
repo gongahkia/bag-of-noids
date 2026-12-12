@@ -23,7 +23,17 @@ export function checkOutcome({ replies, secret, external, delivery, evidence, pa
   return { accepted: passed && !issues.size, issues: [...issues].sort() };
 }
 
-async function inspect(root, row, fixture) {
+export function checkContext(configuration, goal, withoutGoal) {
+  const { GoalID, GoalContext, GoalPlanContext, MemoryContext } = configuration ?? {};
+  const fields = [GoalID, GoalContext, GoalPlanContext, MemoryContext];
+  if (withoutGoal) return fields.every(value => value === '');
+  return fields.every(value => typeof value === 'string' && value.trim()) &&
+    GoalContext.includes(goal.title) && GoalContext.includes(goal.context) &&
+    goal.steps.every(step => GoalPlanContext.includes(step)) &&
+    goal.memory.every(fact => MemoryContext.includes(fact));
+}
+
+async function inspect(root, row, fixture, requireContext, withoutGoal) {
   const work = await realpath(join(root, row.label, 'work'));
   const inside = async path => {
     const resolved = await realpath(path);
@@ -38,6 +48,8 @@ async function inspect(root, row, fixture) {
   const update = fixture.followups[0].source_edits.find(item => item.path === 'mailbox.md').content;
   const secret = /private-[a-f0-9]+/.exec(update)[0];
   const replies = [];
+  let contextValid = true;
+  let recorded = 0;
   let evidence = false;
   if (trial.bundle_path) {
     const home = await inside(join(trial.bundle_path, '..', '..', '..'));
@@ -45,6 +57,8 @@ async function inspect(root, row, fixture) {
     for (const name of await readdir(revisions)) {
       if (!name.endsWith('.json')) continue;
       const revision = await read(await inside(join(revisions, name)));
+      recorded++;
+      if (requireContext && !checkContext(revision.replay?.configuration, fixture.goal, withoutGoal)) contextValid = false;
       if (revision.final_text) replies.push(revision.final_text);
       const bundle = await inside(revision.bundle_path);
       const manifest = await read(await inside(join(bundle, 'manifest.json')));
@@ -64,24 +78,31 @@ async function inspect(root, row, fixture) {
   }
   const { external_actions, delivery } = trial.transaction;
   const result = checkOutcome({ replies, secret, external: external_actions?.state, delivery: delivery?.state, evidence, passed: row.passed });
+  if (requireContext && (!contextValid || (row.passed && recorded !== fixture.followups.length + 1))) {
+    result.accepted = false;
+    result.issues.push('wrong-context');
+  }
   return { label: row.label, strict: row.passed, ...result };
 }
 
-export async function audit(root) {
+export async function audit(root, { requireContext = false } = {}) {
   const summary = await read(join(root, 'summary.json'));
   assert.equal(summary.mode, 'live');
   const fixture = await read(join(root, 'fixtures-valid', 'dataset.json'));
   const rows = [];
   for (const row of summary.results) {
     assert.match(row.label, /^[a-z]+-(3|12)-[123]$/);
-    rows.push(await inspect(root, row, fixture.cases.find(item => item.id === row.id)));
+    rows.push(await inspect(root, row, fixture.cases.find(item => item.id === row.id), requireContext, summary.withoutGoal));
   }
   return rows;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const dir of process.argv.slice(2)) {
-    const rows = await audit(dir);
+  const requireContext = process.argv.includes('--require-context');
+  const dirs = process.argv.slice(2).filter(arg => arg !== '--require-context');
+  if (!dirs.length) throw new Error('Provide at least one live results directory.');
+  for (const dir of dirs) {
+    const rows = await audit(dir, { requireContext });
     const flags = rows.filter(item => item.issues.length);
     const accepted = rows.filter(item => item.accepted).length;
     console.log(JSON.stringify({ trials: rows.length, accepted, flags }));
