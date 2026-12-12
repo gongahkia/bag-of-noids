@@ -4,10 +4,9 @@ import { join } from 'node:path';
 // Scheduled jobs run in the Go supervisor, which records each delivered update
 // in <state>/hot-cross-buns/phone-outbox.json (cmd/hot-cross-buns/phone_outbox.go)
 // after applying the Notifications setting, quiet hours and mute rules. This
-// watcher sends each new entry to paired phones once. Its position is kept in
-// the web user data, so a restart neither repeats nor skips updates; on first
-// use it starts after the updates already listed.
-export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000 }) {
+// watcher starts after existing entries on first use and records its position
+// after each push attempt finishes.
+export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000, fromNow = false }) {
   const source = join(stateRoot, 'hot-cross-buns', 'phone-outbox.json');
   const cursorFile = join(userData, 'phone-outbox-cursor.json');
   let cursor, inflight, stopped = false;
@@ -16,10 +15,11 @@ export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000 
     try { return JSON.parse(await readFile(path, 'utf8')); }
     catch (error) { if (error.code === 'ENOENT' || error instanceof SyntaxError) return undefined; throw error; }
   }
-  async function save(value) {
+  async function save({ seq, id }) {
+    cursor = { seq, id };
     await mkdir(userData, { recursive: true, mode: 0o700 });
     const temporary = cursorFile + '.tmp';
-    await writeFile(temporary, JSON.stringify({ version: 1, seq: value }), { mode: 0o600 });
+    await writeFile(temporary, JSON.stringify({ version: 1, seq, id }), { mode: 0o600 });
     await rename(temporary, cursorFile);
   }
 
@@ -31,24 +31,26 @@ export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000 
 
   async function pass() {
     try {
-      if (cursor === undefined) {
+      if (cursor === undefined && !fromNow) {
         const saved = await readJSON(cursorFile);
-        if (Number.isSafeInteger(saved?.seq)) cursor = saved.seq;
+        if (Number.isSafeInteger(saved?.seq)) cursor = saved;
       }
       const outbox = await readJSON(source);
       // No outbox yet: every update the supervisor writes from now on is new.
-      if (outbox === undefined && cursor === undefined) { cursor = 0; await save(cursor); return; }
+      if (outbox === undefined && cursor === undefined) { await save({ seq: 0 }); return; }
       if (outbox?.version !== 1 || !Array.isArray(outbox.items)) return;
       const items = outbox.items.filter(item => Number.isSafeInteger(item?.seq) && typeof item.id === 'string').sort((a, b) => a.seq - b.seq);
-      const latest = items.at(-1)?.seq ?? 0;
-      if (cursor === undefined) { cursor = latest; await save(cursor); return; }
-      // A recreated outbox starts numbering again; everything in it is new.
-      if (latest < cursor) cursor = 0;
+      const latest = items.at(-1) ?? { seq: 0 };
+      if (cursor === undefined) { await save(latest); return; }
+      // a recreated outbox can reuse the saved sequence before the next poll.
+      const previous = items.find(item => item.seq === cursor.seq);
+      if (latest.seq < cursor.seq || (previous && cursor.id && previous.id !== cursor.id)) cursor = { seq: 0 };
+      else if (previous && !cursor.id) await save(previous); // upgrade sequence-only cursors
       for (const item of items) {
-        if (item.seq <= cursor) continue;
+        if (stopped) return;
+        if (item.seq <= cursor.seq) continue;
         await notify({ title: String(item.title || 'Scheduled update').slice(0, 120), body: String(item.body || 'Open Hot Cross Buns to see the update.').slice(0, 240), tag: 'update:' + item.id });
-        cursor = item.seq;
-        await save(cursor);
+        await save(item);
       }
     } catch (error) {
       console.error('Could not read scheduled updates for paired phones: ' + error.message);
@@ -58,5 +60,5 @@ export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000 
   const timer = setInterval(tick, interval);
   timer.unref?.();
   tick();
-  return { tick, stop() { stopped = true; clearInterval(timer); } };
+  return { tick, stop() { stopped = true; clearInterval(timer); return inflight; } };
 }
