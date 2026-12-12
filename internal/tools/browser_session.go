@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	hotcrossbunsbrowser "github.com/gongahkia/hot-cross-buns/internal/browser"
@@ -87,19 +88,46 @@ func (tool browserTabsTool) Execute(ctx context.Context, raw json.RawMessage) (a
 }
 
 func (browserSnapshotTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_snapshot", Description: "Return a bounded, untrusted accessibility snapshot of one developer-selected browser tab. Element refs expire after navigation or a page-changing action. It exposes no raw DOM, scripts, cookies, storage, or hidden values.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128}}}`)}
+	return agent.ToolDefinition{Name: "browser_snapshot", Description: "Read a bounded, untrusted snapshot of a selected tab. To wait for a dynamic result, optionally set wait_for to a short visible phrase. Polls read-only for up to eight seconds. Only use the newest refs for this tab. No raw DOM, script, cookie, storage or hidden value access.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"wait_for":{"type":"string","minLength":1,"maxLength":160}}}`)}
 }
 
 func (tool browserSnapshotTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
-	arguments, err := browserTabArguments(raw)
-	if err != nil {
+	var args struct {
+		TabID   string `json:"tab_id"`
+		WaitFor string `json:"wait_for,omitempty"`
+	}
+	if err := decodeArguments(raw, &args); err != nil {
 		return agent.ToolResult{}, err
 	}
-	snapshot, err := tool.controller.Snapshot(ctx, tool.sessionID, arguments.TabID)
-	if err != nil {
+	if err := validateBrowserTabID(args.TabID); err != nil {
 		return agent.ToolResult{}, err
 	}
-	return browserSuccess(snapshot)
+	needle := strings.ToLower(strings.TrimSpace(args.WaitFor))
+	if len(args.WaitFor) > 640 || len([]rune(args.WaitFor)) > 160 || (args.WaitFor != "" && needle == "") {
+		return agent.ToolResult{}, errors.New("choose a short visible phrase to wait for")
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for {
+		snapshot, err := tool.controller.Snapshot(ctx, tool.sessionID, args.TabID)
+		if err != nil {
+			return agent.ToolResult{}, err
+		}
+		seen := strings.Contains(strings.ToLower(snapshot.Text), needle)
+		for _, element := range snapshot.Elements {
+			seen = seen || strings.Contains(strings.ToLower(element.Name), needle)
+		}
+		if seen {
+			return browserSuccess(snapshot)
+		}
+		if time.Now().After(deadline) {
+			return agent.ToolResult{}, errors.New("the expected text did not appear in time. Verify the current tab before deciding whether any action is still needed")
+		}
+		select {
+		case <-ctx.Done():
+			return agent.ToolResult{}, ctx.Err()
+		case <-time.After(350 * time.Millisecond):
+		}
+	}
 }
 
 func (browserScreenshotTool) Definition() agent.ToolDefinition {
@@ -117,6 +145,11 @@ func (tool browserScreenshotTool) Execute(ctx context.Context, raw json.RawMessa
 	}
 	if !session.VisualCapture {
 		return agent.ToolResult{}, errors.New("developer has not enabled model-visible screenshots for this browser session")
+	}
+	if session.Mode == hotcrossbunsbrowser.ModeExtension {
+		if err := tool.approve(ctx, "screenshot", arguments.TabID, "Visible page only"); err != nil {
+			return agent.ToolResult{}, err
+		}
 	}
 	capture, err := tool.controller.Screenshot(ctx, tool.sessionID, arguments.TabID)
 	if err != nil {
@@ -245,7 +278,7 @@ func (tool browserSelectTool) Execute(ctx context.Context, raw json.RawMessage) 
 }
 
 func (browserPressTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_press", Description: "Press a safe keyboard key on one selected tab. This is a remote mutation and always requires fresh developer approval. Browser developer tools, clipboard shortcuts, and arbitrary key chords are unavailable.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","key"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"key":{"type":"string","minLength":1,"maxLength":64}}}`)}
+	return agent.ToolDefinition{Name: "browser_press", Description: "Use PageDown, PageUp, Home, End or arrows to scroll a selected tab. Use Tab for focus, Enter or Space to activate and Escape to dismiss a dialog. This is a remote mutation and always requires fresh developer approval. Browser developer tools, clipboard shortcuts, and arbitrary key chords are unavailable.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","key"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"key":{"type":"string","minLength":1,"maxLength":64}}}`)}
 }
 
 func (tool browserPressTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
@@ -402,11 +435,11 @@ func validateBrowserKey(value string) error {
 	if strings.TrimSpace(value) == "" || len(value) > maxBrowserKeyBytes || strings.ContainsAny(value, "\r\n") {
 		return errors.New("browser key is invalid")
 	}
-	blocked := map[string]struct{}{"Control+Shift+I": {}, "Meta+Alt+I": {}, "Control+L": {}, "Meta+L": {}, "Control+C": {}, "Meta+C": {}, "Control+V": {}, "Meta+V": {}}
-	if _, exists := blocked[value]; exists {
-		return errors.New("browser key is not permitted")
+	switch value {
+	case "Enter", "Tab", "Escape", "Space", "PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight":
+		return nil
 	}
-	return nil
+	return errors.New("browser key is not permitted")
 }
 
 func validBrowserOpaqueID(value string) bool {

@@ -165,3 +165,67 @@ func TestTextOnlyBrowserSurfaceRetainsReferencesAndReviewsWithoutImages(t *testi
 		t.Fatal("denied click reached browser")
 	}
 }
+
+type changingBrowser struct {
+	*fakeBrowserController
+	reads int
+}
+
+func (b *changingBrowser) Snapshot(context.Context, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+	b.reads++
+	snapshot := hotcrossbunsbrowser.Snapshot{TabID: "tab-1", Text: "Fetching details"}
+	if b.reads == 2 {
+		snapshot.Elements = []hotcrossbunsbrowser.Element{{Name: "Pickup ready", Ref: "fresh-2"}}
+	}
+	return snapshot, nil
+}
+
+func TestBrowserWaitReadsFreshEvidenceAndCancels(t *testing.T) {
+	controller := &changingBrowser{fakeBrowserController: &fakeBrowserController{session: selectedBrowserSession()}}
+	read := toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller}), "browser_snapshot")
+	args := json.RawMessage(`{"tab_id":"tab-1","wait_for":"pickup ready"}`)
+	value, err := read.Execute(context.Background(), args)
+	if err != nil || controller.reads != 2 || !strings.Contains(value.Content, "fresh-2") {
+		t.Fatalf("read %d times, result=%s err=%v", controller.reads, value.Content, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err = read.Execute(ctx, args); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled wait: %v", err)
+	}
+	if _, err = read.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1","wait_for":" "}`)); err == nil {
+		t.Fatal("empty wait accepted")
+	}
+}
+
+func TestBrowserExtensionCaptureAndKeysRequireSpecificConsent(t *testing.T) {
+	controller := &fakeBrowserController{session: selectedBrowserSession()}
+	controller.session.Mode = hotcrossbunsbrowser.ModeExtension
+	reviews := 0
+	surface := BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller, Policy: CommandPolicy{
+		Approve: func(_ context.Context, argv []string) (CommandDecision, error) {
+			reviews++
+			if argv[1] != "screenshot" && argv[1] != "press" {
+				t.Errorf("unexpected %v", argv)
+			}
+			return CommandDeny, nil
+		},
+	}})
+	for _, args := range []string{`{"tab_id":"tab-1","key":"Control+T"}`, `{"tab_id":"tab-1","key":"a"}`} {
+		if _, err := toolNamed(t, surface, "browser_press").Execute(context.Background(), json.RawMessage(args)); err == nil {
+			t.Fatal("unsafe key allowed")
+		}
+	}
+	if reviews != 0 {
+		t.Fatalf("reviewed unsafe keys: %d", reviews)
+	}
+	if _, err := toolNamed(t, surface, "browser_screenshot").Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); err == nil {
+		t.Fatal("unapproved screenshot")
+	}
+	if _, err := toolNamed(t, surface, "browser_press").Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1","key":"PageDown"}`)); err == nil {
+		t.Fatal("unapproved scroll")
+	}
+	if reviews != 2 {
+		t.Fatalf("reviews=%d", reviews)
+	}
+}
