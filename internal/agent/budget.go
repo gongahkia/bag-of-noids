@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 )
 
@@ -91,6 +92,44 @@ func (b *Budget) record(usage Usage) {
 func (b *Budget) Usage() Usage { b.mu.Lock(); defer b.mu.Unlock(); return b.usage }
 
 func (b *Budget) CurrentLimits() Limits { b.mu.Lock(); defer b.mu.Unlock(); return b.Limits }
+
+// A shared budget can run out well before the runner's step limit. This
+// advisory estimate neither reserves another call nor changes its authority.
+func budgetNotice(model Model) string {
+	m, ok := model.(*budgetModel)
+	if !ok {
+		return ""
+	}
+	remaining := 5
+	tokenPressure := false
+	for b := m.budget; b != nil; b = b.Parent {
+		limits, used := b.CurrentLimits(), b.Usage()
+		remaining = min(remaining, limits.ModelRequests-used.ModelRequests)
+		known := used.ModelRequests - used.UnknownRequests
+		if known > 0 && limits.Tokens > 0 {
+			spent := used.InputTokens + used.OutputTokens
+			if (limits.Tokens-spent)/3 <= spent/int64(known) {
+				tokenPressure = true
+			}
+		}
+	}
+	if remaining <= 0 || remaining > 4 && !tokenPressure {
+		return ""
+	}
+	var notice string
+	if remaining == 1 {
+		notice = "This is the last available model request."
+	} else if remaining <= 4 {
+		notice = fmt.Sprintf("At most %d model requests remain including this one.", remaining)
+	}
+	if tokenPressure {
+		if notice != "" {
+			notice += " "
+		}
+		notice += "Recent usage suggests the token allowance may run out soon."
+	}
+	return "\n" + notice + " Group independent reads where possible. Leave room to report verified results. Keep required checks and approvals. Describe any unfinished work honestly."
+}
 
 type budgetModel struct {
 	model  Model

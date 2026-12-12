@@ -3,12 +3,52 @@ package agent
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 )
 
 type budgetFixture struct{ calls atomic.Int32 }
+
+func TestToolRunnerSeesSharedPressureWithoutExtendingTheBudget(t *testing.T) {
+	parent := &Budget{Limits: Limits{ModelRequests: 2}}
+	budget := &Budget{Limits: Limits{ModelRequests: 20}, Parent: parent}
+	model := &scriptedModel{turns: []Turn{
+		{ToolCalls: []ToolCall{{ID: "one", Name: "read_file", Arguments: []byte("{}")}}},
+		{Text: "verified"},
+	}}
+	runner := Runner{Model: WithBudget(model, budget), Tools: []Tool{&recordingTool{result: ToolResult{Content: "verified"}}}}
+	if _, err := runner.Run(t.Context(), RunOptions{Task: "inspect", System: "Preserve scope.", MaxSteps: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if len(model.requests) != 2 || !strings.HasPrefix(model.requests[0].System, "Preserve scope.\nAt most 2") || !strings.Contains(model.requests[1].System, "last available") {
+		t.Fatalf("budget guidance missing: %+v", model.requests)
+	}
+	if _, err := runner.Model.Complete(t.Context(), TurnRequest{}); !errors.Is(err, ErrBudget) || budget.Usage().ModelRequests != 2 || parent.Usage().ModelRequests != 2 {
+		t.Fatalf("budget changed: %v", err)
+	}
+}
+
+func TestTokenPressureUsesMeasuredCallsOnly(t *testing.T) {
+	b := &Budget{Limits: Limits{ModelRequests: 15, Tokens: 100000}}
+	m := WithBudget(&budgetFixture{}, b)
+	if budgetNotice(m) != "" {
+		t.Fatal("warned before pressure")
+	}
+	for _, n := range []int64{10000, 50000} {
+		if err := b.reserve(); err != nil {
+			t.Fatal(err)
+		}
+		b.record(Usage{Reported: true, InputTokens: n})
+		if got := strings.Contains(budgetNotice(m), "token allowance"); got != (n == 50000) {
+			t.Fatalf("wrong pressure with %d tokens: %q", n, budgetNotice(m))
+		}
+	}
+	if budgetNotice(&budgetFixture{}) != "" {
+		t.Fatal("invented budget for an unmetered provider")
+	}
+}
 
 func (m *budgetFixture) Complete(context.Context, TurnRequest) (Turn, error) {
 	m.calls.Add(1)

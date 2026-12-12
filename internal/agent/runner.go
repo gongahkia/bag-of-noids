@@ -155,6 +155,9 @@ turnLoop:
 			Tools:        activeDefinitions,
 			RequiredTool: requiredTool,
 		}
+		if len(request.Tools) > 0 {
+			request.System += budgetNotice(r.Model)
+		}
 		requiredTool = ""
 		if computer, ok := r.Model.(ComputerUseModel); ok {
 			configuration, enabled := computer.ComputerUse()
