@@ -547,6 +547,9 @@ func load(root string, project bool) (Installed, error) {
 		return Installed{}, fmt.Errorf("read extension manifest: %w", err)
 	}
 	var manifest Manifest
+	if _, err := strictJSON(contents); err != nil {
+		return Installed{}, fmt.Errorf("decode extension manifest: %w", err)
+	}
 	if err := json.Unmarshal(contents, &manifest); err != nil {
 		return Installed{}, fmt.Errorf("decode extension manifest: %w", err)
 	}
@@ -628,7 +631,8 @@ func validateManifest(manifest Manifest) error {
 		return err
 	}
 	tools := make(map[string]struct{}, len(manifest.Tools))
-	for _, tool := range manifest.Tools {
+	for i := range manifest.Tools {
+		tool := &manifest.Tools[i]
 		if !toolNamePattern.MatchString(tool.Name) {
 			return fmt.Errorf("invalid extension tool name %q", tool.Name)
 		}
@@ -649,9 +653,8 @@ func validateManifest(manifest Manifest) error {
 				return fmt.Errorf("extension tool %q command argument is too long", tool.Name)
 			}
 		}
-		var schema map[string]any
-		if len(tool.Parameters) == 0 || json.Unmarshal(tool.Parameters, &schema) != nil || schema == nil {
-			return fmt.Errorf("extension tool %q parameters must be a JSON object", tool.Name)
+		if err := tool.compile(); err != nil {
+			return err
 		}
 		if tool.TimeoutSeconds < 0 || tool.TimeoutSeconds > int(maximumToolTimeout/time.Second) {
 			return fmt.Errorf("extension tool %q timeout must be 1-%d seconds", tool.Name, int(maximumToolTimeout/time.Second))

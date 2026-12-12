@@ -38,6 +38,11 @@ func (t reviewedExtensionTool) Execute(ctx context.Context, arguments json.RawMe
 	if !json.Valid(arguments) {
 		return agent.ToolResult{}, errors.New("extension tool arguments must be valid JSON")
 	}
+	if validator, ok := t.inner.(interface{ ValidateArguments(json.RawMessage) error }); ok {
+		if err := validator.ValidateArguments(arguments); err != nil {
+			return agent.ToolResult{}, err
+		}
+	}
 	store, err := extensionaccess.Open(t.request.StateDir)
 	if err != nil {
 		return agent.ToolResult{}, err

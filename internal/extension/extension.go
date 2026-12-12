@@ -84,8 +84,10 @@ type ToolManifest struct {
 	Name           string          `json:"name"`
 	Description    string          `json:"description"`
 	Parameters     json.RawMessage `json:"parameters"`
+	OutputSchema   json.RawMessage `json:"output_schema,omitempty"`
 	Command        []string        `json:"command"`
 	TimeoutSeconds int             `json:"timeout_seconds,omitempty"`
+	contract       toolContract
 }
 
 // Installed is a validated manifest tied to its non-symlinked root.
@@ -234,8 +236,8 @@ func (t SidecarTool) Definition() agent.ToolDefinition {
 }
 
 func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (agent.ToolResult, error) {
-	if !json.Valid(arguments) {
-		return agent.ToolResult{}, errors.New("extension tool arguments must be valid JSON")
+	if err := t.ValidateArguments(arguments); err != nil {
+		return agent.ToolResult{}, err
 	}
 	if err := verifyInstalled(t.installed); err != nil {
 		return agent.ToolResult{}, err
@@ -343,7 +345,7 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	diagnostics := &boundedBuffer{limit: maxToolOutputBytes}
 	command.Stdout = output
 	command.Stderr = diagnostics
-	failure := func(kind, detail string) error {
+	failure := func(kind, detail string) *ToolFailure {
 		value := &ToolFailure{Extension: t.installed.Manifest.ID, Tool: t.specification.Name, Kind: kind, Detail: detail,
 			Stderr: tailLines(withoutShimNoise(diagnostics.String()), 20, 2000), Stdout: headText(output.String(), 600), Timeout: timeout,
 			Network: permissions.Network, Storage: storage}
@@ -367,21 +369,15 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	if output.truncated {
 		return agent.ToolResult{}, failure("too_large", fmt.Sprintf("stdout exceeds %d bytes", maxToolOutputBytes))
 	}
-	var response struct {
-		Content string `json:"content"`
+	content, err := t.response([]byte(output.String()))
+	if err != nil {
+		problem := failure("bad_response", err.Error())
+		if t.specification.contract.output != nil {
+			problem.Stdout = ""
+		}
+		return agent.ToolResult{}, problem
 	}
-	decoder := json.NewDecoder(strings.NewReader(output.String()))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&response); err != nil {
-		return agent.ToolResult{}, failure("bad_response", err.Error())
-	}
-	if err := requireEOF(decoder); err != nil {
-		return agent.ToolResult{}, failure("bad_response", err.Error())
-	}
-	if len(response.Content) > maxToolOutputBytes {
-		return agent.ToolResult{}, failure("too_large", fmt.Sprintf("content exceeds %d bytes", maxToolOutputBytes))
-	}
-	return agent.ToolResult{Content: response.Content}, nil
+	return agent.ToolResult{Content: content}, nil
 }
 
 type boundedBuffer struct {
@@ -499,16 +495,6 @@ func externalToolName(extensionID, toolName string) string {
 // ToolName is the name the model sees for one extension tool.
 func ToolName(extensionID, toolName string) string {
 	return "extension_" + strings.ReplaceAll(extensionID, "-", "_") + "_" + toolName
-}
-
-func requireEOF(decoder *json.Decoder) error {
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return errors.New("unexpected second JSON value")
-		}
-		return err
-	}
-	return nil
 }
 
 func commandPath(root, value string) (string, error) {
@@ -865,6 +851,8 @@ func (f *ToolFailure) Hint() string {
 		return "the script ran too long; this extension declares no network hosts, so a network call waits until the timeout"
 	case f.Kind == "timeout":
 		return "the script ran too long; slow network requests count toward the timeout, so raise timeout_seconds or request less"
+	case f.Kind == "bad_response" && strings.Contains(f.Detail, "output_schema"):
+		return "validate the JSON encoded inside content against output_schema before passing it to another step"
 	case f.Kind == "bad_response":
 		return `print exactly one JSON object such as {"content": "..."} on stdout, and write any logging to stderr`
 	case strings.Contains(lower, "modulenotfounderror") || strings.Contains(lower, "cannot find module") || strings.Contains(lower, "no module named"):

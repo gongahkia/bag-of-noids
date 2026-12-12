@@ -279,7 +279,8 @@ func TestChatExtensionExamplesRunBeforeInstallAndAFailureInstallsNothing(t *test
 	define := func(source, expect string) workrun.AppChange {
 		return extensionChange(t, map[string]any{"action": "create", "id": "shout", "name": "Shout", "tools": []map[string]any{{
 			"name": "shout", "description": "Upper-case text.", "language": "python", "source": source,
-			"examples": []map[string]any{{"arguments": map[string]any{"text": "hi"}, "expect": expect}},
+			"parameters": map[string]any{"type": "object", "properties": map[string]any{"text": map[string]string{"type": "string"}}, "required": []string{"text"}, "additionalProperties": false},
+			"examples":   []map[string]any{{"arguments": map[string]any{"text": "hi"}, "expect": expect}},
 		}}})
 	}
 	good := "import json, sys\nrequest = json.load(sys.stdin)\nprint(json.dumps({\"content\": request[\"arguments\"][\"text\"].upper()}))\n"

@@ -27,6 +27,7 @@ type chatExtensionTool struct {
 	Name           string          `json:"name"`
 	Description    string          `json:"description"`
 	Parameters     json.RawMessage `json:"parameters"`
+	OutputSchema   json.RawMessage `json:"output_schema,omitempty"`
 	Language       string          `json:"language"`
 	Source         string          `json:"source"`
 	TimeoutSeconds int             `json:"timeout_seconds,omitempty"`
@@ -135,6 +136,9 @@ func (c hotCrossBunsAppController) inspectExtensions(query workrun.AppQuery) (an
 			contract := map[string]any{"description": tool.Description}
 			if query.ID != "" {
 				contract["parameters"] = tool.Parameters
+				if len(tool.OutputSchema) > 0 {
+					contract["output_schema"] = tool.OutputSchema
+				}
 			}
 			capabilities[name] = contract
 			if grants.Allows(extensionaccess.Scope{Extension: item.Manifest.ID, Hash: item.Hash, Tool: name}) {
@@ -317,6 +321,9 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 			parameters = json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)
 		}
 		spec := map[string]any{"name": tool.Name, "description": tool.Description, "parameters": parameters, "command": []string{path}}
+		if len(tool.OutputSchema) > 0 {
+			spec["output_schema"] = tool.OutputSchema
+		}
 		if tool.TimeoutSeconds > 0 {
 			spec["timeout_seconds"] = tool.TimeoutSeconds
 		}

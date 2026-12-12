@@ -149,6 +149,24 @@ filtered environment, and network mode; `--sandbox off` remains the explicit
 host-access escape hatch for the entire run. A malformed response, nonzero
 exit, timeout, or post-load bundle change fails the tool call visibly.
 
+## Tool contracts
+
+Declare an object schema in `parameters`. Use `required` and
+`additionalProperties: false` when the shape is fixed. HCB compiles
+schemas offline at bundle load with JSON Schema 2020-12 as the default.
+Local definitions work. A schema cannot load a file or contact a site.
+Arguments must be one JSON object, must satisfy the contract before
+review and are checked again at execution. The size limit is 64 KiB with
+at most 48 levels of nesting. Duplicate keys are rejected.
+
+Each call returns exactly one object containing a `content` string.
+Existing text tools can omit `output_schema`. For structured output,
+declare that field and encode one JSON value inside the string. For
+example, an output schema `{"type":"integer","minimum":0}` accepts
+`{"content":"12"}`. A malformed or nonconforming result fails the
+step. The next step must obtain its own permission. A schema describes
+data and confers no rights to browsing, storage, networking or scheduling.
+
 ## Trust boundary
 
 An executable extension is code selected by the developer. Global extensions
