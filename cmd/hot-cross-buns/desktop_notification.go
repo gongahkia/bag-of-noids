@@ -45,8 +45,10 @@ func sendJobNotification(ctx context.Context, stateDir, id string, now time.Time
 		return err
 	}
 	_, err = store.SendDesktopNotification(id, now, func(e inbox.Entry) error {
-		// Paired phones hear about it even when the desktop notification fails.
-		_ = recordPhoneUpdate(stateDir, e)
+		// A desktop retry can outlive the phone outbox's 50-entry history.
+		if e.DesktopDelivery.Attempts == 1 {
+			_ = recordPhoneUpdate(stateDir, e)
+		}
 		bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		return send(bounded, stateDir, e)

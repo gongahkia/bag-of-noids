@@ -81,7 +81,7 @@ func TestJobNotificationWritesThePhoneOutboxOnce(t *testing.T) {
 	if err := sendJobNotification(context.Background(), state, entry.ID, time.Now(), failing); err == nil {
 		t.Fatal("failed desktop delivery accepted")
 	}
-	retryJobNotifications(context.Background(), state, time.Now().Add(time.Hour), func(context.Context, string, inbox.Entry) error { return nil })
+	retryJobNotifications(context.Background(), state, time.Now().Add(time.Hour), failing)
 	read := func() phoneOutbox {
 		data, err := os.ReadFile(filepath.Join(state, "hot-cross-buns", phoneOutboxFile))
 		if err != nil {
@@ -108,5 +108,13 @@ func TestJobNotificationWritesThePhoneOutboxOnce(t *testing.T) {
 	outbox = read()
 	if len(outbox.Items) != phoneOutboxLimit || outbox.Items[len(outbox.Items)-1].Seq != outbox.Next-1 || outbox.Next != phoneOutboxLimit+7 {
 		t.Fatalf("outbox not trimmed to recent updates: %d items, next %d", len(outbox.Items), outbox.Next)
+	}
+	retried := false
+	retryJobNotifications(context.Background(), state, time.Now().Add(2*time.Hour), func(context.Context, string, inbox.Entry) error {
+		retried = true
+		return nil
+	})
+	if !retried || read().Next != outbox.Next {
+		t.Fatal("a desktop retry after eviction must not requeue the old phone update")
 	}
 }
