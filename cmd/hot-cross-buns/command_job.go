@@ -967,19 +967,15 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	if err := maintainRuntimeProfile(); err != nil {
 		return err
 	}
-	settings, err := loadSettings()
-	if err != nil {
+	if _, err := loadSettings(); err != nil {
 		return err
 	}
-	notifySet := false
+	notifications := jobNotifications{send: desktopNotification}
 	flags.Visit(func(f *flag.Flag) {
 		if f.Name == "notify" {
-			notifySet = true
+			notifications.override = notify
 		}
 	})
-	if !notifySet {
-		*notify = settings.Notifications.Desktop
-	}
 	store, stateDir, err := jobStore()
 	if err != nil {
 		return err
@@ -1086,9 +1082,9 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	go summaryMaintenanceLoop(ctx, stateDir)
 	go memorySynthesisLoop(ctx, stateDir)
 	go memorySyncLoop(ctx, stateDir)
-	runDueJobsContext(ctx, store, stateDir, *notify, time.Now())
+	runScheduledJobs(ctx, store, stateDir, notifications, time.Now(), runJobProcessContext)
 	_, _ = lifecycle.Maintain(ctx, stateDir, time.Now())
-	runDueGoalReviews(stateDir, *notify, time.Now())
+	runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
 	if _, err := runDueMemoryMaintenance(ctx, stateDir, time.Now()); err != nil {
 		fmt.Fprintln(out, "Memory maintenance deferred:", err)
 	}
@@ -1104,8 +1100,8 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 		case <-ticker.C:
 			now := time.Now()
 			_, _ = lifecycle.Maintain(ctx, stateDir, now)
-			runDueJobsContext(ctx, store, stateDir, *notify, now)
-			runDueGoalReviews(stateDir, *notify, now)
+			runScheduledJobs(ctx, store, stateDir, notifications, now, runJobProcessContext)
+			runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
 			if _, err := runDueMemoryMaintenance(ctx, stateDir, now); err != nil {
 				fmt.Fprintln(out, "Memory maintenance deferred:", err)
 			}
@@ -1144,14 +1140,18 @@ func runDueJobsContext(ctx context.Context, store jobs.Store, stateDir string, n
 }
 
 func runDueJobsContextWith(ctx context.Context, store jobs.Store, stateDir string, notify bool, now time.Time, execute func(context.Context, jobs.Definition, string, ...string) (jobResult, error)) {
+	runScheduledJobs(ctx, store, stateDir, jobNotifications{override: &notify, send: desktopNotification}, now, execute)
+}
+
+func runScheduledJobs(ctx context.Context, store jobs.Store, stateDir string, notifications jobNotifications, now time.Time, execute func(context.Context, jobs.Definition, string, ...string) (jobResult, error)) {
 	release, guardErr := state.Guard(stateDir, false)
 	if guardErr != nil {
 		return
 	}
 	defer release()
 	_ = projectPendingJobUpdates(stateDir, store)
-	if notify {
-		retryJobNotifications(ctx, stateDir, now, desktopNotification)
+	if notifications.enabled() {
+		retryJobNotifications(ctx, stateDir, now, notifications.send)
 	}
 	_ = projectPendingJobUpdates(stateDir, store)
 	definitions, err := store.List()
@@ -1185,8 +1185,11 @@ func runDueJobsContextWith(ctx context.Context, store jobs.Store, stateDir strin
 		}
 		attempt = executeJobContextWith(ctx, claimed, attempt, stateDir, false, execute)
 		entry, err := recordAndProjectJobUpdate(stateDir, store, claimed, attempt)
-		if err == nil && notify && entry.ID != "" && goalAllowsDesktopNotification(stateDir, claimed.GoalID, now, entry.Urgent) {
-			_ = sendJobNotification(ctx, stateDir, entry.ID, time.Now(), desktopNotification)
+		if err == nil && entry.ID != "" && notifications.enabled() {
+			deliveredAt := time.Now()
+			if goalAllowsDesktopNotification(stateDir, claimed.GoalID, deliveredAt, entry.Urgent) {
+				_ = sendJobNotification(ctx, stateDir, entry.ID, deliveredAt, notifications.send)
+			}
 		}
 	}
 }

@@ -21,6 +21,21 @@ import (
 
 type desktopSender func(context.Context, string, inbox.Entry) error
 
+type jobNotifications struct {
+	override *bool
+	send     desktopSender
+}
+
+// The supervisor outlives settings changes and a job may run for several minutes.
+// Only an explicit --notify flag pins the choice for the life of the process.
+func (n jobNotifications) enabled() bool {
+	if n.override != nil {
+		return *n.override
+	}
+	settings, err := loadSettings()
+	return err == nil && settings.Notifications.Desktop
+}
+
 func sendJobNotification(ctx context.Context, stateDir, id string, now time.Time, send desktopSender) error {
 	if send == nil {
 		return errors.New("desktop sender unavailable")
