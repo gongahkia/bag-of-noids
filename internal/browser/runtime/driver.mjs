@@ -182,47 +182,90 @@ function truncate(value, limit) {
   return { value: bytes.subarray(0, Math.max(0, limit - 14)).toString('utf8') + '\n[truncated]', truncated: true };
 }
 
+async function clearRefs(state) {
+  if (!state) return;
+  const handles = [...state.entries.values()];
+  state.entries.clear();
+  state.url = '';
+  await Promise.allSettled(handles.map(item => item.handle.dispose()));
+}
+
+function describeElement(element) {
+  if (!element.isConnected || !element.getClientRects().length ||
+      !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
+      element.closest('[inert],[hidden],[aria-hidden=true],[data-private]')) return null;
+  const tag = element.localName;
+  const type = tag === 'input' ? element.type : '';
+  const identity = [element.id, element.getAttribute('name'), element.getAttribute('autocomplete'),
+    element.getAttribute('aria-label'), element.placeholder].join(' ').toLowerCase();
+  const sensitive = type === 'password' || type === 'file' || /username|password|webauthn|one-time-code|cc-|passcode|secret|api[-_ ]?key|otp/.test(identity);
+  const role = element.getAttribute('role') || (tag === 'a' ? 'link' : tag);
+  const name = (element.getAttribute('aria-label') || element.labels?.[0]?.innerText ||
+    (tag !== 'textarea' && element.innerText) || element.placeholder || element.name || '').trim().replace(/\s+/g, ' ').slice(0, 512);
+  const stamp = JSON.stringify([location.href, element.href, element.target, element.type, element.name, element.checked,
+    element.form?.action, element.form?.method, element.formAction, element.formTarget, element.download,
+    element.closest('tr,li,[role=row]')?.innerText.slice(0, 512),
+    tag === 'select' && [...element.options].map(option => [option.value, option.disabled])]);
+  return { role, name, disabled: element.matches(':disabled,[aria-disabled=true]'), sensitive, stamp };
+}
+
 async function snapshot(tabID) {
   const page = pageFor(tabID);
   await applyPolicy(page);
-  const text = truncate(await page.locator('body').innerText({ timeout: 5000 }).catch(() => ''), maxTextBytes);
   const prior = refs.get(tabID);
   const generation = (prior?.generation || 0) + 1;
-  const entries = new Map();
-  const metadata = await page.locator('a,button,input,textarea,select,[role="button"],[role="link"]').evaluateAll((nodes, maximum) => nodes.slice(0, maximum).map((node, index) => {
-    const element = node;
-    const tag = element.tagName.toLowerCase();
-    const inputType = tag === 'input' ? (element.getAttribute('type') || 'text').toLowerCase() : '';
-    const autocomplete = (element.getAttribute('autocomplete') || '').toLowerCase();
-    const identity = [element.id, element.getAttribute('name'), autocomplete].join(' ').toLowerCase();
-    const sensitive = inputType === 'password' || inputType === 'file' || /(username|password|webauthn|one-time-code)/.test(identity);
-    const role = element.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'button' ? 'button' : tag);
-    const name = (element.getAttribute('aria-label') || element.innerText || element.getAttribute('placeholder') || element.getAttribute('name') || '').trim().replace(/\s+/g, ' ').slice(0, 512);
-    return { index, role, name, disabled: Boolean(element.disabled), sensitive };
-  }), maxElements);
-  for (const element of metadata) {
-    const ref = `e${generation}-${element.index + 1}`;
-    entries.set(ref, page.locator('a,button,input,textarea,select,[role="button"],[role="link"]').nth(element.index));
-    element.ref = ref;
-    delete element.index;
+  await clearRefs(prior);
+  const url = page.url();
+  const text = truncate(await page.evaluate(maximum => {
+    const root = document.querySelector('dialog:modal') || document.body;
+    if (!root) return '';
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let value = '', count = 0;
+    for (let node; (node = walker.nextNode()) && ++count <= 8000 && value.length <= maximum;) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('input,script,style,textarea,noscript,template,[contenteditable],[data-private],[aria-hidden=true]') ||
+          !parent.getClientRects().length || !parent.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const part = node.nodeValue.trim();
+      if (part) value += (value ? '\n' : '') + part.slice(0, maximum + 1);
+    }
+    return value.replace(/\b(?:authorization|bearer|password|passcode|api[_ -]?key|token|secret|one[- ]time code|cookie|otp)\b[^\n]*/gi, '[private]');
+  }, maxTextBytes), maxTextBytes);
+  // A live nth() locator would silently choose a replacement in the same
+  // position. Retain the original element and its meaning until the next read.
+  const selected = await page.evaluateHandle(limit => {
+    const root = document.querySelector('dialog:modal') || document;
+    return [...root.querySelectorAll('a[href],button,input,textarea,select,summary,[role="button"],[role="link"]')]
+      .filter(el => el.getClientRects().length).slice(0, limit);
+  }, maxElements);
+  const handles = [...(await selected.getProperties()).values()];
+  await selected.dispose();
+  const state = { generation, url, entries: new Map() };
+  refs.set(tabID, state);
+  const metadata = await Promise.all(handles.map(async (handle, index) => {
+    const description = await handle.evaluate(describeElement).catch(() => null);
+    if (!description) { await handle.dispose(); return; }
+    const ref = 'e' + generation + '-' + (index + 1);
+    state.entries.set(ref, { handle, description });
+    const { stamp, ...publicFields } = description;
+    return { ref, ...publicFields };
+  }));
+  if (url !== page.url()) {
+    await clearRefs(state);
+    fail('browser page changed while reading it; request a fresh browser snapshot');
   }
-  refs.set(tabID, { generation, entries });
-  return { tab_id: tabID, url: page.url(), title: await page.title().catch(() => ''), text: text.value, elements: metadata, truncated: text.truncated };
+  return { tab_id: tabID, url: url.split(/[?#]/)[0], title: await page.title().catch(() => ''), text: text.value,
+    elements: metadata.filter(Boolean), truncated: text.truncated };
 }
 
-function locatorFor(tabID, ref) {
+async function locatorFor(tabID, ref, method) {
   const state = refs.get(tabID);
-  if (!state || !state.entries.has(ref)) fail('browser element ref is stale; request a fresh browser snapshot');
-  return state.entries.get(ref);
-}
-
-async function sensitive(locator) {
-  return locator.evaluate(node => {
-    const tag = node.tagName.toLowerCase();
-    const type = tag === 'input' ? (node.getAttribute('type') || 'text').toLowerCase() : '';
-    const identity = [node.id, node.getAttribute('name'), node.getAttribute('autocomplete')].join(' ').toLowerCase();
-    return type === 'password' || type === 'file' || /(username|password|webauthn|one-time-code)/.test(identity);
-  });
+  const item = state?.entries.get(ref);
+  const current = item && await item.handle.evaluate(describeElement).catch(() => null);
+  if (!current || current.disabled || pageFor(tabID).url() !== state.url || JSON.stringify(current) !== JSON.stringify(item.description)) {
+    fail('browser element ref is stale; request a fresh browser snapshot');
+  }
+  if (current.sensitive && method !== 'upload') fail('browser refuses sensitive fields; use private takeover to sign in');
+  return item.handle;
 }
 
 async function readDownload(download) {
@@ -273,7 +316,7 @@ async function dispatch(method, params = {}) {
     case 'invalidate_references': {
       // Preserve monotonically increasing generations: clearing the entire map
       // would let a later snapshot accidentally reuse a pre-takeover ref.
-      for (const value of refs.values()) { value.entries.clear(); value.generation++; }
+      for (const value of refs.values()) { await clearRefs(value); value.generation++; }
       return { ok: true };
     }
     case 'set_origins': {
@@ -298,7 +341,7 @@ async function dispatch(method, params = {}) {
     case 'click': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      const locator = locatorFor(params.tab_id, params.ref);
+      const locator = await locatorFor(params.tab_id, params.ref, method);
       let unexpectedDownload;
       const rejectDownload = download => {
         unexpectedDownload = download;
@@ -317,36 +360,38 @@ async function dispatch(method, params = {}) {
     case 'fill': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      const locator = locatorFor(params.tab_id, params.ref);
-      if (await sensitive(locator)) fail('browser refuses password and autocomplete-sensitive fields; use developer takeover to sign in');
+      const locator = await locatorFor(params.tab_id, params.ref, method);
       await locator.fill(params.value, { timeout: 10000 });
       return snapshot(params.tab_id);
     }
     case 'select': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      const locator = locatorFor(params.tab_id, params.ref);
-      if (await sensitive(locator)) fail('browser refuses sensitive fields');
+      const locator = await locatorFor(params.tab_id, params.ref, method);
       await locator.selectOption(params.value, { timeout: 10000 });
       return snapshot(params.tab_id);
     }
     case 'press': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      await page.keyboard.press(params.key, { timeout: 10000 });
+      if (!['Enter', 'Space', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageDown', 'PageUp'].includes(params.key)) fail('browser key is not permitted');
+      if (refs.get(params.tab_id)?.url !== page.url()) fail('browser keyboard target is stale; request a fresh browser snapshot');
+      if (await page.evaluate(() => document.activeElement?.matches('input[type=password],input[type=file],[autocomplete=username],[autocomplete=one-time-code],[data-private]'))) fail('browser refuses keyboard input on private controls');
+      await page.keyboard.press(params.key);
       return snapshot(params.tab_id);
     }
     case 'download': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      const locator = locatorFor(params.tab_id, params.ref);
+      const locator = await locatorFor(params.tab_id, params.ref, method);
       const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), locator.click({ timeout: 10000 })]);
+      await clearRefs(refs.get(params.tab_id));
       return readDownload(download);
     }
     case 'upload': {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
-      const locator = locatorFor(params.tab_id, params.ref);
+      const locator = await locatorFor(params.tab_id, params.ref, method);
       if (!(await locator.evaluate(node => node.tagName.toLowerCase() === 'input' && (node.getAttribute('type') || '').toLowerCase() === 'file'))) fail('browser upload requires a file input from the latest snapshot');
       await locator.setInputFiles(params.path, { timeout: 10000 });
       return snapshot(params.tab_id);

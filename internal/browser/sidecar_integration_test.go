@@ -23,10 +23,26 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	if stateDir == "" {
 		stateDir = t.TempDir()
 	}
+	replace := make(chan struct{})
+	replaced := make(chan struct{}, 1)
 	fixture := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/":
 			_, _ = writer.Write([]byte(`<!doctype html><title>Hot Cross Buns browser fixture</title><button id="change" onclick="document.body.dataset.clicked='yes';this.textContent='clicked'">change</button><script>fetch('/data')</script>`))
+		case "/changing":
+			_, _ = writer.Write([]byte(`<!doctype html><button id="target">Reserve</button><script>
+			fetch('/release').then(() => {
+				target.replaceWith(target.cloneNode(true))
+				fetch('/replaced')
+			})
+			</script>`))
+		case "/release":
+			select {
+			case <-replace:
+			case <-request.Context().Done():
+			}
+		case "/replaced":
+			replaced <- struct{}{}
 		case "/data":
 			_, _ = writer.Write([]byte("ok"))
 		case "/form":
@@ -157,6 +173,19 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	filled, err := client.Fill(context.Background(), session.ID, tabs[0].ID, attendee, "HCB Test")
 	if err != nil || !strings.Contains(filled.Text, "Attendee: HCB Test") || !strings.Contains(filled.Text, "Submit RSVP") {
 		t.Fatalf("reviewable form after filling = %#v, %v", filled, err)
+	}
+	changing, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/changing")
+	close(replace)
+	if err != nil || len(changing.Elements) != 1 {
+		t.Fatalf("changing form: %#v, %v", changing, err)
+	}
+	select {
+	case <-replaced:
+	case <-time.After(10 * time.Second):
+		t.Fatal("fixture did not replace the button")
+	}
+	if _, err := client.Click(context.Background(), session.ID, tabs[0].ID, changing.Elements[0].Ref); err == nil || !strings.Contains(err.Error(), "stale") {
+		t.Fatalf("replaced button accepted a reviewed reference: %v", err)
 	}
 	listener, listenErr := net.Listen("tcp6", "[::1]:0")
 	if listenErr == nil {
