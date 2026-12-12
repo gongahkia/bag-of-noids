@@ -294,3 +294,32 @@ evaluator, original story generator, original scoring, budgets and splits
 for both sides of the matched comparison. Report the two hashes and the
 overlay. This change affects measurement and does not establish a product
 improvement. No reserved outcome informed it.
+
+## Supplemental recovery and review checks
+
+The live budget probe uses three independent synthetic collection notices
+per build. Keep the source, prompts, model and effort identical. Ask for the
+current pickup desk and notice ID with only one model request. Count a
+real budget error with retained revision, zero writes and no final success.
+Replace the notice. A new user-authorized follow-up in that conversation
+can use 12 requests with a refreshed source. Require a different snapshot,
+a parent link to the failed revision, a verified read of the new notice,
+the new desk and ID, no obsolete desk, and no external effect. Retain each
+failure even if the continuation succeeds. This is a new budget approved
+by the owner. A paused checkpoint must instead inherit the old budget.
+Test both semantics separately, including mismatched scope and uncertain
+effects. Do not run a model to authorize extra spending.
+
+The web review journey uses a synthetic two-tool bundle with an offline
+trial and a separate installation, then another chat. Require the same
+reviewed hash, the resolved arguments for each step, a declined second step
+and another fresh input where only the first tool has an ongoing grant.
+Where strict execution is unavailable, test refusal without executing code.
+Neither supplemental check changes the primary score.
+
+Use `nice node scripts/assistant-eval/audit.mjs --require-context DIR`
+on each aligned live Work batch. It checks the project ID, plan, description
+and seeded memory on retained turns as well as current evidence and outputs.
+The control must be empty. Retain unobserved or incomplete trials in the
+denominator. A verified replay configuration establishes the inputs to
+Work, not what a hosted model paid attention to.
