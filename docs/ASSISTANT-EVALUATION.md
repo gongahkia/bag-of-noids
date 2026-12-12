@@ -323,3 +323,35 @@ and seeded memory on retained turns as well as current evidence and outputs.
 The control must be empty. Retain unobserved or incomplete trials in the
 denominator. A verified replay configuration establishes the inputs to
 Work, not what a hosted model paid attention to.
+
+## Pin the worker and account for all inference
+
+Before opening reserved results, inspecting usage ledgers showed that the
+reported Work model is the selected router. It can select another signed-in
+Codex model for execution. The six corrected-context diagnostic stories on
+the original product used 36 calls to gpt-6-luna and 28 to gpt-6.2-sol.
+Their score describes automatic routing. Neither these results nor earlier
+unrestricted pilots qualify for the matched single-model comparison.
+
+A second check found an optional retrieval request to the default local
+Ollama endpoint from chat. The optional lookup failed. It was counted as
+a failed request in a disposable profile. In that initial unpacked pilot,
+two runs made the intended edit, but all three failed strict grading.
+Keep the pilot separate. No external browser or other model can stand in
+for the signed-in Codex service.
+
+Use two process-level controls in all matched runs. The setting
+`HOT_CROSS_BUNS_PIN_WORK_MODEL=1` limits Work to the selected model
+and skips choosing among candidates. `HOT_CROSS_BUNS_BASIC_RECALL=1`
+uses lexical recall without asking an embedding service to process any
+data. These settings leave the profile's saved preferences unchanged.
+Set them for both builds, use the same medium effort, pass no API keys,
+exclude other CLI providers and do not provide any specialists. In
+addition to the two evaluator files, use an identical Go overlay for
+`cmd/hot-cross-buns/work_service.go` containing only these process controls
+on the original product. Keep all other product files at their archived
+revision. Use the same control overlay for the original test binary.
+Require the selected model in the trial's actual usage charges. Compare
+the billed request count against Work reports. Document any exceptions
+and keep failed runs in view. Check the opposite unpinned case with
+doubles. No reserved output was available for this correction.
