@@ -220,8 +220,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return { installed: value.installed, current: value.current, service: runningAsService, supported: ["darwin", "linux", "win32"].includes(spec.platform) };
   }
   const phone = phoneAccess(options.userData);
-  let phoneServer;
-  async function syncPhoneListener() {
+  let phoneServer, phoneOutbox;
+  async function syncPhoneListener({ fromNow = false } = {}) {
     const value = await phone.status();
     if (value.enabled && !phoneServer && !closing) {
       const listener = createServer(handler(true));
@@ -232,22 +232,34 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         listener.listen(options.phonePort ?? value.port, '127.0.0.1', resolve);
       });
       phoneServer = listener;
+      // only the host that owns the phone listener dispatches scheduled updates.
+      if (options.userData && host.backendStateRoot) {
+        phoneOutbox = watchPhoneOutbox({
+          stateRoot: host.backendStateRoot, userData: options.userData, notify: notifyPhones,
+          interval: options.phoneOutboxInterval, fromNow,
+        });
+        if (fromNow) await phoneOutbox.tick();
+      }
     } else if (!value.enabled && phoneServer) {
       const listener = phoneServer;
       phoneServer = undefined;
+      await phoneOutbox?.stop();
+      phoneOutbox = undefined;
       listener.closeAllConnections?.();
       await new Promise(resolve => listener.close(resolve));
     }
     return { ...value, listening: phoneServer ? phoneServer.address().port : undefined };
   }
   async function managePhoneAccess(body) {
+    // skip updates from the disabled period when re-enabling phone access.
+    const fromNow = body.action === 'on' && !(await phone.status()).enabled;
     if (body.action === 'on' || body.action === 'off') await phone.setEnabled(body.action === 'on');
     else if (body.action === 'pair') await phone.startPairing();
     else if (body.action === 'remove') {
       if (typeof body.id !== 'string') throw new RequestError(400, 'Choose a device to remove.');
       await phone.remove(body.id);
     } else if (body.action !== 'status') throw new RequestError(400, 'Choose a phone access action.');
-    try { return await syncPhoneListener(); }
+    try { return await syncPhoneListener({ fromNow }); }
     catch (error) {
       if (error.code === 'EADDRINUSE') throw new RequestError(409, `Port ${(await phone.status()).port} is in use, so phone access could not start.`);
       throw error;
@@ -835,12 +847,13 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const pushKeys = () => (pushKeyPromise ??= vapidKeys(options.userData));
   function notifyPhones(message) {
     const send = options.sendPush ?? sendPush;
-    phone.pushTargets().then(async targets => {
+    return phone.pushTargets().then(async targets => {
       if (!targets.length) return;
       const keys = await pushKeys();
-      for (const target of targets) {
+      // a slow phone should cost one push timeout at shutdown, even with several devices.
+      await Promise.all(targets.map(async target => {
         if (await send(target.subscription, message, keys) === 'gone') await phone.setPush(target.id, null).catch(() => {});
-      }
+      }));
     }).catch(error => console.error('Could not notify paired phones: ' + error.message));
   }
   function broadcast() {
@@ -872,10 +885,6 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
   }
   host.on("change", broadcast);
-  // Scheduled-job updates from the Go supervisor reach paired phones too.
-  const phoneOutbox = options.userData && host.backendStateRoot
-    ? watchPhoneOutbox({ stateRoot: host.backendStateRoot, userData: options.userData, notify: notifyPhones, interval: options.phoneOutboxInterval })
-    : undefined;
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
@@ -1094,7 +1103,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     get backendProcessId() { return host.backend?.closed ? undefined : host.backend?.processId; },
     async close() {
       closing = true;
-      phoneOutbox?.stop();
+      // keep the port until the last in-flight update has a saved cursor.
+      await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
       const finished = new Promise(resolve => server.close(resolve));

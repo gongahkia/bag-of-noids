@@ -912,7 +912,12 @@ test('a task that finishes with no window open sends a native notification', {ti
 
 test('a paired phone hears scheduled-job updates the supervisor delivered', {timeout:30000}, async () => {
   const pushed = [];
-  const app = await fixture({introductionStatus:'skipped', sendPush: async (subscription, message) => { pushed.push(message); return 'sent'; }});
+  const delivery = Promise.withResolvers();
+  const app = await fixture({introductionStatus:'skipped', sendPush: async (subscription, message) => {
+    pushed.push(message);
+    if (pushed.length === 1) await delivery.promise;
+    return 'sent';
+  }});
   try {
     const local = body => fetch(app.url + '/api/action', {method:'POST', headers:{'Content-Type':'application/json', Origin:app.url}, body:JSON.stringify({op:'phone-access', ...body})}).then(r => r.json());
     await local({action:'on'});
@@ -925,10 +930,39 @@ test('a paired phone hears scheduled-job updates the supervisor delivered', {tim
     assert.equal((await fetch(phone + '/api/push', {method:'POST', headers:{'Content-Type':'application/json', Origin:phone, Cookie:cookie}, body:JSON.stringify({subscription})})).status, 200);
     // The Go supervisor writes this file when it delivers a job notification.
     await mkdir(join(app.stateDir, 'hot-cross-buns'), {recursive:true});
-    await writeFile(join(app.stateDir, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({version:1, next:2, items:[{seq:1, id:'job-update-1', title:'Morning brief', body:'Three new emails need replies.'}]}));
-    for (let i = 0; i < 100 && !pushed.length; i++) await new Promise(resolve => setTimeout(resolve, 100));
+    const items = [];
+    async function publishUpdate() {
+      const seq = items.length + 1;
+      items.push({seq, id:'job-update-' + seq, title:'Morning brief', body:'Three new emails need replies.'});
+      await writeFile(join(app.stateDir, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({version:1, next:seq + 1, items}));
+    }
+    async function waitForPushes(count) {
+      for (let i = 0; i < 100 && pushed.length < count; i++) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    await publishUpdate();
+    await waitForPushes(1);
     assert.deepEqual(pushed, [{title:'Morning brief', body:'Three new emails need replies.', tag:'update:job-update-1'}]);
+    const savedSequence = async () => JSON.parse(await readFile(join(app.userData, 'phone-outbox-cursor.json'), 'utf8')).seq;
+    const other = await app.startAlongside({phonePort: Number(new URL(phone).port)});
+    try {
+      assert.equal(other.phoneUrl, undefined);
+      await assert.rejects(app.startAlongside({port: Number(new URL(app.url).port)}), { code: 'EADDRINUSE' });
+    } finally { await other.close(); }
+    assert.equal(pushed.length, 1, 'only the phone listener owner sends the update');
+    assert.equal(await savedSequence(), 0, 'the push is still in flight');
+    const restarting = app.restart();
+    delivery.resolve();
+    await restarting;
+    assert.equal(await savedSequence(), 1, 'shutdown finished recording the push');
+    assert.equal(pushed.length, 1, 'a clean restart does not repeat the push');
+    await local({action:'off'});
+    await publishUpdate();
+    await local({action:'on'});
+    await publishUpdate();
+    await waitForPushes(2);
+    assert.deepEqual(pushed.map(m => m.tag), ['update:job-update-1', 'update:job-update-3'], 'updates from the disabled period stay quiet');
   } finally {
+    delivery.resolve();
     await app.close();
   }
 });

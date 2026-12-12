@@ -74,12 +74,18 @@ later).
   phone access off stops all pushes.
 - **Scheduled jobs:** when the background supervisor delivers a job update,
   it also writes it to `<state>/hot-cross-buns/phone-outbox.json` (the latest
-  50 updates). The web app checks that file every few seconds and pushes each
-  new update once (`web/phone-outbox.mjs`), remembering its place in
-  `<web user data>/phone-outbox-cursor.json`, so a restart neither repeats nor
-  skips updates. The supervisor has already applied the Notifications
-  setting, quiet hours and mute rules, so the phone follows the same rules as
-  the laptop. The phone still needs the web app running to hear anything.
+  50 updates). Only the web host listening for phones checks that file.
+  It skips existing entries on first use and when phone access is turned
+  back on. After each push attempt, it saves the sequence and update ID
+  in `<web user data>/phone-outbox-cursor.json`. The ID lets
+  it recognize a recreated outbox that reuses a sequence number. A clean
+  shutdown finishes the current update and leaves later entries for restart.
+  Delivery is best effort. A crash before saving can repeat a push, failed
+  sends are not retried, and updates that leave the 50-entry window are lost
+  to the phone. The supervisor checks Notifications, quiet hours and mute
+  rules when the job finishes. Changing Notifications takes effect without
+  restarting the supervisor unless it was started with an explicit
+  `--notify` override. Desktop retries do not queue another phone update.
 
 The app also has a web manifest and icons, so it can be added to the Home
 Screen and opens without browser chrome.

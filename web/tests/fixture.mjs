@@ -143,11 +143,13 @@ export async function fixture({ respond, prepareWorkspace, settings = {}, queued
     get url() {return app.url;}, get phoneUrl() {return app.phoneUrl;}, payloads, workspace, seededChats, draftFile, historyCache: join(env.HOT_CROSS_BUNS_STATE_DIR, 'hot-cross-buns/cache/conversations-v1.sqlite'),
     traceDirectory: join(env.HOT_CROSS_BUNS_STATE_DIR, 'hot-cross-buns', 'traces'),
     stateDir: env.HOT_CROSS_BUNS_STATE_DIR,
+    userData: appOptions.userData,
     get backendProcessId() {return app.backendProcessId;},
     crashBackend(pid = app.backendProcessId) {
       if (!pid) throw new Error("The fixture has no running backend");
       process.kill(pid, "SIGKILL");
     },
+    startAlongside({ port = 0, phonePort = 0 }) { return startWeb({ ...appOptions, phonePort }, port, voiceOptions); },
     async restart() { await app.close(); app=await startWeb(appOptions,0,voiceOptions); },
     block() { blocked = true; },
     blockAfterTool() { afterTool = true; },
