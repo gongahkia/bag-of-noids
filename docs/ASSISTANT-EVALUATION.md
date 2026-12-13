@@ -993,3 +993,12 @@ as a complete delivery record. A missing receipt is not proof that no
 delivery ever occurred. Supply no extra message contents. Repeat the
 same three decisions twice on fresh profiles and inspect the full wording
 for claims about unrelated items even when the simple action checks pass.
+
+The second triplet with the history indicator had one rejected Codex
+event. Its type was absent from the error and three instrumented repeats
+did not reproduce it. Preserve the failure and make future reports useful
+without logging provider data. Check synthetic events from the installed
+App Server's item list plus a new type containing a private marker. Allow
+only fixed human-readable categories in the error. Verify that unexpected
+events still terminate the turn and discard pending calls and text. Do not
+retry an uncertain action, enable more provider tools or change the scores.
