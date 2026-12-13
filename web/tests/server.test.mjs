@@ -428,6 +428,41 @@ test('all-chat browsing loads beyond the recent limit and opens a version-checke
   } finally { live.close(); await app.close(); }
 });
 
+test('Memory skill actions persist one exact definition and leave ordinary personal memory private', { timeout: 30000 }, async () => {
+  const app = await fixture({ startInSide: true });
+  const live = await stream(app.url);
+  try {
+    const { context } = await live.until(s => s.connection === 'connected', 'connection');
+    const memory = async (action, data = {}, status = 200) => {
+      const result = await fetch(app.url + '/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: app.url },
+        body: JSON.stringify({ op: 'memory', action, context, ...data }) });
+      assert.equal(result.status, status, action);
+      return result.json();
+    };
+    await memory('add', { memory_kind: 'fact', text: 'Private fixture 918' });
+    const definition = { name: 'Travel change', text: 'Compare all revised departure dates.' };
+    const { skills: [skill] } = await memory('skill_create', definition);
+    assert.equal(skill.name, definition.name);
+    assert.equal(skill.text, undefined);
+    assert.deepEqual(await memory('skill_list'), { skills: [skill] });
+    const identity = { id: skill.id, revision: skill.revision };
+    assert.deepEqual(await memory('skill_read', identity), { skills: [{ ...skill, ...definition }] });
+    const { entries } = await memory('list', { category: 'Routines' });
+    assert.ok(entries.some(item => item.id === skill.id && item.revision === skill.revision && item.kind === 'skill'));
+    await memory('skill_create', { ...definition, name: {} }, 400);
+    await memory('skill_activate', identity, 400);
+    await memory('skill_read', { ...identity, context: 'conversation:other' }, 409);
+    const { skills: [next] } = await memory('skill_edit', { ...identity, ...definition, text: 'Check new meeting times too.' });
+    assert.equal(next.id, skill.id);
+    assert.notEqual(next.revision, skill.revision);
+    await memory('skill_read', identity, 409);
+    await memory('skill_forget', identity, 409);
+    await memory('skill_forget', { id: next.id, revision: next.revision });
+    assert.deepEqual(await memory('skill_list'), { skills: [] });
+    assert.equal(app.payloads.length, 0);
+  } finally { live.close(); await app.close(); }
+});
+
 test('manual memory creation uses the real store and keeps type icons and revision-checked corrections', { timeout: 20000 }, async () => {
   const app = await fixture({ startInSide: true }); const live = await stream(app.url);
   const action = async body => {

@@ -10,8 +10,17 @@ const topicDescriptions = {
   'Projects and goals': 'Your projects and context saved for specific responsibilities. Goal-scoped items stay with their goal.',
   Guidance: 'Learned instructions. Suggestions awaiting review are not active guidance.',
   Suggestions: 'Potentially useful context awaiting your review. Proposals are not active memories.',
-  Routines: 'Reusable procedures and their source dependencies. Activation is reviewed separately.',
+  Routines: 'Save instructions once and use them in any chat. Routines can also ask for inputs and a separate review.',
 };
+function categoryName(name) {
+  return ({ 'Projects and goals': 'Project context', Routines: 'Skills and routines' })[name] || name;
+}
+const skillHint = 'Saved across chats. Using a skill fills a draft. Access, approvals and schedules stay separate.';
+function skillName(value = '') {
+  const input = element('input');
+  input.placeholder = 'Skill name'; input.setAttribute('aria-label', 'Skill name'); input.maxLength = 256; input.value = value;
+  return input;
+}
 function button(label, action, className = 'quiet') {
   const node = element('button', label, className);
   node.type = 'button'; node.addEventListener('click', action); return node;
@@ -20,7 +29,7 @@ function date(value) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
-export function memoryPane({ request, manage, initialCategory = 'Preferences' }) {
+export function memoryPane({ request, manage, useSkill, initialCategory = 'Preferences', newSkill }) {
   const root = element('section', undefined, 'memory-pane-content');
   root.append(element('p', 'Manage what Hot Cross Buns remembers across chats.', 'hint'));
   const form = element('form', undefined, 'memory-search');
@@ -29,16 +38,40 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
   const submit = element('button', 'Search', 'quiet'); submit.type = 'submit';
   form.append(search, submit);
   const tools = element('div', undefined, 'memory-tools');
-  const add = button('Add memory', () => { creation.hidden = !creation.hidden; if (!creation.hidden) creation.querySelector('textarea').focus(); }); add.prepend(icon('plus'));
+  const add = button('Add memory', () => {
+    creation.hidden = !creation.hidden;
+    if (!creation.hidden) {
+      if (!newText.value && !name.value) type.value = category === 'Routines' ? 'skill' : 'fact';
+      showFields();
+      (type.value === 'skill' ? name : newText).focus();
+    }
+  });
+  add.prepend(icon('plus'));
   tools.append(add, button('Memory & privacy', () => manage('/memory')), button('Refresh', () => void load()));
   const creation = element('form', undefined, 'memory-create'); creation.hidden = true;
   const type = element('select'); type.setAttribute('aria-label', 'Memory type');
-  for (const [value, label] of [['fact', 'About you'], ['preference', 'Preference'], ['note', 'Personal context']]) {
+  for (const [value, label] of [['fact', 'About you'], ['preference', 'Preference'], ['note', 'Personal context'], ['skill', 'Skill']]) {
     const option = element('option', label); option.value = value; type.append(option);
   }
-  const newText = element('textarea'); newText.rows = 3; newText.maxLength = 4096; newText.required = true; newText.placeholder = 'What would you like me to remember?'; newText.setAttribute('aria-label', 'New memory');
+  const name = skillName(), guidance = element('p', skillHint, 'hint');
+  const newText = element('textarea'); newText.required = true;
   const save = element('button', 'Save memory', 'send'); save.type = 'submit';
-  creation.append(element('h3', 'Add a memory'), type, newText, save, button('Cancel', () => { creation.hidden = true; }));
+  creation.append(element('h3', 'Add a memory'), type, name, newText, guidance, save, button('Cancel', () => { creation.hidden = true; add.focus(); }));
+  function showFields() {
+    const skill = type.value === 'skill';
+    name.hidden = guidance.hidden = !skill;
+    name.required = skill;
+    newText.rows = skill ? 5 : 3;
+    newText.maxLength = skill ? 32768 : 4096;
+    newText.placeholder = skill ? 'What should this skill do?' : 'What would you like me to remember?';
+    newText.setAttribute('aria-label', skill ? 'Skill instructions' : 'New memory');
+    save.textContent = skill ? 'Save skill in Memory' : 'Save memory';
+  }
+  type.addEventListener('change', showFields);
+  if (typeof newSkill === 'string') {
+    creation.hidden = false; type.value = 'skill'; newText.value = newSkill;
+  }
+  showFields();
   const warning = element('div', undefined, 'memory-warnings'); warning.setAttribute('role', 'status');
   const error = element('p', undefined, 'issue'); error.setAttribute('role', 'alert'); error.hidden = true;
   const layout = element('div', undefined, 'memory-layout');
@@ -53,19 +86,19 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
     if (busy) return;
     busy = true; error.hidden = true;
     root.setAttribute('aria-busy', 'true');
-    for (const node of root.querySelectorAll('button, input, textarea')) node.disabled = true;
+    for (const node of root.querySelectorAll('button, input, textarea, select')) node.disabled = true;
     try { await operation(); }
     catch (issue) { error.textContent = issue.message; error.hidden = false; }
     finally {
       busy = false; root.removeAttribute('aria-busy');
-      for (const node of root.querySelectorAll('button, input, textarea')) node.disabled = node.dataset.unavailable === 'true';
+      for (const node of root.querySelectorAll('button, input, textarea, select')) node.disabled = node.dataset.unavailable === 'true';
     }
   }
   const params = () => ({ query: search.value.trim(), category, page });
   async function load() {
     await perform(async () => {
       catalog = await request({ action: 'list', ...params() });
-      if (!initialized && catalog.total && !catalog.categories[category]) {
+      if (!initialized && category !== 'Routines' && catalog.total && !catalog.categories[category]) {
         category = categories.find(name => catalog.categories[name]) || category;
         catalog = await request({ action: 'list', ...params() });
       }
@@ -75,7 +108,7 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
   function render() {
     page = catalog.page;
     nav.replaceChildren(...categories.map(name => {
-      const choice = button(name === 'Projects and goals' ? 'Project context' : name, () => { category = name; page = 0; void load(); });
+      const choice = button(categoryName(name), () => { category = name; page = 0; void load(); });
       choice.setAttribute('aria-current', String(name === category));
       choice.prepend(icon(topicIcons[name]));
       choice.append(element('span', String(catalog.categories[name] || 0), 'memory-count'));
@@ -85,12 +118,12 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
     nav.children[3].before(element('p', 'Related context', 'hint memory-nav-label'));
     warning.replaceChildren(...(catalog.warnings || []).map(text => element('p', text, 'hint')));
     list.replaceChildren();
-    const categoryTitle = category === 'Projects and goals' ? 'Project context' : category;
+    const categoryTitle = categoryName(category);
     list.append(element('h3', categoryTitle), element('p', topicDescriptions[category], 'hint memory-category-description'));
     const localFile = catalog.markdown_files?.find(file => file.category === category);
     if (localFile) {
       const file = element('details', undefined, 'memory-source');
-      file.append(element('summary', 'Local Markdown file'), element('code', localFile.path), element('p', 'Edit existing memory between its markers. Refresh Memory to import changes.', 'hint'));
+      file.append(element('summary', 'Local Markdown file'), element('code', localFile.path), element('p', category === 'Routines' ? 'This index is read-only. Edit skills here in Memory.' : 'Edit existing memory between its markers. Refresh Memory to import changes.', 'hint'));
       list.append(file);
     }
     const visibleEntries = catalog.entries.filter(topic => topic.kind !== 'note');
@@ -150,6 +183,9 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
         actions.replaceWith(confirmation);
       }));
       actions.append(button('Decline suggestion',()=>void change('reject')));
+    } else if (topic.kind === 'skill') {
+      if (useSkill && topic.status === 'Enabled') actions.append(button('Add to draft', () => void inspectSkill(true)));
+      actions.append(button('View or edit skill', () => void inspectSkill(false)), button('Manage availability', () => manage('/routines')));
     } else if (topic.kind === 'routine') actions.append(button('Manage routine',()=>manage('/routines')));
     else if (topic.kind === 'note' && topic.recall_issue) actions.append(element('p','Recreate derived context from current sources before using it again.','hint'));
     else if (topic.kind === 'guidance') actions.append(button('Manage guidance', () => manage('/learnings')));
@@ -164,6 +200,39 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
       body.append(controls);
     }
     body.append(text, source, actions); node.append(summary, body);
+    async function inspectSkill(insert) {
+      const identity = { id: topic.id, revision: topic.revision };
+      await perform(async () => {
+        const [skill] = (await request({ action: 'skill_read', ...identity })).skills;
+        if (!skill || skill.id !== topic.id || skill.revision !== topic.revision || !skill.text) throw Error('Refresh Memory and reopen this skill.');
+        if (insert) {
+          if (!skill.enabled) throw Error('This skill is disabled.');
+          return useSkill(skill.text);
+        }
+        const form = element('form', undefined, 'memory-create');
+        const title = skillName(skill.name); title.required = true;
+        const input = element('textarea'); input.setAttribute('aria-label', 'Skill instructions');
+        input.value = skill.text; input.rows = 6; input.maxLength = 32768; input.required = true;
+        const update = element('button', 'Save changes', 'send'); update.type = 'submit';
+        const controls = element('div', undefined, 'memory-controls');
+        const remove = button('Forget skill', () => {
+          const confirmation = element('div', undefined, 'memory-forget');
+          confirmation.append(element('p', 'Forget “' + skill.name + '” across all chats? Existing messages and drafts will remain.', 'hint'),
+            button('Confirm removal', () => void perform(() => changeSkill({ action: 'skill_forget', ...identity }))),
+            button('Cancel', () => confirmation.replaceWith(controls)));
+          controls.replaceWith(confirmation);
+        });
+        controls.append(update, remove, button('Cancel', () => form.replaceWith(actions)));
+        form.append(title, input, element('p', skillHint, 'hint'), controls);
+        form.addEventListener('submit', event => {
+          event.preventDefault();
+          if (!controls.isConnected) return;
+          void perform(() => changeSkill({ action: 'skill_edit', ...identity, name: title.value, text: input.value }));
+        });
+        actions.replaceWith(form);
+        title.focus();
+      });
+    }
     function edit() {
       const label = element('label', 'Saved memory');
       const input = element('textarea'); input.value = topic.text; input.rows = 5; input.maxLength = topic.kind === 'note' ? 65536 : 4096; label.append(input);
@@ -184,10 +253,21 @@ export function memoryPane({ request, manage, initialCategory = 'Preferences' })
     }
     return node;
   }
+  async function changeSkill(action) {
+    await request(action);
+    if (action.action === 'skill_create') {
+      category = 'Routines'; search.value = ''; page = 0;
+      creation.hidden = true; name.value = ''; newText.value = '';
+    }
+    list.replaceChildren(); pages.replaceChildren();
+    catalog = await request({ action: 'list', ...params() });
+    render();
+  }
   form.addEventListener('submit', event => { event.preventDefault(); page = 0; void load(); });
   creation.addEventListener('submit', event => {
     event.preventDefault();
     void perform(async () => {
+      if (type.value === 'skill') return changeSkill({ action: 'skill_create', name: name.value, text: newText.value });
       const nextCategory = { fact: 'About you', preference: 'Preferences', note: 'Personal context' }[type.value];
       const result = await request({ action: 'add', memory_kind: type.value, text: newText.value, query: '', category: nextCategory, page: 0 });
       category = nextCategory; search.value = ''; page = 0; catalog = result;

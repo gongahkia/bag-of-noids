@@ -613,6 +613,7 @@ async function applyChatControl(control, context) {
 input.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !$("send").disabled && $('send').dataset.action !== 'stop') {
     event.preventDefault();
+    if (event.repeat) return;
     $("composer").requestSubmit();
   }
 });
@@ -688,7 +689,7 @@ $('history').addEventListener('toggle', event => {
   const open = event.newState === 'open';
   $('history-toggle').setAttribute('aria-expanded', String(open));
 });
-async function navigate(route) {
+async function navigate(route, memoryOptions) {
   await flush();
   showHistory(false);
   if (route === '/folders') {
@@ -719,11 +720,22 @@ async function navigate(route) {
   if (route === '/memory') {
     const context = snapshot.context;
     const pane = memoryPane({
+      ...memoryOptions,
       request: body => call({ op: "memory", context, ...body }),
       manage: route => void execute(() => backendRoute(route)),
+      useSkill(text) {
+        if (context !== snapshot.context || draft?.context !== context || !dialog.open || !pane.element.isConnected ||
+            input.disabled || input.readOnly || pending || draft.correction) throw Error('Reopen Memory in a chat with an editable draft.');
+        const addition = (input.value ? '\n\n' : '') + text;
+        if (input.value.length + addition.length > input.maxLength) throw Error('Shorten your draft before adding this skill.');
+        input.setRangeText(addition, input.value.length, input.value.length, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        dialog.close(); input.focus();
+      },
     });
     openDetail('Memory', pane.element);
     await pane.load();
+    if (memoryOptions?.newSkill !== undefined && dialog.open) pane.element.querySelector('[aria-label="Skill name"]')?.focus();
     return;
   }
   if (route === '/hot-cross-buns' || route === '/new') dialog.close();
@@ -1444,6 +1456,11 @@ export function paletteCommands() {
     { label: 'Agent edits and commands', action: () => openAgentChanges() },
     { label: 'Scheduled tasks', action: scheduled.open },
     { label: 'What needs me', action: () => void execute(() => backendRoute('/overview')) },
+    { label: 'Use a saved skill', group: 'Memory', action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines' })) },
+    ...(!draft?.correction && !pending && draft?.context === snapshot.context && input.value.trim() ? [{
+      label: 'Save draft as a skill', group: 'Memory',
+      action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines', newSkill: input.value })),
+    }] : []),
     { label: 'Skills and routines', action: () => void execute(() => backendRoute('/routines')) },
   ];
   for (const node of document.querySelectorAll("[data-route]")) {
