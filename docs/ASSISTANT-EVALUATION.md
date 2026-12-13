@@ -1112,3 +1112,15 @@ examples or source code belong in the hint. Keep the existing binding
 grammar and validation. In a different domain confirm a partial chain
 cannot cause a second write on retry, and that a decline still stops
 execution. The change is not a delegation of authority.
+
+After adding field names, all three document chains passed. One packing
+trial requested a standalone operation first. Its decline also blocked
+the subsequent attempts at a chain, as required. Clarify which tool to
+call for linked steps and the risk of executing a step just to learn
+what it returns. Preserve the denial and retry logic. Before changing
+the description, use the same two enabled document tools and lists with
+a user who wants only the first tool's result. Expect one standalone
+approval with the exact list. Reject composition, extra approvals,
+changes and incorrect facts. Repeat the three independent tasks, three
+chains and three repairs. This is the last selection diagnostic. Keep
+any residual model-choice failures in the report.
