@@ -70,6 +70,31 @@
     const options = el instanceof HTMLSelectElement ? ' · ' + [...el.options].slice(0, 20).map(item => item.label).join(' / ') : '';
     return { role: bounded(role, 60), name: bounded((name || '') + options), disabled: el.matches(':disabled,[aria-disabled=true]') };
   }
+  // Keep field contents inside this document. Only the equality decision
+  // crosses the browser boundary. A target can stay put while a form changes.
+  function guardForms(elements) {
+    const owner = el => el.form || el.closest('form') || el.getRootNode();
+    const parents = new Map(elements.map(el => [el, owner(el)]));
+    const fields = root => root instanceof HTMLFormElement
+      ? [...root.elements].filter(el => el.matches('input,textarea,select,button'))
+      : [...root.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(el => owner(el) === root);
+    const state = el => JSON.stringify([el.type, el.name, el.disabled, el.readOnly, el.checked,
+      el.isContentEditable ? el.textContent : el.value,
+      el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value])]);
+    const snapshots = new Map();
+    for (const root of new Set(parents.values())) {
+      const controls = fields(root);
+      if (controls.length <= 1024) snapshots.set(root, controls.map(el => [el, state(el), el.files]));
+    }
+    return target => {
+      const root = parents.get(target), previous = snapshots.get(root);
+      if (!previous || owner(target) !== root) return false;
+      const current = fields(root);
+      return previous.length === current.length && previous.every(([el, value, files], i) =>
+        current[i] === el && el.files === files && state(el) === value);
+    };
+  }
+
   function fingerprint(el) {
     const row = el.closest('tr,li,[role=row]');
     return JSON.stringify([describe(el), el.href, el.target, el.type, el.name, el.checked, el.formAction,
@@ -160,6 +185,8 @@
         elements.push({ ref, ...describe(el), focused: el === observedFocus });
       }
     }
+    const unchanged = guardForms([...refs.values()].map(item => item.el));
+    for (const item of refs.values()) item.unchanged = unchanged;
     return { result: { tab_id, url: location.origin, title: bounded(document.title), text: parts.join('\n'), elements, truncated } };
   }
 
@@ -238,7 +265,7 @@
       const next = focusable[focusable.indexOf(focused) + 1];
       if (!next) return { error: 'blocked' };
       next.focus();
-    } else if (['Enter', 'Space'].includes(key) && [...refs.values()].some(item => item.el === focused && item.mark === fingerprint(focused)) && permitsClick(focused)) {
+    } else if (['Enter', 'Space'].includes(key) && [...refs.values()].some(item => item.el === focused && item.mark === fingerprint(focused) && item.unchanged(focused)) && permitsClick(focused)) {
       if (!unobstructed(focused)) return { error: 'stale' };
       focused.click();
     } else return { error: 'blocked' };
@@ -277,7 +304,7 @@
       return result;
     }
     const item = refs.get(params.ref), el = item?.el;
-    if (!el || !visible(el) || el.matches(':disabled,[aria-disabled=true]') || item.mark !== fingerprint(el)) return { error: 'stale' };
+    if (!el || !visible(el) || el.matches(':disabled,[aria-disabled=true]') || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
     if (sensitive(el)) return { error: 'private' };
     if (op === 'highlight') {
       highlight(el, params.action);
@@ -287,7 +314,7 @@
     observed = undefined;
     highlight(el, op);
     el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
-    if (key !== gate || !visible(el) || !unobstructed(el) || item.mark !== fingerprint(el)) return { error: 'stale' };
+    if (key !== gate || !visible(el) || !unobstructed(el) || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
     if (Date.now() >= expires) return { error: 'timeout' };
     if (op === 'download') return download(el, key);
     if (op === 'click') {

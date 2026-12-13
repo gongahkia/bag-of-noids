@@ -659,3 +659,43 @@ test('the original path and full multiline form value are visible only at review
   assert.doesNotMatch(JSON.stringify((await link.status()).history), /edit\?|Juniper|voucher/);
   assert.deepEqual(plan.issues, []);
 });
+
+test('a changed form value expires a pending submit even when the button did not move', options, async t => {
+  const writes = [];
+  let tab_id;
+  const host = await site(t, (req, res) => {
+    if (req.method === 'POST') {
+      let data = '';
+      req.on('data', chunk => { data += chunk; });
+      req.on('end', () => { writes.push(data); res.end('Saved'); });
+      return;
+    }
+    res.end('<!doctype html><form action=/save method=post><label>Shift<input name=shift value=Morning></label>' +
+      '<input type=hidden name=route value=ROUTE-398><button>Submit shift</button></form>' +
+      '<script>document.forms[0].onsubmit = e => { e.preventDefault(); fetch("/save", ' +
+      '{method:"POST",body:document.forms[0].elements.shift.value}); }</script>');
+  });
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    ({ ref }) => ['click', { tab_id, ref: ref('Submit shift') }],
+    () => ['snapshot', { tab_id }],
+    ({ ref }) => ['click', { tab_id, ref: ref('Submit shift') }],
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Submit the shift I approve once. Ask me to check it if it changes.');
+  const first = await approval(link, plan, 'click');
+  await page.evaluate(() => { document.forms[0].elements.shift.value = 'Afternoon'; });
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  const changed = await approval(link, plan, 'click', first.id);
+  assert.deepEqual(writes, []);
+  assert.notEqual(changed.detail, first.detail);
+  assert.ok((await link.status()).history.some(row => row.action === 'click' && row.status === 'stale'));
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await until(async () => !(await link.status()).running, 'saved the newly reviewed shift');
+  assert.deepEqual(writes, ['Afternoon']);
+  assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /ROUTE-398|Afternoon/);
+  assert.deepEqual(plan.issues, []);
+});

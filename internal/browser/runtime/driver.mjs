@@ -187,7 +187,10 @@ async function clearRefs(state) {
   const handles = [...state.entries.values()];
   state.entries.clear();
   state.url = '';
-  await Promise.allSettled(handles.map(item => item.handle.dispose()));
+  const releasing = handles.map(item => item.handle.dispose());
+  if (state.unchanged) releasing.push(state.unchanged.dispose());
+  state.unchanged = null;
+  await Promise.allSettled(releasing);
 }
 
 // Evaluated inside the managed page. Block observations of an authentication
@@ -215,6 +218,31 @@ function privatePage(capture) {
 
 async function publicPage(page, capture = false) {
   if (await page.evaluate(privatePage, capture)) fail('browser refuses a private or sign-in page. Use private takeover first.');
+}
+
+// Keep field contents inside this document. Only the equality decision
+// crosses the browser boundary. A target can stay put while a form changes.
+function guardForms(elements) {
+  const owner = el => el.form || el.closest('form') || el.getRootNode();
+  const parents = new Map(elements.map(el => [el, owner(el)]));
+  const fields = root => root instanceof HTMLFormElement
+    ? [...root.elements].filter(el => el.matches('input,textarea,select,button'))
+    : [...root.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(el => owner(el) === root);
+  const state = el => JSON.stringify([el.type, el.name, el.disabled, el.readOnly, el.checked,
+    el.isContentEditable ? el.textContent : el.value,
+    el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value])]);
+  const snapshots = new Map();
+  for (const root of new Set(parents.values())) {
+    const controls = fields(root);
+    if (controls.length <= 1024) snapshots.set(root, controls.map(el => [el, state(el), el.files]));
+  }
+  return target => {
+    const root = parents.get(target), previous = snapshots.get(root);
+    if (!previous || owner(target) !== root) return false;
+    const current = fields(root);
+    return previous.length === current.length && previous.every(([el, value, files], i) =>
+      current[i] === el && el.files === files && state(el) === value);
+  };
 }
 
 function describeElement(element) {
@@ -265,9 +293,10 @@ async function snapshot(tabID) {
     return [...root.querySelectorAll('a[href],button,input,textarea,select,summary,[role="button"],[role="link"]')]
       .filter(el => el.getClientRects().length).slice(0, limit);
   }, maxElements);
+  const unchanged = await page.evaluateHandle(guardForms, selected);
   const handles = [...(await selected.getProperties()).values()];
   await selected.dispose();
-  const state = { generation, url, entries: new Map() };
+  const state = { generation, url, unchanged, entries: new Map() };
   refs.set(tabID, state);
   const metadata = await Promise.all(handles.map(async (handle, index) => {
     const description = await handle.evaluate(describeElement).catch(() => null);
@@ -291,7 +320,8 @@ async function locatorFor(tabID, ref, method) {
   const state = refs.get(tabID);
   const item = state?.entries.get(ref);
   const current = item && await item.handle.evaluate(describeElement).catch(() => null);
-  if (!current || current.disabled || pageFor(tabID).url() !== state.url || JSON.stringify(current) !== JSON.stringify(item.description)) {
+  if (!current || current.disabled || pageFor(tabID).url() !== state.url || JSON.stringify(current) !== JSON.stringify(item.description) ||
+      !await state.unchanged.evaluate((check, target) => check(target), item.handle).catch(() => false)) {
     fail('browser element ref is stale; request a fresh browser snapshot');
   }
   if (current.sensitive && method !== 'upload') fail('browser refuses sensitive fields; use private takeover to sign in');

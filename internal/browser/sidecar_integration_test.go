@@ -25,6 +25,8 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	}
 	replace := make(chan struct{})
 	replaced := make(chan struct{}, 1)
+	updateShift := make(chan struct{})
+	shiftChanged := make(chan struct{}, 1)
 	fixture := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/":
@@ -36,6 +38,20 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 				fetch('/replaced')
 			})
 			</script>`))
+		case "/shift":
+			_, _ = writer.Write([]byte(`<!doctype html><form><input name="shift" value="Morning"><button type="button">Save shift</button></form><script>
+			fetch('/update-shift').then(() => {
+				document.forms[0].elements.shift.value = 'Afternoon'
+				fetch('/shift-changed')
+			})
+			</script>`))
+		case "/update-shift":
+			select {
+			case <-updateShift:
+			case <-request.Context().Done():
+			}
+		case "/shift-changed":
+			shiftChanged <- struct{}{}
 		case "/release":
 			select {
 			case <-replace:
@@ -194,6 +210,26 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	}
 	if _, err := client.Click(context.Background(), session.ID, tabs[0].ID, changing.Elements[0].Ref); err == nil || !strings.Contains(err.Error(), "stale") {
 		t.Fatalf("replaced button accepted a reviewed reference: %v", err)
+	}
+	shift, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/shift")
+	close(updateShift)
+	if err != nil || len(shift.Elements) != 2 || shift.Elements[1].Name != "Save shift" {
+		t.Fatalf("shift form: %#v, %v", shift, err)
+	}
+	select {
+	case <-shiftChanged:
+	case <-time.After(10 * time.Second):
+		t.Fatal("fixture did not change the field")
+	}
+	if _, err = client.Click(context.Background(), session.ID, tabs[0].ID, shift.Elements[1].Ref); err == nil || !strings.Contains(err.Error(), "stale") {
+		t.Fatalf("approved a form after its field value changed: %v", err)
+	}
+	current, err := client.Snapshot(context.Background(), session.ID, tabs[0].ID)
+	if err != nil || len(current.Elements) != 2 || strings.Contains(current.Text, "Afternoon") {
+		t.Fatalf("expected fresh observation without field contents: %v", err)
+	}
+	if _, err = client.Click(context.Background(), session.ID, tabs[0].ID, current.Elements[1].Ref); err != nil {
+		t.Fatalf("unchanged form rejected a fresh reference: %v", err)
 	}
 	listener, listenErr := net.Listen("tcp6", "[::1]:0")
 	if listenErr == nil {
