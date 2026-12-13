@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { mentionQuery } from '../public/file-mentions.mjs';
+import { JSDOM } from 'jsdom';
+import { fileMentions, mentionQuery } from '../public/file-mentions.mjs';
 import { workspaceMentions } from '../workspace-mentions.mjs';
 
 test('mention trigger follows the caret without matching emails or quoted paths',()=>{
@@ -38,4 +39,36 @@ test('working folder confines matches, recency and cached selection tokens',asyn
   const all=await api.search(host.context,'outside');assert.equal(all.files.length,1);const old=all.files[0].id;working=project;
   const scoped=await api.search(host.context,'');assert.equal(scoped.root,project);assert.deepEqual(scoped.files.map(f=>f.path),['code.py']);await assert.rejects(api.read(host.context,old));assert.equal((await api.search(host.context,'outside')).files.length,0);
  }finally{await rm(root,{recursive:true,force:true})}
+});
+
+test('file suggestions on both message textboxes expose only the open list', t => {
+  const { window } = new JSDOM('<main><textarea></textarea></main>');
+  const previous = globalThis.document;
+  globalThis.document = window.document;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+    window.close();
+  });
+  const parent = document.querySelector('main'), input = parent.querySelector('textarea');
+  const menu = fileMentions(input, { parent, enabled: () => true, context: () => 'test', search: async () => ({ files: [] }) });
+  t.after(() => menu.close());
+  const rich = document.createElement('div');
+  rich.className = 'cm-content';
+  rich.setAttribute('role', 'textbox');
+  for (const editor of [input, rich]) {
+    if (editor === rich) parent.append(rich);
+    input.value = '@notes';
+    input.dispatchEvent(new window.Event('input'));
+    assert.equal(editor.getAttribute('aria-autocomplete'), 'list');
+    assert.equal(editor.hasAttribute('aria-expanded'), false);
+    const list = document.getElementById(editor.getAttribute('aria-controls'));
+    assert.equal(list.getAttribute('role'), 'listbox');
+    assert.equal(list.hidden, false);
+    menu.close();
+    assert.equal(list.hidden, true);
+    assert.equal(editor.hasAttribute('aria-controls'), false);
+    assert.equal(editor.hasAttribute('aria-activedescendant'), false);
+    assert.equal(editor.hasAttribute('aria-expanded'), false);
+  }
 });

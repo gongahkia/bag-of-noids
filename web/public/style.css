@@ -3,7 +3,7 @@
   background: #fff;
   font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --paper: #fff;
-  --muted: #787774;
+  --muted: #706f6b;
   --line: #eeedeb;
   --wash: #f7f7f5;
   --accent: #5f6b58;
@@ -87,7 +87,7 @@ details ul { color: var(--muted); }
 .composer:focus-within { border-color: #c9c8c4; }
 textarea { display: block; width: 100%; max-height: 12rem; min-height: 1.75rem; resize: none; border: 0; background: transparent; }
 #message { field-sizing: content; padding: .2rem .15rem; outline: none; }
-#message::placeholder { color: #9b9a97; }
+#message::placeholder { color: var(--muted); }
 .compose-actions { display: flex; justify-content: space-between; align-items: center; margin-top: .15rem; }
 .send { background: #37352f; color: #fff; font-size: .875rem; padding-inline: .8rem; }
 .send:hover:not(:disabled) { background: #55534e; }
@@ -346,7 +346,7 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .memory-topics { display: flex; flex-direction: column; gap: .25rem; }
 .memory-topics button { display: flex; justify-content: space-between; gap: .5rem; padding: .45rem .55rem; }
 .memory-topics button[aria-current="true"] { background: var(--wash); color: #37352f; }
-.memory-count { color: #9b9a97; font-size: .75rem; }
+.memory-count { color: var(--muted); font-size: .75rem; }
 .memory-section + .memory-section { margin-top: 1.8rem; }
 .memory-section h3 { font-size: .82rem; font-weight: 500; margin: .3rem 0 .65rem; color: var(--muted); }
 .memory-topic { border-bottom: 1px solid var(--line); }
@@ -358,6 +358,7 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .memory-topic-heading small { font-size: .72rem; overflow-wrap: anywhere; }
 .memory-topic-body { padding: 0 0 1rem; }
 .memory-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; margin: .2rem 0 1rem; }
+.memory-source > summary { min-height: 1.625rem; }
 .memory-source p { margin: .35rem 0; font-size: .75rem; color: var(--muted); overflow-wrap: anywhere; }
 .memory-controls { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
 .memory-controls button, .memory-forget button { font-size: .78rem; }

@@ -13,6 +13,26 @@ async function toolbar(worker, expected, title) {
   [expected, title]), 'private toolbar status ' + expected);
 }
 
+// The two chat surfaces and Memory use opaque paper and selection colors.
+async function checkTextContrast(locator) {
+  const pairs = await locator.evaluateAll(nodes => nodes.map(node => {
+    let paper = node;
+    while (paper.parentElement && getComputedStyle(paper).backgroundColor === 'rgba(0, 0, 0, 0)') paper = paper.parentElement;
+    return [getComputedStyle(node).color, getComputedStyle(paper).backgroundColor];
+  }));
+  assert.ok(pairs.length, 'expected a visible text sample');
+  const luminance = color => {
+    assert.match(color, /^rgb\(\d+, \d+, \d+\)$/);
+    const [r, g, b] = color.match(/\d+/g).map(v => Number(v) / 255).map(v =>
+      v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  for (const pair of pairs) {
+    const [dark, light] = pair.map(luminance).sort((a, b) => a - b);
+    assert.ok((light + .05) / (dark + .05) >= 4.5, pair.join(' on '));
+  }
+}
+
 test('the unpacked extension shares only selected tabs, pauses on takeover and disconnects on revoke', options, async t => {
   const page = await site(t, (req, res) => res.end('<title>Fixture</title><button>Change</button>'));
   const { context, worker, panel, desktop, pair, add, share, status, errors } = await companion(t);
@@ -168,6 +188,10 @@ test('two changing sites, the side panel and HCB agree on every step through a r
   await desktop.locator('#transcript').getByText(/Read the move notice/).first().waitFor({ state: 'attached' });
   await panel.locator('.hcb-log summary').click();
   await shot(panel, 'panel-history');
+  await panel.locator('.hcb-log summary').press('End');
+  await until(async () => panel.locator('.hcb-shelf').evaluate(el =>
+    el.querySelector('.hcb-log li:last-child').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1),
+  'keyboard access to the oldest activity');
   const draft = panel.getByLabel('Message this chat'), useTabs = panel.getByLabel('Use these tabs once');
   const requests = app.payloads.length;
   await useTabs.check();
@@ -551,6 +575,11 @@ test('an in-chat skill question saves on an explicit reply and reuses only text 
   assert.deepEqual(await skillFiles(), []);
   await shot(panel, 'skill-question-panel');
   await shot(desktop, 'skill-question-main');
+  assert.ok(await desktop.getByRole('region', { name: 'Messages', exact: true }).isVisible());
+  const editor = desktop.getByRole('textbox', { name: 'Message', exact: true });
+  assert.equal(await editor.getAttribute('aria-expanded'), null);
+  await checkTextContrast(desktop.locator('.cm-placeholder'));
+  await checkTextContrast(desktop.locator('.hcb-linked'));
   await input.fill('yes, but change it first');
   assert.ok(await panel.getByRole('button', { name: 'Send', exact: true }).isDisabled());
   await input.fill('Yes, please.');
@@ -623,6 +652,9 @@ test('Memory skills follow a different chat through an app restart and a fresh C
   const entry = desktop.locator('.memory-topic').filter({ hasText: title });
   await entry.locator('summary').first().click();
   await shot(desktop, 'memory-skill');
+  await checkTextContrast(desktop.locator('.memory-count'));
+  const source = entry.locator('.memory-source > summary').first();
+  assert.ok((await source.boundingBox()).height >= 24, 'source disclosure target');
   const add = entry.getByRole('button', { name: 'Add to draft' });
   await add.focus();
   await desktop.keyboard.down('Enter');

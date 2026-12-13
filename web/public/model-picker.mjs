@@ -5,7 +5,7 @@ import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 
 const efforts = [['low','Low','12 work steps · 8 code steps'],['standard','Standard','24 work steps · 16 code steps'],['high','High','48 work steps · 32 code steps']];
 export function modelPicker({ select, local, providers }) {
-  const root = element('aside', undefined, 'model-menu'); root.id = 'model-menu'; root.setAttribute('popover', 'auto'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Model and effort');
+  const root = element('div', undefined, 'model-menu'); root.id = 'model-menu'; root.setAttribute('popover', 'auto'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Model and effort');
   const layout = element('div', undefined, 'model-menu-layout'), rail = element('nav', undefined, 'model-provider-rail'); rail.setAttribute('aria-label', 'Model providers');
   const center = element('section', undefined, 'model-menu-models');
   const label = element('label', 'Search models', 'sr-only'); label.htmlFor = 'model-search';

@@ -4,7 +4,7 @@ const number = new Intl.NumberFormat();
 const matches = (policy, state) => policy?.provider === state?.provider && policy?.model === state?.model;
 
 export function contextMeter(trigger) {
-  const panel=element('aside',undefined,'context-popover');panel.id='context-details';panel.setAttribute('popover','manual');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Context');panel.tabIndex=-1;
+  const panel=element('div',undefined,'context-popover');panel.id='context-details';panel.setAttribute('popover','manual');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Context');panel.tabIndex=-1;
   const title=element('h2','Context'),model=element('p','','context-model'),rows=element('dl'),note=element('p','','context-note');panel.append(title,model,rows,note);document.body.append(panel);
   trigger.setAttribute('aria-controls',panel.id);trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');

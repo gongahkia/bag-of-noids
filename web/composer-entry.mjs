@@ -171,7 +171,7 @@ export function richComposer(input) {
         if (update.selectionSet || update.focusChanged) input.dispatchEvent(new Event('composer-selection'));
       } finally { syncing = false; }
     }),
-    EditorView.theme({ '&': { fontSize: '1rem' }, '.cm-content': { fontFamily: 'inherit', padding: '0', minHeight: '3rem' }, '.cm-line': { padding: '0' }, '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.7', overflow: 'auto', maxHeight: '42vh' }, '&.cm-focused': { outline: 'none' }, '.cm-placeholder': { color: '#a09f99' } }),
+    EditorView.theme({ '&': { fontSize: '1rem' }, '.cm-content': { fontFamily: 'inherit', padding: '0', minHeight: '3rem' }, '.cm-line': { padding: '0' }, '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.7', overflow: 'auto', maxHeight: '42vh' }, '&.cm-focused': { outline: 'none' }, '.cm-placeholder': { color: 'var(--muted)' } }),
   ];
   const view = new EditorView({ parent, state: EditorState.create({ doc: input.value, extensions }) });
   function sync() {

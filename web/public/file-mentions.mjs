@@ -8,13 +8,13 @@ export function fileMentions(input, { context, enabled, search, select, parent, 
   const menu = document.createElement('div'); menu.className='file-mentions'; menu.hidden=true; menu.id='file-mentions'; menu.setAttribute('role','listbox');menu.setAttribute('aria-label','Workspace files');parent.append(menu);
   let generation=0,timer,active,items=[],index=0,dismissed;
   const editor=()=>parent.querySelector('.cm-content') || input;
-  function close(){generation++;clearTimeout(timer);menu.hidden=true;active=undefined;items=[];editor().setAttribute('aria-expanded','false');editor().removeAttribute('aria-activedescendant');editor().removeAttribute('aria-controls');}
+  function close(){generation++;clearTimeout(timer);menu.hidden=true;active=undefined;items=[];editor().removeAttribute('aria-autocomplete');editor().removeAttribute('aria-activedescendant');editor().removeAttribute('aria-controls');}
   function mark(){[...menu.querySelectorAll('[role=option]')].forEach((node,i)=>{node.setAttribute('aria-selected',String(i===index));if(i===index){editor().setAttribute('aria-activedescendant',node.id);node.scrollIntoView({block:'nearest'});}});}
   async function choose(i){const item=items[i],query=active;if(!item||!query)return;close();await select(item,query);}
   function update(){
     const query=enabled()&&input.selectionStart===input.selectionEnd?mentionQuery(input.value,input.selectionStart):null;
     const key=context()+':'+JSON.stringify(query);if(!query||key===dismissed){close();return;}if(active?.key===key)return;
-    close();active={...query,key,context:context()};const current=++generation;menu.hidden=false;menu.textContent='Searching files…';editor().setAttribute('aria-controls',menu.id);editor().setAttribute('aria-expanded','true');
+    close();active={...query,key,context:context()};const current=++generation;menu.hidden=false;menu.textContent='Searching files…';editor().setAttribute('aria-controls',menu.id);editor().setAttribute('aria-autocomplete','list');
     timer=setTimeout(async()=>{try{
       const result=await search(query.query);if(current!==generation||active?.context!==context())return;
       items=result.files;index=0;menu.replaceChildren();
