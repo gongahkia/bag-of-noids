@@ -472,3 +472,13 @@ No new notification or host permissions are needed. This does not test
 Claude's recorded demonstrations, automatic permission modes, debugger
 or credential integrations. HCB does not offer Muse's remote machine.
 Unattended access to signed-in tabs is outside the one-task grant.
+
+### Check placement against a live target
+
+Change the layout without replacing or resizing the reviewed control.
+Compare the highlight's actual bounds in Chromium with the intended
+control after it moves. Move it outside the viewport and back, verify
+the panel's reveal control follows visibility and check that a layout
+change by itself sends no input. Also change the target's identity and
+confirm the original approval cannot activate the replacement. Keep the
+per-action decision in the panel or HCB, never in the page.
