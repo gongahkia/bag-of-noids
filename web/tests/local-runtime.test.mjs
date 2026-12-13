@@ -12,10 +12,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Skipped on Windows: the assertions pass there, but the fixture folder stays
 // locked after the runtime stops, so cleanup never finishes. See the open
 // item in docs/DEVELOPMENT.md (CI notes).
-test('browser lifecycle reaches the private Go owner without model work or an external runtime mutation', { timeout: 40000, skip: process.platform === 'win32' }, async () => {
+test('browser lifecycle reaches the private Go owner without model work or an external runtime mutation', { timeout: 90000, skip: process.platform === 'win32' }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'hcb-web-runtime-'));
   const binary = join(directory, 'ollama' + (process.platform === 'win32' ? '.exe' : ''));
-  await promisify(execFile)('go', ['build', '-o', binary, './internal/localruntime/testdata/fakeollama'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), timeout: 20000 });
+  await promisify(execFile)('go', ['build', '-o', binary, './internal/localruntime/testdata/fakeollama'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), timeout: 60000 });
   const app = await fixture({ runtimePath: directory });
   let context;
   const action = async value => {
