@@ -15,9 +15,13 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   const host = await site(t, (req, res) => res.end('<!doctype html><meta charset=utf-8><title>Calendar</title>' +
     '<style>body{font:18px system-ui;max-width:32em;margin:12vh auto}button{font:inherit;padding:10px 16px;margin-top:20px}</style>' +
     '<h1>Calendar</h1><p>Tuesday · afternoon pickup</p><button onclick="this.innerText=\'No conflicts\'">Check conflicts</button>'));
-  let tab_id, page;
+  const notice = (await site(t, (req, res) => res.end('<title>Pickup notice</title><p>Check the Tuesday pickup.</p>')))
+    .replace('127.0.0.1', 'localhost');
+  let tab_id, noticeTab, page;
+  const active = worker => worker.evaluate(async () => !!(await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.url);
   const plan = scenario([
-    () => ['snapshot', { tab_id }],
+    () => ['snapshot', { tab_id: noticeTab }],
+    ({ result }) => { assert.match(result.text, /Tuesday pickup/); return ['snapshot', { tab_id }]; },
     ({ ref }) => ['click', { tab_id, ref: ref('Check conflicts') }],
     ({ result }) => { assert.match(result.text, /No conflicts/); return ['screenshot', { tab_id }]; },
     ({ result }) => { assert.match(JSON.stringify(result), /screenshot\.png/); },
@@ -26,13 +30,12 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
     page = await context.newPage();
     await page.goto(host.replace('127.0.0.1', 'localhost'));
     await page.bringToFront();
-    const active = () => worker.evaluate(async () => !!(await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.url);
-    assert.equal(await active(), false);
+    assert.equal(await active(worker), false);
     const window = x('search', '--onlyvisible', '--class', 'Chromium').split('\n').at(-1);
     x('windowfocus', '--sync', window);
     x('key', 'alt+shift+h');
     await until(() => worker.evaluate(async () => (await chrome.runtime.getContexts({})).some(c => c.contextType === 'SIDE_PANEL')), 'side panel context');
-    assert.ok(await active());
+    assert.ok(await active(worker));
     return panelControls(context, page, extension);
   });
   const panel = link.panel;
@@ -41,6 +44,20 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   await until(async () => (await link.status()).paired, 'connection');
   await page.bringToFront();
   await panel.click('#add');
+  await panel.wait('#choices li:first-child');
+  const other = await link.context.newPage();
+  await other.goto(notice);
+  await other.bringToFront();
+  // A real activeTab grant belongs to the invoked tab, including when
+  // another tab has the same hostname. Loopback is only the test server.
+  assert.equal(await active(link.worker), false);
+  await panel.click('#add');
+  await panel.wait('#error', 'On a regular HTTPS page, click the HCB toolbar icon to allow access, then add that tab.');
+  x('key', 'alt+shift+h');
+  await until(() => active(link.worker), 'second independent toolbar grant');
+  await panel.click('#add');
+  await panel.wait('#choices li:nth-child(2)');
+  await page.bringToFront();
   await panel.click('#capture');
   await panel.click('#share');
   await panel.click('.hcb-activity button', 'Resume sharing');
@@ -49,8 +66,10 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
     return v.session && !v.paused && !v.resuming && v;
   }, 'resumed session');
   assert.equal(view.capture, true);
+  assert.deepEqual(view.tabs.map(tab => tab.url), [new URL(page.url()).origin, notice]);
   tab_id = view.tabs[0].id;
-  const request = 'Check the calendar for conflicts and show me a visual confirmation.';
+  noticeTab = view.tabs[1].id;
+  const request = 'Check the pickup notice against my calendar and show me a visual confirmation.';
   await panel.value('.hcb-compose textarea', request);
   await panel.click('.hcb-compose input');
   await panel.click('.hcb-compose button', 'Send');
