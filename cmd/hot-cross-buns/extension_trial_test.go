@@ -3,13 +3,54 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/gongahkia/hot-cross-buns/internal/extension"
 	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
+	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
 	"github.com/gongahkia/hot-cross-buns/internal/workrun"
 )
+
+func TestExtensionSetupReportsMissingSandbox(t *testing.T) {
+	t.Setenv("HOT_CROSS_BUNS_DATA_DIR", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	if _, err := sandbox.StrictAvailability(); err == nil {
+		t.Fatal("expected no sandbox in the fixture")
+	}
+	c := appControllerForTest(t)
+	store := must(extension.DefaultStore())
+	view := must(c.Inspect(t.Context(), workrun.AppQuery{Topic: "extensions"})).(map[string]any)
+	if issue, _ := view["script_issue"].(string); !strings.Contains(issue, "sandbox") {
+		t.Errorf("missing script setup guidance: %v", issue)
+	}
+	for _, action := range []string{"trial", "create"} {
+		setup := extensionChange(t, map[string]any{"action": action, "id": "example", "name": "Example",
+			"tools": []map[string]any{{
+				"name": "check", "description": "Check one", "language": "python", "source": "pass",
+				"examples": []map[string]any{{"arguments": map[string]any{}}},
+			}}})
+		if proposal, err := c.Prepare(t.Context(), setup); err == nil || proposal.Review || !strings.Contains(err.Error(), "sandbox") {
+			if proposal.Discard != nil {
+				proposal.Discard()
+			}
+			t.Errorf("unusable %s should stop before review: %v", action, err)
+		}
+	}
+	if len(must(store.List())) != 0 || len(stagedExtensionDrafts(t, store)) != 0 {
+		t.Fatal("missing sandbox left a script or staged draft")
+	}
+	change := extensionChange(t, map[string]any{"action": "create", "id": "guide", "name": "Guide", "instructions": "Keep it short."})
+	guide := must(c.Prepare(t.Context(), change))
+	if !guide.Review {
+		t.Fatal("instructions still require review")
+	}
+	_ = must(guide.Apply(t.Context()))
+	if len(must(store.List())) != 1 {
+		t.Fatal("instructions could not be installed")
+	}
+}
 
 func TestExtensionTrialRepairAndStaleApprovals(t *testing.T) {
 	t.Setenv("HOT_CROSS_BUNS_DATA_DIR", must(filepath.EvalSymlinks(t.TempDir())))
@@ -44,6 +85,12 @@ print(json.dumps({"content": json.dumps(` + result + `)}))
 			t.Fatal(err)
 		}
 		return m.Preview.(ExtensionSetupReview)
+	}
+	if runtime.GOOS == "windows" {
+		if _, err := c.Prepare(t.Context(), proposal("trial", "12", "2")); err == nil || !strings.Contains(err.Error(), "sandbox") {
+			t.Fatalf("expected a strict sandbox refusal: %v", err)
+		}
+		return
 	}
 	failed := must(c.Prepare(t.Context(), proposal("trial", "12", "2")))
 	if _, err := failed.Apply(t.Context()); err == nil || !strings.Contains(err.Error(), "exact expected") {

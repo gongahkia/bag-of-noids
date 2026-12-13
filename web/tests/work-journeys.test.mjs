@@ -1080,14 +1080,16 @@ test('a tool trial, installation and each bound step have separate reviews acros
     };
     const manifest = join(app.dataDir, 'hot-cross-buns', 'extensions', 'parcel', 'hot-cross-buns-extension.json');
     await request('Try the parcel label tool in temporary storage. Do not install it.', [discover, change('trial')]);
-    const trial = await review('Try extension: parcel', process.platform === 'win32' ? 'deny' : 'once');
-    await done();
-    await assert.rejects(readFile(manifest), { code: 'ENOENT' });
     if (process.platform === 'win32') {
-      // This platform has no strict sidecar sandbox. Verify refusal without executing any trial code.
-      assert.match(results.at(-1), /declin/i);
+      await done();
+      assert.match(results.at(-1), /sandbox/i);
+      assert.equal(answered.size, 0);
+      await assert.rejects(readFile(manifest), { code: 'ENOENT' });
       return;
     }
+    const trial = await review('Try extension: parcel', 'once');
+    await done();
+    await assert.rejects(readFile(manifest), { code: 'ENOENT' });
     assert.match(results.at(-1), /"examples_passed":\s*2/);
     await request('Install the reviewed parcel label tools.', [discover, change('create')]);
     const install = await review('Install extension: parcel', 'once');

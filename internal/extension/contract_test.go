@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -41,7 +42,14 @@ func TestExtensionInputIsCheckedBeforeApproval(t *testing.T) {
 			t.Fatalf("invalid input reached approval or execution: %s %v, reviews=%d", raw, err, reviews)
 		}
 	}
-	if result, err := tool.Execute(t.Context(), json.RawMessage(`{"readings":[2,3]}`)); err != nil || reviews != 1 || strings.TrimSpace(result.Content) != "5" {
+	result, err := tool.Execute(t.Context(), json.RawMessage(`{"readings":[2,3]}`))
+	if runtime.GOOS == "windows" {
+		if err == nil || result.Content != "" || reviews != 1 {
+			t.Fatalf("expected a reviewed script to stay unavailable: %v, reviews=%d", err, reviews)
+		}
+		return
+	}
+	if err != nil || reviews != 1 || strings.TrimSpace(result.Content) != "5" {
 		t.Fatalf("valid input: %+v %v reviews=%d", result, err, reviews)
 	}
 }

@@ -389,6 +389,13 @@ meantime, the action is refused and the user is asked to open it again.
 
 ### Known limits
 
+- A trial or installation with example calls needs a strict script sandbox.
+  The catalog reports `script_issue` when the sandbox is unavailable.
+  HCB declines these checks before review in that case. Linux needs
+  bubblewrap, and macOS uses sandbox-exec. The Windows preview has no
+  strict script sandbox. Instructions-only extensions still work there.
+  Finding the executable does not establish that the OS permits a run.
+  The actual sandbox policy still applies to each invocation.
 - The onboarding conversation (`desktop.introduction` not finished) is a
   separate path. It follows enabled extensions' instructions and knows their
   tool names, but it does not run them: a request one of them serves ends
