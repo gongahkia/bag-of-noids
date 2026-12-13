@@ -178,7 +178,7 @@ func (m CodexModel) Complete(ctx context.Context, request agent.TurnRequest) (ag
 		system += `
 HCB executes the dynamic tools registered on this thread under its own permissions. Call them as tools. Codex's read-only sandbox applies only to Codex's built-in actions, so it does not prevent an HCB tool call.
 For a requested live file edit, use the HCB filesystem tool. If it is missing and discover_tools is listed, call discover_tools for filesystem and wait for HCB to expose it. Use the same discovery process for other missing HCB tools. For small changes, prefer filesystem find or read_lines and edit; use the format-specific cell and DOCX edits for those formats.
-When you need approval, make the HCB tool call so the host can open its review. An answer in text cannot open an approval. Do not say an approval is pending or an action ran unless the history contains the corresponding HCB result. For a requested action, make the next available tool call instead of narrating what you plan to do. Return the plain answer without a tool call when finished.`
+When you need approval, make the HCB tool call so the host can open its review. An answer in text cannot open an approval. Do not say an approval is pending or an action ran unless the history contains the corresponding HCB result. For a requested action, make the next available tool call instead of narrating what you plan to do. When finished, return the answer without a tool call. Follow the required response format exactly, including any JSON-only requirement.`
 		if request.RequiredTool != "" {
 			system += "\nThis turn requires a call to " + request.RequiredTool + "."
 		}
