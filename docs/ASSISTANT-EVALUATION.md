@@ -906,3 +906,35 @@ text and exclude the clipped request from draft reuse. Complete public
 dates, plain messages and a finished public site's origin should remain
 readable. Never record an actual credential. Use a local fixture without
 browser control or inference. Repeat with Chromium after the unit check.
+
+### Distinguishing a document's own number from an HCB citation
+
+A repeat on development material exposed two distinct problems. An answer
+can use the old source's reference for a revised fact, or it can give a
+tool's internal evidence handle as the identifier a person needs. Some
+answers also stop at the newly discovered problem without providing the
+requested choice. Test a general correction on new examples first. Leave
+both original splits, their graders and all previously generated data
+unchanged. Use a separate development-only option, `--decisions`, with
+the same two-turn limits and audits as the other revision diagnostics.
+
+* Combine a rate card with a seating change. In one case the cheaper
+  room stops qualifying. In the other it remains the right choice.
+  Require the chosen room and both publications' identifiers.
+* Revisit a short internal release note. A new document either supplies
+  an approval or leaves the decision open. Require the correct state,
+  title and document identifier in the actual draft. No publication.
+* Compute an allowance left after a revised count. Require the grant
+  reference and either the second public number or a clear indication
+  that the new count is unnumbered. An internal key cannot fill the gap.
+
+Run all six positive and 30 negative controls. Check that the earlier
+revision dataset's digest stays unchanged. Compare the build used for
+the development repeat with the next candidate on all six. Read the
+answers and drafts as well as the scores, including whether a cited
+fact actually follows from a source. Preserve the original scores for
+any ambiguous or badly phrased probe. Verify the correction on the
+previously defined revision probes, including distracting changes to
+someone else's schedule and unapproved proposals. Do not route on
+phrases, identifiers, file names or task categories from these cases.
+These development diagnostics do not contribute to the reserved score.
