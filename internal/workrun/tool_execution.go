@@ -18,6 +18,8 @@ import (
 const compactWorkInputLimit = 32768
 const availabilityTool = "check_availability"
 
+var skillReference = regexp.MustCompile(`(?i)\b(?:skills?|shortcuts?|routines?|reusable (?:instructions?|procedures?|workflows?))\b`)
+
 var scheduleInventoryQuestion = regexp.MustCompile(`(?i)^(?:` +
 	`(?:what|which) (?:scheduled tasks|scheduled checks|schedules|reminders) (?:do i have|are active|are coming up)|` +
 	`(?:(?:can|could|would) you )?(?:list|show)(?: me)? (?:all )?(?:(?:my|the) )?(?:scheduled tasks|scheduled checks|schedules|reminders)|` +
@@ -149,6 +151,17 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 			}
 		}
 	}
+	// Show the relevant Memory tools together before a model can mistake
+	// the initially visible preference tool for the entire skill library.
+	// This only orders registered tools. Other phrasings use discovery.
+	preferred := controls
+	if request.ForegroundApp && skillReference.MatchString(request.Objective) {
+		for _, name := range []string{"skill_list", "skill_read", "suggest_change", "skill_prepare"} {
+			if _, ok := definitions[name]; ok {
+				preferred = append(preferred, name)
+			}
+		}
+	}
 	explicitCalculation := request.Mode == action.Inspect && request.reviewedPlan == nil && RequestsCalculation(request.Objective)
 	// Leave room for tool calls and evidence before adding optional schemas.
 	startupLimit := limit - max(2560, limit/4)
@@ -170,7 +183,7 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 	if limit > compactWorkInputLimit {
 		var names []string
 		if deferred && request.reviewedPlan == nil && len(surface) > 24 {
-			names = append(controls, initialWorkTools(surface, false)...)
+			names = append(preferred, initialWorkTools(surface, false)...)
 			if hint != "" && !slices.Contains(names, hint) {
 				names = append([]string{hint}, names...)
 			}
@@ -202,7 +215,7 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 	names := []string{}
 	// The next turn includes the discovery schema, the tool call and a JSON
 	// evidence page. Escaping can make that page larger than its raw bytes.
-	candidates := append(controls, taskWorkTools(request)...)
+	candidates := append(preferred, taskWorkTools(request)...)
 	candidates = append(candidates, "filesystem", "read_file")
 	if request.ScheduledJobID != "" && len(request.ScheduledReads) != 0 {
 		var reviewed []string

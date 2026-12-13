@@ -171,3 +171,33 @@ func TestWorkGuidanceRespectsSharedAndForegroundAllowances(t *testing.T) {
 		t.Fatal("bootstrap changed the exhausted budget", err)
 	}
 }
+
+func TestSkillToolsAvailableAtStartupOnlyForRelevantForegroundRequests(t *testing.T) {
+	surface := []agent.Tool{sizedTool{"skill_list", ""}, sizedTool{"skill_read", ""}, sizedTool{"suggest_change", ""}}
+	for i := 0; i < 25; i++ {
+		surface = append(surface, sizedTool{fmt.Sprintf("other_%d", i), ""})
+	}
+	for _, window := range []int{32768, 128000} {
+		for _, tc := range []struct {
+			message          string
+			foreground, want bool
+		}{
+			{"Keep this as a shortcut for next time.", true, true},
+			{"Which SKILLS are available?", true, true},
+			{"Use my routine when preparing the agenda.", true, true},
+			{"Summarize this article about upskilling.", true, false},
+			{"Keep this as a skill.", false, false},
+		} {
+			request := Request{Mode: action.Inspect, ForegroundApp: tc.foreground, Objective: tc.message}
+			_, names := workBootstrap(request, nil, surface, agent.ContextPolicy{Window: window}, true, "")
+			for _, name := range []string{"skill_list", "skill_read", "suggest_change"} {
+				if slices.Contains(names, name) != tc.want {
+					t.Errorf("window %d, %s: unexpected tools %v", window, tc.message, names)
+				}
+			}
+			if slices.Contains(names, "skill_prepare") {
+				t.Fatal("exposed an unregistered tool")
+			}
+		}
+	}
+}
