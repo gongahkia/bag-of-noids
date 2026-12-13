@@ -74,6 +74,14 @@ export function compare(before, after) {
   const retained = before.split === 'held-out';
   const repeats = retained ? 3 : 1;
   const budgets = retained && !before.withoutGoal ? [12, 3] : [12];
+  const alternating = [...before.results, ...after.results].some(row => row.position !== undefined);
+  if (alternating) {
+    for (const [i, row] of before.results.entries()) {
+      assert.equal(after.results[i]?.label, row.label, 'Mismatched pair order');
+      assert.equal(row.position, 1 + (i % 2), 'Bad primary position');
+      assert.equal(after.results[i].position, 2 - (i % 2), 'Bad paired position');
+    }
+  }
   const families = [...new Set(before.results.map(row => row.family))].sort();
   assert.equal(families.length, retained ? 7 : 6, 'Missing families');
   const results = {};
@@ -102,7 +110,7 @@ export function compare(before, after) {
     }
   }
   return { builds: [before.build, after.build], hashes: [before.runtime, after.runtime],
-    model: before.model, effort: before.effort, split: before.split, withoutGoal: before.withoutGoal, results };
+    model: before.model, effort: before.effort, split: before.split, withoutGoal: before.withoutGoal, alternating, results };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

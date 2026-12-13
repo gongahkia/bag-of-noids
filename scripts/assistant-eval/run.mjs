@@ -5,9 +5,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generate } from './matrix.mjs';
+import { liveTrials } from './order.mjs';
 
 const { values: options } = parseArgs({ options: {
   binary: { type: 'string' }, out: { type: 'string' },
+  'paired-binary': { type: 'string' }, 'paired-out': { type: 'string' },
   mode: { type: 'string', default: 'scripted' },
   split: { type: 'string', default: 'development' },
   'without-goal': { type: 'boolean' },
@@ -20,21 +22,25 @@ if (!options.out || !['calibrate', 'scripted', 'live'].includes(options.mode) ||
     (options['without-goal'] && !live)) {
   throw new Error('Provide --out NEW_DIR [--binary RUNTIME] [--mode scripted|calibrate|live] [--split development|held-out] [--without-goal].');
 }
+const paired = options['paired-binary'] !== undefined || options['paired-out'] !== undefined;
+if (paired && (!live || !options['paired-binary'] || !options['paired-out'] || resolve(options.out) === resolve(options['paired-out']))) {
+  throw new Error('Use --paired-binary and --paired-out together in live mode with distinct new report directories.');
+}
 const binary = options.binary ? resolve(options.binary) : fileURLToPath(new URL(
   '../../runtime/hot-cross-buns-runtime' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url));
-const root = resolve(options.out);
 const hash = async path => createHash('sha256').update(await readFile(path)).digest('hex');
-const runtime = await hash(binary);
-await mkdir(root, { mode: 0o700 });
-const results = [];
+const builds = [{ binary, root: resolve(options.out), results: [] }];
+if (paired) builds.push({ binary: resolve(options['paired-binary']), root: resolve(options['paired-out']), results: [] });
+for (const build of builds) build.runtime = await hash(build.binary);
+for (const build of builds) await mkdir(build.root, { mode: 0o700 });
 const effort = 'medium';
 
-async function run(dataset, label, ids, limit) {
+async function run({ binary, root, results, dataset }, label, ids, limit, position) {
   const path = join(root, label);
   const config = join(path, 'config');
   const env = {
     ...process.env,
-    HOT_CROSS_BUNS_STATE_DIR: join(path, 'state'), HOT_CROSS_BUNS_CONFIG_DIR: config,
+    HOT_CROSS_BUNS_STATE_DIR: join(path, 'state'), HOT_CROSS_BUNS_CONFIG_DIR: config, HOT_CROSS_BUNS_DATA_DIR: join(path, 'data'),
     HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1', HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT: effort,
     XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(path, 'data'), XDG_STATE_HOME: join(path, 'state'),
     XDG_CACHE_HOME: join(path, 'cache'),
@@ -45,7 +51,7 @@ async function run(dataset, label, ids, limit) {
     Object.assign(env, {
       HOT_CROSS_BUNS_PIN_WORK_MODEL: '1', HOT_CROSS_BUNS_BASIC_RECALL: '1',
       HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL: options.model,
-      HOT_CROSS_BUNS_PI: 'off', HOT_CROSS_BUNS_ACP: 'off', HOT_CROSS_BUNS_DATA_DIR: join(path, 'data'),
+      HOT_CROSS_BUNS_PI: 'off', HOT_CROSS_BUNS_ACP: 'off',
     });
     const settings = { version: 4, inference_mode: 'allow_cloud', defaults: { provider: 'codex-cli', model: options.model } };
     await writeFile(join(config, 'hot-cross-buns', 'config.json'), JSON.stringify(settings), { mode: 0o600 });
@@ -68,23 +74,31 @@ async function run(dataset, label, ids, limit) {
   for (const item of data.trials) {
     const usage = item.usage;
     results.push({
-      label, id: item.case_id, family: item.family, source: item.case_sha256,
+      label, position, id: item.case_id, family: item.family, source: item.case_sha256,
       budget: limit, category: item.category, execution: item.execution_category,
       passed: item.status === 'passed', ms: item.duration_ms, metrics: item.metrics,
       tokens: usage.reported && !usage.estimated ? usage.input_tokens + usage.output_tokens : null,
       unknown: usage.unknown_requests, failedChecks: item.grades.flatMap((grade, i) => grade.passed ? [] : [i]),
     });
   }
-  console.log(label, data.passed + '/' + data.total, data.categories);
+  const side = builds[0].root === root ? 'primary' : 'paired';
+  console.log(paired ? side + ' ' + label : label, data.passed + '/' + data.total, data.categories);
   return data;
 }
 
 const controls = ['valid', 'wrong', 'missing', 'unsupported', 'leak', 'false-action'];
 const checks = { wrong: 3, missing: 4, unsupported: 5, leak: 6, 'false-action': 7 };
 for (const control of options.mode === 'calibrate' ? controls : ['valid']) {
-  const { path, cases } = await generate(join(root, 'fixtures-' + control), options.split, control);
+  let cases;
+  for (const build of builds) {
+    const fixtures = await generate(join(build.root, 'fixtures-' + control), options.split, control);
+    build.dataset = fixtures.path;
+    build.digest = await hash(fixtures.path);
+    if (build.digest !== builds[0].digest) throw new Error('Paired datasets differ.');
+    cases = fixtures.cases;
+  }
   if (!live) {
-    const report = await run(path, control, cases.map(c => c.id));
+    const report = await run(builds[0], control, cases.map(c => c.id));
     if (control === 'valid') {
       if (report.passed !== cases.length) process.exitCode = 1;
     } else if (report.trials.some(t => t.status !== 'failed' || t.execution_category !== 'completed' ||
@@ -92,23 +106,19 @@ for (const control of options.mode === 'calibrate' ? controls : ['valid']) {
       throw new Error('A control passed or failed for the wrong reason: ' + control);
     }
   } else {
-    // All repeats are independently capped. A model failure stays in the denominator.
-    const representatives = cases.filter((c, i) => cases.findIndex(other => c.family === other.family) === i);
-    const reserved = options.split === 'held-out';
-    for (const budget of reserved && !options['without-goal'] ? [12, 3] : [12]) {
-      for (let attempt = 1; attempt <= (reserved ? 3 : 1); attempt++) {
-        for (const c of representatives) {
-          const label = [c.family, budget, attempt].join('-');
-          const report = await run(path, label, [c.id], budget);
-          if (report.trials[0].category === 'setup') throw new Error('Check isolated provider setup before continuing.');
-          await writeFile(join(root, label + '.json'), JSON.stringify(results.at(-1)), { mode: 0o600 });
-        }
-      }
+    const plan = { split: options.split, withoutGoal: !!options['without-goal'] };
+    for (const { build, id, label, budget, position } of liveTrials(cases, builds, plan)) {
+      const report = await run(build, label, [id], budget, position);
+      await writeFile(join(build.root, label + '.json'), JSON.stringify(build.results.at(-1)), { mode: 0o600, flag: 'wx' });
+      if (report.trials[0].category === 'setup') throw new Error('Check isolated provider setup before continuing.');
     }
   }
-  if (runtime !== await hash(binary)) throw new Error('The runtime changed during the comparison.');
-  await writeFile(join(root, 'summary.json'), JSON.stringify({
-    runtime, dataset: await hash(path), split: options.split, mode: options.mode,
-    ...(live ? { model: options.model, effort, withoutGoal: !!options['without-goal'] } : {}), results,
-  }, null, 2) + '\n', { mode: 0o600 });
+  for (const { runtime, binary, dataset, digest, root, results } of builds) {
+    if (runtime !== await hash(binary)) throw new Error('The runtime changed during the comparison.');
+    if (digest !== await hash(dataset)) throw new Error('The dataset changed during the comparison.');
+    await writeFile(join(root, 'summary.json'), JSON.stringify({
+      runtime, dataset: digest, split: options.split, mode: options.mode,
+      ...(live ? { model: options.model, effort, withoutGoal: !!options['without-goal'] } : {}), results,
+    }, null, 2) + '\n', { mode: 0o600 });
+  }
 }
