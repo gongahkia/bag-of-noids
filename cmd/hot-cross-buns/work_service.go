@@ -184,7 +184,7 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 
 func configuredWorkWorkers(store config.Store, stateDir, selected string, fallback agent.Model, pinned bool) []workrun.WorkerModel {
 	workers := []workrun.WorkerModel{{Provider: selected, Model: fallback}}
-	if pinned {
+	if pinned || os.Getenv("HOT_CROSS_BUNS_PIN_WORK_MODEL") == "1" {
 		return workers
 	}
 	choices, err := workComposerModels(store, stateDir)
@@ -510,7 +510,14 @@ func configuredEmbedder(stateDir string) (retrieval.Embedder, error) {
 	return configuredEmbedderWithSettings(stateDir, settings)
 }
 
+func basicRecallOnly() bool {
+	return os.Getenv("HOT_CROSS_BUNS_BASIC_RECALL") == "1"
+}
+
 func configuredEmbedderWithSettings(stateDir string, settings config.Settings) (retrieval.Embedder, error) {
+	if basicRecallOnly() {
+		return nil, errors.New("this process uses basic recall only")
+	}
 	provider := settings.Embeddings.Provider
 	if settings.LocalOnly() {
 		provider = "ollama"

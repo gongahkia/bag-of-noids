@@ -67,6 +67,12 @@ func workRecallStatus(ctx context.Context, stateDir string) (workapp.RecallStatu
 	} else {
 		status.Chat += fmt.Sprintf(" Selected: %s / %s. Cloud providers process supplied context remotely even if storage and retrieval are local; custom endpoints follow their configured destination.", settings.Defaults.Provider, settings.Defaults.Model)
 	}
+	if basicRecallOnly() {
+		status.HistoryEmbeddings = false
+		status.Retrieval = "Basic word matching is active. Enhanced recall is off for this process."
+		status.Detail = "Saved recall preferences are unchanged."
+		return status, nil
+	}
 	if provider != "ollama" {
 		if settings.Embeddings.ChatHistoryUploadApproved {
 			status.Retrieval += " Chat-history embedding upload is separately enabled."
