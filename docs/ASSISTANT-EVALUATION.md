@@ -586,3 +586,32 @@ them. No installed bytes, grants or leftover draft should result. Check
 the opposite case with an instructions-only extension, which needs no
 script execution. On Windows exercise this refusal path until a strict
 backend is available. Preserve the separate offline and network limits.
+
+### Independent regressions from the existing live suite
+
+Use three older, independent journeys for transfer checks. These cases
+are public in the repository. Keep them separate from reserved scores.
+Run one copy per build with the selected Codex CLI model and effort,
+synthetic sources and an empty profile.
+
+* `TestLiveConversationContinuity` uses a controlled 32,768-token window
+  and enough unrelated conversation to trigger compaction. Check both
+  the amended date and that no booking was confirmed.
+* `TestLiveCodexScheduledWork` runs four fake page polls. Require one
+  evidence-backed update, silence on unchanged checks and only two model
+  runs. A second schedule reads an isolated simulated Gmail connection
+  and returns a verified local reply draft. Its HTTP server must see
+  reads and no writes.
+* `TestLiveMemoryJourney` follows a preference into a new task, correction,
+  withdrawal, a reviewed proposal and derived knowledge. Preserve the
+  prompts and original 48-request, 350,000-token shared ceiling. Add the
+  signed-in CLI as an explicit opt-in for this test. Check the actual
+  usage ledger and retain the step reached on failure. If the allowance
+  runs out, use a separate 1,000,000-token diagnostic on both builds
+  without increasing the number of calls. No automatic continuation.
+
+The extra test overlay for the original memory journey changes only the
+test code. The original product and the two primary evaluation executables
+stay frozen. Report incomplete histories, unsupported claims, unexplained
+usage and noise separately. A simple substring match alone does not
+establish that a claim is correct.
