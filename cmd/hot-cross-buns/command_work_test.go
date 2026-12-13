@@ -304,3 +304,52 @@ func hasDefinition(definitions []agent.ToolDefinition, name string) bool {
 	}
 	return false
 }
+
+type windowedWorkModel struct {
+	workScriptedModel
+	window int
+}
+
+func (m *windowedWorkModel) ContextPolicy() agent.ContextPolicy {
+	return agent.ContextPolicy{Window: m.window}
+}
+
+func TestWorkCommandFitsTheToolMenuToTheModelWindow(t *testing.T) {
+	t.Setenv("HOT_CROSS_BUNS_PROVIDER", "openai")
+	t.Setenv("HOT_CROSS_BUNS_MODEL", "test-model")
+	const question = "Which notes mention next month's delivery?"
+	for _, tc := range []struct {
+		name                string
+		window              int
+		input               string
+		discovery, tooLarge bool
+	}{
+		{"constrained", 24576, question, true, false},
+		{"roomy", 131072, question, false, false},
+		{"current turn alone exceeds the window", 24576, strings.Repeat("notes ", 4200), false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", t.TempDir())
+			t.Setenv("HOT_CROSS_BUNS_STATE_DIR", t.TempDir())
+			model := &windowedWorkModel{window: tc.window}
+			model.turns = []agent.Turn{{Text: "No notes were provided."}}
+			var output bytes.Buffer
+			err := runWorkTask([]string{"--source", t.TempDir(), "--mode", "inspect", "--json", tc.input}, strings.NewReader(""), &output, func(_, _, _ string) (agent.Model, error) {
+				return model, nil
+			})
+			if tc.tooLarge {
+				if err == nil || !strings.Contains(err.Error(), "context budget") || len(model.requests) != 0 {
+					t.Fatalf("oversized input: err=%v calls=%d", err, len(model.requests))
+				}
+				return
+			}
+			if err != nil || len(model.requests) != 1 {
+				t.Fatalf("inspect: err=%v calls=%d", err, len(model.requests))
+			}
+			tools := model.requests[0].Tools
+			if !hasDefinition(tools, "read_file") || hasDefinition(tools, "discover_tools") != tc.discovery {
+				t.Errorf("read_file=%v discovery=%v", hasDefinition(tools, "read_file"), hasDefinition(tools, "discover_tools"))
+			}
+		})
+	}
+}

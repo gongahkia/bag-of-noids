@@ -205,10 +205,19 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 		}
 	}
 	system := systemPrompt(request, true) + delegation + knowledge
-	if !deferred {
-		return system, nil
-	}
 	turn := agent.TurnRequest{System: system, Messages: initial}
+	if !deferred {
+		// The CLI normally exposes every tool. Fall back to the same bounded
+		// catalog as the app when even compact guidance leaves too little
+		// room for the tools and a follow-up observation.
+		full := turn
+		for _, definition := range definitions {
+			full.Tools = append(full.Tools, definition)
+		}
+		if len(full.Tools) == 0 || policy.RequestTokens(full) <= limit-limit/8 {
+			return system, nil
+		}
+	}
 	if focused, names := scopedInspectionStartup(request, initial, definitions, policy, startupLimit, explicitCalculation); names != nil {
 		return focused, names
 	}

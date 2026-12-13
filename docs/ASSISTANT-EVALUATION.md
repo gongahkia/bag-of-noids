@@ -862,3 +862,17 @@ Reject unknowns. Test valid responses and denied attempts with and
 without an HCB tool call. Review the answer and disk outcome separately.
 Any corrective repeat is a development check. Never pool it with the
 first run or use these examples to score generalization.
+
+### Companion and command-line context regression
+
+The full web command does not run the separate companion suite. Repeat
+its first real Work conversation against both binaries with a fresh local
+fixture provider. Count model calls and inspect tool visibility, keeping
+the existing context and output limits. A short request that fails before
+the model is called is a setup failure. Exercise an unrelated CLI inspect
+request in a constrained window and a roomy window. The small one should
+still offer file reading and discovery, the roomy one the complete menu.
+An oversized user turn must still fail before inference. Preserve selected
+attachments and connector permissions. Rerun the unmodified companion
+journey, including admission deduplication, disconnect and revocation.
+This diagnostic uses no reserved stories and does not change scoring.
