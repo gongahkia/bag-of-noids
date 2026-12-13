@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { safeText } from '../browser-extension/private-text.mjs';
+import { browserSkills } from './browser-skills.mjs';
 import { transcriptItems } from './public/transcript.mjs';
 import { helper } from '../app-host/src/native.mjs';
 
@@ -120,7 +121,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       capture: !!session?.visual_capture, running: !!busy, review: userReview,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
-      ...(includeChat && bound(peer) ? { ...chatView(peer), shortcutScope: peer.shortcutScope,
+      ...(includeChat && bound(peer) ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope,
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
         otherReview: !userReview && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
     };
@@ -163,6 +164,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   function expire() {
     if (offer && (!bound(offer) || offer.until <= now())) { offer = undefined; changed(); }
     if (peer && (!bound(peer) || peer.last + 30000 <= now() || peer.until <= now())) revoke(disconnected);
+    peer?.skills.expire();
   }
   const watch = setInterval(expire, 3000);
   watch.unref();
@@ -402,15 +404,19 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   return {
     async desktop(body, port) {
       expire();
-      if (body.op === 'status') return status();
+      if (body.op === 'status') return { ...status(), ...(bound(peer) && body.context === peer.context ? peer.skills.desktop() : {}) };
       if (body.op === 'begin') {
         if (peer || !host.backend?.state || host.context !== body.context || host.sessions.switching) fail('Select the intended chat before pairing.');
-        offer = { owner: host.backend, context: host.context, secret: credential(), until: now() + 120000 };
+        offer = { owner: host.backend, context: host.context, secret: credential(), until: now() + 120000, skills: body.skills === true };
         issue = '';
         changed();
         return { code: port + '-' + offer.secret, expires: offer.until };
       }
       if (body.op === 'revoke') { revoke(); return {}; }
+      if (body.op === 'skill-access' || body.op === 'review-skill') {
+        if (!bound(peer) || body.context !== peer.context) denied();
+        return body.op === 'skill-access' ? peer.skills.access(body) : peer.skills.review(body);
+      }
       if (body.op === 'send') {
         if (!peer || body.context !== peer.context) denied();
         return send(peer, body);
@@ -422,11 +428,16 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       if (!extensionOrigin(origin)) denied();
       if (body.op === 'pair') {
         if (!bound(offer) || !equal(body.code, offer.secret) || peer) denied();
-        // The panel owns its saved text. Give it a stable namespace for this
-        // profile and conversation without sending a filesystem path.
+        // Identify legacy drafts for a user-initiated import without revealing a path.
         const shortcutScope = host.backendStateRoot && offer.context ?
           createHash('sha256').update(JSON.stringify([host.backendStateRoot, offer.context])).digest('hex') : undefined;
         peer = { owner: offer.owner, context: offer.context, origin, shortcutScope, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
+        const binding = peer;
+        binding.skills = browserSkills({
+          owner: binding.owner, initial: offer.skills, now, changed, serialized, mutable: () => host.mutable(),
+          connected: () => binding === peer && bound(binding) && binding.last + 30000 > now() && binding.until > now(),
+          idle: () => !(active() || binding.owner.state?.running || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval),
+        });
         offer = undefined;
         changed();
         return { token: peer.token, view: status(true) };
@@ -435,6 +446,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       peer.last = now();
       const binding = peer;
       if (body.op === 'next') return next(binding, body.version);
+      if (body.op === 'skills') return binding.skills.request(body);
+      if (body.op === 'skill-access' || body.op === 'review-skill') denied();
       if (body.op === 'reply') { reply(body); return {}; }
       if (body.op === 'older') {
         return serialized(async () => {

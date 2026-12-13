@@ -19,11 +19,27 @@ export function browserSharing({ context, events, open, dialog }) {
   code.setAttribute('aria-label', 'One-time pairing code');
   const problem = el('p', '', 'hcb-problem');
   problem.setAttribute('role', 'alert');
-  let until, timer, state = {}, reading, dirty;
+  let until, timer, state = {}, reading, dirty, previousProposal;
+  const library = el('section', '', 'hcb-skills'), choice = el('label'), allow = el('input');
+  allow.type = 'checkbox';
+  allow.setAttribute('aria-describedby', 'browser-skill-scope');
+  choice.append(allow, ' Share saved skills with this panel');
+  const scope = el('p', 'The panel can read enabled text skills across chats in this profile. Review each change here. No tab access or schedules are included.');
+  scope.id = 'browser-skill-scope';
+  const proposal = el('div', '', 'hcb-review'), result = el('p');
+  result.setAttribute('role', 'status');
+  library.append(choice, scope, proposal, result);
+  allow.addEventListener('change', async () => {
+    if (!state.paired) return;
+    allow.disabled = true;
+    const saved = await send({ op: 'skill-access', accessID: state.accessID, allowed: allow.checked });
+    if (!saved) allow.checked = !!state.skillAccess;
+    allow.disabled = false;
+  });
   const actions = el('div', '', 'hcb-row');
   const get = button('Get pairing code', async () => {
     const selected = context();
-    const offer = await send({ op: 'begin' });
+    const offer = await send({ op: 'begin', skills: allow.checked });
     if (!offer || selected !== context() || !dialog.open) return;
     code.value = offer.code;
     until = offer.expires;
@@ -35,9 +51,42 @@ export function browserSharing({ context, events, open, dialog }) {
   });
   const cancel = button('Cancel pairing', () => send({ op: 'revoke' }), 'hcb-quiet');
   actions.append(get, copy, cancel);
-  setup.append(intro, steps, code, actions, expiry);
+  setup.append(intro, steps, library, code, actions, expiry);
   const monitor = activity(send), editor = composer(send);
   root.append(problem, setup, monitor.root, editor.root);
+
+  function skills(previous) {
+    if (state.paired !== previous.paired) {
+      if (state.paired) monitor.root.after(library);
+      else code.before(library);
+    }
+    if (state.paired) allow.checked = !!state.skillAccess;
+    else if (previous.paired || previous.pairing && !state.pairing) allow.checked = false;
+    allow.disabled = !!state.pairing;
+    const item = state.pendingSkill;
+    result.textContent = ({ saved: 'Skill saved in Memory.', removed: 'Skill removed from Memory.', declined: 'Change declined.',
+      saving: 'Saving…', expired: 'Review expired.', cancelled: 'Request cancelled.', check: 'Check Memory before trying again.' })[state.skillDecision?.state] || '';
+    result.hidden = !result.textContent;
+    proposal.hidden = !item;
+    if (previousProposal === item?.id) return;
+    previousProposal = item?.id;
+    proposal.replaceChildren();
+    if (!item) return;
+    const removing = item.action === 'forget';
+    proposal.append(el('h2', removing ? 'Forget this skill?' : item.before ? 'Change this skill?' : 'Save this skill?'),
+      el('p', 'This change affects future chats. Existing messages and drafts stay as they are.'));
+    const show = (heading, skill) => {
+      const text = el('div', skill.text, 'hcb-value');
+      text.tabIndex = 0;
+      proposal.append(el('p', heading, 'hcb-kicker'), el('strong', skill.name), text);
+    };
+    if (item.before) show('In Memory', item.before);
+    if (!removing) show('From the side panel', item);
+    const row = el('div', '', 'hcb-row');
+    const decide = approved => send({ op: 'review-skill', id: item.id, approved });
+    row.append(button('Decline', () => decide(false)), button(removing ? 'Forget skill' : 'Save skill', () => decide(true), removing ? 'hcb-stop' : 'hcb-main'));
+    proposal.append(row);
+  }
 
   function countdown() {
     clearTimeout(timer);
@@ -87,17 +136,24 @@ export function browserSharing({ context, events, open, dialog }) {
     if (reading) { dirty = true; return; }
     reading = true;
     try {
+      const previous = state;
       state = await request({ op: 'status' });
       if (!state.pairing) forget();
       trigger.hidden = !state.paired;
-      trigger.textContent = state.review ? 'Review browser' : state.paused ? 'Browser paused' : 'Browser';
-      trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.paused ? 'paused' : 'connected'));
+      trigger.textContent = state.review ? 'Review browser' : state.pendingSkill ? 'Review skill' : state.paused ? 'Browser paused' : 'Browser';
+      trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.pendingSkill ? 'review skill' : state.paused ? 'paused' : 'connected'));
       setup.hidden = state.paired;
       countdown();
       monitor.update(state);
       editor.update(state);
+      skills(previous);
       if (state.issue && !state.paired) problem.textContent = state.issue;
-    } catch { problem.textContent = 'Browser disconnected. Check the page before trying again.'; }
+    } catch {
+      const previous = state;
+      state = {};
+      skills(previous);
+      problem.textContent = 'Browser disconnected. Check the page before trying again.';
+    }
     finally {
       reading = false;
       if (dirty) { dirty = false; void refresh(); }

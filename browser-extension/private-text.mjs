@@ -5,3 +5,11 @@ export const safeText = text => String(text || '').slice(0, 4000)
   .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, '[private]')
   .replace(/\b(?:authorization|bearer|password|passcode|passphrase|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|client[-_ ]?secret|token|secret|one[-_ ]time[-_ ]code|verification[-_ ]code|cookie|otp)\b["']?[ \t]*[:=]?[ \t]*(?:\r?\n[ \t]*)?[^\n]*/gi, '[private]')
   .replace(/\b(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
+
+// Both sides of the link use the same limits. Never give a redacted or
+// truncated procedure to a draft as though it were the original.
+const visible = value => typeof value === 'string' && value.trim().length > 0 && value.isWellFormed() &&
+  !/[\p{Bidi_Control}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value) && value === safeText(value);
+export const shareableName = value => visible(value) && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value) &&
+  new TextEncoder().encode(value).length <= 256;
+export const shareableSkill = entry => shareableName(entry?.name) && visible(entry.text) && !entry.text.trimStart().startsWith('/');

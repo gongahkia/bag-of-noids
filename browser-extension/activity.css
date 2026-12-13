@@ -73,4 +73,7 @@
 .hcb .hcb-setup code { background: #f2f5f2; padding: 1px 4px; border-radius: 5px; }
 .hcb .hcb-setup output { font-size: .94em; }
 .hcb .hcb-setup .hcb-row { justify-content: flex-start; }
+.hcb .hcb-skills { display: grid; gap: 6px; margin-block: 8px; }
+.hcb .hcb-skills > p { font-size: .88em; }
+.hcb .hcb-skills .hcb-review { margin-top: 6px; }
 @media (forced-colors: active) { .hcb .hcb-progress, .hcb .hcb-review { border: 1px solid; } }

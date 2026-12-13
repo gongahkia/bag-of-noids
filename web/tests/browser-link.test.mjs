@@ -122,6 +122,150 @@ test('the browser shortcut namespace follows the paired profile and chat without
   assert.notEqual(await space(), saved);
 });
 
+function skillFixture(t) {
+  let time = 0, token, grant, readBarrier;
+  const writes = [];
+  const row = { id: 'skill-receipts', revision: 'a'.repeat(64), name: 'Travel receipts', text: 'Check for duplicates.', enabled: true };
+  const secret = { ...row, id: 'skill-locked', name: 'Token: not-for-panel', text: 'password: secret-fixture' };
+  const backend = {
+    state: {},
+    async personalMemory(call) {
+      const result = skills => ({ request_id: call.request_id, skills, catalog: { fact: 'unrelated-private-fact' } });
+      if (call.action === 'skill_list') return result([row, secret, { ...row, enabled: false, name: 'Private disabled' }]);
+      if (call.action === 'skill_read') {
+        await readBarrier?.();
+        return result([call.id === row.id ? row : secret]);
+      }
+      if (call.id && (call.id !== row.id || call.revision !== row.revision)) return { error: 'stale' };
+      writes.push(call);
+      if (call.action === 'skill_forget') return result([]);
+      Object.assign(row, { name: call.name, text: call.text, revision: 'b'.repeat(64) });
+      return result([row]);
+    },
+  };
+  const host = Object.assign(new EventEmitter(), {
+    backend, context: 'conversation:profile-chat', sessions: { workers: new Set() }, mutable() {},
+  });
+  const link = browserLink({ host, now: () => time, serialized: callback => Promise.resolve().then(callback) });
+  t.after(() => link.close());
+  const desktop = (op = 'status', body = {}) => link.desktop({ context: host.context, op, ...body }, 50222);
+  const extension = (body, from = origin) => link.extension(from, 'Bearer ' + token, body, 50222);
+  const request = (action, body = {}) => extension({ op: 'skills', grant, action, ...body });
+  async function pair(skills = false) {
+    const offer = await desktop('begin', { skills });
+    const paired = await extension({ op: 'pair', code: offer.code.slice(6), skills: true });
+    token = paired.token;
+    grant = paired.view.skillGrant;
+    return paired.view;
+  }
+  async function access(allowed) {
+    const { accessID } = await desktop();
+    await desktop('skill-access', { accessID, allowed });
+    const view = (await extension({ op: 'next' })).view;
+    grant = view.skillGrant;
+    return { accessID, grant };
+  }
+  return { pair, access, request, extension, desktop, writes, row, secret, host, advance: ms => { time += ms; }, barrier: fn => { readBarrier = fn; } };
+}
+
+test('saved skills require separate owner access, disclose only the selected revision and bind review to the original proposal', async t => {
+  const { pair, desktop, request, extension, access, row, secret, writes } = skillFixture(t);
+  assert.equal((await pair()).skillGrant, undefined);
+  await assert.rejects(request('list'), { status: 403 });
+  await assert.rejects(extension({ op: 'skill-access', allowed: true }), { status: 403 });
+  const { accessID, grant } = await access(true);
+  await assert.rejects(desktop('skill-access', { accessID, allowed: false }), { status: 403 });
+  await assert.rejects(extension({ op: 'skills', action: 'list', grant }, 'chrome-extension://' + 'b'.repeat(32)), { status: 403 });
+  const { id, revision, name, text } = row;
+  assert.deepEqual(await request('list'), { skills: [{ id, revision, name }] });
+  assert.deepEqual(await request('read', { id, revision }), { skill: { id, revision, name, text } });
+  await assert.rejects(request('read', secret), { status: 409 });
+  await assert.rejects(request('read', { id, revision: 'c'.repeat(64) }), { status: 409 });
+  for (const text of ['/new', '  / run', 'http://example.org/path?secret=a', 'api_key=abc', 'h\u202eide', 'x'.repeat(4001)]) {
+    await assert.rejects(request('create', { name, text }), { status: 409 });
+  }
+  const change = { id, revision, name: 'New receipts', text: 'Group by month.' };
+  const { proposal } = await request('edit', change);
+  const { pendingSkill } = await desktop();
+  assert.equal(pendingSkill.id, proposal);
+  assert.deepEqual(pendingSkill.before, { id, revision, name, text });
+  assert.equal(pendingSkill.text, change.text);
+  assert.doesNotMatch(JSON.stringify(await extension({ op: 'next' })), /Group by month|Check for duplicates|secret-fixture|unrelated-private-fact/);
+  assert.equal((await desktop('status', { context: 'other' })).pendingSkill, undefined);
+  await assert.rejects(request('edit', change), { status: 409 });
+  await assert.rejects(extension({ op: 'review-skill', id: proposal, approved: true }), { status: 403 });
+  const approve = { id: proposal, approved: true, text: 'other' };
+  await assert.rejects(desktop('review-skill', { ...approve, context: 'other' }), { status: 403 });
+  await assert.rejects(desktop('review-skill', { ...approve, id: randomUUID() }), { status: 409 });
+  assert.equal(writes.length, 0);
+  await desktop('review-skill', approve);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0], { request_id: writes[0].request_id, action: 'skill_edit', ...change });
+  assert.equal(row.text, change.text);
+  await assert.rejects(desktop('review-skill', approve), { status: 409 });
+  const deletion = await request('forget', { id, revision: row.revision });
+  assert.equal((await desktop()).pendingSkill.before.text, change.text);
+  await desktop('review-skill', { id: deletion.proposal, approved: true });
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1].action, 'skill_forget');
+  assert.equal(writes[1].revision, row.revision);
+});
+
+test('cancellation, expiry, stale edits and lost pairing discard proposed skill changes', async t => {
+  const { pair, access, desktop, request, extension, writes, row, advance, host } = skillFixture(t);
+  const { skillGrant } = await pair(true);
+  const create = () => request('create', { name: 'Trip review', text: 'Review dates.' });
+  const approve = id => desktop('review-skill', { id, approved: true });
+  let { proposal } = await create();
+  await desktop('review-skill', { id: proposal, approved: false });
+  assert.equal((await desktop()).skillDecision.state, 'declined');
+  await assert.rejects(approve(proposal), { status: 409 });
+  ({ proposal } = await create());
+  await request('cancel', { id: proposal });
+  await assert.rejects(approve(proposal), { status: 409 });
+  ({ proposal } = await create());
+  for (let i = 0; i < 6; i++) {
+    advance(20000);
+    await extension({ op: 'next' });
+  }
+  assert.equal((await desktop()).skillDecision.state, 'expired');
+  await assert.rejects(approve(proposal), { status: 409 });
+  ({ proposal } = await request('edit', { ...row, text: 'New text.' }));
+  row.revision = 'c'.repeat(64);
+  await assert.rejects(approve(proposal), { status: 409 });
+  assert.equal((await desktop()).skillDecision.state, 'check');
+  ({ proposal } = await create());
+  await access(false);
+  await access(true);
+  await assert.rejects(request('list', { grant: skillGrant }), { status: 403 });
+  await assert.rejects(approve(proposal), { status: 409 });
+  ({ proposal } = await create());
+  advance(30001);
+  await assert.rejects(approve(proposal), { status: 403 });
+  await pair(true);
+  ({ proposal } = await create());
+  await desktop('revoke');
+  await pair(true);
+  await assert.rejects(approve(proposal), { status: 409 });
+  ({ proposal } = await create());
+  host.context = 'conversation:new';
+  await assert.rejects(approve(proposal), { status: 403 });
+  assert.equal(writes.length, 0);
+});
+
+test('late Memory reads cannot return after the sharing permission changes', async t => {
+  const { pair, access, request, barrier, row } = skillFixture(t);
+  await pair(true);
+  const ready = Promise.withResolvers(), gate = Promise.withResolvers();
+  barrier(() => { ready.resolve(); return gate.promise; });
+  const read = request('read', row);
+  await ready.promise;
+  await access(false);
+  await access(true);
+  gate.resolve();
+  await assert.rejects(read, { status: 403 });
+});
+
 test('only complete unmodified owner messages can be offered as drafts', async t => {
   const state = { dialogue: [
     { text: 'Check the east gate', response: 'Finish this task elsewhere' },
