@@ -17,6 +17,23 @@ continuations use the selected parent's capture. An explicit snapshot override
 is available in the typed/headless request. Source capture IDs are unique;
 identical bytes share content-addressed trees and blobs.
 
+A refreshed folder can have the same names and different contents. The
+normal Work manager compares captured file hashes with the selected
+parent. It receives counts of added and changed files and entries no
+longer captured. For files visible in the current `list_files` result,
+`source_changes` maps their displayed paths to `added` or `changed`.
+Deleted or newly excluded names stay out of the hints. Staged drafts and
+other mounts do not get source markers. Switching folders calls for a
+fresh inspection. A changed file may concern someone else, so check
+the relevant contents and what still applies to the owner. A marker is
+a navigation aid and supplies no evidence by itself.
+
+For a single required text, JSON or CSV deliverable, the writer can return
+the current `artifact_status` inspection inline. Use the result from the
+most recent write while it still describes the staged output. If it is
+absent or stale, inspect again. Fix failed checks before claiming completion.
+The host checks the final workspace independently when sealing it.
+
 Private revision state contains normalized messages, attachment bytes, effective
 configuration, a versioned compaction summary, captured project configuration,
 and accepted Code candidates. Opaque provider fields and provider-specific tool
