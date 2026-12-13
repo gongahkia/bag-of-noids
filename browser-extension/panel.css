@@ -83,6 +83,8 @@ body.paired main { display: flex; flex-direction: column; gap: .5rem; padding: 0
   border-radius: .7rem; background: white; gap: .15rem;
 }
 .hcb .hcb-compose:focus-within { border-color: #c9c8c4; }
+.hcb .hcb-compose:has(textarea:focus-visible) { outline: 2px solid var(--green); outline-offset: 1px; }
+.hcb .hcb-compose textarea:focus-visible { outline: none; }
 .hcb .hcb-compose textarea {
   border: 0; border-radius: 0; min-height: 2.4rem; field-sizing: content; resize: none;
   padding: .15rem .2rem .4rem; max-height: 17dvh; font-size: 1rem; line-height: 1.7;

@@ -43,6 +43,11 @@ export function activity(send, { compact = false } = {}) {
   controls.append(pause, resume, stop);
   const problem = el('p', '', 'hcb-problem');
   problem.setAttribute('role', 'alert');
+  // Keep a live region mounted between reviews. Announce the action and
+  // site without reading form contents aloud or moving keyboard focus.
+  const announcement = el('span', '', 'hcb-review-status');
+  announcement.setAttribute('role', 'status');
+  announcement.setAttribute('aria-atomic', 'true');
   const review = el('div', '', 'hcb-review');
   review.setAttribute('role', 'region');
   review.setAttribute('aria-label', 'Review browser action');
@@ -68,6 +73,7 @@ export function activity(send, { compact = false } = {}) {
   const revoke = button('Disconnect chat and revoke access', () => send({ op: 'revoke' }), 'hcb-quiet');
   const shelf = el('div', '', 'hcb-shelf');
   shelf.append(sites, log);
+  root.append(announcement);
   if (compact) root.append(live, problem, review, controls, shelf);
   else root.append(live, controls, problem, review, shelf, revoke);
 
@@ -95,15 +101,19 @@ export function activity(send, { compact = false } = {}) {
     if (next.textContent !== after) next.textContent = after;
     problem.textContent = view.issue || (view.otherReview ? 'Finish the current review in Hot Cross Buns.' : '');
 
-    const reviewKey = JSON.stringify([proposal, paused, view.policy, view.activeTab]);
+    const reviewKey = JSON.stringify([proposal, paused, view.policy, view.activeTab, view.offscreen]);
     if (previousReview !== reviewKey) {
       previousReview = reviewKey;
       review.replaceChildren();
       review.hidden = !proposal;
+      if (!proposal) announcement.textContent = '';
       if (proposal) {
         const binding = { ...scope(view), id: proposal.id, op: 'review' };
         const stale = proposal.stale || paused;
         const action = proposal.action;
+        const message = stale ? 'Action expired. Decline this request and inspect the page again.' :
+          'Review needed. ' + (verbs[action] || 'Browser action') + ' · ' + tabName(view, proposal.tab);
+        if (message !== announcement.textContent) announcement.textContent = message;
         const field = proposal.detail.replace(/^\S+ (value|upload)=/, '');
         const detail = action === 'upload' ? uploads.find(item => item.id === field)?.name || 'Unregistered file' :
           ['select', 'fill', 'navigate', 'press'].includes(action) ? field : '';
@@ -113,6 +123,8 @@ export function activity(send, { compact = false } = {}) {
         if (compact && view.activeTab !== proposal.tab) {
           const grant = scope(view);
           title.append(button('Show tab', () => send({ op: 'show', ...grant, tab: proposal.tab }), 'hcb-quiet'));
+        } else if (compact && !stale && view.offscreen === proposal.id) {
+          title.append(button('Show target', () => send({ ...binding, op: 'reveal' }), 'hcb-quiet'));
         }
         const label = action === 'press' ? 'Press ' + detail + (target ? ' on ' + target : '') :
           action === 'fill' && !detail ? 'Clear ' + target : [verbs[action] || action, target].filter(Boolean).join(' ');

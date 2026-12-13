@@ -25,7 +25,7 @@ async function post(binding, body) {
 }
 
 function publish() {
-  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active }, trouble, opening,
+  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen }, trouble, opening,
     choices: choices.map(({ id, url }) => ({ id, url })) });
 }
 
@@ -75,7 +75,7 @@ async function run(item, op, params, gate) {
 function lock(current) {
   if (!current) return;
   current.key = undefined;
-  current.mark = undefined;
+  current.mark = current.offscreen = undefined;
   current.lock = Promise.allSettled(current.items.map(item => {
     const pending = run(item, 'off');
     item.documentId = undefined;
@@ -275,15 +275,22 @@ async function dispatch(current, command) {
   catch { throw problem('uncertain'); }
 }
 
+const reviewRef = review => review?.focus || review?.detail.split(' ')[0];
+
 async function mark(current, review) {
   if (!current?.key || current.mark === review?.id) return;
   current.mark = review?.id;
+  current.offscreen = undefined;
   const key = current.key;
   for (const item of current.items) {
     if (!item.documentId) continue;
-    const ref = review?.focus || review?.detail.split(' ')[0];
+    const ref = reviewRef(review);
     if (review && !review.stale && item.id === review.tab && /^r-[a-f0-9-]+$/.test(ref)) {
-      await run(item, 'highlight', { ref, action: review.action }, key).catch(() => {});
+      const outcome = await run(item, 'highlight', { ref, action: review.action }, key).catch(() => null);
+      if (outcome?.inView === false && group === current && key === current.key && current.mark === review.id) {
+        current.offscreen = review.id;
+        publish();
+      }
     } else await run(item, 'clear', {}, key).catch(() => {});
   }
 }
@@ -333,6 +340,20 @@ async function input(data) {
   }
   if (!peer) fault('Pair with a local chat first.');
   const binding = peer;
+  if (data.op === 'reveal') {
+    const current = group, key = current?.key, review = view.review;
+    const item = current?.items.find(tab => tab.id === review?.tab);
+    if (!item || !key || review.stale || review.id !== data.id || current.offscreen !== review.id ||
+        current.session !== data.session || view.policy !== data.policy) fault('That review has changed.');
+    const tab = await check(item, current);
+    required(current, key);
+    if (!tab.active || view.review?.id !== data.id || view.review.stale) fault('Return to the current review and shared tab.');
+    const result = await run(item, 'reveal', { ref: reviewRef(review), action: review.action }, key).catch(() => null);
+    required(current, key);
+    if (!result?.inView) fault('The target is covered or has changed. Decline and inspect the page again.');
+    if (current.offscreen === data.id) current.offscreen = undefined;
+    return;
+  }
   if (data.op === 'show') {
     const current = group, item = current?.items.find(tab => tab.id === data.tab);
     if (!item || !current.session || current.session !== data.session || view.policy !== data.policy) fault('That selection has changed.');

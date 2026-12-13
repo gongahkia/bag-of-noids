@@ -10,6 +10,7 @@
   text-align: left;
 }
 .hcb *, .hcb *::before, .hcb *::after { box-sizing: border-box; }
+.hcb .hcb-review-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hcb [hidden], .hcb .hcb-problem:empty { display: none !important; }
 .hcb p, .hcb h2 { margin: 0; }
 .hcb p, .hcb summary { font-size: .96em; color: var(--quiet); }

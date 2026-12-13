@@ -368,6 +368,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         }
         const approval = pending.owner.state.pending_approval;
         await pending.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved });
+        if (!body.approved && binding === peer && controller === c) record(pending.view.action, pending.view.tab, 'declined');
       });
     } else if (body.op === 'upload') {
       if (c.policy !== body.policy || active() || c.uploading) fail('Finish the current task before selecting a file.');

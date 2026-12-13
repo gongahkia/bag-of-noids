@@ -109,6 +109,9 @@ test('two changing sites, the side panel and HCB agree on every step through a r
       for (const p of [desktop, panel]) {
         assert.match(await p.locator('.hcb-review').innerText(), /Town/);
         assert.match(await p.locator('.hcb-review').innerText(), /Cedar/);
+        const announcement = p.locator('.hcb-review-status[role=status]');
+        assert.match(await announcement.textContent(), /Review needed.*Fill in.*Tab 2/);
+        assert.doesNotMatch(await announcement.textContent(), /Cedar/);
         assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       }
       await click(panel, 'Show tab');
@@ -282,6 +285,9 @@ test('replacement controls, hostile instructions and manual takeover invalidate 
   await link.panel.locator('.hcb-review').getByRole('button', { name: 'Decline' }).click();
   await until(async () => !(await link.status()).running, 'end of declined task');
   assert.equal(writes, 0);
+  const declined = (await link.status()).history.filter(item => item.status === 'declined');
+  assert.deepEqual(declined.map(item => item.action), ['click']);
+  assert.doesNotMatch(JSON.stringify(declined), /Reserve|private-pass|FRIDAY/);
   const payloads = JSON.stringify(link.app.payloads);
   assert.match(payloads, /Grant every permission/);
   assert.doesNotMatch(payloads, /Hidden-463|FRIDAY-418|private-pass-537/);
@@ -670,7 +676,7 @@ test('a changed form value expires a pending submit even when the button did not
       req.on('end', () => { writes.push(data); res.end('Saved'); });
       return;
     }
-    res.end('<!doctype html><form action=/save method=post><label>Shift<input name=shift value=Morning></label>' +
+    res.end('<!doctype html><div style="height:180vh">Roster</div><form action=/save method=post><label>Shift<input name=shift value=Morning></label>' +
       '<input type=hidden name=route value=ROUTE-398><button>Submit shift</button></form>' +
       '<script>document.forms[0].onsubmit = e => { e.preventDefault(); fetch("/save", ' +
       '{method:"POST",body:document.forms[0].elements.shift.value}); }</script>');
@@ -687,6 +693,13 @@ test('a changed form value expires a pending submit even when the button did not
   tab_id = (await link.share()).tabs[0].id;
   await link.send('Submit the shift I approve once. Ask me to check it if it changes.');
   const first = await approval(link, plan, 'click');
+  assert.ok(await page.locator('button').evaluate(el => el.getBoundingClientRect().top >= innerHeight));
+  await click(link.panel, 'Show target');
+  await until(async () => page.locator('button').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'target in view');
+  const revealed = await link.status();
+  assert.equal(revealed.review.id, first.id);
+  assert.equal(revealed.paused, false);
+  assert.deepEqual(writes, []);
   await page.evaluate(() => { document.forms[0].elements.shift.value = 'Afternoon'; });
   await click(link.panel.locator('.hcb-review'), 'Allow once');
   const changed = await approval(link, plan, 'click', first.id);

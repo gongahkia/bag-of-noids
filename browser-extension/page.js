@@ -306,9 +306,13 @@
     const item = refs.get(params.ref), el = item?.el;
     if (!el || !visible(el) || el.matches(':disabled,[aria-disabled=true]') || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
     if (sensitive(el)) return { error: 'private' };
-    if (op === 'highlight') {
+    if (op === 'highlight' || op === 'reveal') {
+      if (op === 'reveal') {
+        el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+        if (key !== gate || !visible(el) || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
+      }
       highlight(el, params.action);
-      return { ok: true };
+      return { ok: true, inView: unobstructed(el) };
     }
     refs.clear();
     observed = undefined;

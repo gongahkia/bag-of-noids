@@ -40,8 +40,11 @@ research, desktop control and extension tools. See the
    original site, including the same scheme and port.
 6. Check **Use these tabs once** just for the message that needs them.
    Review the site, proposed field or control and value in either view.
-   **Show tab** switches to a background target. Expand the tab list to
-   switch to any shared tab. A page highlight is a guide. Use the panel or
+   **Show tab** switches to a background target. If it is out of view,
+   **Show target** scrolls to the proposed control and leaves the decision
+   pending. Expand the tab list to switch to any shared tab. A change to
+   the form while you review it can expire the action even if the button
+   looks the same. A page highlight is a guide. Use the panel or
    the local HCB controls to approve. Each change needs a fresh decision.
    Screenshots need both the scope checkbox and approval for each capture.
    Only the active shared tab is eligible. The app handles other kinds of
@@ -59,7 +62,9 @@ The local service keeps one paired chat at a time. It checks the extension
 origin and a random session credential on every request. The credential
 stays in the extension worker's memory. Pairing expires after 12 hours or
 30 seconds without contact. Only tab and rule cleanup metadata is kept
-in session storage. Activity lists contain action, site, time and outcome.
+in session storage. Activity lists contain action, site, time and outcome,
+including declined actions. An observation records what HCB could see.
+Check the receipt or other effect before relying on a transaction.
 The paired transcript itself contains chat content. Only pair an intended
 chat, and keep secrets out of chat even with the display filters.
 
