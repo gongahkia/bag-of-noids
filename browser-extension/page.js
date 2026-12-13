@@ -84,11 +84,18 @@
   function guardForms(elements) {
     const owner = el => el.form || el.closest('form') || el.getRootNode();
     const parents = new Map(elements.map(el => [el, owner(el)]));
-    const fields = root => root instanceof HTMLFormElement
-      ? [...root.elements].filter(el => el.matches('input,textarea,select,button'))
-      : [...root.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(el => owner(el) === root);
+    const fields = root => {
+      const editable = '[contenteditable]:not([contenteditable=false])';
+      if (root instanceof HTMLFormElement) {
+        // Editors submitted by page scripts are absent from form.elements.
+        return [...root.elements].filter(el => el.matches('input,textarea,select,button'))
+          .concat([...root.querySelectorAll(editable)].filter(el => owner(el) === root));
+      }
+      return [...root.querySelectorAll('input,textarea,select,' + editable)].filter(el => owner(el) === root);
+    };
     const state = el => JSON.stringify([el.type, el.name, el.disabled, el.readOnly, el.checked,
-      el.isContentEditable ? el.textContent : el.value,
+      el.isContentEditable ? el.innerHTML : el.value, el.getAttribute('contenteditable'),
+      el.formMethod, el.formEnctype, el.formTarget, el.formNoValidate, el.formAction,
       el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value, o.label, o.matches(':disabled')])]);
     const snapshots = new Map();
     for (const root of new Set(parents.values())) {
@@ -107,7 +114,8 @@
   function fingerprint(el) {
     const row = el.closest('tr,li,[role=row]');
     return JSON.stringify([describe(el), el.href, el.target, el.type, el.name, el.checked, el.formAction,
-      el.form?.action, el.form?.method, el.form?.target, el.multiple, el.download, row?.innerText.slice(0, 512),
+      el.form?.action, el.form?.method, el.form?.target, el.form?.enctype, el.form?.noValidate,
+      document.querySelector('base[target]')?.target, el.multiple, el.download, row?.innerText.slice(0, 512),
       el instanceof HTMLSelectElement && [...el.options].map(option => [option.value, option.label, option.matches(':disabled'), option.hidden])]);
   }
   function clearMarker() {
@@ -235,10 +243,11 @@
   }
   function permitsClick(el) {
     const link = el.closest('a');
-    if (link && (link.hasAttribute('download') || !inScope(link.href) || link.target && link.target !== '_self')) return false;
+    const base = document.querySelector('base[target]')?.target || '_self';
+    if (link && (link.hasAttribute('download') || !inScope(link.href) || (link.target || base).toLowerCase() !== '_self')) return false;
     if (el.form && (el.type === 'submit' || el.type === 'image')) {
       if (!inScope(el.hasAttribute('formaction') ? el.formAction : el.form.action) ||
-          !['', '_self'].includes(el.formTarget || el.form.target) || [...el.form.elements].some(sensitive)) return false;
+          (el.formTarget || el.form.target || base).toLowerCase() !== '_self' || [...el.form.elements].some(sensitive)) return false;
     }
     return !el.matches('input[type=file],label') && !el.closest('label:has(input[type=file])');
   }
@@ -273,8 +282,8 @@
     return (el.isContentEditable ? el.textContent : el.value) === value;
   }
   // A label and a raw value can point at different choices. Resolve and
-  // set by identity in one turn, then check the site's synchronous response.
-  function selectChoice(el, requested) {
+  // set by identity in one turn, then check for immediate and delayed rejection.
+  async function selectChoice(el, requested) {
     if (!(el instanceof HTMLSelectElement) || el.multiple || el.matches(':disabled')) return 'blocked';
     const matches = [...el.options].filter(item => item.value === requested || item.label === requested);
     if (matches.length !== 1) return 'blocked';
@@ -285,8 +294,11 @@
     el.selectedIndex = option.index;
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    return el.selectedOptions.length === 1 && el.selectedOptions[0] === option && option.value === value &&
-      option.label === label ? 'observed' : 'uncertain';
+    const accepted = () => el.isConnected && el.selectedOptions.length === 1 &&
+      el.selectedOptions[0] === option && option.value === value && option.label === label;
+    if (!accepted()) return 'uncertain';
+    await new Promise(resolve => setTimeout(resolve, 200));
+    return accepted() ? 'observed' : 'uncertain';
   }
   function scrollTarget(focused, horizontal) {
     const axis = horizontal ? 'overflowX' : 'overflowY';
@@ -377,9 +389,12 @@
       if (!permitsClick(el)) return { error: 'blocked' };
       el.click();
     } else if (op === 'fill') {
-      if (!fill(el, params.value ?? '')) return { error: 'uncertain' };
+      const value = params.value ?? '';
+      if (!fill(el, value)) return { error: 'uncertain' };
+      await new Promise(resolve => setTimeout(resolve, 200));
+      if (!el.isConnected || (el.isContentEditable ? el.textContent : el.value) !== value) return { error: 'uncertain' };
     } else if (op === 'select') {
-      const status = selectChoice(el, params.value);
+      const status = await selectChoice(el, params.value);
       if (status !== 'observed') return { error: status === 'blocked' ? 'choice' : status };
     } else if (op === 'upload' && el.matches('input[type=file]')) {
       const transfer = new DataTransfer();
@@ -387,8 +402,9 @@
       el.files = transfer.files;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
-      if (el.files[0]?.name !== params.name) return { error: 'uncertain' };
+      await new Promise(resolve => setTimeout(resolve, 200));
+      if (!el.isConnected || el.files?.length !== 1 || el.files[0] !== transfer.files[0]) return { error: 'uncertain' };
     } else return { error: 'blocked' };
-    return { acted: true };
+    return key === gate ? { acted: true } : { error: 'uncertain' };
   };
 })();

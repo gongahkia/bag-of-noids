@@ -235,11 +235,18 @@ async function publicPage(page, capture = false) {
 function guardForms(elements) {
   const owner = el => el.form || el.closest('form') || el.getRootNode();
   const parents = new Map(elements.map(el => [el, owner(el)]));
-  const fields = root => root instanceof HTMLFormElement
-    ? [...root.elements].filter(el => el.matches('input,textarea,select,button'))
-    : [...root.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(el => owner(el) === root);
+  const fields = root => {
+    const editable = '[contenteditable]:not([contenteditable=false])';
+    if (root instanceof HTMLFormElement) {
+      // Editors submitted by page scripts are absent from form.elements.
+      return [...root.elements].filter(el => el.matches('input,textarea,select,button'))
+        .concat([...root.querySelectorAll(editable)].filter(el => owner(el) === root));
+    }
+    return [...root.querySelectorAll('input,textarea,select,' + editable)].filter(el => owner(el) === root);
+  };
   const state = el => JSON.stringify([el.type, el.name, el.disabled, el.readOnly, el.checked,
-    el.isContentEditable ? el.textContent : el.value,
+    el.isContentEditable ? el.innerHTML : el.value, el.getAttribute('contenteditable'),
+    el.formMethod, el.formEnctype, el.formTarget, el.formNoValidate, el.formAction,
     el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value, o.label, o.matches(':disabled')])]);
   const snapshots = new Map();
   for (const root of new Set(parents.values())) {
@@ -256,8 +263,8 @@ function guardForms(elements) {
 }
 
 // A label and a raw value can point at different choices. Resolve and
-// set by identity in one turn, then check the site's synchronous response.
-function selectChoice(el, requested) {
+// set by identity in one turn, then check for immediate and delayed rejection.
+async function selectChoice(el, requested) {
   if (!(el instanceof HTMLSelectElement) || el.multiple || el.matches(':disabled')) return 'blocked';
   const matches = [...el.options].filter(item => item.value === requested || item.label === requested);
   if (matches.length !== 1) return 'blocked';
@@ -268,8 +275,11 @@ function selectChoice(el, requested) {
   el.selectedIndex = option.index;
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
-  return el.selectedOptions.length === 1 && el.selectedOptions[0] === option && option.value === value &&
-    option.label === label ? 'observed' : 'uncertain';
+  const accepted = () => el.isConnected && el.selectedOptions.length === 1 &&
+    el.selectedOptions[0] === option && option.value === value && option.label === label;
+  if (!accepted()) return 'uncertain';
+  await new Promise(resolve => setTimeout(resolve, 200));
+  return accepted() ? 'observed' : 'uncertain';
 }
 
 function describeElement(element) {
@@ -286,11 +296,16 @@ function describeElement(element) {
   const name = ((element.getAttribute('aria-label') || element.labels?.[0]?.innerText ||
     (!['textarea', 'select'].includes(tag) && element.innerText) || element.placeholder || element.name || '') + options)
     .trim().replace(/\s+/g, ' ').slice(0, 512);
-  const stamp = JSON.stringify([location.href, element.href, element.target, element.type, element.name, element.checked,
-    element.form?.action, element.form?.method, element.formAction, element.formTarget, element.multiple, element.download,
+  const link = element.closest('a[href]');
+  const base = document.querySelector('base[target]')?.target || '_self';
+  const target = link ? link.target || base : element.form ? element.formTarget || element.form.target || base : '_self';
+  const leavesTab = typeof target !== 'string' || target.toLowerCase() !== '_self';
+  const stamp = JSON.stringify([location.href, link?.href, target, element.type, element.name, element.checked,
+    element.form?.action, element.form?.method, element.form?.enctype, element.form?.noValidate,
+    element.formAction, element.formTarget, element.multiple, element.download,
     element.closest('tr,li,[role=row]')?.innerText.slice(0, 512),
     tag === 'select' && [...element.options].map(option => [option.value, option.label, option.matches(':disabled'), option.hidden])]);
-  return { role, name, disabled: element.matches(':disabled,[aria-disabled=true]'), focused: element === document.activeElement, sensitive, stamp };
+  return { role, name, disabled: element.matches(':disabled,[aria-disabled=true]'), focused: element === document.activeElement, sensitive, leavesTab, stamp };
 }
 
 async function snapshot(tabID) {
@@ -332,7 +347,7 @@ async function snapshot(tabID) {
     if (!description) { await handle.dispose(); return; }
     const ref = 'e' + generation + '-' + (index + 1);
     state.entries.set(ref, { handle, description });
-    const { stamp, ...publicFields } = description;
+    const { stamp, leavesTab, ...publicFields } = description;
     return { ref, ...publicFields };
   }));
   await publicPage(page);
@@ -353,6 +368,7 @@ async function locatorFor(tabID, ref, method) {
       !await state.unchanged.evaluate((check, target) => check(target), item.handle).catch(() => false)) {
     fail('browser element ref is stale; request a fresh browser snapshot');
   }
+  if (method === 'click' && current.leavesTab) fail('browser cannot activate a link or form targeting another window');
   if (current.sensitive && method !== 'upload') fail('browser refuses sensitive fields; use private takeover to sign in');
   return item.handle;
 }
@@ -454,6 +470,10 @@ async function dispatch(method, params = {}) {
       await applyPolicy(page);
       const locator = await locatorFor(params.tab_id, params.ref, method);
       await locator.fill(params.value, { timeout: 10000 });
+      await page.waitForTimeout(200);
+      const accepted = await locator.evaluate((el, value) =>
+        el.isConnected && (el.isContentEditable ? el.innerText : el.value) === value, params.value).catch(() => false);
+      if (!accepted) fail('browser field change is uncertain. Verify the page before continuing');
       return snapshot(params.tab_id);
     }
     case 'select': {
@@ -473,7 +493,7 @@ async function dispatch(method, params = {}) {
       const state = refs.get(params.tab_id);
       if (state?.url !== page.url()) fail('browser keyboard target is stale; request a fresh browser snapshot');
       const focused = [...state.entries].find(([, item]) => item.description.focused);
-      if (focused) await locatorFor(params.tab_id, focused[0], 'press');
+      if (focused) await locatorFor(params.tab_id, focused[0], ['Enter', 'Space'].includes(params.key) ? 'click' : 'press');
       else if (['Enter', 'Space'].includes(params.key) || !await page.evaluate(() => document.activeElement === document.body)) {
         fail('browser keyboard target is stale; request a fresh browser snapshot');
       }
@@ -495,6 +515,10 @@ async function dispatch(method, params = {}) {
       const locator = await locatorFor(params.tab_id, params.ref, method);
       if (!(await locator.evaluate(node => node.tagName.toLowerCase() === 'input' && (node.getAttribute('type') || '').toLowerCase() === 'file'))) fail('browser upload requires a file input from the latest snapshot');
       await locator.setInputFiles(params.path, { timeout: 10000 });
+      await page.waitForTimeout(200);
+      const accepted = await locator.evaluate((el, name) =>
+        el.isConnected && el.files?.length === 1 && el.files[0].name === name, basename(params.path)).catch(() => false);
+      if (!accepted) fail('browser upload is uncertain. Verify the page before continuing');
       return snapshot(params.tab_id);
     }
     case 'close': {

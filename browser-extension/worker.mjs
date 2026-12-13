@@ -299,7 +299,8 @@ async function dispatch(current, command) {
   required(current, key);
   if (method === 'download') return performed.result;
   if (!performed.acted) throw problem('uncertain');
-  await wait(280);
+  // Field operations observe the value after settling inside the document.
+  if (!['fill', 'select', 'upload'].includes(method)) await wait(280);
   try { return await observe(current, item, key); }
   catch { throw problem('uncertain'); }
 }

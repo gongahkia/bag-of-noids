@@ -271,6 +271,9 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	if _, err := client.Select(t.Context(), session.ID, tabs[0].ID, delivery.Elements[0].Ref, "Market"); err == nil || !strings.Contains(err.Error(), "uncertain") {
 		t.Errorf("reverted selection reported success: %v", err)
 	}
+	t.Run("form review", func(t *testing.T) {
+		checkManagedFormReview(t, client, session.ID, tabs[0].ID)
+	})
 	listener, listenErr := net.Listen("tcp6", "[::1]:0")
 	if listenErr == nil {
 		ipv6Server := httptest.NewUnstartedServer(fixture)

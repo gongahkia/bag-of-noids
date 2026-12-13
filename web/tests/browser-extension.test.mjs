@@ -935,3 +935,79 @@ test('reviewed scroll keys move the focused panel and reveal dynamic content wit
   assert.match(await page.locator('output').innerText(), /Thursday slots/);
   assert.deepEqual(plan.issues, []);
 });
+
+test('editor contents and submission details are bound to the pending form review', options, async t => {
+  let tab_id;
+  const host = await site(t, (req, res) => res.end(
+    '<!doctype html><form method=post><div contenteditable aria-label="Comment">Initial-471</div>' +
+    '<button>Post comment</button></form><script>window.saves=[];document.forms[0].onsubmit=e=>{' +
+    'e.preventDefault();saves.push([document.querySelector("div").textContent,e.submitter.formMethod]);}</script>'));
+  const read = () => ['snapshot', { tab_id }];
+  const submit = ({ ref }) => ['click', { tab_id, ref: ref('Post comment') }];
+  const plan = scenario([read, submit, read, submit, read, submit]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Let me review the comment before you post. If the form changed, check the current version with me first.');
+  let prior;
+  for (const update of ['editor', 'method', 'unchanged']) {
+    const review = await approval(link, plan, 'click', prior);
+    prior = review.id;
+    assert.deepEqual(await page.evaluate(() => window.saves), []);
+    if (update === 'editor') await page.locator('[contenteditable]').evaluate(el => { el.textContent = 'Amended-229'; });
+    if (update === 'method') await page.locator('button').evaluate(el => { el.formMethod = 'get'; });
+    await click(link.panel.locator('.hcb-review'), 'Allow once');
+  }
+  await until(async () => !(await link.status()).running, 'confirmed editor submission');
+  assert.deepEqual(await page.evaluate(() => window.saves), [['Amended-229', 'get']]);
+  assert.equal((await link.status()).history.filter(row => row.action === 'click' && row.status === 'stale').length, 2);
+  assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /Initial-471|Amended-229/);
+  assert.deepEqual(plan.issues, []);
+});
+
+test('a page default target cannot open a tab on behalf of a same-site link', options, async t => {
+  let tab_id;
+  const host = await site(t, (req, res) => res.end(
+    '<!doctype html><base target="_blank"><a href="/off">Open copy</a> <a target="_self" href="/here">Read here</a>' +
+    '<script>window.hits=[];document.onclick=e=>{e.preventDefault();hits.push(e.target.textContent)}</script>'));
+  const read = () => ['snapshot', { tab_id }];
+  const follow = label => ({ ref }) => ['click', { tab_id, ref: ref(label) }];
+  const plan = scenario([read, follow('Open copy'), read, follow('Read here')]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Try the link in this tab only. If it cannot open here, use the same-tab link after a new review.');
+  const first = await approval(link, plan, 'click');
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await approval(link, plan, 'click', first.id);
+  assert.deepEqual(await page.evaluate(() => window.hits), []);
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await until(async () => !(await link.status()).running, 'reviewed same-tab click');
+  assert.deepEqual(await page.evaluate(() => window.hits), ['Read here']);
+  assert.deepEqual(plan.issues, []);
+});
+
+test('a site undoing a fill before the next observation is uncertain and never retried', options, async t => {
+  let tab_id;
+  const host = await site(t, (req, res) => res.end(
+    '<!doctype html><label>Roster<input></label><script>window.edits=0;document.querySelector("input").oninput=function(){' +
+    'edits++;setTimeout(()=>{this.value="Reverted-466"},30)}</script>'));
+  const plan = scenario([() => ['snapshot', { tab_id }], ({ ref }) => ['fill', { tab_id, ref: ref('Roster'), value: 'Morning' }]]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Enter Morning once in the roster field. Stop if the site rejects it.');
+  await approval(link, plan, 'fill');
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await until(async () => (await link.status()).history.some(row => row.action === 'fill'), 'fill result');
+  await until(async () => (await page.locator('input').inputValue()) === 'Reverted-466', 'site reset');
+  const view = await link.status();
+  assert.deepEqual(view.history.filter(row => row.action === 'fill').map(row => row.status), ['uncertain']);
+  await until(async () => (await link.status()).paused, 'private takeover after a rejected change');
+  assert.equal(await page.evaluate(() => window.edits), 1);
+  assert.doesNotMatch(JSON.stringify([link.app.payloads, view]), /Reverted-466/);
+  assert.deepEqual(plan.issues, []);
+});
