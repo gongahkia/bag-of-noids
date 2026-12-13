@@ -1046,3 +1046,22 @@ external effects or source changes. Review the actual language about the
 defect, who must act and whether anything was done. Keep failures. If
 the isolated tests do not reproduce a general problem, avoid changing
 the product to fit the weekly example. These are development cases only.
+
+The initial document diagnostic produced two wrong interruptions and
+four free-text answers requiring review. The compact instructions ask
+for Markdown even when the scheduler requires a structured decision.
+Check both instruction sets against the notification contract. Keep the
+original desktop formatting defaults for ordinary replies. Require
+well-formed decisions in the diagnostic. Any malformed answer must
+still reach review. No retry or new tool invocation should be needed
+to adapt the format.
+
+Exercise a newly authorized check in progress, a previous completed
+quiet check, an unavailable result, a changed agreement, a legacy
+schedule and withdrawal. Indicate the absence of a recorded completion
+only within an authorized, complete history. A missing or inaccessible
+summary is insufficient. Distinguish current work for the owner from
+other updates when the agreement requires it. Rerun the same 15 proof
+cases and three consignment cases in clean profiles. Retain the weekly
+score separately and repeat both weekly budgets before opening the
+reserved cases.
