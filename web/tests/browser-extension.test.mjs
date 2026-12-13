@@ -1011,3 +1011,52 @@ test('a site undoing a fill before the next observation is uncertain and never r
   assert.doesNotMatch(JSON.stringify([link.app.payloads, view]), /Reverted-466/);
   assert.deepEqual(plan.issues, []);
 });
+
+test('editable regions accept reviewed plain text and keep the previous body private', options, async t => {
+  let tab_id;
+  const url = await site(t, (req, res) => res.end(
+    '<!doctype html><div aria-label="Summary" contenteditable>Initial-541<span role="button">Child-635</span></div>' +
+    '<div contenteditable="plaintext-only" aria-label="Footer">Initial-863</div>' +
+    '<div contenteditable="true" aria-disabled="true" aria-label="Closed">Untouched-567</div>' +
+    '<script>window.edits=[];document.oninput=e=>edits.push(e.target.getAttribute("aria-label"))</script>'));
+  const fields = [['Summary', 'Today <b>only</b>'], ['Footer', 'By A & B']];
+  const read = () => ['snapshot', { tab_id }];
+  const plan = scenario([
+    read, ...fields.map(([name, value]) => ({ result, ref }) => {
+      assert.doesNotMatch(JSON.stringify(result), /Initial-|Child-|Untouched-/);
+      assert.equal(result.elements.filter(el => el.name === name).length, 1);
+      assert.ok(!result.elements.some(el => el.name === 'Closed' && !el.disabled));
+      return ['fill', { tab_id, ref: ref(name), value }];
+    }),
+    () => {}, read, ({ last }) => { assert.match(last, /private|paused/i); },
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(url);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Update just the summary and footer in plain text, letting me review each field.');
+  let prior;
+  for (const [name, value] of fields) {
+    const review = await approval(link, plan, 'fill', prior);
+    prior = review.id;
+    const preview = link.panel.locator('.hcb-review');
+    assert.equal(await preview.locator('.hcb-value').innerText(), value);
+    assert.doesNotMatch(await preview.innerText(), /Initial-|Child-|Untouched-/);
+    await click(preview, 'Allow once');
+    const editor = page.getByLabel(name, { exact: true });
+    await until(async () => (await editor.textContent()) === value, 'literal text was inserted');
+    assert.equal(await editor.locator('b').count(), 0);
+  }
+  await until(async () => !(await link.status()).running, 'two reviewed changes');
+  assert.deepEqual(await page.evaluate(() => window.edits), ['Summary', 'Footer']);
+  assert.equal(await page.getByLabel('Closed').textContent(), 'Untouched-567');
+  await page.evaluate(() => {
+    const protectedText = document.querySelector('[contenteditable]');
+    protectedText.setAttribute('data-private', '');
+    protectedText.textContent = 'Protected-602';
+  });
+  await link.send('Check whether I can continue here.');
+  await until(async () => (await link.status()).paused && plan.transcript.length >= 6, 'private editable area');
+  assert.deepEqual(plan.issues, []);
+  assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /Initial-|Child-|Untouched-|Protected-602/);
+});

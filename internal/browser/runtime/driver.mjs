@@ -285,16 +285,32 @@ async function selectChoice(el, requested) {
 function describeElement(element) {
   if (!element.isConnected || !element.getClientRects().length ||
       !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
-      element.closest('[inert],[hidden],[aria-hidden=true],[data-private]')) return null;
+      element.closest('[inert],[hidden],[aria-hidden=true],[data-private]') ||
+      element.parentElement?.closest('[contenteditable]')) return null;
   const tag = element.localName;
   const type = tag === 'input' ? element.type : '';
   const identity = [element.id, element.getAttribute('name'), element.getAttribute('autocomplete'),
     element.getAttribute('aria-label'), element.placeholder].join(' ').toLowerCase();
   const sensitive = type === 'password' || type === 'file' || /username|password|webauthn|one-time-code|cc-|passcode|secret|api[-_ ]?key|otp/.test(identity);
-  const role = element.getAttribute('role') || (tag === 'a' ? 'link' : tag);
+  const role = element.getAttribute('role') || (element.isContentEditable ? 'textbox' : tag === 'a' ? 'link' : tag);
   const options = tag === 'select' ? ' · ' + [...element.options].filter(o => !o.closest('[hidden],[aria-hidden=true]')).slice(0, 20).map(item => item.label).join(' / ') : '';
-  const name = ((element.getAttribute('aria-label') || element.labels?.[0]?.innerText ||
-    (!['textarea', 'select'].includes(tag) && element.innerText) || element.placeholder || element.name || '') + options)
+  function publicLabel(node) {
+    const hidden = '[contenteditable],[data-private],textarea';
+    if (!node || node.closest(hidden)) return '';
+    if (!node.querySelector(hidden)) return node.innerText;
+    // A wrapping label can contain the editor it describes.
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    for (let child; (child = walker.nextNode()) && parts.length < 64;) {
+      const el = child.parentElement;
+      if (el && !el.closest(hidden + ',script,style,template,[hidden],[aria-hidden=true]') && el.getClientRects().length) {
+        parts.push(child.nodeValue.slice(0, 512));
+      }
+    }
+    return parts.join(' ');
+  }
+  const name = ((element.getAttribute('aria-label') || publicLabel(element.labels?.[0]) ||
+    (!['textarea', 'select'].includes(tag) && publicLabel(element)) || element.placeholder || element.name || '') + options)
     .trim().replace(/\s+/g, ' ').slice(0, 512);
   const link = element.closest('a[href]');
   const base = document.querySelector('base[target]')?.target || '_self';
@@ -334,7 +350,7 @@ async function snapshot(tabID) {
   // position. Retain the original element and its meaning until the next read.
   const selected = await page.evaluateHandle(limit => {
     const root = document.querySelector('dialog:modal') || document;
-    return [...root.querySelectorAll('a[href],button,input,textarea,select,summary,[role="button"],[role="link"]')]
+    return [...root.querySelectorAll('a[href],button,input,textarea,select,summary,[contenteditable]:not([contenteditable=false]),[role="button"],[role="link"]')]
       .filter(el => el.getClientRects().length).slice(0, limit);
   }, maxElements);
   const unchanged = await page.evaluateHandle(guardForms, selected);

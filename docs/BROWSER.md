@@ -83,11 +83,18 @@ End keys. In the extension the focused control's nearest scrolling region
 takes precedence over the surrounding page. The extension can wait for
 newly visible text after a scroll.
 
-For a dropdown, either browser mode
-requires a single enabled option with an unambiguous label or value.
-A site can still react to the change. If it immediately reverses the
-choice, verify the page before taking another action. Handle multiple
-selections manually while paused.
+HCB can enter plain text in a named editable region, including an inline
+editor. A fill replaces the existing contents. Check them on the site
+before approving. The public observation uses the field label and omits
+the editor body. Use private takeover to preserve formatting, edit part
+of a rich document or handle a sensitive field. A link or form targeting
+another window needs manual handling. Share the intended tab separately.
+
+For a dropdown, either browser mode requires one enabled option with an
+unambiguous label or value. Handle multiple selections manually while
+paused. HCB checks for a prompt reversal after filling or selecting a
+value. If a change is uncertain, inspect the page before taking another
+action. A value that remains in a field does not prove the site saved it.
 
 Use **Choose file for upload** under the tab list before sending a task.
 Registration changes the policy. The model receives an identifier and

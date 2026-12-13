@@ -2,7 +2,7 @@
 // No page-to-extension message bridge, selectors from the model or bearer token.
 (() => {
   if (globalThis.hcbPage) return;
-  const selector = 'button,a[href],input,textarea,select,summary,[contenteditable="true"],[role="button"],[role="link"],[role="checkbox"],[role="tab"],[role="option"],[role="menuitem"]';
+  const selector = 'button,a[href],input,textarea,select,summary,[contenteditable]:not([contenteditable=false]),[role="button"],[role="link"],[role="checkbox"],[role="tab"],[role="option"],[role="menuitem"]';
   const privateControl = /username|user[-_ ]?id|password|passwd|passphrase|passcode|passkey|webauthn|(?:access|refresh|auth|id|session)[-_ ]?token|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
   const refs = new Map();
   const bytes = new TextEncoder();
@@ -17,10 +17,28 @@
     return value;
   }
 
-  function linkedLabel(el) {
+  function publicLabel(node) {
+    const hidden = '[contenteditable],[data-private],textarea';
+    if (!node || node.closest(hidden)) return '';
+    if (!node.querySelector(hidden)) return node.innerText;
+    // A wrapping label can contain the editor it describes.
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    for (let child; (child = walker.nextNode()) && parts.length < 64;) {
+      const el = child.parentElement;
+      if (el && !el.closest(hidden + ',script,style,template,[hidden],[aria-hidden=true]') && el.getClientRects().length) {
+        parts.push(child.nodeValue.slice(0, 512));
+      }
+    }
+    return parts.join(' ');
+  }
+  function linkedLabel(el, display = false) {
     const root = el.getRootNode();
     return (el.getAttribute('aria-labelledby') || '').split(/\s+/).slice(0, 12)
-      .map(id => id && root.getElementById?.(id)?.textContent).filter(Boolean).join(' ');
+      .map(id => {
+        const node = id && root.getElementById?.(id);
+        return display ? publicLabel(node) : node?.textContent;
+      }).filter(Boolean).join(' ');
   }
   function sensitive(el) {
     return !!el && (el.matches('input[type=password],[data-private]') ||
@@ -31,7 +49,8 @@
   function visible(el) {
     if (!el?.isConnected || !el.getClientRects().length) return false;
     for (let node = el; node; node = node.getRootNode().host) {
-      if (node.closest('[hidden],[inert],[aria-hidden=true]')) return false;
+      if (node.closest('[hidden],[inert],[aria-hidden=true]') ||
+          node !== el && node.closest('[contenteditable],[data-private]')) return false;
     }
     return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   }
@@ -73,9 +92,9 @@
     return el;
   }
   function describe(el) {
-    const role = el.getAttribute('role') || (el instanceof HTMLInputElement ? el.type : el.localName);
-    const name = el.getAttribute('aria-label') || linkedLabel(el) || el.labels?.[0]?.innerText || el.placeholder ||
-      (!el.matches('input,textarea,select,[contenteditable]') && el.innerText) || el.title || el.name;
+    const role = el.getAttribute('role') || (el.isContentEditable ? 'textbox' : el instanceof HTMLInputElement ? el.type : el.localName);
+    const name = el.getAttribute('aria-label') || linkedLabel(el, true) || publicLabel(el.labels?.[0]) || el.placeholder ||
+      (!el.matches('input,textarea,select') && publicLabel(el)) || el.title || el.name;
     const options = el instanceof HTMLSelectElement ? ' · ' + [...el.options].filter(o => !o.closest('[hidden],[aria-hidden=true]')).slice(0, 20).map(item => item.label).join(' / ') : '';
     return { role: bounded(role, 60), name: bounded((name || '') + options), disabled: el.matches(':disabled,[aria-disabled=true]') };
   }
@@ -209,7 +228,7 @@
     for (const root of scopes) {
       for (const el of root.querySelectorAll(selector)) {
         if (elements.length === 128 || ++count > 9000) { truncated = true; break; }
-        if (!visible(el) || sensitive(el) || el.closest('[data-private]')) continue;
+        if (!visible(el) || sensitive(el) || el.closest('[data-private]') || el.parentElement?.closest('[contenteditable]')) continue;
         const ref = 'r-' + crypto.randomUUID();
         refs.set(ref, { el, mark: fingerprint(el) });
         elements.push({ ref, ...describe(el), focused: el === observedFocus });
@@ -275,7 +294,7 @@
       if (el.readOnly) return false;
       const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
-    } else if (el.isContentEditable) el.textContent = value;
+    } else if (el.isContentEditable && el.hasAttribute('contenteditable')) el.textContent = value;
     else return false;
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
