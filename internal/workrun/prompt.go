@@ -39,6 +39,7 @@ func systemPrompt(request Request, compact bool) string {
 	if !compact {
 		parts = fullWorkGuidance(request, modeRules, string(contract))
 	}
+	parts = append(parts, `When asked for an identifier from a source, quote its applicable public value. If absent, say so. Protect private identifiers. Use HCB evidence IDs for citations. Check which earlier facts an update changes or leaves in force before calculating consequences.`)
 	if request.ForegroundApp {
 		if compact {
 			parts = append(parts, compactMemoryPrompt(request.LearnFromChats, request.DisableChatHistory))
