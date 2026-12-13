@@ -352,6 +352,39 @@ func TestMemoryForgetRejectsNegativeIntentEvenWithCroppedQuote(t *testing.T) {
 	}
 }
 
+func TestMemoryForgetDistinguishesCurrentAuthorizationFromStoredWords(t *testing.T) {
+	store, err := memory.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := store.RememberChat(memory.ChatInput{Subject: "preference.seating", Kind: "preference", Quote: "I like an aisle seat.", ConversationID: "work-one", RunID: "run-one"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const user = "Forget my seating preference."
+	tool := forgetChat{ChatMemory{Store: store, UserMessage: user, ConversationID: "work-two", RunID: "run-two"}}
+	if d := tool.Definition().Description; !strings.Contains(d, "quote") || !strings.Contains(d, "current user message") {
+		t.Error("the model needs the source of the authorization before it calls the tool")
+	}
+	forget := func(quote string) error {
+		raw, err := json.Marshal(map[string]string{"id": record.ID, "quote": quote, "expected_updated": record.UpdatedAt.Format(time.RFC3339Nano)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = tool.Execute(context.Background(), raw)
+		return err
+	}
+	if err := forget(record.Text); err == nil {
+		t.Fatal("saved words were accepted as withdrawal evidence")
+	}
+	if _, err := store.Load(record.ID); err != nil {
+		t.Fatal("failed authorization removed the memory", err)
+	}
+	if err := forget(user); err != nil {
+		t.Fatal("current request and inspected revision were rejected", err)
+	}
+}
+
 func TestHistorySearchAcceptsShortAndCombiningScriptTerms(t *testing.T) {
 	root := t.TempDir()
 	sessions, _ := worksession.Open(root)
