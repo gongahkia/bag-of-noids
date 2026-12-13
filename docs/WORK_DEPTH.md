@@ -130,6 +130,15 @@ seconds by default. `--max-model-requests`, `--max-tokens`, and
 requests once reported usage reaches the limit; in-flight work can overshoot,
 and unreported tokens cannot be enforced. Unknown usage and cost remain unknown.
 
+On a large context window, Work checks the cost of repeating its full
+instructions when it prepares a run. If the instructions alone would
+exceed the active token allowance across the remaining requests, Work
+uses its shorter guidance with the same startup tools and contract.
+The current task's estimate is bounded by its step count. A shared
+allowance can cover later tasks as well. This estimate excludes the
+cost of tools, history and responses. It cannot predict how many
+requests a task will ultimately need.
+
 Pending approvals are retained before presentation. Exact requests need explicit
 responses; a deadline is never approval. Active cancellation joins children
 before sealing. A process crash cannot guarantee a sealed final manifest, but

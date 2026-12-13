@@ -105,6 +105,27 @@ func ValidWorkToolHint(name string) bool {
 	}
 }
 
+// The same guidance is sent on each call. A parent allowance can cover
+// several tasks, so only cap the current run's projection by its steps.
+func guidanceOverBudget(request Request, policy agent.ContextPolicy, system string) bool {
+	for budget := request.Budget; budget != nil; budget = budget.Parent {
+		limits := budget.CurrentLimits()
+		if limits.Tokens <= 0 {
+			continue
+		}
+		used := budget.Usage()
+		calls := limits.ModelRequests - used.ModelRequests
+		if budget == request.Budget {
+			calls = min(calls, request.MaxSteps)
+		}
+		remaining := limits.Tokens - used.InputTokens - used.OutputTokens
+		if calls > 1 && remaining > 0 && int64(policy.Count(system)) > remaining/int64(calls) {
+			return true
+		}
+	}
+	return false
+}
+
 func workBootstrap(request Request, initial []agent.Message, surface []agent.Tool, policy agent.ContextPolicy, deferred bool, knowledge string) (string, []string) {
 	if projected, entries := projectFilesystemHistory(initial); entries > 0 {
 		initial = projected
@@ -163,12 +184,8 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 		}
 		// Keep room for discovery and a bounded evidence result on the next turn.
 		if policy.RequestTokens(turn) <= limit-limit/8 {
-			// A schedule pays for these instructions on every model call.
-			// Keep the same tools and agreement if they fit the window but
-			// repeating the full guidance would consume the entire allowance.
-			turns := min(request.MaxSteps, request.Limits.ModelRequests)
-			if request.ScheduledJobID != "" && request.Limits.Tokens > 0 && turns > 1 &&
-				int64(policy.Count(turn.System)) > request.Limits.Tokens/int64(turns) {
+			// Shorten the guidance without changing tools or authority.
+			if guidanceOverBudget(request, policy, turn.System) {
 				turn.System = systemPrompt(request, true) + delegation + knowledge
 			}
 			return turn.System, names

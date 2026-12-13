@@ -10,6 +10,8 @@ import (
 
 	"github.com/gongahkia/hot-cross-buns/internal/action"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/tools"
 )
 
 type sizedTool struct{ name, description string }
@@ -58,7 +60,10 @@ func TestScheduledTokenLimitCanShortenGuidanceWithoutDroppingAuthorityChecksOrTo
 	for i := range 25 {
 		surface = append(surface, sizedTool{fmt.Sprintf("tool_%d", i), "optional"})
 	}
-	bootstrap := func() (string, []string) { return workBootstrap(req, nil, surface, policy, true, "\nReviewed context") }
+	bootstrap := func() (string, []string) {
+		req.Budget = &agent.Budget{Limits: req.Limits}
+		return workBootstrap(req, nil, surface, policy, true, "\nReviewed context")
+	}
 	full, visible := bootstrap()
 	if !slices.Contains(visible, "read_file") {
 		t.Fatalf("the scheduled task needs its source reader: %v", visible)
@@ -85,8 +90,84 @@ func TestScheduledTokenLimitCanShortenGuidanceWithoutDroppingAuthorityChecksOrTo
 	if got, _ := bootstrap(); got != full {
 		t.Error("projection exceeded the lower request limit")
 	}
-	req.Limits.ModelRequests, req.ScheduledJobID = 16, ""
+	req.Limits, req.ScheduledJobID = agent.Limits{ModelRequests: 16}, ""
 	if got, _ := bootstrap(); got != full {
-		t.Error("a foreground run was affected by the schedule budget")
+		t.Error("an uncapped foreground run was affected by the schedule budget")
+	}
+}
+
+func TestWorkGuidanceRespectsSharedAndForegroundAllowances(t *testing.T) {
+	policy := agent.ContextPolicy{Window: 131072, Encoding: "o200k_base"}
+	req := Request{
+		Mode: action.Inspect, Contract: artifact.InspectionContract(), ForegroundApp: true,
+		GoalContext: "Use the accessible loading bay.", MemoryContext: "Arrive by noon.",
+		BrowserSession: "browser-delivery", MaxSteps: 4, DisableChatHistory: true,
+		ApproveBrowser: func(context.Context, []string) (tools.CommandDecision, error) {
+			return tools.CommandDeny, nil
+		},
+	}
+	surface := []agent.Tool{sizedTool{"read_file", "read"}, sizedTool{"browser_snapshot", "observe"}, sizedTool{"browser_click", "click"}}
+	for i := range 25 {
+		surface = append(surface, sizedTool{fmt.Sprintf("optional_%d", i), "optional"})
+	}
+	bootstrap := func() (string, []string) { return workBootstrap(req, nil, surface, policy, true, "\nReviewed scope") }
+	full, visible := bootstrap()
+	cost := int64(policy.Count(full))
+	t.Logf("Full instructions cost %d tokens per request", cost)
+	if !slices.Contains(visible, "browser_click") || !slices.Contains(visible, "read_file") {
+		t.Fatalf("expected browser and file tools, got %v", visible)
+	}
+	check := func(label string, compact bool) {
+		t.Helper()
+		got, names := bootstrap()
+		if compact && int64(policy.Count(got)) >= cost || !compact && got != full {
+			t.Errorf("%s: compact=%v, got %d tokens", label, compact, policy.Count(got))
+		}
+		if !slices.Equal(visible, names) {
+			t.Errorf("%s: changed tool menu %v -> %v", label, visible, names)
+		}
+		for _, term := range []string{req.GoalContext, req.MemoryContext, "Reviewed scope", "outcome contract", "memory_forget", "each change requires its own approval", "Never repeat an uncertain submission", "connected actions are forbidden"} {
+			if !strings.Contains(got, term) {
+				t.Errorf("%s: missing %q", label, term)
+			}
+		}
+	}
+	req.Limits = agent.Limits{ModelRequests: 12, Tokens: 4 * cost}
+	req.Budget = &agent.Budget{Limits: req.Limits}
+	check("task fits at its step limit", false)
+	req.Limits.Tokens--
+	req.Budget = &agent.Budget{Limits: req.Limits}
+	check("tight foreground plan", true)
+	req.Limits.Tokens = 0
+	req.Budget = &agent.Budget{Limits: req.Limits}
+	check("uncapped foreground", false)
+	if err := req.Budget.RestrictRemaining(4, 4*cost-1); err != nil {
+		t.Fatal(err)
+	}
+	check("active routine narrowed the original allowance", true)
+	req.Budget = &agent.Budget{Limits: req.Limits}
+	shared := &agent.Budget{Limits: agent.Limits{ModelRequests: 12, Tokens: 12 * cost}}
+	req.Budget.Parent = shared
+	check("shared allowance fits", false)
+	use := func(b *agent.Budget, tokens int64) error {
+		model := &scriptedModel{turns: []agent.Turn{{Usage: agent.Usage{InputTokens: tokens, Reported: true}}}}
+		_, err := agent.WithBudget(model, b).Complete(context.Background(), agent.TurnRequest{})
+		return err
+	}
+	if err := use(shared, cost+1); err != nil {
+		t.Fatal(err)
+	}
+	check("earlier task spent more than its share", true)
+	if shared.Usage().ModelRequests != 1 || req.Budget.Usage().ModelRequests != 0 {
+		t.Fatal("estimating the prompt spent the budget")
+	}
+	req.Budget.Parent = &agent.Budget{Limits: agent.Limits{ModelRequests: 1, Tokens: cost}}
+	check("only one request", false)
+	if err := use(req.Budget, cost); err != nil {
+		t.Fatal(err)
+	}
+	check("exhausted", false)
+	if err := use(req.Budget, 1); err != agent.ErrBudget {
+		t.Fatal("bootstrap changed the exhausted budget", err)
 	}
 }
