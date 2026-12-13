@@ -76,6 +76,24 @@ The model can use `alert_when` to decide which verified outcomes merit an
 update, including after an account trigger. Literal reminders and local
 attention digests keep their model-free execution paths.
 
+### Choosing when to hear from a recurring task
+
+Tell HCB how to handle the first check and whose next step matters.
+For instance, these two requests start from the same folder.
+
+* “Check the review folder every morning. Tell me which documents need
+  my reply, including any already waiting today. After that, tell me
+  only about new requests for my reply.”
+* “Check the review folder every morning. Record the first check
+  silently. Then tell me whenever a document moves to the next review
+  stage, even if someone else takes over.”
+
+Review the notification rule before accepting the schedule. If HCB
+cannot verify a reference or interpret a decision, it can still ask
+for review. A quiet run can appear in the task history without an
+inbox update. Check that history for omissions and use the feedback
+controls to flag a missed update.
+
 ## Authority boundary
 
 Unattended jobs may run only in `inspect` or `draft` mode. Their external-action
