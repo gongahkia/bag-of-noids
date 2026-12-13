@@ -279,6 +279,19 @@ func malformedCodexCall(summary string) error {
 // access; that JavaScript reaches HCB only through registered dynamic tools.
 const codexCodeModeHost = "codex-code-mode-host"
 
+// Keep the model process text-only. By the time the host sees an image
+// generation event, the provider has already started that action.
+func codexModelArgs(codeMode bool) []string {
+	args := []string{"app-server", "--stdio"}
+	for _, feature := range []string{"shell_tool", "image_generation", "view_image", "multi_agent", "multi_agent_v2", "apps", "plugins", "hooks", "skill_search"} {
+		args = append(args, "--disable", feature)
+	}
+	if !codeMode {
+		args = append(args, "--disable", "code_mode_host")
+	}
+	return append(args, "-c", "project_doc_max_bytes=0", "-c", `web_search="disabled"`, "-c", `cli_auth_credentials_store="file"`)
+}
+
 // open starts an isolated App Server. codeMode enables Codex's JavaScript
 // host. Models whose tool mode is code-mode-only see client tools only as
 // nested calls inside exec, so a turn offering HCB tools needs that host.
@@ -301,7 +314,6 @@ func (m CodexModel) open(ctx context.Context, codeMode bool) (*rpcWire, func(), 
 		}
 	}
 	cfg := m.Config
-	args := []string{"app-server", "--stdio", "--disable", "shell_tool"}
 	if codeMode {
 		host := filepath.Join(filepath.Dir(cfg.Executable), codexCodeModeHost)
 		if info, err := os.Stat(host); err != nil || !info.Mode().IsRegular() {
@@ -309,11 +321,8 @@ func (m CodexModel) open(ctx context.Context, codeMode bool) (*rpcWire, func(), 
 			return nil, nil, errors.New("the installed Codex CLI has no code-mode host for HCB tools")
 		}
 		cfg.ReadOnlyRoots = append(append([]string(nil), cfg.ReadOnlyRoots...), host)
-	} else {
-		args = append(args, "--disable", "code_mode_host")
 	}
-	args = append(args, "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "apps", "--disable", "plugins", "--disable", "hooks", "--disable", "skill_search", "-c", "project_doc_max_bytes=0", "-c", `web_search="disabled"`, "-c", `cli_auth_credentials_store="file"`)
-	prepared, err := prepareCLI(ctx, cfg, empty, home, args, false, nil, "")
+	prepared, err := prepareCLI(ctx, cfg, empty, home, codexModelArgs(codeMode), false, nil, "")
 	if err != nil {
 		clean()
 		return nil, nil, err

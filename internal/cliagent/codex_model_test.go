@@ -10,6 +10,26 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 )
 
+func TestCodexModelDisablesBuiltInActionsForEveryTurn(t *testing.T) {
+	for _, codeMode := range []bool{false, true} {
+		args := codexModelArgs(codeMode)
+		disabled := make(map[string]bool)
+		for i, arg := range args {
+			if arg == "--disable" {
+				disabled[args[i+1]] = true
+			}
+		}
+		for _, name := range []string{"image_generation", "view_image", "shell_tool", "apps", "plugins", "hooks", "skill_search", "multi_agent", "multi_agent_v2"} {
+			if !disabled[name] {
+				t.Errorf("code mode %t: missing guard for %s", codeMode, name)
+			}
+		}
+		if disabled["code_mode_host"] == codeMode {
+			t.Fatalf("code mode host setting does not match HCB tools: %v", args)
+		}
+	}
+}
+
 func TestCodexDynamicToolsRegisterHCBDefinitions(t *testing.T) {
 	specs := codexDynamicTools([]agent.ToolDefinition{
 		{Name: "read_file", Description: "Read a file.", Parameters: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
@@ -61,6 +81,8 @@ func TestCodexDynamicToolCallsStayInScopeWithoutPartialCalls(t *testing.T) {
 		`{"id":1,"method":"item/tool/call","params":{"threadId":"own","turnId":"turn","callId":"x","tool":"read_file","arguments":[]}}`,
 		`{"id":1,"method":"item/tool/call","params":{"threadId":"subagent","turnId":"turn","callId":"x","tool":"read_file","arguments":{}}}`,
 		`{"id":1,"method":"item/tool/requestUserInput","params":{"threadId":"own","turnId":"turn"}}`,
+		`{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"imageGeneration"}}}`,
+		`{"method":"item/completed","params":{"threadId":"own","turnId":"turn","item":{"type":"imageView"}}}`,
 		`{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"collabAgentToolCall"}}}`,
 	} {
 		turn, err := readCodexModelTurn(context.Background(), codexEvents(t, valid, event), "own", "turn", scope)
