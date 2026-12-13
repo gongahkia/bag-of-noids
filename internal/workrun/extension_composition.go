@@ -67,6 +67,7 @@ func (c extensionComposition) Execute(ctx context.Context, arguments json.RawMes
 		}
 	}
 	var result agent.ToolResult
+	var completed []extensionAttempt
 	for i, step := range plan.Steps {
 		if err := ctx.Err(); err != nil {
 			return agent.ToolResult{}, err
@@ -75,11 +76,17 @@ func (c extensionComposition) Execute(ctx context.Context, arguments json.RawMes
 		if err == nil {
 			tool := c[step.Tool]
 			tool.step, tool.steps = i+1, len(plan.Steps)
+			tool.completed = &completed
 			result, err = tool.Execute(ctx, args)
 		}
 		if err != nil {
 			return agent.ToolResult{}, fmt.Errorf("stopped at step %d (%s) after %d completed steps. Check their effects before retrying: %w", i+1, step.Tool, i, err)
 		}
+	}
+	// A failed later step cannot roll back an earlier network or storage
+	// effect. Release earlier calls only after the whole plan succeeds.
+	for _, prior := range completed {
+		prior.attempts.CompareAndDelete(prior.key, extensionStepCompleted)
 	}
 	return result, nil
 }

@@ -202,7 +202,9 @@ and discards the draft and temporary private storage. It cannot replace
 an installed version or grant future access. A separate create or update
 review is needed to install. Prefer `expect_exact` for the entire content
 string. The older `expect` checks a substring. A mismatch or schema
-error requires a corrected draft and new review.
+error requires a corrected draft and new review. A failed comparison
+identifies the example without echoing its input or expected and actual
+output values into the error.
 
 When combining tools, inspect their contracts, grant one step at a time
 and pass only the required fields from a successful result to the next
@@ -223,6 +225,16 @@ schemas can require the actual result to decide compatibility. The host
 checks the resolved arguments and current grant again at each step. Only the final output returns to the manager. Refusal, a failed
 contract or a revoked grant stops the chain. Earlier effects may already
 have occurred. Verify those effects before deciding whether to continue.
+
+During one Work request, a declined tool call cannot be requested again
+with the same arguments, even by moving it into or out of a chain. For
+tools with storage or network access, an error can follow a real effect.
+HCB blocks an identical retry for the rest of the request. This also
+covers a completed storage or network step when a later step fails.
+The check uses a digest of parsed arguments, including object field names
+and values. It catches formatting and key-order changes. It cannot detect
+all semantically equivalent inputs. A new user request starts a new check.
+Grants still apply to the reviewed tool and bundle only.
 Browser, shell and other host tools cannot participate in this operation.
 
 Creation follows the existing extension lifecycle. Nothing is installed until

@@ -164,3 +164,80 @@ func TestExtensionCompositionBindsOnlyData(t *testing.T) {
 		}
 	}
 }
+
+type persistentCompositionTool struct{ compositionTool }
+
+func (persistentCompositionTool) MayHaveSideEffects() bool { return true }
+
+func TestExtensionRetriesRespectPriorReviewAndPartialEffects(t *testing.T) {
+	var writes, reviews, reads int
+	choice := "deny"
+	failWrite := false
+	request := Request{
+		StateDir: t.TempDir(), ForegroundApp: true,
+		ApproveExtensionCall: func(_ context.Context, review ExtensionReview) (string, error) {
+			reviews++
+			if review.Tool == "extension_book_add" {
+				return "always", nil
+			}
+			return choice, nil
+		},
+		ExtensionTools: func(workspace.Root) []ExtensionTool {
+			return []ExtensionTool{
+				{Extension: "book", Hash: "v1", Tool: persistentCompositionTool{compositionTool{"extension_book_add", func(json.RawMessage) (string, error) {
+					writes++
+					if failWrite {
+						return "", errors.New("lost confirmation")
+					}
+					return `{"row":17}`, nil
+				}}}},
+				{Extension: "book", Hash: "v1", Tool: compositionTool{"extension_book_read", func(json.RawMessage) (string, error) {
+					reads++
+					return "entry", nil
+				}}},
+			}
+		},
+	}
+	tools := extensionTools(request, workspace.Root{})
+	plan := []byte(`{"steps":[{"tool":"extension_book_add","arguments":{"title":"gardening","count":3}},{"tool":"extension_book_read","arguments":{},"bind":{"id":"row"}}]}`)
+	if _, err := tools[2].Execute(t.Context(), plan); err == nil || writes != 1 || reads != 0 || reviews != 2 {
+		t.Fatalf("expected refusal after one saved entry, got %v", err)
+	}
+	choice = "once"
+	for _, call := range []struct {
+		tool agent.Tool
+		args string
+	}{
+		{tools[2], string(plan)},
+		{tools[0], `{ "count": 3, "title":"gardening" }`},
+		{tools[1], `{ "id": 17 }`},
+	} {
+		if _, err := call.tool.Execute(t.Context(), []byte(call.args)); err == nil || writes != 1 || reads != 0 || reviews != 2 {
+			t.Fatal("a partial chain or its declined step ran again")
+		}
+	}
+
+	// Another input is a different operation. A lost reply after dispatch
+	// must not turn the saved grant into permission to repeat a write.
+	failWrite = true
+	other := []byte(`{"title":"flowers","count":1}`)
+	for range 2 {
+		if _, err := tools[0].Execute(t.Context(), other); err == nil {
+			t.Fatal("unconfirmed write reported success")
+		}
+	}
+	if writes != 2 {
+		t.Fatalf("expected one unconfirmed write, got %d", writes-1)
+	}
+	failWrite = false
+	if _, err := tools[1].Execute(t.Context(), []byte(`{"id":18}`)); err != nil || reads != 1 {
+		t.Fatal("a different read was blocked")
+	}
+	fresh := extensionTools(request, workspace.Root{})
+	if _, err := fresh[2].Execute(t.Context(), plan); err != nil || writes != 3 || reads != 2 || reviews != 4 {
+		t.Fatalf("a fresh request did not receive its own decision: %v", err)
+	}
+	if _, err := fresh[2].Execute(t.Context(), plan); err != nil || writes != 4 || reads != 3 || reviews != 5 {
+		t.Fatalf("a completed plan left an unfinished step behind: %v", err)
+	}
+}

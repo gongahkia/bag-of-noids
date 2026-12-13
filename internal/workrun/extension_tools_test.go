@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -154,5 +155,45 @@ func TestSameSourceMatchesASymlinkedChatFolder(t *testing.T) {
 	}
 	if SameSource(filepath.Join(link, "missing"), resolved) || SameSource(resolved, link) || SameSource("", resolved) {
 		t.Fatal("unrelated, unresolvable or empty sources matched")
+	}
+}
+
+func TestExtensionDuplicateInFlightDoesNotQueueAnotherReview(t *testing.T) {
+	var calls int
+	var reviewing atomic.Bool
+	started, release := make(chan struct{}), make(chan struct{})
+	request := Request{
+		StateDir: t.TempDir(), ForegroundApp: true,
+		ExtensionTools: func(workspace.Root) []ExtensionTool {
+			return []ExtensionTool{{Extension: "demo", Hash: "v1", Tool: countingTool{&calls}}}
+		},
+		ApproveExtensionCall: func(ctx context.Context, p ExtensionReview) (string, error) {
+			if !reviewing.CompareAndSwap(false, true) {
+				return "", errors.New("extra review")
+			}
+			close(started)
+			select {
+			case <-release:
+				return "once", nil
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+		},
+	}
+	tool := extensionTools(request, workspace.Root{})[0]
+	result := make(chan error, 1)
+	go func() {
+		_, err := tool.Execute(t.Context(), json.RawMessage(`{"from":1,"to":2}`))
+		result <- err
+	}()
+	select {
+	case <-started:
+	case err := <-result:
+		t.Fatalf("did not reach review: %v", err)
+	}
+	_, duplicate := tool.Execute(t.Context(), json.RawMessage(`{ "to": 2, "from": 1 }`))
+	close(release)
+	if err := <-result; err != nil || !errors.Is(duplicate, extensionCallPending) || calls != 1 {
+		t.Fatalf("first: %v, duplicate: %v, calls: %d", err, duplicate, calls)
 	}
 }

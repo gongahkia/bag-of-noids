@@ -203,3 +203,19 @@ func TestBlockedRequestsAndFullStorageExplainTheFix(t *testing.T) {
 		t.Fatal(failure.Error())
 	}
 }
+
+func TestSidecarRetryRiskFollowsReviewedPermissions(t *testing.T) {
+	for _, test := range []struct {
+		permissions Permissions
+		risk        bool
+	}{
+		{Permissions{}, false},
+		{Permissions{Storage: true}, true},
+		{Permissions{Network: []string{"example.test"}}, true},
+	} {
+		tool := SidecarTool{installed: Installed{Manifest: Manifest{Permissions: test.permissions}}}
+		if tool.MayHaveSideEffects() != test.risk {
+			t.Errorf("incorrect retry risk for %+v", test.permissions)
+		}
+	}
+}

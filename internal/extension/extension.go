@@ -227,6 +227,13 @@ type SidecarTool struct {
 	policy        ToolPolicy
 }
 
+// MayHaveSideEffects includes calls that can write private state or make
+// network requests even if their process fails before returning a result.
+func (t SidecarTool) MayHaveSideEffects() bool {
+	permissions := t.installed.Manifest.Permissions
+	return permissions.Storage || len(permissions.Network) != 0
+}
+
 func (t SidecarTool) Definition() agent.ToolDefinition {
 	return agent.ToolDefinition{
 		Name:        externalToolName(t.installed.Manifest.ID, t.specification.Name),
