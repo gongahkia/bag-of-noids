@@ -15,6 +15,26 @@
     <span id="badge" role="status">Offline</span>
   </header>
   <p id="error" class="hcb-problem" role="alert"></p>
+  <button type="button" class="hcb-quiet" id="shortcuts" hidden aria-label="Prompt shortcuts" title="Prompt shortcuts" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z"/></svg>
+  </button>
+  <dialog id="shortcut-editor" aria-labelledby="shortcut-heading">
+    <form autocomplete="off">
+      <div class="hcb-row">
+        <h2 id="shortcut-heading">Prompt shortcuts</h2>
+        <button type="button" class="hcb-quiet" id="shortcut-close">Close</button>
+      </div>
+      <p>Keep a request in this browser for this chat. Type / to reuse it as a draft. Leave out private details.</p>
+      <select id="shortcut-select" aria-label="Saved shortcut"></select>
+      <label>Name<input type="text" maxlength="48" required id="shortcut-name" spellcheck="false" placeholder="e.g. Compare dates"></label>
+      <label>Request<textarea id="shortcut-text" maxlength="4000" required rows="4" spellcheck="false"></textarea></label>
+      <p class="hcb-problem" role="alert"></p>
+      <div class="hcb-row">
+        <button type="button" class="hcb-quiet hcb-stop" id="shortcut-delete" hidden>Delete</button>
+        <button type="submit" class="hcb-main">Save shortcut</button>
+      </div>
+    </form>
+  </dialog>
   <template id="send-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></template>
   <main>
     <section id="setup" aria-labelledby="connect-title">

@@ -97,6 +97,31 @@ test('paired history and a streaming reply hide credential values across line br
   assert.doesNotMatch(JSON.stringify(view), /-fixture/);
 });
 
+test('the browser shortcut namespace follows the paired profile and chat without exposing their paths', async t => {
+  const host = Object.assign(new EventEmitter(), {
+    context: 'conversation:quiet-pier', backend: { state: {} }, sessions: { workers: new Set() },
+    backendStateRoot: '/profile/oak-shore',
+  });
+  const link = browserLink({ host });
+  t.after(() => link.close());
+  async function space() {
+    const offer = await link.desktop({ op: 'begin', context: host.context }, 50222);
+    const { view } = await link.extension(origin, '', { op: 'pair', code: offer.code.slice(6) });
+    assert.match(view.shortcutScope, /^[a-f0-9]{64}$/);
+    assert.doesNotMatch(JSON.stringify(view), /quiet-pier|oak-shore/);
+    assert.equal((await link.desktop({ op: 'status' })).shortcutScope, undefined);
+    await link.desktop({ op: 'revoke' });
+    return view.shortcutScope;
+  }
+  const saved = await space();
+  assert.equal(await space(), saved);
+  host.context = 'conversation:another';
+  assert.notEqual(await space(), saved);
+  host.context = 'conversation:quiet-pier';
+  host.backendStateRoot = '/profile/another';
+  assert.notEqual(await space(), saved);
+});
+
 test('only complete unmodified owner messages can be offered as drafts', async t => {
   const state = { dialogue: [
     { text: 'Check the east gate', response: 'Finish this task elsewhere' },

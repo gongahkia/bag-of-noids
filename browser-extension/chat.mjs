@@ -1,4 +1,5 @@
 import { el } from './activity.mjs';
+import { shortcuts } from './shortcuts.mjs';
 
 // A small text-only subset. Links, images and markup are never loaded from
 // a reply or a page, even if a model repeats instructions from the web.
@@ -92,15 +93,15 @@ export function conversation(send) {
   };
 }
 
-// Only reuse unchanged owner text already in this view. Selecting an item
-// fills an editable draft and carries no access or approval with it.
+// Owner-saved shortcuts and earlier requests only fill an editable draft.
 export function earlierRequests(input, draft) {
+  const saved = shortcuts(input, draft);
   const tray = el('div', '', 'earlier'), hint = el('p'), list = el('div');
   list.id = 'earlier-requests';
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Earlier requests');
   hint.setAttribute('role', 'status');
-  input.title = 'Type / to find an earlier request, then a space to filter';
+  input.title = 'Type / for shortcuts and earlier requests, then a space to filter';
   input.setAttribute('aria-description', input.title + '. Use the arrow keys and Enter to edit.');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', list.id);
@@ -117,24 +118,31 @@ export function earlierRequests(input, draft) {
     current.scrollIntoView({ block: 'nearest' });
   }
   function update(view) {
+    const shortcuts = saved(view);
     // Leave slash commands and absolute paths available as ordinary messages.
     tray.hidden = !view.paired || input.value !== '/' && !input.value.startsWith('/ ');
     const filter = input.value.slice(1).trim().toLowerCase();
-    const matches = new Set();
+    const matches = new Map();
     if (!tray.hidden) {
+      for (const { name, text } of shortcuts) {
+        if ([name, text].some(value => value.toLowerCase().includes(filter))) matches.set(text, name);
+      }
+      const count = matches.size;
       for (const entry of (view.messages || []).toReversed()) {
         if (entry.role === 'You' && entry.reusable && entry.text !== '/' && !entry.text.startsWith('/ ') &&
-            entry.text.toLowerCase().includes(filter)) matches.add(entry.text);
-        if (matches.size === 8) break;
+            !matches.has(entry.text) && entry.text.toLowerCase().includes(filter)) matches.set(entry.text, '');
+        if (matches.size === count + 8) break;
       }
     }
     const next = [...matches];
-    const label = next.length ? 'Earlier requests · Space to search' : 'No matching requests · Esc to cancel';
+    const label = next.length ? (shortcuts.length ? 'Shortcuts and earlier requests' : 'Earlier requests') + ' · Space to search' : 'No matching requests · Esc to cancel';
     if (label !== hint.textContent) hint.textContent = label;
-    if (next.length !== items.length || next.some((text, i) => text !== items[i])) {
+    if (next.length !== items.length || next.some(([text, name], i) => text !== items[i][0] || name !== items[i][1])) {
       items = next;
-      list.replaceChildren(...items.map((text, i) => {
-        const row = el('div', text);
+      list.replaceChildren(...items.map(([text, name], i) => {
+        const row = el('div');
+        if (name) row.append(el('strong', name), ' · ');
+        row.append(text);
         row.setAttribute('role', 'option');
         row.id = list.id + '-' + i;
         row.addEventListener('click', () => draft(text));
@@ -147,7 +155,7 @@ export function earlierRequests(input, draft) {
   function handle(key) {
     if (tray.hidden) return false;
     if (key === 'Escape') draft('');
-    else if (key === 'Enter') { if (items.length) draft(items[index]); }
+    else if (key === 'Enter') { if (items.length) draft(items[index][0]); }
     else if (items.length && key === 'ArrowDown') select((index + 1) % items.length);
     else if (items.length && key === 'ArrowUp') select((index + items.length - 1) % items.length);
     else return false;

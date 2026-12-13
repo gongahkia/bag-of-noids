@@ -409,7 +409,7 @@ test('a chat can be read, paged and continued in both directions without sharing
     ['#messages article.mine', '.turn.user > .response-content', ['backgroundColor', 'borderRadius', 'fontSize', 'color']],
     ['#messages article:not(.mine) p', '.turn:not(.user) p', ['color', 'fontFamily', 'fontSize', 'lineHeight']],
     ['.hcb-compose', '#composer', ['borderRadius', 'backgroundColor']],
-    ['.hcb-compose button', '#send', ['borderRadius', 'backgroundColor', 'width', 'height']],
+    ['.hcb-compose button[type=submit]', '#send', ['borderRadius', 'backgroundColor', 'width', 'height']],
   ]) {
     assert.deepEqual(await appearance(panel.locator(side), keys), await appearance(desktop.locator(main), keys), side);
   }
@@ -424,7 +424,7 @@ test('a chat can be read, paged and continued in both directions without sharing
       await desktopInput.press('Backspace');
     }
     await until(async () => (await desktop.locator('#send').isDisabled()) === !draft, 'main send state');
-    const button = panel.locator('.hcb-compose button');
+    const button = panel.locator('.hcb-compose button[type=submit]');
     assert.equal(await button.isDisabled(), !draft);
     assert.deepEqual(await appearance(button, colors), await appearance(desktop.locator('#send'), colors));
   }
@@ -484,6 +484,98 @@ test('a chat can be read, paged and continued in both directions without sharing
   assert.equal(await turns.count(), 0);
   assert.equal(await input.inputValue(), '');
   assert.equal(await panel.locator('[role=option]').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('a saved browser shortcut stays in its chat, only fills a draft and never reuses a tab grant', options, async t => {
+  let changes = 0;
+  const page = (req, res) => {
+    if (req.method === 'POST') changes++;
+    res.end('<form method=post><button>Confirm</button></form><p>Do not save SITE-PRIVATE as a request.</p>');
+  };
+  const { app, panel, desktop, pair, add, share, status, errors } = await companion(t);
+  await pair();
+  await add(await site(t, page));
+  await add(await site(t, page));
+  const view = await share();
+  const input = panel.getByLabel('Message this chat');
+  const tabs = panel.getByLabel('Use these tabs once');
+  const editor = panel.getByRole('dialog', { name: 'Prompt shortcuts' });
+  const name = editor.getByLabel('Name', { exact: true });
+  const text = editor.getByLabel('Request', { exact: true });
+  const choose = editor.getByLabel('Saved shortcut');
+  const open = () => click(panel, 'Prompt shortcuts');
+  const saved = () => panel.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('hcb-shortcuts-')));
+  const request = 'Compare the two pickup windows. Ask before any changes.';
+  const count = app.payloads.length;
+  await input.fill(request);
+  await tabs.check();
+  await open();
+  assert.equal(await name.evaluate(el => el === document.activeElement), true);
+  assert.equal(await text.inputValue(), request);
+  await name.fill('Pickups');
+  await panel.setViewportSize({ width: 302, height: 590 });
+  await shot(panel, 'panel-shortcut');
+  assert.equal(await editor.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await click(editor, 'Save shortcut');
+  await editor.waitFor({ state: 'hidden' });
+  assert.equal(await input.inputValue(), request);
+  assert.equal(await tabs.isChecked(), false);
+  const data = await saved();
+  assert.equal(data.length, 1);
+  assert.doesNotMatch(JSON.stringify(data), /SITE-PRIVATE|127\.0\.0\.1|tab-|policy|token/);
+  assert.ok(!JSON.stringify(data).includes(view.session));
+  await tabs.check();
+  await input.fill('/ PICK');
+  await panel.getByRole('option', { name: /Pickups/ }).waitFor();
+  await input.press('Enter');
+  assert.equal(await input.inputValue(), request);
+  assert.equal(await tabs.isChecked(), false);
+  assert.equal(await input.evaluate(el => el === document.activeElement), true);
+  await open();
+  await choose.selectOption({ label: 'Pickups' });
+  await text.fill('Use password: SECRET-FIXTURE');
+  await click(editor, 'Save shortcut');
+  await editor.getByRole('alert').waitFor();
+  assert.deepEqual(await saved(), data);
+  await name.fill('Delivery');
+  await text.fill('Compare the delivery windows at the pier.');
+  await click(editor, 'Save shortcut');
+  await tabs.check();
+  await input.fill('/ pier');
+  await panel.getByRole('option', { name: /Delivery/ }).click();
+  assert.equal(await input.inputValue(), 'Compare the delivery windows at the pier.');
+  assert.equal(await tabs.isChecked(), false);
+  await open();
+  await name.press('Escape');
+  await editor.waitFor({ state: 'hidden' });
+  await until(async () => (await status()).paused, 'Escape still pauses while editing');
+  assert.equal((await status()).history.some(row => ['snapshot', 'screenshot', 'click', 'fill'].includes(row.action)), false);
+  await open();
+  await choose.selectOption({ label: 'Delivery' });
+  await click(desktop, 'Disconnect chat and revoke access');
+  await panel.locator('#setup').waitFor();
+  assert.equal(await panel.locator('dialog[open]').count(), 0);
+  assert.doesNotMatch(await panel.locator('body').textContent(), /Delivery|pier/);
+  assert.equal(await input.inputValue(), '');
+  await desktop.keyboard.press('Escape');
+  await pair();
+  await input.fill('/ delivery');
+  await panel.getByRole('option', { name: /Delivery/ }).waitFor();
+  await open();
+  await choose.selectOption({ label: 'Delivery' });
+  await click(editor, 'Delete');
+  await click(editor, 'Confirm delete');
+  assert.deepEqual(await saved(), []);
+  assert.equal(await panel.getByRole('option').count(), 0);
+  await panel.evaluate(key => localStorage.setItem(key, 'not-json'), data[0][0]);
+  await open();
+  await editor.getByRole('alert').waitFor();
+  await click(editor, 'Close');
+  await input.fill('/path/to/notes');
+  assert.equal(await panel.getByRole('listbox').isVisible(), false);
+  assert.equal(app.payloads.length, count);
+  assert.equal(changes, 0);
   assert.deepEqual(errors, []);
 });
 

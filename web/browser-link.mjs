@@ -1,7 +1,8 @@
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { safeText } from '../browser-extension/private-text.mjs';
 import { transcriptItems } from './public/transcript.mjs';
 import { helper } from '../app-host/src/native.mjs';
 
@@ -25,12 +26,6 @@ const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && a.leng
   a.length === b.length && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export const extensionOrigin = value => /^chrome-extension:\/\/[a-p]{32}$/.test(value);
-const safeText = text => String(text || '').slice(0, 4000)
-  .replace(/\b\d{1,5}-[\w-]{43}(?![\w-])/g, '[private]')
-  .replace(/https?:\/\/[^\s<>"']+/gi, value => { try { return new URL(value).origin; } catch { return '[site]'; } })
-  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, '[private]')
-  .replace(/\b(?:authorization|bearer|password|passcode|passphrase|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|client[-_ ]?secret|token|secret|one[-_ ]time[-_ ]code|verification[-_ ]code|cookie|otp)\b["']?[ \t]*[:=]?[ \t]*(?:\r?\n[ \t]*)?[^\n]*/gi, '[private]')
-  .replace(/\b(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
 
 function chatView(binding) {
   const state = binding.owner.state;
@@ -125,7 +120,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       capture: !!session?.visual_capture, running: !!busy, review: userReview,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
-      ...(includeChat && bound(peer) ? { ...chatView(peer),
+      ...(includeChat && bound(peer) ? { ...chatView(peer), shortcutScope: peer.shortcutScope,
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
         otherReview: !userReview && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
     };
@@ -427,7 +422,11 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       if (!extensionOrigin(origin)) denied();
       if (body.op === 'pair') {
         if (!bound(offer) || !equal(body.code, offer.secret) || peer) denied();
-        peer = { owner: offer.owner, context: offer.context, origin, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
+        // The panel owns its saved text. Give it a stable namespace for this
+        // profile and conversation without sending a filesystem path.
+        const shortcutScope = host.backendStateRoot && offer.context ?
+          createHash('sha256').update(JSON.stringify([host.backendStateRoot, offer.context])).digest('hex') : undefined;
+        peer = { owner: offer.owner, context: offer.context, origin, shortcutScope, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
         offer = undefined;
         changed();
         return { token: peer.token, view: status(true) };

@@ -104,6 +104,23 @@ body.paired main { display: flex; flex-direction: column; gap: .5rem; padding: 0
 .hcb .hcb-compose button { width: 2rem; min-width: 2rem; height: 2rem; min-height: 2rem; border-radius: 50%; padding: .35rem; font-size: 0; }
 .hcb .hcb-compose button:disabled { background: var(--mist); color: #a4a39e; opacity: 1; }
 .hcb .hcb-compose button svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+.hcb #shortcuts { margin-left: auto; }
+.hcb #shortcuts svg { width: 1.12rem; height: 1.12rem; }
+#shortcut-editor {
+  width: min(28rem, calc(100vw - 1.5rem)); max-width: none; max-height: calc(100dvh - 1.5rem);
+  padding: 1rem; border: 1px solid var(--edge); border-radius: .8rem; color: inherit;
+  box-shadow: 0 6px 30px #37352f22;
+}
+#shortcut-editor::backdrop { background: #37352f33; }
+#shortcut-editor form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+#shortcut-editor label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+#shortcut-editor :is(input, textarea, select) {
+  color: inherit; background: white; font: inherit; width: 100%; min-width: 0;
+  border: 1px solid #cfcec9; border-radius: .45rem; padding: .55rem;
+}
+#shortcut-editor textarea { max-height: 30dvh; }
+#shortcut-editor .hcb-main { margin-left: auto; }
+#shortcut-editor #shortcut-delete { color: #9b3021; padding-inline: .2rem; }
 @media (max-height: 535px) {
   #chat { min-height: 6rem; }
   .hcb .hcb-progress { padding: .3rem .6rem; }

@@ -34,8 +34,18 @@ research, desktop control and extension tools. See the
    the arrows and Enter, or click a request, to edit it before sending.
    Only your own complete, unmasked messages are offered. Selecting a
    request clears **Use these tabs once**. No steps or permissions replay.
-   Use a [reviewed routine](ROUTINES.md) to keep a reusable procedure.
    Connecting a chat shares no tabs.
+
+   To keep an edited request, write a draft and choose the bookmark
+   button **Prompt shortcuts**. Give it a name and choose **Save shortcut**.
+   Find it with `/` by name or text. To edit or delete it, use the same
+   button and choose it from **Saved shortcut**. These plain text shortcuts
+   stay in this browser profile for this local app profile and chat, even
+   after unpairing. Delete them here before removing a chat or clear the
+   extension's local data. Keep personal details, private links and
+   credentials out of shortcuts. Saving or choosing a shortcut sends no
+   message. Choose any tabs and review the draft again before sending.
+   Use a [reviewed routine](ROUTINES.md) for parameters or schedules.
 5. To use a page, click the toolbar icon on that page to grant temporary
    site access, then **Add current tab**. Repeat for up to eight unpinned,
    ungrouped tabs in one window. Check the origins, choose whether to permit
@@ -72,7 +82,8 @@ The local service keeps one paired chat at a time. It checks the extension
 origin and a random session credential on every request. The credential
 stays in the extension worker's memory. Pairing expires after 12 hours or
 30 seconds without contact. Only tab and rule cleanup metadata is kept
-in session storage. Activity lists contain action, site, time and outcome,
+in session storage. The extension stores shortcuts you explicitly save
+separately in its own local storage. Activity lists contain action, site, time and outcome,
 including declined actions. An observation records what HCB could see.
 Check the receipt or other effect before relying on a transaction.
 The paired transcript itself contains chat content. Only pair an intended
