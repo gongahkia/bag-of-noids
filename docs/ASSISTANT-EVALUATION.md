@@ -556,3 +556,22 @@ A separate trial compared the whole sidecar JSON envelope with the
 in setup help and in the error without including either value. Confirm
 that a deliberately sensitive expected example stays out of the error.
 Check the same rule with numbers, text and structured results.
+
+### Dynamic form and scrolling controls
+
+Check two failure modes on disposable local sites before freezing the
+candidate. A choice's label can identify a different item than its raw
+value. An option can also be disabled by its group, change its wording
+during review or be reverted by a change handler. Require one unambiguous,
+available choice in a single-select field. An ambiguous match or changed
+form must cause no change event. A normal label and a distinct raw value
+must each still work. Report a post-dispatch reversal as uncertain.
+Keep option values and existing selections out of the activity log.
+Exercise both browser transports.
+
+Exercise nested scrolling inside a dynamic page in the unpacked extension.
+Require a reviewed scroll to move the focused panel in the requested
+direction and reveal newly loaded content. Include horizontal scrolling
+and leave the outer page alone. Use the same limited key set and the
+normal action review. Retain the existing top-level page and dialog
+cases and check that an intervening user gesture still pauses access.
