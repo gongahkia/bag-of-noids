@@ -4,14 +4,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// ValidateBindings checks a partial call without inventing values for the
-// inputs supplied by the preceding step. Execute still validates the fully
-// resolved call, including conditionals and constraints spanning fields.
+var simpleOutputField = regexp.MustCompile(`^\$\.[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+// ValidateBindings checks a partial call and normalizes unambiguous field
+// names in the caller's plan. Execute still validates the fully resolved
+// call, including conditionals and constraints spanning fields.
 func (t SidecarTool) ValidateBindings(previous agent.Tool, literals map[string]json.RawMessage, bindings map[string]string) error {
 	input := t.specification.contract.input
 	if input == nil {
@@ -56,9 +59,17 @@ func (t SidecarTool) ValidateBindings(previous agent.Tool, literals map[string]j
 			if !overlap(output, &jsonschema.Schema{Types: &object}) {
 				return errors.New("cannot bind a field from a non-object output")
 			}
-			output, allowed = property(output, field)
+			declared := output
+			output, allowed = property(declared, field)
+			// Preserve literal dotted keys, even when the output is untyped.
+			if !allowed && simpleOutputField.MatchString(field) && declared.Properties[field[2:]] != nil {
+				output, allowed = property(declared, field[2:])
+				if allowed {
+					bindings[key] = field[2:]
+				}
+			}
 			if !allowed {
-				return fmt.Errorf("previous tool does not produce field %q", field)
+				return fmt.Errorf("previous tool does not produce field %q. Bind a top-level field by its bare name without a result wrapper", field)
 			}
 		}
 		if !overlap(target, output) {

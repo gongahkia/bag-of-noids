@@ -1121,6 +1121,14 @@ test('a tool trial, installation and each bound step have separate reviews acros
     assert.deepEqual(JSON.parse(fresh.fields.Arguments), { count: 9 });
     await done();
     assert.match(results.at(-1), /Label 9/);
+
+    const shorthand = compose('marigold');
+    shorthand[1].steps[1].bind.count = '$.letters';
+    await request('Now label the word marigold using the parcel tools.', [discover, shorthand]);
+    const again = await review('Run extension tool: parcel', 'once', '2 of 2');
+    assert.deepEqual(JSON.parse(again.fields.Arguments), { count: 8 });
+    await done();
+    assert.match(results.at(-1), /Label 8/);
   } finally {
     live?.close();
     await app.close();

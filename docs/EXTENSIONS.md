@@ -216,7 +216,12 @@ With two or more available extension tools, the manager can call
 `compose_extension_tools` with two to six ordered steps. Each step names
 a specific tool and provides an `arguments` object. Starting with the
 second, `bind` maps a new input name to a field of the previous JSON
-result. `$` selects the complete parsed value and `$text` the original
+result. For example, `"bind":{"quantity":"units"}` copies the top-level
+`units` field into the `quantity` argument. A simple spelling like
+`$.units` works as shorthand only when the output schema declares
+`units` and rules out a literal key named `$.units`. Otherwise the name
+is literal. HCB does not evaluate paths or expressions.
+`$` selects the complete parsed value and `$text` the original
 string. Up to 16 bindings can supply at most 64 KiB per step. A binding
 cannot overwrite a constant. Before starting, HCB checks tool names,
 required arguments, literal values and provable mismatches between the

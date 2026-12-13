@@ -23,7 +23,7 @@ type extensionStep struct {
 func (c extensionComposition) Definition() agent.ToolDefinition {
 	return agent.ToolDefinition{
 		Name:        "compose_extension_tools",
-		Description: "Run 2 to 6 installed extension tools in order. Each step checks its own grant. Give each step an arguments object, and after the first a bind map from new argument names to previous output fields. Use $text for the entire content string or $ for its parsed JSON. Stop on failure and inspect completed effects before any retry. Only the final result is returned.",
+		Description: `Run 2 to 6 installed extension tools in order. Each step checks its own grant. Give each step an arguments object. After the first step, bind each new argument to a bare top-level field of the previous output. For example, "bind":{"quantity":"units"} copies units into quantity. Omit bound arguments from arguments. Use $text for the entire content string or $ for its parsed JSON. Stop on failure and inspect completed effects before any retry. Only the final result is returned.`,
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"steps":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"object"},"bind":{"type":"object","additionalProperties":{"type":"string"}}},"required":["tool","arguments"],"additionalProperties":false}}},"required":["steps"],"additionalProperties":false}`),
 	}
 }
@@ -111,7 +111,7 @@ func (s extensionStep) resolve(previous string) (json.RawMessage, error) {
 				obj, _ := parsed.(map[string]any)
 				var found bool
 				if value, found = obj[source]; !found {
-					return nil, fmt.Errorf("the previous result is missing field %q", source)
+					return nil, fmt.Errorf("the previous result is missing field %q. Bind a top-level field by its bare name", source)
 				}
 			}
 		}

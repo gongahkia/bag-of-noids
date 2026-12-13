@@ -109,8 +109,24 @@ func TestBindingPreflightChecksOnlyProvableConflicts(t *testing.T) {
 	before := mk(`{}`, `{"type":"object","properties":{"size":{"type":"integer"},"word":{"type":"string"},"variant":{"type":["integer","null"]}},"additionalProperties":false}`)
 	next := mk(`{"type":"object","properties":{"total":{"type":"number"},"separator":{"enum":["-",":"]}},"additionalProperties":false,"required":["total","separator"]}`, "")
 	valid := map[string]json.RawMessage{"separator": json.RawMessage(`"-"`)}
+	dotted := map[string]string{"total": "$.size"}
+	if err := next.ValidateBindings(before, valid, dotted); err != nil || dotted["total"] != "size" {
+		t.Errorf("unambiguous shorthand: %v, %v", dotted, err)
+	}
+	for _, schema := range []string{
+		"",
+		`{"type":"object","properties":{"size":{"type":"integer"}}}`,
+		`{"type":"object","properties":{"size":{"type":"string"},"$.size":{"type":"integer"}},"additionalProperties":false}`,
+		`{"type":"object","properties":{"size":{"type":"string"}},"patternProperties":{"size$":{"type":"integer"}},"additionalProperties":false}`,
+	} {
+		literal := map[string]string{"total": "$.size"}
+		if err := next.ValidateBindings(mk("{}", schema), valid, literal); err != nil || literal["total"] != "$.size" {
+			t.Errorf("literal key changed for %s: %v, %v", schema, literal, err)
+		}
+	}
 	for _, bad := range []map[string]string{
 		{"unknown": "size"}, {"total": "unknown"}, {"total": "word"}, {"total": "$text"}, {"total": "$"},
+		{"total": "$.word"}, {"total": "$.result.size"}, {"total": "$.$text"}, {"total": "$.unknown"},
 	} {
 		if err := next.ValidateBindings(before, valid, bad); err == nil {
 			t.Errorf("invalid binding accepted: %v", bad)
