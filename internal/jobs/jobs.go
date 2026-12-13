@@ -32,6 +32,7 @@ const Version = 2
 type Definition struct {
 	AttentionDigest      bool                      `json:"attention_digest,omitempty"`
 	PersonalContext      bool                      `json:"personal_context,omitempty"`
+	RecentUpdates        bool                      `json:"recent_task_updates,omitempty"`
 	AccountTrigger       *AccountTrigger           `json:"account_trigger,omitempty"`
 	RuntimeAccountEvent  string                    `json:"-"`
 	RuntimeRecallTerms   string                    `json:"-"`
@@ -363,6 +364,9 @@ func (d Definition) Validate() error {
 	}
 	if d.Mode != action.Inspect && d.Mode != action.Draft {
 		return errors.New("scheduled jobs may only inspect or draft")
+	}
+	if d.RecentUpdates && (!d.PersonalContext || d.AlertWhen == "" || d.Schedule == "" && d.Trigger == nil) {
+		return errors.New("recent task updates require reviewed personal context and a recurring notification condition")
 	}
 	if d.PersonalContext && (d.Reminder || d.AttentionDigest) {
 		return errors.New("personal context requires a scheduled Work task")

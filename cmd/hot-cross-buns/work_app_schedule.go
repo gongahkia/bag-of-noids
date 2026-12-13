@@ -51,6 +51,7 @@ type scheduleChange struct {
 type scheduleView struct {
 	AttentionDigest bool                      `json:"attention_digest,omitempty"`
 	PersonalContext bool                      `json:"personal_context,omitempty"`
+	RecentUpdates   bool                      `json:"recent_task_updates,omitempty"`
 	AccountTrigger  *jobs.AccountTrigger      `json:"account_trigger,omitempty"`
 	AccountResult   string                    `json:"account_result,omitempty"`
 	Trigger         *jobs.EventTrigger        `json:"trigger,omitempty"`
@@ -93,7 +94,7 @@ func projectSchedule(check workhome.Check, full bool) scheduleView {
 	if check.AccountResult != "" {
 		upcoming = nil
 	}
-	return scheduleView{AttentionDigest: d.AttentionDigest, PersonalContext: d.PersonalContext, AccountTrigger: d.AccountTrigger, AccountResult: boundedIntroduction(check.AccountResult, 512), Trigger: d.Trigger, ConnectorIDs: d.ConnectorIDs, ReadOperations: d.ReadOperations, Routine: d.Routine, Mode: d.Mode, Limits: d.Limits, AlertWhen: d.AlertWhen, WatchURL: d.WatchURL, Artifacts: d.Contract.Artifacts, Upcoming: upcoming, Provider: d.Provider, Model: d.Model, ID: d.ID, Digest: digest, Title: d.Name, Prompt: prompt, PromptTruncated: truncated, Kind: d.ScheduleKind(), Timing: d.Timing(), Timezone: d.Timezone, State: check.State, Enabled: d.Enabled, NextDue: check.NextDue, Issue: check.Issue, Origin: d.OriginConversationID, Source: d.SourcePath}
+	return scheduleView{AttentionDigest: d.AttentionDigest, PersonalContext: d.PersonalContext, RecentUpdates: d.RecentUpdates, AccountTrigger: d.AccountTrigger, AccountResult: boundedIntroduction(check.AccountResult, 512), Trigger: d.Trigger, ConnectorIDs: d.ConnectorIDs, ReadOperations: d.ReadOperations, Routine: d.Routine, Mode: d.Mode, Limits: d.Limits, AlertWhen: d.AlertWhen, WatchURL: d.WatchURL, Artifacts: d.Contract.Artifacts, Upcoming: upcoming, Provider: d.Provider, Model: d.Model, ID: d.ID, Digest: digest, Title: d.Name, Prompt: prompt, PromptTruncated: truncated, Kind: d.ScheduleKind(), Timing: d.Timing(), Timezone: d.Timezone, State: check.State, Enabled: d.Enabled, NextDue: check.NextDue, Issue: check.Issue, Origin: d.OriginConversationID, Source: d.SourcePath}
 }
 func (c hotCrossBunsAppController) inspectSchedules(query workrun.AppQuery) (any, error) {
 	if err := c.followupConversation(query.ConversationID); err != nil {
@@ -153,6 +154,9 @@ func (c hotCrossBunsAppController) withSchedulingPermission(m workrun.AppMutatio
 	m.Review = m.Review || !policy.Always
 	m.ScheduleReview = &review
 	m.ApplySchedule = func(ctx context.Context, choice string) (any, error) {
+		if m.Review && !scheduleaccess.ValidChoice(choice) {
+			return nil, errors.New("this schedule change requires an explicit decision")
+		}
 		return store.Apply(ctx, policy.Revision, choice, func() (any, error) { return apply(ctx) })
 	}
 	return m, nil
@@ -339,6 +343,12 @@ func (c hotCrossBunsAppController) prepareSchedule(ctx context.Context, change w
 	if len(next.Objective) > 8192 && v.Prompt != nil {
 		return workrun.AppMutation{}, errors.New("keep a scheduled prompt within 8192 bytes")
 	}
+	// Earlier reviews allowed only the last result. Ordinary edits cannot widen them.
+	if !next.PersonalContext || next.AlertWhen == "" || next.Schedule == "" && next.Trigger == nil {
+		next.RecentUpdates = false
+	} else if v.PersonalContext != nil {
+		next.RecentUpdates = true
+	}
 	accessLines, accessRevision, err := c.prepareScheduledAccess(ctx, &next, v)
 	if err != nil {
 		return workrun.AppMutation{}, err
@@ -365,7 +375,11 @@ func (c hotCrossBunsAppController) prepareSchedule(ctx context.Context, change w
 		}
 		lines = append(lines, accessLines...)
 		if next.PersonalContext {
-			lines = append(lines, "Personal context: The selected model can use applicable saved preferences, relevant saved context and the last result of this task. When the task is triggered by a source, its observed labels can guide local recall. Source and account access still follow this agreement.")
+			history := "the last result of this task"
+			if next.RecentUpdates {
+				history += " and up to three recent inbox updates from this task"
+			}
+			lines = append(lines, "Personal context: The selected model can use applicable saved preferences, relevant saved context and "+history+". When the task is triggered by a source, its observed labels can guide local recall. Source and account access still follow this agreement.")
 		}
 		if next.AccountTrigger != nil {
 			target, _ := json.Marshal(next.AccountTrigger)

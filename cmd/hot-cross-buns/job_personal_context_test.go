@@ -117,6 +117,65 @@ func TestScheduleDistinguishesQuietFromPreviouslyReportedWork(t *testing.T) {
 	}
 }
 
+func TestAssistantNoticeReviewProtectsExistingSchedules(t *testing.T) {
+	c := followupControllerForTest(t)
+	d := requireSchedule(t, c, map[string]any{"action": "create", "title": "Studio", "prompt": "Report changes", "cron": "0 9 * * *", "personal_context": true}, "always")
+	// Adding a condition alone retains the original personal context grant.
+	store := must(jobs.Open(c.stateDir))
+	for _, edit := range []map[string]any{
+		{"action": "edit", "alert_when": "Only changed bays"},
+		{"action": "pause"}, {"action": "resume"}, {"action": "edit", "title": "New studio"},
+	} {
+		edit["id"], edit["expected_digest"] = d.ID, must(d.PolicyDigest())
+		d = requireSchedule(t, c, edit, "")
+		if strings.Contains(string(must(json.Marshal(d))), "recent_task_updates") {
+			t.Fatal("ordinary change expanded an earlier grant or changed its wire format")
+		}
+	}
+	arm := &replayArm{jobID: d.ID, stateDir: c.stateDir}
+	now := time.Now().UTC()
+	priorNotice(t, arm, now.Add(-2*time.Hour), "Private previous delivery", "inbox")
+	priorNotice(t, arm, now.Add(-time.Hour), "Checked arrivals", "quiet")
+	before := must(preparedJobWorkRequest(d, c.stateDir)).System
+	if !strings.Contains(before, "Checked arrivals") || strings.Contains(before, "Private previous delivery") {
+		t.Error("legacy schedule received more or less than its latest result")
+	}
+	old := must(d.CheckPolicyDigest())
+	edit := map[string]any{"action": "edit", "id": d.ID, "expected_digest": must(d.PolicyDigest()), "personal_context": true}
+	proposal := must(c.Prepare(t.Context(), scheduleToolChange(c, edit)))
+	if !proposal.Review || proposal.ScheduleReview == nil || !strings.Contains(strings.Join(proposal.ScheduleReview.Lines, " "), "up to three recent inbox updates from this task") {
+		t.Error("new history scope was missing from exact review")
+	}
+	for _, answer := range []string{"deny", ""} {
+		_, err := proposal.ApplySchedule(t.Context(), answer)
+		saved := must(store.Load(d.ID))
+		if err == nil || must(saved.CheckPolicyDigest()) != old {
+			t.Fatal("a decline or standing schedule permission granted personal history")
+		}
+	}
+	d = requireSchedule(t, c, edit, "once")
+	if must(d.CheckPolicyDigest()) == old || !d.RecentUpdates {
+		t.Fatal("new review not bound to the schedule")
+	}
+	invalid := d
+	invalid.PersonalContext = false
+	if invalid.Validate() == nil {
+		t.Fatal("accepted expanded history without personal context")
+	}
+	invalid = d
+	invalid.AlertWhen = ""
+	if invalid.Validate() == nil {
+		t.Fatal("accepted expanded history without a notification condition")
+	}
+	if strings.Contains(must(preparedJobWorkRequest(d, c.stateDir)).System, "Checked arrivals") {
+		t.Fatal("new review inherited an earlier policy's history")
+	}
+	d = requireSchedule(t, c, map[string]any{"action": "edit", "id": d.ID, "expected_digest": must(d.PolicyDigest()), "alert_when": ""}, "")
+	if d.RecentUpdates {
+		t.Fatal("removing the condition left expanded history enabled")
+	}
+}
+
 func TestRecurringWorkCarriesOnlyCurrentReviewedFeedback(t *testing.T) {
 	c := followupControllerForTest(t)
 	definition := requireSchedule(t, c, map[string]any{"action": "create", "title": "Rehearsal checks", "prompt": "Check for rehearsal changes", "cron": "*/5 * * * *"}, "once")

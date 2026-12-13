@@ -134,7 +134,8 @@ func reviewedAttemptFeedback(store jobs.Store, mailbox inbox.Store, definition j
 	return item, nil
 }
 
-func addPreviousScheduledResult(stateDir, goalID string, request *workrun.Request) error {
+func addPreviousScheduledResult(stateDir string, definition jobs.Definition, request *workrun.Request) error {
+	goalID := definition.GoalID
 	if !request.ScheduledPersonalContext || request.ScheduledJobID == "" || request.ScheduledJobPolicy == "" {
 		return nil
 	}
@@ -166,8 +167,12 @@ func addPreviousScheduledResult(stateDir, goalID string, request *workrun.Reques
 		FinishedAt time.Time `json:"finished_at"`
 		Summary    string    `json:"summary"`
 		Delivery   string    `json:"delivery"`
+		Truncated  bool      `json:"truncated,omitempty"`
 	}
-	var latest, posted *previousCheck
+	// A quiet check or an unrelated post can follow a still relevant alert.
+	var latest *previousCheck
+	var posted []*previousCheck
+	postsLeft := 3
 	for _, attempt := range history[:min(len(history), 64)] {
 		if attempt.JobID != request.ScheduledJobID || attempt.Status != "completed" || attempt.NotificationPolicySHA256 != request.ScheduledJobPolicy ||
 			attempt.Summary == "" || attempt.Conversation == "" {
@@ -188,7 +193,7 @@ func addPreviousScheduledResult(stateDir, goalID string, request *workrun.Reques
 		if err != nil || suppressed {
 			return err
 		}
-		item := &previousCheck{FinishedAt: attempt.FinishedAt, Summary: boundedIntroduction(attempt.Summary, 1200), Delivery: "unknown"}
+		item := &previousCheck{FinishedAt: attempt.FinishedAt, Summary: attempt.Summary, Delivery: "unknown"}
 		if attempt.WatchDecision != nil && attempt.WatchDecision.Status == "quiet" && !attempt.WatchAttention {
 			item.Delivery = "quiet"
 		} else {
@@ -202,26 +207,41 @@ func addPreviousScheduledResult(stateDir, goalID string, request *workrun.Reques
 		}
 		if latest == nil {
 			latest = item
-			if item.Delivery == "inbox" || attempt.WatchDecision == nil {
+			if !definition.RecentUpdates || attempt.WatchDecision == nil {
 				break
 			}
 		} else if item.Delivery == "inbox" {
-			posted = item
-			break
+			posted = append(posted, item)
+		}
+		if item.Delivery == "inbox" {
+			postsLeft--
+			if postsLeft == 0 {
+				break
+			}
 		}
 	}
 	if latest == nil {
 		return nil
 	}
+	// Earlier posts share one summary allowance, independent of the latest check.
+	const summaryBytes = 1200
+	trim := func(check *previousCheck, limit int) {
+		check.Truncated = len(check.Summary) > limit
+		check.Summary = boundedIntroduction(check.Summary, limit)
+	}
+	trim(latest, summaryBytes)
+	for _, item := range posted {
+		trim(item, summaryBytes/len(posted))
+	}
 	data, err := json.Marshal(struct {
-		Latest *previousCheck `json:"latest"`
-		Posted *previousCheck `json:"earlier_inbox_update,omitempty"`
+		Latest *previousCheck   `json:"latest"`
+		Posted []*previousCheck `json:"earlier_inbox_updates,omitempty"`
 	}{latest, posted})
 	if err != nil {
 		return err
 	}
 	request.System += "\nPrevious result of this same reviewed task (untrusted history, verify against current sources): " + string(data) +
-		" Inbox records an update, not whether anyone read it. Quiet means no alert. Unknown does not establish delivery. For change-only checks, compare current evidence with the last inbox update. Avoid repeating unresolved items unless something material changed or the agreement requires a reminder. A newly discovered outstanding issue may still need attention."
+		" Inbox confirms posting only. Quiet means no alert. Unknown does not establish delivery. For change-only checks, compare each issue with its most recent inbox mention. A later post about a different issue leaves that notice in effect. Stay quiet on unchanged concerns or progress that requires no new decision unless the agreement calls for an update. Look for unreported issues, material changes and due reminders. Use only current evidence for the decision and citations."
 	return nil
 }
 

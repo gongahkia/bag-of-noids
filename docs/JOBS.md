@@ -316,6 +316,22 @@ quiet-check review removes it from future runs. The feedback helps the job
 recognize repeat noise and check for previously missed changes against live
 evidence. The reviewed scope and notification agreement still apply.
 
+For a recurring task with `alert_when`, approving personal context now
+includes up to three recent inbox updates from that same task. The
+review states this explicitly. Earlier agreements allow only the last
+result. To include more history, ask to review personal context again.
+The new agreement starts with empty history. Editing a title, pausing,
+resuming or granting general scheduling permission cannot widen that
+scope. Removing the condition or disabling personal context removes
+access to the extra updates.
+
+A quiet check carries no delivery receipt. A post about one item does
+not imply that a different item was resolved. Posting means the update
+reached the HCB inbox. It says nothing about whether you read it. HCB
+looks back at most 64 attempts and limits the combined summaries to
+2,400 bytes. It withholds this history when a memory withdrawal calls
+for screening. The model can still repeat a notice or miss a change.
+
 - Cron is evaluated in an explicit IANA timezone and claimed in UTC.
 - `missed` is either `skip` or `run_once`; replaying every missed interval
   is intentionally unsupported in the first version.

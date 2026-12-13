@@ -118,7 +118,7 @@ back to a 32,768-token window that counted bytes as tokens, leaving a
 signed-in Codex CLI reports for these exact IDs, with `o200k_base` counting.
 No context-budget failures occurred after the fix.
 
-## Findings not fixed
+## Findings from the original replay
 
 1. **Codex code-mode re-sampling dominated cost (fixed in live5).** Codex's
    catalogue marks gpt-6-luna `tool_mode: code_mode_only`. HCB disabled the
@@ -142,15 +142,19 @@ No context-budget failures occurred after the fix.
    Most HCB turns are now one sample of about 18k input tokens. Some first
    turns still take two or three samples (37–57k); the raw events were not
    kept, so why is unverified. One run of 14 still exceeded 100k.
-2. **Two evidence references per decision.** `boundedWatchEvidence` keeps two
-   references, so alerts that name three or four concerns cannot cite all of
-   them.
-3. **Previous result lacks delivery state.** `addPreviousScheduledResult`
-   passes `{finished_at, summary}` only. A quiet summary that was never shown
-   to the owner can read like a reported one (live1 feedback days 1–3 stayed
-   quiet after "missed" feedback reached the model).
-4. **Owner corrections are not honoured.** On day 6 both arms re-alerted the
-   venue cut despite the owner's note that it was done.
+2. **Two evidence references per decision.** The original code retained
+   only the shortened preview. Current decisions can keep up to eight
+   exact verified references. The preview still shows up to two.
+3. **Previous result lacked delivery state.** The original summary could
+   make a quiet check look like a posted alert. In live1 the feedback arm
+   stayed quiet on days 1–3 despite a missed alert review. With reviewed
+   personal context, current checks distinguish posted, quiet and unknown
+   outcomes and include recent posts about other issues. See the
+   [scope of scheduled context](JOBS.md).
+4. **Repeated alerts after owner corrections.** On day 6 both arms repeated
+   the venue cut despite the owner's note that it was done. The
+   [later comparison](ASSISTANT-EVALUATION-RESULTS.md#scheduled-behavior)
+   retains this case and separately measures missed and repeated alerts.
 
 ## Chat flow
 

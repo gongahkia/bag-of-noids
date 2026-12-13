@@ -788,7 +788,7 @@ func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workru
 		return request, err
 	}
 	if definition.PersonalContext {
-		if err := addPreviousScheduledResult(stateDir, definition.GoalID, &request); err != nil {
+		if err := addPreviousScheduledResult(stateDir, definition, &request); err != nil {
 			return request, err
 		}
 	}

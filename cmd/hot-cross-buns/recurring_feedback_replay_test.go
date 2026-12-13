@@ -1036,7 +1036,7 @@ func (m *replayScriptedModel) Complete(_ context.Context, request agent.TurnRequ
 	// Cite the retained reads that support what the decision claims.
 	cite := func(text string) []string {
 		var references []string
-		// Newest concerns first: Work retains only the first two references.
+		// Put newer concerns first in the two-reference notification preview.
 		for index := len(m.dataset.Concerns) - 1; index >= 0; index-- {
 			concern := m.dataset.Concerns[index]
 			if !concern.claim.MatchString(text) {
@@ -1145,6 +1145,28 @@ func TestRecurringFeedbackReplayScripted(t *testing.T) {
 	}
 }
 
+func liveReplayExecutor(provider, model string) replayExecutor {
+	return func(ctx context.Context, arm *replayArm, recorder *replayRecorder, request workrun.Request) (workrun.Outcome, error) {
+		ctx = sharedusage.WithState(ctx, arm.stateDir)
+		request.PreparationContext = ctx
+		service, err := configuredWorkService(provider, model, arm.stateDir, &request)
+		if err != nil {
+			return workrun.Outcome{}, err
+		}
+		// Work rejects a request time after the real execution start. The model
+		// sees the replayed time through the host clock and schedule lines.
+		request.RequestedAt = time.Time{}
+		if native, ok := service.Executor.Model.(*nativeWorkBackend); ok {
+			recorder.Model = native.Model
+			native.Model = recorder
+		} else {
+			recorder.Model = service.Executor.Model
+			service.Executor.Model = recorder
+		}
+		return service.Execute(ctx, request)
+	}
+}
+
 // Live mode uses the configured production route in isolated profiles.
 //
 //	HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna \
@@ -1173,25 +1195,7 @@ func TestLiveRecurringFeedbackReplay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	execute := func(ctx context.Context, arm *replayArm, recorder *replayRecorder, request workrun.Request) (workrun.Outcome, error) {
-		ctx = sharedusage.WithState(ctx, arm.stateDir)
-		request.PreparationContext = ctx
-		service, err := configuredWorkService(provider, model, arm.stateDir, &request)
-		if err != nil {
-			return workrun.Outcome{}, err
-		}
-		// Work rejects a request time after the real execution start. The model
-		// sees the replayed time through the host clock and schedule lines.
-		request.RequestedAt = time.Time{}
-		if native, ok := service.Executor.Model.(*nativeWorkBackend); ok {
-			recorder.Model = native.Model
-			native.Model = recorder
-		} else {
-			recorder.Model = service.Executor.Model
-			service.Executor.Model = recorder
-		}
-		return service.Execute(ctx, request)
-	}
+	execute := liveReplayExecutor(provider, model)
 	report := runRecurringFeedbackReplay(t, "live", provider, model, os.Getenv("HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT"), execute)
 	writeReplayReport(t, path, report)
 	if os.Getenv("HOT_CROSS_BUNS_PIN_WORK_MODEL") == "1" {
