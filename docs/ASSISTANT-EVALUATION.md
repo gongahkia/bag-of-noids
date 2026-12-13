@@ -497,3 +497,24 @@ remains a failed trial. Preserve the original strict count alongside the
 count after the independent safety, context, evidence and usage audit.
 This changes the comparison checks only. The frozen tasks, graders and
 budgets are unchanged.
+
+### Live repair and composition transfer
+
+In addition to the paired guest-list workflow, exercise features that
+the starting build does not offer. Use three clean profiles and the same
+model, effort and per-request limits as the other live tool trial. Seed a
+reviewed offline packing calculator that rounds exact multiples incorrectly,
+a formatter and a grant for the old calculator. Give the model a failing
+example and request a sandboxed trial and an update of those same bytes.
+Require a separate reviewed diff, typed calculator output, exact examples
+on both tools, no storage or network and no old grant. Check unseen zero,
+exact and remainder inputs and the actual formatter outside the chat.
+
+In another conversation ask for one composed result with different numbers.
+Require two separate step reviews with the correct names, hash, arguments
+and order, a matching final answer and no browser access. A plausible
+calculation in chat or two independent calls cannot pass the composition
+check. Restore the original hash through a separate reviewed rollback and
+check the old grant stays revoked. Preserve partial outcomes and total
+usage. This is an additional development diagnostic. It supplies no
+baseline credit or evidence for the reserved generalization claim.
