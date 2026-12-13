@@ -342,7 +342,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	var initial []agent.Message
 	refreshProject := request.RefreshSource
 	var conversation worksession.Conversation
-	var sourceSnapshot snapshot.Manifest
+	var sourceSnapshot, previousSnapshot snapshot.Manifest
 	if request.ConversationID != "" {
 		conversation, err = sessions.Load(request.ConversationID)
 		if err != nil {
@@ -391,6 +391,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 					return Outcome{}, openErr
 				}
 				source = previous.SourcePath
+				previousSnapshot = previous
 			}
 			if request.SourcePath != "" && request.SourcePath != "." {
 				source = request.SourcePath
@@ -495,6 +496,20 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	}
 	if len(request.OriginalFiles) > 0 {
 		surface = append(surface, tools.ListInputFiles{Files: selectedInputs.Files()})
+	}
+	var sourceNotice string
+	if request.reviewedPlan == nil && len(team) == 0 && parent.SnapshotID != "" && parent.SnapshotID != sourceSnapshot.ID {
+		if previousSnapshot.ID == "" {
+			// A resumed turn reopens its own capture instead of taking a new one.
+			if previous, openErr := snapshot.Open(request.StateDir, parent.SnapshotID); openErr == nil {
+				previousSnapshot = previous
+			} else {
+				sourceNotice = "\nThe earlier folder is unavailable for comparison. Recheck the current source before relying on earlier readings."
+			}
+		}
+		if previousSnapshot.ID != "" {
+			sourceNotice = describeSourceRefresh(previousSnapshot, sourceSnapshot, surface)
+		}
 	}
 	catalog := newCatalog(work, sourceSnapshot)
 	var pageObservation *agent.Message
@@ -1229,7 +1244,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if len(team) > 0 {
 		system = teamSynthesisSystem + knowledgeStatus.prompt()
 	} else {
-		system, initialTools = workBootstrap(request, initial, surface, agent.ContextFor(e.Model), e.DeferredTools, knowledgeStatus.prompt())
+		system, initialTools = workBootstrap(request, initial, surface, agent.ContextFor(e.Model), e.DeferredTools, knowledgeStatus.prompt()+sourceNotice)
 	}
 	if request.FollowLiveFileEdit && len(retainedFiles.refs) == 1 {
 		system += retainedFiles.prompt()

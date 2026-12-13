@@ -42,6 +42,34 @@ func TestReadFileRejectsOutsideSymlink(t *testing.T) {
 	}
 }
 
+func TestListFilesOnlyMarksVisibleSourceChanges(t *testing.T) {
+	source, output := testWorkspace(t), testWorkspace(t)
+	for _, root := range []workspace.Root{source, output} {
+		writeTestFile(t, root.Path(), "a/current.txt", "same name")
+		writeTestFile(t, root.Path(), "a/next.txt", "next")
+		writeTestFile(t, root.Path(), "other.txt", "outside listing")
+	}
+	list := ListFiles{
+		Root:          output,
+		NamedRoots:    []workspace.NamedRoot{{Name: "source", Root: source}, {Name: "output", Root: output}},
+		SourceChanges: map[string]string{"a/current.txt": "changed", "a/next.txt": "added", "other.txt": "added", "missing.txt": "added"},
+	}
+	got := executeTool(t, list, `{"path":"source/a","max_results":1}`)
+	if !strings.Contains(got, `"source_changes":{"source/a/current.txt":"changed"}`) ||
+		!strings.Contains(got, `"truncated":true`) || strings.Contains(got, "other.txt") || strings.Contains(got, "next.txt") || strings.Contains(got, "missing.txt") {
+		t.Fatalf("source hint outside the visible listing: %s", got)
+	}
+	for _, args := range []string{`{"path":"output/a"}`, `{}`} {
+		if strings.Contains(executeTool(t, list, args), "source_changes") {
+			t.Fatal("source hint crossed into the staged workspace")
+		}
+	}
+	list.Root = source
+	if got := executeTool(t, list, `{}`); !strings.Contains(got, `"a/current.txt":"changed"`) || strings.Contains(got, "missing.txt") {
+		t.Fatal("inspect mode hints do not match the paths in the listing")
+	}
+}
+
 func TestListFilesSkipsGitMetadata(t *testing.T) {
 	root := testWorkspace(t)
 	writeTestFile(t, root.Path(), "cmd/main.go", "package main\n")

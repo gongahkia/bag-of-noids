@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -131,6 +132,7 @@ type ListFiles struct {
 	AdditionalRoots []workspace.Root
 	NamedRoots      []workspace.NamedRoot
 	MaxResults      int
+	SourceChanges   map[string]string
 }
 
 func (t ListFiles) Definition() agent.ToolDefinition {
@@ -154,14 +156,31 @@ func (t ListFiles) Execute(_ context.Context, raw json.RawMessage) (agent.ToolRe
 		return agent.ToolResult{}, err
 	}
 	maxResults := boundedResultLimit(arguments.MaxResults, t.MaxResults)
-	files, truncated, err := walkFiles(roots, arguments.Path, maxResults, func(_ workspace.FileRef) bool { return true })
+	var source string
+	if len(t.SourceChanges) > 0 {
+		for _, mount := range t.NamedRoots {
+			if mount.Name == "source" {
+				source = mount.Root.Path()
+			}
+		}
+	}
+	visible := make(map[string]string)
+	files, truncated, err := walkFiles(roots, arguments.Path, maxResults, func(file workspace.FileRef) bool {
+		if source != "" && source == file.Root.Path() {
+			if change := t.SourceChanges[filepath.ToSlash(file.Relative)]; change != "" {
+				visible[file.Path] = change
+			}
+		}
+		return true
+	})
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
 	result, err := success(struct {
-		Files     []string `json:"files"`
-		Truncated bool     `json:"truncated"`
-	}{Files: files, Truncated: truncated})
+		Files     []string          `json:"files"`
+		Truncated bool              `json:"truncated"`
+		Changes   map[string]string `json:"source_changes,omitempty"`
+	}{Files: files, Truncated: truncated, Changes: visible})
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
