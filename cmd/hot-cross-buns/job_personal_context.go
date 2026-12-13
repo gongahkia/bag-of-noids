@@ -230,6 +230,9 @@ func addPreviousScheduledResult(stateDir string, definition jobs.Definition, req
 		}
 	}
 	if latest == nil {
+		if definition.RecentUpdates && !partial {
+			request.System += "\nNo completed check is on file for this agreement. Apply its first-check instructions. A missing comparison alone establishes neither a change nor a prior notification."
+		}
 		return nil
 	}
 	// Earlier posts share one summary allowance, independent of the latest check.

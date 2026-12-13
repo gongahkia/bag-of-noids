@@ -266,3 +266,74 @@ func TestRecurringWorkCarriesOnlyCurrentReviewedFeedback(t *testing.T) {
 		t.Fatalf("withdrawn feedback appeared: %v", err)
 	}
 }
+
+func TestAssistantNoticeFirstCheckWithReviewedHistory(t *testing.T) {
+	c := followupControllerForTest(t)
+	d := requireSchedule(t, c, map[string]any{
+		"action": "create", "title": "Room requests", "cron": "0 9 * * *", "personal_context": true,
+		"prompt": "Check for room changes", "alert_when": "Start silently. Then tell me only about new changes I must approve.",
+	}, "once")
+	store := must(jobs.Open(c.stateDir))
+	at := time.Now().UTC()
+	current := must(store.Begin(d, at))
+	const first = "No completed check is on file for this agreement"
+	system := func(definition jobs.Definition) string {
+		return must(preparedJobWorkRequest(definition, c.stateDir)).System
+	}
+	legacy := d
+	legacy.RecentUpdates = false
+	if strings.Contains(system(legacy), first) {
+		t.Fatal("an earlier review received a new history signal")
+	}
+	if !strings.Contains(system(d), first) {
+		t.Error("running attempt hid the first check")
+	}
+	model := &workScriptedModel{turns: []agent.Turn{{Text: "All quiet."}}}
+	service := workrun.Service{Executor: workrun.Executor{Model: model, StateDir: c.stateDir}}
+	result, err := runJobProcessWith(t.Context(), d, c.stateDir, func(ctx context.Context, _, _, _ string, request workrun.Request) (workrun.Outcome, error) {
+		return service.Execute(ctx, request)
+	})
+	if err != nil || !result.WatchAttention || result.WatchDecision == nil || result.WatchDecision.Status != "review" || len(model.requests) != 1 {
+		t.Fatalf("malformed check must surface for review without replay: %+v, %v", result, err)
+	}
+	prompt := model.requests[0].System
+	for _, expected := range []string{first, d.AlertWhen, "JSON decision", "only for work", "status changes"} {
+		if !strings.Contains(prompt, expected) {
+			t.Errorf("scheduled request omitted %q", expected)
+		}
+	}
+	if strings.Contains(prompt, "Use Markdown, Mermaid or self-contained HTML/SVG.") {
+		t.Error("scheduled request also requires a formatted chat reply")
+	}
+	current.Status, current.FinishedAt = "failed", at.Add(time.Minute)
+	current.Error = "Source unavailable"
+	current.NotificationPolicySHA256 = jobNotificationPolicyHash(d)
+	if err := store.Record(current); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(system(d), first) {
+		t.Error("a failed attempt became a completed baseline")
+	}
+	arm := &replayArm{jobID: d.ID, stateDir: c.stateDir}
+	priorNotice(t, arm, at.Add(time.Hour), "Room is unchanged", "quiet")
+	if s := system(d); strings.Contains(s, first) || !strings.Contains(s, "Room is unchanged") {
+		t.Error("quiet completion was not recognized")
+	}
+	changed := d
+	changed.AlertWhen = "Report all room changes, even when approval is unnecessary."
+	if s := system(changed); !strings.Contains(s, first) || strings.Contains(s, "Room is unchanged") {
+		t.Error("new agreement inherited a comparison")
+	}
+	priorNotice(t, arm, at.Add(2*time.Hour), "Unreachable", "unavailable")
+	if s := system(d); strings.Contains(s, first) || strings.Contains(s, "Unreachable") {
+		t.Error("missing conversation became an initial check or exposed its contents")
+	}
+	memories := must(memory.Open(c.stateDir))
+	note := must(memories.Add("preference", "I prefer Room 5.", "", "", time.Time{}))
+	if err := memories.Forget(note.ID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(system(changed), first) {
+		t.Error("withdrawal still exposed a history signal")
+	}
+}
