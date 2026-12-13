@@ -809,3 +809,52 @@ test('a changed form value expires a pending submit even when the button did not
   assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /ROUTE-398|Afternoon/);
   assert.deepEqual(plan.issues, []);
 });
+
+test('the pending highlight and reveal control follow layout changes without clicking', options, async t => {
+  const host = await site(t, (req, res) => res.end('<!doctype html><style>button{padding:10px 20px}</style>' +
+    '<h1>Itinerary</h1><div id=notice></div><button onclick="this.textContent=\'Confirmed\'">Accept date</button>'));
+  let tab_id;
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    ({ ref }) => ['click', { tab_id, ref: ref('Accept date') }],
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(host);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Review the date before accepting it.');
+  const first = await approval(link, plan, 'click');
+  const button = page.getByRole('button');
+  const reveal = link.panel.getByRole('button', { name: 'Show target' });
+  // Test-only inspection of the isolated marker's closed shadow. No page
+  // script or extension permission to remotely debug a real user profile.
+  const session = await link.context.newCDPSession(page);
+  const tracks = async () => {
+    const { root } = await session.send('DOM.getDocument', { depth: -1, pierce: true });
+    const html = root.children.find(node => node.nodeName === 'HTML');
+    const marker = html.children.find(node => node.shadowRoots?.length);
+    const frame = marker?.shadowRoots[0].children[0];
+    if (!frame) return false;
+    const { model } = await session.send('DOM.getBoxModel', { nodeId: frame.nodeId });
+    const target = await button.boundingBox();
+    return Math.abs(model.border[0] - target.x + 4) < 1 && Math.abs(model.border[1] - target.y + 4) < 1 &&
+      Math.abs(model.width - target.width - 8) < 1 && Math.abs(model.height - target.height - 8) < 1;
+  };
+  await until(tracks, 'initial marker');
+  const move = height => page.locator('#notice').evaluate((node, height) => { node.style.height = height; }, height);
+  await move('120px');
+  await until(tracks, 'follow the control after a layout shift', 3500);
+  await shot(page, 'page-moved');
+  await move('180vh');
+  await reveal.waitFor();
+  await move('32px');
+  await reveal.waitFor({ state: 'hidden' });
+  await until(tracks, 'the control is back in view');
+  assert.equal((await link.status()).review.id, first.id);
+  assert.equal(await button.innerText(), 'Accept date');
+  await click(link.panel.locator('.hcb-review'), 'Decline');
+  await until(async () => !(await link.status()).running, 'finished without an effect');
+  await page.locator('html > div[aria-hidden=true]').waitFor({ state: 'detached' });
+  assert.equal(await button.innerText(), 'Accept date');
+  assert.deepEqual(plan.issues, []);
+});

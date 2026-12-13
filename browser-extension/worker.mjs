@@ -200,9 +200,16 @@ async function takeover(current) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message.type !== 'takeover' || sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0 ||
-      !group?.key || message.key !== group.key || !group.items.some(item => item.tabId === sender.tab.id)) return;
-  void takeover(group);
+  if (sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0 ||
+      !group?.key || message.key !== group.key) return;
+  const item = group.items.find(item => item.tabId === sender.tab.id);
+  if (!item) return;
+  if (message.type === 'takeover') return void takeover(group);
+  const review = view.review;
+  if (message.type !== 'target' || item.documentId !== sender.documentId || !review || review.stale ||
+      review.id !== group.mark || review.tab !== item.id || message.ref !== reviewRef(review)) return;
+  group.offscreen = message.inView ? undefined : review.id;
+  publish();
 });
 
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {

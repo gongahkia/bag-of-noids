@@ -116,7 +116,7 @@
     marker?.remove();
     marker = null;
   }
-  function highlight(el, action) {
+  function highlight(el, action, ref) {
     clearMarker();
     marker = document.createElement('div');
     marker.setAttribute('aria-hidden', 'true');
@@ -126,26 +126,37 @@
     const label = document.createElement('span');
     frame.style.cssText = 'box-sizing:border-box;position:absolute;border:3px solid #135b4d;border-radius:8px;box-shadow:0 0 0 3px #fff,0 0 0 6px #54cead88;pointer-events:none';
     label.style.cssText = 'position:absolute;font:600 13px/1.4 system-ui;letter-spacing:.01em;padding:4px 10px;background:#124e44;color:white;box-shadow:0 1px 4px #0003;border:1px solid white;border-radius:7px;pointer-events:none';
-    label.textContent = 'HCB · ' + action;
+    const verb = { click: 'Click', fill: 'Fill in', select: 'Choose', press: 'Press', upload: 'Upload', download: 'Download' };
+    label.textContent = '🍞 ' + (verb[action] || 'Review');
     shadow.append(frame, label);
     (el.closest('dialog[open]') || document.documentElement).append(marker);
-    const place = () => {
-      if (!el.isConnected) return clearMarker();
+    // An inserted row or a transition can move a target without resizing
+    // or scrolling it. Track just the pending control while it is visible.
+    let animation, last, inView, checked = 0;
+    const place = now => {
+      if (!el.isConnected || !marker.isConnected) return clearMarker();
+      animation = requestAnimationFrame(place);
       const box = el.getBoundingClientRect();
+      if (last && last.x === box.x && last.y === box.y && last.width === box.width &&
+          last.height === box.height && now - checked < 200) return;
+      const visibleNow = visible(el) && unobstructed(el);
+      checked = now;
+      if (visibleNow !== inView) {
+        marker.style.setProperty('display', visibleNow ? 'block' : 'none', 'important');
+        if (ref && inView !== undefined) {
+          chrome.runtime.sendMessage({ type: 'target', key: gate, ref, inView: visibleNow }).catch(() => {});
+        }
+        inView = visibleNow;
+      }
+      last = box;
+      if (!inView) return;
       Object.assign(frame.style, { left: box.x - 4 + 'px', top: box.y - 4 + 'px', width: box.width + 8 + 'px', height: box.height + 8 + 'px' });
       Object.assign(label.style, { left: Math.max(0, Math.min(box.x, innerWidth - 130)) + 'px',
         top: Math.max(0, Math.min(box.y < 45 ? box.bottom + 10 : box.y - 40, innerHeight - 33)) + 'px' });
     };
-    const observer = new ResizeObserver(place);
-    observer.observe(el);
-    window.addEventListener('scroll', place, true);
-    window.addEventListener('resize', place);
-    cleanup = () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', place, true);
-      window.removeEventListener('resize', place);
-    };
-    place();
+    cleanup = () => cancelAnimationFrame(animation);
+    place(performance.now());
+    return inView;
   }
 
   function disable() {
@@ -166,6 +177,7 @@
   window.addEventListener('pagehide', disable, true);
 
   function snapshot(tab_id, roots) {
+    clearMarker();
     refs.clear();
     observed = location.href;
     observedFocus = activeControl();
@@ -321,8 +333,7 @@
         el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
         if (key !== gate || !visible(el) || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
       }
-      highlight(el, params.action);
-      return { ok: true, inView: unobstructed(el) };
+      return { ok: true, inView: highlight(el, params.action, params.ref) };
     }
     refs.clear();
     observed = undefined;
