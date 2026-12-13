@@ -287,6 +287,10 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	output := &boundedBuffer{limit: maxToolOutputBytes}
 	policy := t.policy.Sandbox.Normalize()
 	policy.ReadOnlyRoots = append(policy.ReadOnlyRoots, t.installed.Root)
+	// macOS Seatbelt matches real paths (/private/var, not /var).
+	if resolved, err := filepath.EvalSymlinks(t.installed.Root); err == nil && resolved != t.installed.Root {
+		policy.ReadOnlyRoots = append(policy.ReadOnlyRoots, resolved)
+	}
 	permissions := t.installed.Manifest.Permissions
 	var proxy *egressProxy
 	if len(permissions.Network) > 0 {
