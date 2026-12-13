@@ -830,3 +830,16 @@ draft. Do not transfer approvals. Keep recent requests separate. Leave
 pre-existing local drafts alone and offer them only as unsaved text in
 their original chat. Exercise a different chat, process restart and
 fresh Chromium profile after acceptance.
+
+For three additional development trials, start fresh with a direct
+request to keep a named procedure using the pinned Codex CLI subscription.
+Accept the first and third offers and decline the second. Require a single
+question visible in both chats, no entry before the answer, an exact
+match between preview and disk on acceptance and no entry on decline.
+For the two acceptances, open a different chat, restart HCB and request
+the named skill on a new input. Require the procedure's distinctive output
+and a successful skill read in the new run's trace. Keep total usage,
+elapsed time and missed questions. A missing question or a response that
+claims to have saved something without evidence fails. Do not automatically
+answer any unrelated review. Run on workspace 5 with new profiles and
+separate output folders. These cases are outside the reserved comparison.
