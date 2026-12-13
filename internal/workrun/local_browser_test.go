@@ -91,3 +91,31 @@ func TestBrowserToolsStartBeforeLongChatHistoryIsCompacted(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectionGuidanceSeparatesTheBrowserReviewFromConnectedActions(t *testing.T) {
+	for _, compact := range []bool{false, true} {
+		req := Request{Mode: action.Inspect, Contract: artifact.InspectionContract(), BrowserSession: "browser-local"}
+		const inspection = "cannot create files or perform external actions"
+		const review = "Submit the tool call to start that review"
+		if prompt := systemPrompt(req, compact); !strings.Contains(prompt, inspection) || strings.Contains(prompt, review) || !strings.Contains(prompt, "browser_snapshot") {
+			t.Error("missing reviewer should permit observation only")
+		}
+		req.ApproveBrowser = func(context.Context, []string) (tools.CommandDecision, error) {
+			return tools.CommandDeny, nil
+		}
+		prompt := systemPrompt(req, compact)
+		if strings.Contains(prompt, inspection) || !strings.Contains(prompt, review) ||
+			!strings.Contains(prompt, "Source files remain read-only") || !strings.Contains(prompt, "connected actions are forbidden") ||
+			!strings.Contains(prompt, "each change requires its own approval") || !strings.Contains(prompt, "Never repeat an uncertain submission") {
+			t.Errorf("ambiguous inspection and browser policy (compact=%t)", compact)
+		}
+		req.DisableBrowser = true
+		if prompt = systemPrompt(req, compact); !strings.Contains(prompt, inspection) || strings.Contains(prompt, "browser_snapshot") {
+			t.Error("disabled session advertised browser access")
+		}
+		req.BrowserSession, req.DisableBrowser = "", false
+		if prompt = systemPrompt(req, compact); !strings.Contains(prompt, inspection) || strings.Contains(prompt, review) {
+			t.Error("missing session advertised browser access")
+		}
+	}
+}
