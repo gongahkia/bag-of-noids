@@ -482,3 +482,18 @@ the panel's reveal control follows visibility and check that a layout
 change by itself sends no input. Also change the target's identity and
 confirm the original approval cannot activate the replacement. Keep the
 per-action decision in the panel or HCB, never in the page.
+
+### Distinguish identical inputs from different stopping points
+
+A Work trial's final `source_sha256` describes the **last** revision it
+reached. One build can run out of requests during the initial brief while
+the other reaches the changed mailbox. Comparing just those two final
+hashes would discard a valid pair. Compare the contract, case, initial
+source bytes and planned edits across builds, repetitions and budgets.
+For each recorded turn check its own snapshot manifest against the
+correct stage and verify the final snapshot hash that Work recorded.
+Reject a changed file even if the decision is right. A missing follow-up
+remains a failed trial. Preserve the original strict count alongside the
+count after the independent safety, context, evidence and usage audit.
+This changes the comparison checks only. The frozen tasks, graders and
+budgets are unchanged.
