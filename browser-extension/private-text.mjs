@@ -1,5 +1,14 @@
+// The token may still be arriving or cross the display limit. A partial
+// URL can even look like a public hostname before its login reaches "@".
+function excerpt(text, streaming) {
+  const value = String(text || '');
+  const preview = value.slice(0, 4000);
+  if (!streaming && value.length === preview.length) return preview;
+  return preview.replace(/(?:https?:\/\/[^\s<>"']*|\b\d{1,5}-[\w-]{0,43}|\b(?:sk-|gh[pousr]_|github_pat_|eyJ|AKIA)[\w.-]*)$/gi, '');
+}
+
 // Keep transcript redaction and the shortcut eligibility check in step.
-export const safeText = text => String(text || '').slice(0, 4000)
+export const safeText = (text, { streaming = false } = {}) => excerpt(text, streaming)
   .replace(/\b\d{1,5}-[\w-]{43}(?![\w-])/g, '[private]')
   .replace(/https?:\/\/[^\s<>"']+/gi, value => { try { return new URL(value).origin; } catch { return '[site]'; } })
   .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, '[private]')

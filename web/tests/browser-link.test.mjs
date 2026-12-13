@@ -97,6 +97,38 @@ test('paired history and a streaming reply hide credential values across line br
   assert.doesNotMatch(JSON.stringify(view), /-fixture/);
 });
 
+test('clipped history and streamed text withhold unfinished private values', async t => {
+  const probes = [
+    ['51234-' + 'x'.repeat(43), 18],
+    ['https://testuser:12345@example.test/path', 16],
+    ['sk-' + 'a'.repeat(32), 9],
+    ['github_pat_' + 'j'.repeat(36), 17],
+    ['AKIA' + 'B'.repeat(16), 10],
+  ];
+  for (const [value, cut] of probes) {
+    const fragment = value.slice(0, cut);
+    const prefix = 'a'.repeat(3999 - cut) + ' ';
+    const state = {
+      running: true, title: 'Packing list',
+      dialogue: [{ text: prefix + value, response: 'Due 2027-01-09 on https://calendar.example.test/case' }],
+      activity: { entries: [{ kind: 'text', text: 'Checking ' + fragment }] },
+    };
+    const host = Object.assign(new EventEmitter(), {
+      context: 'conversation:packing', backend: { state }, sessions: { workers: new Set() },
+    });
+    const link = browserLink({ host });
+    t.after(() => link.close());
+    const code = (await link.desktop({ op: 'begin', context: host.context }, 50222)).code.slice(6);
+    const { view } = await link.extension(origin, '', { op: 'pair', code });
+    assert.ok(view.messages[0].text.startsWith(prefix));
+    assert.equal(view.messages[0].reusable, false);
+    assert.equal(view.messages[1].text, 'Due 2027-01-09 on https://calendar.example.test');
+    assert.match(view.stream, /^Checking/);
+    assert.ok(!view.messages[0].text.includes(fragment), 'clipped value appeared in paired history');
+    assert.ok(!view.stream.includes(fragment), 'partial value appeared before the stream ended');
+  }
+});
+
 test('the browser shortcut namespace follows the paired profile and chat without exposing their paths', async t => {
   const host = Object.assign(new EventEmitter(), {
     context: 'conversation:quiet-pier', backend: { state: {} }, sessions: { workers: new Set() },

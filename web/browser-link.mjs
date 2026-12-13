@@ -55,7 +55,7 @@ function chatView(binding) {
     }
   }
   const last = state.running && state.activity?.entries?.at(-1);
-  const stream = last?.kind === 'text' && last.text ? safeText(last.text) : '';
+  const stream = last?.kind === 'text' && last.text ? safeText(last.text, { streaming: true }) : '';
   return {
     title: safeText(state.primary ? 'Main chat' : state.title || 'Shared chat').slice(0, 110),
     messages: messages.slice(-binding.limit),
