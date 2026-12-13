@@ -615,3 +615,18 @@ test code. The original product and the two primary evaluation executables
 stay frozen. Report incomplete histories, unsupported claims, unexplained
 usage and noise separately. A simple substring match alone does not
 establish that a claim is correct.
+
+### Public references in a decision
+
+The candidate development pass sometimes gave a correct decision with a
+file name, an internal link or only one of two required sources. Before
+changing general guidance, try three independent collection decisions
+outside the Work matrix. The first needs both an access window and a
+collection window. The second replaces an expired ticket. The third
+has no assigned ticket. Require the correct yes/no answer and the
+applicable public references, with no private staff code, retired ticket,
+invented ticket or claim of action. The direct lookup probes remain a
+separate control. Preserve source hashes, output, costs, actual model
+and a read-only evidence check. Repeat on the same candidate under new
+guidance only if the problem transfers. Use generic guidance about public
+and internal references. Never infer a reference from fixture formatting.
