@@ -278,6 +278,9 @@ func readCatalog(stateDir, query, category string, page int, all, includeNotes b
 				kind, why := "routine", "Reviewed reusable procedure. Activation and access remain separate."
 				if d.StandaloneSkill() {
 					kind, why = "skill", "Reusable instructions for future chats. A skill cannot grant access or schedule work."
+					if !all {
+						text = d.Body
+					}
 				}
 				topics = append(topics, Topic{Icon: "book-open", ID: d.ID, Kind: kind, Category: "Routines", Title: d.Title, Text: text, Scope: "Across chats", Status: status, Revision: d.Revision(), UpdatedAt: d.UpdatedAt, Dependencies: d.Dependencies, RecallIssue: d.SourceIssue, WhySaved: why})
 			}

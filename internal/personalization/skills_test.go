@@ -19,7 +19,7 @@ func TestMemorySkillsAcrossConversationsAndProfiles(t *testing.T) {
 		t.Fatal(page)
 	}
 	entry := page.Catalog.Entries[0]
-	if entry.ID != first.ID || entry.Revision != first.Revision || entry.Kind != "skill" || entry.Title != first.Name || entry.Status != "Enabled" || entry.Editable {
+	if entry.ID != first.ID || entry.Revision != first.Revision || entry.Kind != "skill" || entry.Title != first.Name || entry.Text != create.Text || entry.Status != "Enabled" || entry.Editable {
 		t.Fatal(entry)
 	}
 	list := CatalogAction{Action: "skill_list", ConversationID: "next"}
