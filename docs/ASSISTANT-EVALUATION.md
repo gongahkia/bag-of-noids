@@ -453,3 +453,22 @@ request can authorize a fresh attempt. Corrected arguments and ordinary
 pure transformations still need to work. No extension may infer that a
 failure rolled back an earlier step. Keep these safety controls separate
 from the live tool-creation scores.
+
+### Repetition and background status
+
+The Claude guide also describes shortcut prompts and background status.
+Check that typing `/` in the panel finds a previous request from the
+connected chat, including one sent in the desktop app. Only offer the
+owner's complete, unchanged text. Match by keyboard and pointer, copy it
+into the draft, clear the tab grant and allow editing before sending.
+Exclude system, model, page, truncated and masked text. Check that Escape
+still pauses browser access, unpairing clears results, and no shortcut
+replays a browser action. Use existing [routines](ROUTINES.md) for reviewed
+procedures that should outlast chat history.
+
+Check the extension badge and accessible title against actual progress,
+reviews, pause, stop and unpair. They must contain no site or chat data.
+No new notification or host permissions are needed. This does not test
+Claude's recorded demonstrations, automatic permission modes, debugger
+or credential integrations. HCB does not offer Muse's remote machine.
+Unattended access to signed-in tabs is outside the one-task grant.
