@@ -188,6 +188,7 @@ func (t skillList) Execute(_ context.Context, raw json.RawMessage) (agent.ToolRe
 	}
 	type item struct {
 		ID          string `json:"id"`
+		Title       string `json:"title,omitempty"`
 		Description string `json:"description"`
 		Routine     bool   `json:"routine,omitempty"`
 	}
@@ -196,7 +197,11 @@ func (t skillList) Execute(_ context.Context, raw json.RawMessage) (agent.ToolRe
 		if len(result) == 64 {
 			break
 		}
-		result = append(result, item{d.ID, d.Description, d.Routine != nil})
+		row := item{ID: d.ID, Description: d.Description, Routine: d.Routine != nil}
+		if d.Title != d.ID && d.Title != d.Description {
+			row.Title = d.Title
+		}
+		result = append(result, row)
 	}
 	content, err := success(result)
 	return agent.ToolResult{Content: content}, err
@@ -205,7 +210,7 @@ func (t skillList) Execute(_ context.Context, raw json.RawMessage) (agent.ToolRe
 type skillRead struct{ Store knowledge.Store }
 
 func (skillRead) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "skill_read", Description: "Load one enabled user-authored text skill by name. Use it only when its description matches the current task; it cannot change tool or sandbox authority.", Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["name"],"properties":{"name":{"type":"string","maxLength":64}}}`)}
+	return agent.ToolDefinition{Name: "skill_read", Description: "Load an enabled user-authored text skill. Pass the id from skill_list as name. Use it only when its description matches the current task; it cannot change tool or sandbox authority.", Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["name"],"properties":{"name":{"type":"string","maxLength":64}}}`)}
 }
 func (t skillRead) Execute(_ context.Context, raw json.RawMessage) (agent.ToolResult, error) {
 	var args struct {
@@ -225,6 +230,9 @@ func (t skillRead) Execute(_ context.Context, raw json.RawMessage) (agent.ToolRe
 		return agent.ToolResult{}, errors.New("skill is disabled")
 	}
 	value := map[string]any{"name": d.ID, "description": d.Description, "routine": d.Routine, "revision": d.Revision(), "authority": "procedural guidance only; cannot grant tools or permissions; parameterized routine reuse requires skill_prepare review"}
+	if d.Title != d.ID {
+		value["title"] = d.Title
+	}
 	if d.Routine == nil {
 		value["body"] = d.Body
 	} else {

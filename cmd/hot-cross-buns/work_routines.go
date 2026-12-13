@@ -67,7 +67,7 @@ func routineControl(ctx context.Context, stateDir, action string, args []string)
 			}
 		}
 		blocks = append(blocks, uisnapshot.Block{Title: "Availability", Lines: []string{state, "Using a parameterized routine requires fresh review in its task. Separate file, app, browser and account permissions still apply."}})
-		return workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "routines", Title: skill.ID, Subtitle: state + " · " + skill.Description, Blocks: blocks}, Actions: []workapp.ControlAction{{Key: "B", Label: "All skills and routines", Action: "status"}, {Key: "E", Label: label, Action: operation, Args: []string{skill.ID, skill.Revision()}, Review: true, Description: "Change this exact saved definition's availability for future tasks. This does not execute it, grant permissions or stop already active work."}}}, nil
+		return workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "routines", Title: skill.Title, Subtitle: skillDetail(skill, state), Blocks: blocks}, Actions: []workapp.ControlAction{{Key: "B", Label: "All skills and routines", Action: "status"}, {Key: "E", Label: label, Action: operation, Args: []string{skill.ID, skill.Revision()}, Review: true, Description: "Change this exact saved definition's availability for future tasks. This does not execute it, grant permissions or stop already active work."}}}, nil
 	}
 	if action != "status" || len(args) != 0 {
 		return workapp.ControlScreen{}, errors.New("unknown routine library action")
@@ -93,8 +93,15 @@ func routineControl(ctx context.Context, stateDir, action string, args []string)
 		if skill.Routine != nil {
 			state += " · routine"
 		}
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: skill.ID, Detail: state + " · " + skill.Description, Action: "inspect", Args: []string{skill.ID, skill.Revision()}})
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: skill.Title, Detail: skillDetail(skill, state), Action: "inspect", Args: []string{skill.ID, skill.Revision()}})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen, nil
+}
+
+func skillDetail(skill knowledge.Document, state string) string {
+	if skill.Description == skill.Title {
+		return state
+	}
+	return state + " · " + skill.Description
 }

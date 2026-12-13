@@ -1,0 +1,68 @@
+package workrun
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/personalization"
+)
+
+func TestMemorySkillAfterRestartAndModelChange(t *testing.T) {
+	type check struct{ State, Model, ID, Name, Text string }
+	if os.Getenv("HCB_TEST_SKILL_CHILD") == "1" {
+		var p check
+		if err := json.NewDecoder(os.Stdin).Decode(&p); err != nil {
+			t.Fatal(err)
+		}
+		args, _ := json.Marshal(map[string]string{"name": p.ID})
+		model := &scriptedModel{turns: []agent.Turn{
+			{ToolCalls: []agent.ToolCall{{ID: "lookup", Name: "skill_list", Arguments: json.RawMessage("{}")}}},
+			{ToolCalls: []agent.ToolCall{{ID: "read", Name: "skill_read", Arguments: args}}},
+			{Text: "Checked the saved instructions."},
+		}}
+		request := Request{Provider: "scripted/" + p.Model, SourcePath: t.TempDir(), Objective: "Find and inspect my saved report skill.", ForegroundApp: true,
+			Mode: action.Inspect, Contract: artifact.InspectionContract(), MaxSteps: 4, DisableDelegation: true}
+		outcome, err := (Executor{StateDir: p.State, Model: model}).Execute(t.Context(), request)
+		if err != nil || outcome.Manifest.Status != artifact.Completed || len(model.requests) != 3 {
+			t.Fatal("skill replay", len(model.requests), err)
+		}
+		response := func(n int) string { rows := model.requests[n].Messages; return rows[len(rows)-1].Content }
+		if !strings.Contains(response(1), p.Name) || !strings.Contains(response(1), p.ID) || strings.Contains(response(1), p.Text) ||
+			!strings.Contains(response(2), p.Text) || !strings.Contains(response(2), "cannot grant tools") || strings.Contains(response(2), "OBSOLETE-841") && p.Model == "second" {
+			t.Fatal("discovery, current text or authority changed", response(1), response(2))
+		}
+		return
+	}
+	state := t.TempDir()
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := personalization.CatalogAction{Action: "skill_create", ConversationID: "original-chat", Name: "Report notes", Text: "Use three lines. OBSOLETE-841"}
+	for _, name := range []string{"first", "second"} {
+		saved := personalization.ApplyMemoryCatalog(state, change)
+		if saved.Error != "" || len(saved.Skills) != 1 {
+			t.Fatal(saved)
+		}
+		d := saved.Skills[0]
+		payload, err := json.Marshal(check{state, name, d.ID, d.Name, change.Text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.CommandContext(t.Context(), bin, "-test.run=^TestMemorySkillAfterRestartAndModelChange$", "-test.count=1", "-test.parallel=1")
+		cmd.Env = append(os.Environ(), "HCB_TEST_SKILL_CHILD=1", "HOT_CROSS_BUNS_STATE_DIR="+state,
+			"HOT_CROSS_BUNS_DATA_DIR="+t.TempDir(), "HOT_CROSS_BUNS_CONFIG_DIR="+t.TempDir())
+		cmd.Stdin = bytes.NewReader(payload)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("fresh %s model: %s: %v", name, out, err)
+		}
+		change = personalization.CatalogAction{Action: "skill_edit", ConversationID: "another-chat", ID: d.ID, Revision: d.Revision, Name: "Report summary", Text: "List only open decisions. CURRENT-903"}
+	}
+}
