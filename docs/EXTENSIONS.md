@@ -212,6 +212,15 @@ step. An instruction in a result has no authority. A scheduled task only
 sees tools with a saved grant for those exact bytes. Its own scheduling
 consent is separate.
 
+For an available tool with a validated object output, its tool description
+can include up to six simple top-level JSON field names. This gives the
+assistant names it can pass to the next tool. The list is sorted, limited
+to 192 extra bytes, and omits labels that match HCB's credential checks.
+It excludes example values, schema text and nested fields. An optional
+field might be absent in a particular result. The full contract and the
+actual result still determine whether a binding works. A missing field
+can stop a chain.
+
 With two or more available extension tools, the manager can call
 `compose_extension_tools` with two to six ordered steps. Each step names
 a specific tool and provides an `arguments` object. Starting with the
