@@ -66,6 +66,7 @@ type CatalogAction struct {
 	Page            int    `json:"page,omitempty"`
 }
 type CatalogResult struct {
+	Skills       []TextSkill   `json:"skills,omitempty"`
 	Introduction *Introduction `json:"introduction,omitempty"`
 	RequestID    string        `json:"request_id"`
 	Catalog      *Catalog      `json:"catalog,omitempty"`
@@ -274,7 +275,11 @@ func readCatalog(stateDir, query, category string, page int, all, includeNotes b
 					status = "Needs review"
 					text = d.SourceIssue
 				}
-				topics = append(topics, Topic{Icon: "book-open", ID: d.ID, Kind: "routine", Category: "Routines", Title: d.Title, Text: text, Scope: "Across chats", Status: status, Revision: d.Revision(), UpdatedAt: d.UpdatedAt, Dependencies: d.Dependencies, RecallIssue: d.SourceIssue, WhySaved: "Reviewed reusable procedure; activation and access remain separate"})
+				kind, why := "routine", "Reviewed reusable procedure. Activation and access remain separate."
+				if d.StandaloneSkill() {
+					kind, why = "skill", "Reusable instructions for future chats. A skill cannot grant access or schedule work."
+				}
+				topics = append(topics, Topic{Icon: "book-open", ID: d.ID, Kind: kind, Category: "Routines", Title: d.Title, Text: text, Scope: "Across chats", Status: status, Revision: d.Revision(), UpdatedAt: d.UpdatedAt, Dependencies: d.Dependencies, RecallIssue: d.SourceIssue, WhySaved: why})
 			}
 		}
 	}
@@ -331,6 +336,15 @@ func applyCatalog(stateDir string, action CatalogAction, includeNotes bool) Cata
 	result := CatalogResult{RequestID: action.RequestID}
 	if len(action.Query) > 512 || action.Page < 0 || action.Page > 100000 || len(action.Text) > 65536 {
 		result.Error = "Memory request exceeds the supported limits."
+		return result
+	}
+	if strings.HasPrefix(action.Action, "skill_") {
+		skills, err := skillAction(stateDir, action)
+		if err != nil {
+			result.Error = err.Error()
+		} else {
+			result.Skills = skills
+		}
 		return result
 	}
 	if action.Action != "list" {

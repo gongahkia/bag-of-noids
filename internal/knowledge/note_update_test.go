@@ -50,7 +50,7 @@ func TestNoteJournalRecoversEveryInterruptedWriteAndProtectsDirectEdits(t *testi
 			after := before
 			after.Body = "Corrected date"
 			after.UpdatedAt = s.nextUpdate(before.UpdatedAt)
-			journal := noteUpdateJournal{Before: before, BeforeBody: before.Body, After: after, AfterBody: after.Body}
+			journal := documentUpdateJournal{Before: before, BeforeBody: before.Body, After: after, AfterBody: after.Body}
 			data, _ := json.Marshal(journal)
 			dir := s.dir("note", before.ID)
 			if err := os.WriteFile(filepath.Join(dir, "update.json"), data, 0600); err != nil {

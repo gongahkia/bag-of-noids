@@ -501,8 +501,8 @@ func (s Store) list(kind string) ([]Document, error) {
 }
 
 func (s Store) load(kind, id string) (Document, error) {
-	if kind == "note" && validID(kind, id) {
-		if err := s.recoverNoteUpdate(id); err != nil {
+	if validID(kind, id) {
+		if err := s.recoverDocumentUpdate(kind, id); err != nil {
 			return Document{}, err
 		}
 	}
@@ -573,8 +573,8 @@ func (s Store) write(d Document) error {
 	if err != nil {
 		return err
 	}
-	if d.Kind == "note" {
-		return s.writeNoteUpdate(before, d)
+	if d.Kind == "note" || d.StandaloneSkill() && before.StandaloneSkill() && before.Body != d.Body {
+		return s.writeDocumentUpdate(before, d)
 	}
 	return writeFiles(s.dir(d.Kind, d.ID), d)
 }

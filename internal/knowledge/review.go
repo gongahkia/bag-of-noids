@@ -24,7 +24,7 @@ func (s Store) lock(_ bool) (func(), error) {
 		root.Close()
 		return nil, err
 	}
-	// Reads may finish an interrupted note transaction, so they also take the writer lock.
+	// Reads may finish an interrupted document transaction, so they also take the writer lock.
 	mode := filelock.Exclusive
 	if err := filelock.Lock(file, mode); err != nil {
 		file.Close()
