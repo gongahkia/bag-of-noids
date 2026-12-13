@@ -1002,3 +1002,15 @@ App Server's item list plus a new type containing a private marker. Allow
 only fixed human-readable categories in the error. Verify that unexpected
 events still terminate the turn and discard pending calls and text. Do not
 retry an uncertain action, enable more provider tools or change the scores.
+
+### Keeping a source reader visible in a small context
+
+The full package run found that an 8,192-unit profile lost its direct
+reader when the source guidance grew by 74 bytes. A temporary counter
+and an overlay of only the older prompt reproduced the boundary. Use
+the existing direct and delegated manager tests. Check another frozen
+source with a longer task and a real follow-up read, an empty source,
+an unavailable reader and a schema beyond the existing ceiling. Keep
+both headroom limits. Only the permitted reader for a nonempty capture
+may use the allowance for essential task tools. Do not raise the model
+budget, relax authorization or special-case an instruction or model.
