@@ -439,6 +439,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		}
 	}
 	request.SnapshotID = sourceSnapshot.ID
+	request.hasSourceFiles = len(sourceSnapshot.Entries) != 0
 	if request.OnSnapshot != nil {
 		request.OnSnapshot(sourceSnapshot)
 	}

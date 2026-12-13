@@ -195,6 +195,7 @@ type Request struct {
 	ConversationID       string
 	ParentRevisionID     string
 	SnapshotID           string
+	hasSourceFiles       bool
 	RefreshSource        bool
 	ConnectorPermissions connector.PermissionSet
 	SnapshotOptions      snapshot.Options

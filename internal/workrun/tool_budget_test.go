@@ -48,6 +48,46 @@ func TestCompactStartupKeepsRequiredToolsBeyondOptionalReserve(t *testing.T) {
 	}
 }
 
+func TestCompactReaderReserveRequiresBothCapturedFilesAndAnAvailableTool(t *testing.T) {
+	policy := agent.ContextPolicy{Window: 16384}
+	req := Request{Mode: action.Inspect, Contract: artifact.InspectionContract()}
+	limit := policy.InputLimit()
+	ceiling := limit - limit/8
+	optional := limit - max(2560, limit/4)
+	base, _ := workBootstrap(req, nil, nil, policy, true, "")
+	reader := sizedTool{"read_file", ""}
+	fixed := policy.RequestTokens(agent.TurnRequest{System: base, Tools: []agent.ToolDefinition{reader.Definition()}})
+	if fixed >= optional {
+		t.Fatal("expected space for the small reader")
+	}
+	for _, tc := range []struct {
+		name             string
+		files, available bool
+		cost             int
+		visible          bool
+	}{
+		{"normal", false, true, optional, true},
+		{"empty capture", false, true, optional + 1, false},
+		{"selected source", true, true, optional + 1, true},
+		{"at ceiling", true, true, ceiling, true},
+		{"over ceiling", true, true, ceiling + 1, false},
+		{"unavailable", true, false, optional, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req.hasSourceFiles = tc.files
+			var surface []agent.Tool
+			if tc.available {
+				reader.description = strings.Repeat("a", tc.cost-fixed)
+				surface = []agent.Tool{reader}
+			}
+			_, names := workBootstrap(req, nil, surface, policy, true, "")
+			if slices.Contains(names, "read_file") != tc.visible {
+				t.Errorf("initial tools %v", names)
+			}
+		})
+	}
+}
+
 func TestScheduledTokenLimitCanShortenGuidanceWithoutDroppingAuthorityChecksOrTools(t *testing.T) {
 	policy := agent.ContextPolicy{Window: 131072, Encoding: "o200k_base"}
 	req := Request{

@@ -188,6 +188,37 @@ func TestWorkManagerCanChooseDirectWorkOrDelegate(t *testing.T) {
 	}
 }
 
+func TestCompactInspectionReadsCapturedTextWithRoomForEvidence(t *testing.T) {
+	const window = 8192
+	const fact = "Books return at the south desk."
+	policy := agent.ContextPolicy{Window: window}
+	model := &scriptedModel{turns: []agent.Turn{
+		dynamicCall("read_file", map[string]any{"path": "source/facts.md"}),
+		{Text: fact},
+	}}
+	req := Request{
+		StateDir: t.TempDir(), SourcePath: dynamicSource(t, fact), Mode: action.Inspect, Contract: artifact.InspectionContract(),
+		Objective:      "Use the current library notice to tell me where to return my books. Check the exact location in facts.md. Include only what the notice confirms. Leave the source alone and do not contact anyone.",
+		DisableBrowser: true, MaxSteps: 4,
+	}
+	out, err := (Executor{Model: agent.WithContextPolicy(model, policy), DeferredTools: true, RoleModels: map[string]agent.Model{"source_researcher": &scriptedModel{}}}).Execute(t.Context(), req)
+	if err != nil || out.Result.FinalText != fact || len(model.requests) != 2 {
+		t.Fatalf("direct inspection took %d turns: %v", len(model.requests), err)
+	}
+	if !slices.ContainsFunc(model.requests[0].Tools, func(d agent.ToolDefinition) bool { return d.Name == "read_file" }) {
+		t.Error("missing initial reader for captured source")
+	}
+	for _, turn := range model.requests {
+		if policy.RequestTokens(turn) > policy.InputLimit() {
+			t.Error("model received an oversized request")
+		}
+	}
+	followup := model.requests[1].Messages
+	if !strings.Contains(followup[len(followup)-1].Content, fact) || len(out.Manifest.Evidence) == 0 {
+		t.Fatal("second turn lacked the captured evidence")
+	}
+}
+
 func TestCompactWorkReadsLargeSelectedTextOnDemand(t *testing.T) {
 	const reference = "input/1/project notes.txt"
 	content := []byte("Decision: Monday pilot.\n" + strings.Repeat("Unrelated earlier discussion.\n", 750))

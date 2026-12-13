@@ -261,7 +261,7 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 				fit.Messages = initial[len(initial)-1:]
 			}
 			budget := startupLimit
-			if slices.Contains(required, name) {
+			if slices.Contains(required, name) || name == "read_file" && request.hasSourceFiles {
 				budget = max(startupLimit, limit-limit/8)
 			}
 			if policy.RequestTokens(fit) > budget {
