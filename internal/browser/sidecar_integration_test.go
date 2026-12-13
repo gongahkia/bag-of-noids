@@ -63,6 +63,13 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 			_, _ = writer.Write([]byte("ok"))
 		case "/access":
 			_, _ = writer.Write([]byte(`<!doctype html><title>Access</title><dl><dt>Access token</dt><dd>private-fixture-856</dd></dl>`))
+		case "/delivery":
+			_, _ = writer.Write([]byte(`<!doctype html><label>Collection<select onchange="
+				document.querySelector('output').textContent += this.value + '|'
+				if (this.value === 'retired') this.selectedIndex = 0
+			"><option value=first>None</option><option value=Port>Quay</option><option value=pier>Port</option>
+			<optgroup label=Closed disabled><option value=off>Park</option></optgroup>
+			<option value=branch>Library</option><option value=retired>Market</option></select></label><output>Events|</output>`))
 		case "/sign-in":
 			_, _ = writer.Write([]byte(`<!doctype html><title>Private page</title><p>Private zone SHIELD-637</p><span id="pin">One-time code</span><input aria-labelledby="pin" value="secret-721"><button>Sign in</button>`))
 		case "/form":
@@ -238,6 +245,31 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	}
 	if _, err = client.Click(context.Background(), session.ID, tabs[0].ID, current.Elements[1].Ref); err != nil {
 		t.Fatalf("unchanged form rejected a fresh reference: %v", err)
+	}
+	delivery, err := client.Navigate(t.Context(), session.ID, tabs[0].ID, server.URL+"/delivery")
+	if err != nil || len(delivery.Elements) != 1 {
+		t.Fatalf("delivery choices: %#v, %v", delivery, err)
+	}
+	for _, bad := range []string{"Port", "off"} {
+		if _, err := client.Select(t.Context(), session.ID, tabs[0].ID, delivery.Elements[0].Ref, bad); err == nil {
+			t.Errorf("accepted ambiguous or disabled choice %q", bad)
+		}
+		delivery, err = client.Snapshot(t.Context(), session.ID, tabs[0].ID)
+		if err != nil || len(delivery.Elements) != 1 {
+			t.Fatalf("delivery state: %#v, %v", delivery, err)
+		}
+	}
+	for _, good := range []string{"Library", "pier"} {
+		delivery, err = client.Select(t.Context(), session.ID, tabs[0].ID, delivery.Elements[0].Ref, good)
+		if err != nil || len(delivery.Elements) != 1 {
+			t.Fatalf("valid choice %q rejected: %#v, %v", good, delivery, err)
+		}
+	}
+	if !strings.HasSuffix(delivery.Text, "Events|branch|pier|") {
+		t.Errorf("unexpected selection events: %q", delivery.Text)
+	}
+	if _, err := client.Select(t.Context(), session.ID, tabs[0].ID, delivery.Elements[0].Ref, "Market"); err == nil || !strings.Contains(err.Error(), "uncertain") {
+		t.Errorf("reverted selection reported success: %v", err)
 	}
 	listener, listenErr := net.Listen("tcp6", "[::1]:0")
 	if listenErr == nil {

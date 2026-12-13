@@ -257,7 +257,7 @@ func (tool browserFillTool) Execute(ctx context.Context, raw json.RawMessage) (a
 }
 
 func (browserSelectTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_select", Description: "Choose one option in a visible non-sensitive select element from the latest snapshot. This is a remote mutation and always requires fresh developer approval.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","ref","value"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"ref":{"type":"string","minLength":1,"maxLength":128},"value":{"type":"string","minLength":1,"maxLength":1024}}}`)}
+	return agent.ToolDefinition{Name: "browser_select", Description: "Choose a single enabled option from a visible non-sensitive dropdown in the latest snapshot. Use its exact visible label or a known value. Ambiguous choices and multiple-selection fields are blocked. This is a remote mutation and always requires fresh developer approval.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","ref","value"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"ref":{"type":"string","minLength":1,"maxLength":128},"value":{"type":"string","minLength":1,"maxLength":1024}}}`)}
 }
 
 func (tool browserSelectTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {

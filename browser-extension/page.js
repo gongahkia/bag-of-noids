@@ -76,7 +76,7 @@
     const role = el.getAttribute('role') || (el instanceof HTMLInputElement ? el.type : el.localName);
     const name = el.getAttribute('aria-label') || linkedLabel(el) || el.labels?.[0]?.innerText || el.placeholder ||
       (!el.matches('input,textarea,select,[contenteditable]') && el.innerText) || el.title || el.name;
-    const options = el instanceof HTMLSelectElement ? ' · ' + [...el.options].slice(0, 20).map(item => item.label).join(' / ') : '';
+    const options = el instanceof HTMLSelectElement ? ' · ' + [...el.options].filter(o => !o.closest('[hidden],[aria-hidden=true]')).slice(0, 20).map(item => item.label).join(' / ') : '';
     return { role: bounded(role, 60), name: bounded((name || '') + options), disabled: el.matches(':disabled,[aria-disabled=true]') };
   }
   // Keep field contents inside this document. Only the equality decision
@@ -89,7 +89,7 @@
       : [...root.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(el => owner(el) === root);
     const state = el => JSON.stringify([el.type, el.name, el.disabled, el.readOnly, el.checked,
       el.isContentEditable ? el.textContent : el.value,
-      el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value])]);
+      el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value, o.label, o.matches(':disabled')])]);
     const snapshots = new Map();
     for (const root of new Set(parents.values())) {
       const controls = fields(root);
@@ -107,8 +107,8 @@
   function fingerprint(el) {
     const row = el.closest('tr,li,[role=row]');
     return JSON.stringify([describe(el), el.href, el.target, el.type, el.name, el.checked, el.formAction,
-      el.form?.action, el.form?.method, el.form?.target, el.download, row?.innerText.slice(0, 512),
-      el instanceof HTMLSelectElement && [...el.options].map(option => [option.value, option.disabled])]);
+      el.form?.action, el.form?.method, el.form?.target, el.multiple, el.download, row?.innerText.slice(0, 512),
+      el instanceof HTMLSelectElement && [...el.options].map(option => [option.value, option.label, option.matches(':disabled'), option.hidden])]);
   }
   function clearMarker() {
     cleanup?.();
@@ -272,6 +272,22 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
     return (el.isContentEditable ? el.textContent : el.value) === value;
   }
+  // A label and a raw value can point at different choices. Resolve and
+  // set by identity in one turn, then check the site's synchronous response.
+  function selectChoice(el, requested) {
+    if (!(el instanceof HTMLSelectElement) || el.multiple || el.matches(':disabled')) return 'blocked';
+    const matches = [...el.options].filter(item => item.value === requested || item.label === requested);
+    if (matches.length !== 1) return 'blocked';
+    const [option] = matches;
+    if (option.matches(':disabled') || option.closest('[hidden],[aria-hidden=true],[aria-disabled=true]') ||
+        getComputedStyle(option).display === 'none') return 'blocked';
+    const { value, label } = option;
+    el.selectedIndex = option.index;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return el.selectedOptions.length === 1 && el.selectedOptions[0] === option && option.value === value &&
+      option.label === label ? 'observed' : 'uncertain';
+  }
   function press(key) {
     const focused = activeControl();
     if (sensitive(focused)) return { error: 'private' };
@@ -347,13 +363,9 @@
       el.click();
     } else if (op === 'fill') {
       if (!fill(el, params.value ?? '')) return { error: 'uncertain' };
-    } else if (op === 'select' && el instanceof HTMLSelectElement) {
-      const option = [...el.options].find(o => o.value === params.value) || [...el.options].find(o => o.label === params.value);
-      if (!option || option.disabled) return { error: 'blocked' };
-      el.value = option.value;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      if (el.value !== option.value) return { error: 'uncertain' };
+    } else if (op === 'select') {
+      const status = selectChoice(el, params.value);
+      if (status !== 'observed') return { error: status === 'blocked' ? 'choice' : status };
     } else if (op === 'upload' && el.matches('input[type=file]')) {
       const transfer = new DataTransfer();
       transfer.items.add(new File([Uint8Array.from(atob(params.data), c => c.charCodeAt(0))], params.name));

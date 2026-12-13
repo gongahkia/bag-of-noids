@@ -858,3 +858,45 @@ test('the pending highlight and reveal control follow layout changes without cli
   assert.equal(await button.innerText(), 'Accept date');
   assert.deepEqual(plan.issues, []);
 });
+
+test('only an unambiguous enabled choice may change a field and a reversal is uncertain', options, async t => {
+  let tab_id;
+  const url = await site(t, (req, res) => {
+    res.end('<!doctype html><label>Delivery<select><option value=first>None</option>' +
+      '<option value=East>West</option><option value=2>East</option>' +
+      '<optgroup label=Closed disabled><option value=off>Hill</option></optgroup>' +
+      '<option value=route3>Valley</option><option value=route4>Shore</option>' +
+      '<option value=expired>Lake</option></select></label>' +
+      '<script>window.choices=[]; document.querySelector("select").onchange=function(){' +
+      'choices.push(this.value); if(this.value==="expired")this.selectedIndex=0;}</script>');
+  });
+  const choose = value => ({ ref }) => ['select', { tab_id, ref: ref('Delivery'), value }];
+  const observe = () => ['snapshot', { tab_id }];
+  const plan = scenario([
+    observe, choose('East'), observe, choose('Hill'), observe, choose('Valley'), choose('route4'), choose('Lake'),
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(url);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Review delivery choices one by one and stop if the site undoes my choice.');
+  let prior;
+  for (const [value, expected] of [['East', []], ['Hill', []], ['Valley', []],
+    ['route4', ['route3']], ['Lake', ['route3', 'route4']]]) {
+    const review = await approval(link, plan, 'select', prior);
+    assert.ok(review.detail.endsWith(' value=' + value));
+    assert.deepEqual(await page.evaluate(() => window.choices), expected);
+    prior = review.id;
+    await click(link.panel.locator('.hcb-review'), 'Allow once');
+  }
+  await until(async () => (await link.status()).history.some(item => item.status === 'uncertain'), 'reverted selection');
+  await until(async () => (await link.status()).paused, 'private check after uncertain effect');
+  assert.deepEqual(await page.evaluate(() => window.choices), ['route3', 'route4', 'expired']);
+  const history = (await link.status()).history.filter(item => item.action === 'select');
+  assert.deepEqual(history.map(item => item.status), ['choice', 'choice', 'observed', 'observed', 'uncertain']);
+  for (const surface of [link.panel, link.desktop]) {
+    await until(async () => (await surface.locator('.hcb-log').textContent()).includes('choice unavailable'), 'choice diagnostic');
+  }
+  assert.doesNotMatch(JSON.stringify(history), /route[34]|Valley|Shore|Lake/);
+  assert.deepEqual(plan.issues, []);
+});

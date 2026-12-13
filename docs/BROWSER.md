@@ -78,6 +78,12 @@ Check the receipt or other effect before relying on a transaction.
 The paired transcript itself contains chat content. Only pair an intended
 chat, and keep secrets out of chat even with the display filters.
 
+For a dropdown, either browser mode
+requires a single enabled option with an unambiguous label or value.
+A site can still react to the change. If it immediately reverses the
+choice, verify the page before taking another action. Handle multiple
+selections manually while paused.
+
 Use **Choose file for upload** under the tab list before sending a task.
 Registration changes the policy. The model receives an identifier and
 name. It must separately request an upload to a file input. Downloads use

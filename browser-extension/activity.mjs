@@ -163,7 +163,8 @@ export function activity(send, { compact = false } = {}) {
         const row = el('li');
         const verb = verbs[item.action] || 'Activity';
         const site = tabName(view, item.tab) || displaySite(item.site);
-        row.append(el('time', stamp.format(item.at)), el('span', [verb, site, item.status].filter(Boolean).join(' · ')));
+        const status = item.status === 'choice' ? 'choice unavailable' : item.status;
+        row.append(el('time', stamp.format(item.at)), el('span', [verb, site, status].filter(Boolean).join(' · ')));
         return row;
       }));
     }

@@ -12,6 +12,7 @@ const problems = {
   scope: 'The tab or site is outside your selection. Share again to change access.',
   private: 'Private control. Pause and complete this step yourself.',
   blocked: 'This operation needs different access. Review your selection.',
+  choice: 'No single available option matches. Check the choices on this page.',
   paused: 'You took over. Resume when you are ready.',
   timeout: 'The page did not settle. Check the result before continuing.',
   uncertain: 'The action may have happened. Verify it before continuing.',

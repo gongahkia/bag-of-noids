@@ -174,6 +174,7 @@ var linkFailures = map[string]string{
 	"scope":     "tab or site no longer shared. Check access in the extension",
 	"private":   "private or sensitive browser control. Pause for the user to sign in",
 	"blocked":   "the browser blocked this operation. Check the shared sites and use a separate transfer or capture approval",
+	"choice":    "choose one unambiguous available option in a single-select field. Read the page again or ask the user if the choice is unclear",
 	"timeout":   "the page did not settle. Inspect current state before continuing",
 	"uncertain": "the browser may already have acted. Verify the outcome before continuing. Do not repeat the action",
 }

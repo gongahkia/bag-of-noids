@@ -240,7 +240,7 @@ function guardForms(elements) {
     : [...root.querySelectorAll('input,textarea,select,[contenteditable=true]')].filter(el => owner(el) === root);
   const state = el => JSON.stringify([el.type, el.name, el.disabled, el.readOnly, el.checked,
     el.isContentEditable ? el.textContent : el.value,
-    el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value])]);
+    el instanceof HTMLSelectElement && [...el.selectedOptions].map(o => [o.index, o.value, o.label, o.matches(':disabled')])]);
   const snapshots = new Map();
   for (const root of new Set(parents.values())) {
     const controls = fields(root);
@@ -255,6 +255,23 @@ function guardForms(elements) {
   };
 }
 
+// A label and a raw value can point at different choices. Resolve and
+// set by identity in one turn, then check the site's synchronous response.
+function selectChoice(el, requested) {
+  if (!(el instanceof HTMLSelectElement) || el.multiple || el.matches(':disabled')) return 'blocked';
+  const matches = [...el.options].filter(item => item.value === requested || item.label === requested);
+  if (matches.length !== 1) return 'blocked';
+  const [option] = matches;
+  if (option.matches(':disabled') || option.closest('[hidden],[aria-hidden=true],[aria-disabled=true]') ||
+      getComputedStyle(option).display === 'none') return 'blocked';
+  const { value, label } = option;
+  el.selectedIndex = option.index;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  return el.selectedOptions.length === 1 && el.selectedOptions[0] === option && option.value === value &&
+    option.label === label ? 'observed' : 'uncertain';
+}
+
 function describeElement(element) {
   if (!element.isConnected || !element.getClientRects().length ||
       !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
@@ -265,12 +282,14 @@ function describeElement(element) {
     element.getAttribute('aria-label'), element.placeholder].join(' ').toLowerCase();
   const sensitive = type === 'password' || type === 'file' || /username|password|webauthn|one-time-code|cc-|passcode|secret|api[-_ ]?key|otp/.test(identity);
   const role = element.getAttribute('role') || (tag === 'a' ? 'link' : tag);
-  const name = (element.getAttribute('aria-label') || element.labels?.[0]?.innerText ||
-    (tag !== 'textarea' && element.innerText) || element.placeholder || element.name || '').trim().replace(/\s+/g, ' ').slice(0, 512);
+  const options = tag === 'select' ? ' · ' + [...element.options].filter(o => !o.closest('[hidden],[aria-hidden=true]')).slice(0, 20).map(item => item.label).join(' / ') : '';
+  const name = ((element.getAttribute('aria-label') || element.labels?.[0]?.innerText ||
+    (!['textarea', 'select'].includes(tag) && element.innerText) || element.placeholder || element.name || '') + options)
+    .trim().replace(/\s+/g, ' ').slice(0, 512);
   const stamp = JSON.stringify([location.href, element.href, element.target, element.type, element.name, element.checked,
-    element.form?.action, element.form?.method, element.formAction, element.formTarget, element.download,
+    element.form?.action, element.form?.method, element.formAction, element.formTarget, element.multiple, element.download,
     element.closest('tr,li,[role=row]')?.innerText.slice(0, 512),
-    tag === 'select' && [...element.options].map(option => [option.value, option.disabled])]);
+    tag === 'select' && [...element.options].map(option => [option.value, option.label, option.matches(':disabled'), option.hidden])]);
   return { role, name, disabled: element.matches(':disabled,[aria-disabled=true]'), focused: element === document.activeElement, sensitive, stamp };
 }
 
@@ -441,7 +460,9 @@ async function dispatch(method, params = {}) {
       const page = pageFor(params.tab_id);
       await applyPolicy(page);
       const locator = await locatorFor(params.tab_id, params.ref, method);
-      await locator.selectOption(params.value, { timeout: 10000 });
+      const choice = await locator.evaluate(selectChoice, params.value);
+      if (choice === 'blocked') fail('choose one unambiguous available option in a single-select field');
+      if (choice !== 'observed') fail('browser choice is uncertain. Verify the page before continuing');
       return snapshot(params.tab_id);
     }
     case 'press': {
