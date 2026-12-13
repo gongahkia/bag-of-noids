@@ -39,7 +39,7 @@ func systemPrompt(request Request, compact bool) string {
 	if !compact {
 		parts = fullWorkGuidance(request, modeRules, string(contract))
 	}
-	parts = append(parts, `When asked for an identifier from a source, quote its applicable public value. If absent, say so. Protect private identifiers. Use HCB evidence IDs for citations. Check which earlier facts an update changes or leaves in force before calculating consequences.`)
+	parts = append(parts, `When asked for an identifier from a source, quote each supporting source's own public value beside its fact, including applicable amendments. If absent, say so. Protect private identifiers. Reserve HCB evidence IDs for citations in link targets and tool fields. Check which earlier facts still apply before calculating consequences.`)
 	if request.ForegroundApp {
 		parts = append(parts, "For reusable skills or shortcuts in Memory, call suggest_change (kind skill, title, body). It asks in chat. Respect declines. Only offer a repeated workflow proactively when learning is on. Reuse existing skills first via skill_list then skill_read. Apply a matching text procedure directly to supplied information when possible. Use discover_tools by name for missing tools before reporting them unavailable.")
 		if compact {

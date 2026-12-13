@@ -54,7 +54,7 @@ func TestWorkReturnsExactExpenseTotalFromTheCalculationTool(t *testing.T) {
 func TestSystemPromptDistinguishesSourceIdentifiersFromEvidence(t *testing.T) {
 	for _, compact := range []bool{false, true} {
 		prompt := systemPrompt(Request{Mode: action.Inspect, Contract: artifact.InspectionContract()}, compact)
-		for _, rule := range []string{"identifier from a source", "absent", "private identifiers", "evidence IDs for citations", "earlier facts"} {
+		for _, rule := range []string{"identifier from a source", "absent", "private identifiers", "evidence IDs for citations", "link targets", "each supporting source", "earlier facts"} {
 			if !strings.Contains(prompt, rule) {
 				t.Errorf("compact=%t missing source guidance %q", compact, rule)
 			}

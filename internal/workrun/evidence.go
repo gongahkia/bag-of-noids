@@ -365,7 +365,7 @@ func (t cataloguedTool) Definition() agent.ToolDefinition {
 	if _, ok := t.Tool.(tools.ReadFile); ok {
 		d.Description += " A frozen source PDF returns extracted text with physical page numbers. Optional line bounds apply to the extracted text in page order. Use extract_document for other supported documents."
 	}
-	d.Description += " Copy exact evidence_references into citations when available. Large results are paged with read_evidence using the returned id and next_offset_bytes."
+	d.Description += " Use exact evidence_references for HCB links and citation fields. Page large results with read_evidence using id and next_offset_bytes."
 	return d
 }
 

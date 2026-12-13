@@ -26,6 +26,15 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/workspace"
 )
 
+func TestCataloguedReadDistinguishesCitationFieldsFromPublicReferences(t *testing.T) {
+	description := (cataloguedTool{Tool: tools.ReadFile{}}).Definition().Description
+	for _, term := range []string{"exact evidence_references", "HCB links", "citation fields", "read_evidence", "next_offset_bytes"} {
+		if !strings.Contains(description, term) {
+			t.Errorf("read_file lacks %q guidance", term)
+		}
+	}
+}
+
 func TestFrozenPDFReadPreservesPageEvidenceAndMounts(t *testing.T) {
 	source := t.TempDir()
 	data, _, err := document.RenderPDF(document.Spec{Title: "Evidence", Blocks: []document.Block{

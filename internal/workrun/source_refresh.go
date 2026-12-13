@@ -52,5 +52,5 @@ func describeSourceRefresh(previous, current snapshot.Manifest, surface []agent.
 			surface[i] = list
 		}
 	}
-	return fmt.Sprintf("\nSource refreshed since the previous revision. %d added, %d changed, %d no longer captured. Earlier file results are historical. Check source_changes from list_files on source and read relevant updates. These marks only describe file changes. Compare who and what each update covers with the user's current request and saved constraints. Retain unaffected facts and consider the remaining options.", added, changed, absent)
+	return fmt.Sprintf("\nSource refreshed since the previous revision. %d added, %d changed, %d no longer captured. Earlier file results are historical. Check source_changes from list_files on source and read relevant updates. These marks describe file changes only. Match each update to its subject and retain unaffected facts. Apply the user's request and saved constraints across the remaining options. Give the requested outcome. Ask if a missing criterion or unresolved conflict would change it.", added, changed, absent)
 }
