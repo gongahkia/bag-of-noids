@@ -23,7 +23,7 @@ type extensionStep struct {
 func (c extensionComposition) Definition() agent.ToolDefinition {
 	return agent.ToolDefinition{
 		Name:        "compose_extension_tools",
-		Description: `Run 2 to 6 installed extension tools in order. Each step checks its own grant. Give each step an arguments object. After the first step, bind each new argument to a bare top-level field of the previous output. For example, "bind":{"quantity":"units"} copies units into quantity. Omit bound arguments from arguments. Use $text for the entire content string or $ for its parsed JSON. Stop on failure and inspect completed effects before any retry. Only the final result is returned.`,
+		Description: `Run 2 to 6 linked extension tools in one chain. Start here for a chain. Probing steps separately risks duplicate effects. For a single operation use its individual tool. Each step checks its grant and needs tool and arguments ({} if all bound). After step 1, "bind":{"quantity":"units"} copies the previous output's top-level units field into quantity. Omit bound keys from arguments. Use $text for raw content or $ for parsed JSON. Only the final result is returned. Respect declines. Verify earlier effects before retrying a failed chain.`,
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"steps":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"object"},"bind":{"type":"object","additionalProperties":{"type":"string"}}},"required":["tool","arguments"],"additionalProperties":false}}},"required":["steps"],"additionalProperties":false}`),
 	}
 }
