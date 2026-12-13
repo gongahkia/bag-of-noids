@@ -575,3 +575,14 @@ direction and reveal newly loaded content. Include horizontal scrolling
 and leave the outer page alone. Use the same limited key set and the
 normal action review. Retain the existing top-level page and dialog
 cases and check that an intervening user gesture still pauses access.
+
+### Script availability at setup
+
+A reviewed test run still needs the platform's strict subprocess sandbox.
+Hide the sandbox binary from an isolated test process and check that the
+extension catalog explains the missing prerequisite. An offline trial or
+install with example calls must stop before asking for permission to run
+them. No installed bytes, grants or leftover draft should result. Check
+the opposite case with an instructions-only extension, which needs no
+script execution. On Windows exercise this refusal path until a strict
+backend is available. Preserve the separate offline and network limits.
