@@ -806,3 +806,27 @@ supersedes that storage experiment before the reserved run.
 * Keep this work independent of the scoring code. Retain the runtime
   used for the previous development checks. Rebuild and recalibrate the
   final candidate before opening any reserved comparisons.
+
+### Conversational skill consent
+
+The owner's product review supersedes the creation and review forms
+above. Keep persistence, source checks, revision guards and fresh reads.
+Remove the panel editor, draft-to-form action and separate desktop
+proposal. The panel has no direct skill mutation API. An offer is one
+short question with the exact name and instructions in the conversation.
+A deliberate answer addresses only that outstanding request. Save once
+on acceptance. Decline, cancellation, stale or unrelated answers, an
+unavailable owner, a tool failure or a disconnect must never count as
+consent. A reply cannot grant a standing exception or approve an unrelated
+action. Check the main chat and the paired chat against actual Work events.
+Cover misleading model text, repeated proposals, a withheld answer,
+a conflicting name and a request from a background task. Measure a live
+offer separately from the frozen scenario scores.
+
+Use ordinary **Edit** and **Forget** actions in Memory, including revision
+conflicts. Preserve earlier chat text and drafts when forgetting. The
+optional panel shortcut only selects an enabled skill as an editable
+draft. Do not transfer approvals. Keep recent requests separate. Leave
+pre-existing local drafts alone and offer them only as unsaved text in
+their original chat. Exercise a different chat, process restart and
+fresh Chromium profile after acceptance.
