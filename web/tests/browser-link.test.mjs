@@ -74,6 +74,28 @@ async function command(extension, name) {
   throw new Error('Missing browser action ' + name);
 }
 
+test('paired history and a streaming reply hide credential values across line breaks', async t => {
+  const state = {
+    running: true, title: 'Review access_token=title-fixture',
+    dialogue: [{
+      text: 'Read the public release notes.\n{"client_secret":"embedded-fixture"}',
+      response: 'Release ready.\nRefresh token:\nvalue-fixture\n-----BEGIN PRIVATE KEY-----\nkey-fixture\n-----END PRIVATE KEY-----',
+    }],
+    activity: { entries: [{ kind: 'text', text: 'Waiting.\naccess_token=stream-fixture' }] },
+  };
+  const host = Object.assign(new EventEmitter(), {
+    context: 'conversation:release', backend: { state }, sessions: { workers: new Set() },
+  });
+  const link = browserLink({ host });
+  t.after(() => link.close());
+  const offer = await link.desktop({ op: 'begin', context: host.context }, 50222);
+  const { view } = await link.extension(origin, '', { op: 'pair', code: offer.code.slice(6) });
+  assert.match(view.messages[0].text, /public release notes/);
+  assert.match(view.messages[1].text, /Release ready/);
+  assert.match(view.stream, /Waiting/);
+  assert.doesNotMatch(JSON.stringify(view), /-fixture/);
+});
+
 test('pairing code expires and changing chat invalidates an existing peer', async t => {
   let time = 0;
   const host = Object.assign(new EventEmitter(), {

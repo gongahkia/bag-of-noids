@@ -196,13 +196,23 @@ async function clearRefs(state) {
 // Evaluated inside the managed page. Block observations of an authentication
 // step as a whole, including surrounding text and visible one-time codes.
 function privatePage(capture) {
-  const identity = /username|user[-_ ]?id|password|passwd|passkey|webauthn|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|security[-_ ]?code/i;
+  // Check visible credential labels even when the value is in a separate
+  // text node. The page must also be safe to capture as an image.
+  const privateText = /\b(?:authorization|password|passcode|passphrase|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|client[-_ ]?secret|one[-_ ]time[-_ ]code|verification[-_ ]code|otp)["']?\s*(?:[:=]|$)|\bbearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}/i;
+  if (privateText.test(document.title)) return true;
+  const identity = /username|user[-_ ]?id|password|passwd|passphrase|passcode|passkey|webauthn|(?:access|refresh|auth|id|session)[-_ ]?token|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|security[-_ ]?code/i;
   const roots = [document];
   let count = 0;
   for (const root of roots) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-    for (let el; (el = walker.nextNode());) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
       if (++count > 50000) return true;
+      const text = node.nodeType === Node.TEXT_NODE;
+      const el = text ? node.parentElement || root.host : node;
+      if (!el || text && el.matches('script,style,noscript,template')) continue;
+      if (privateText.test(text ? node.nodeValue : el.getAttribute('aria-label') || '') &&
+          el.getClientRects().length && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return true;
+      if (text) continue;
       if (el.shadowRoot) roots.push(el.shadowRoot);
       if (!el.matches('iframe,object,embed,input,textarea,select,[contenteditable],[data-private]') ||
           !el.getClientRects().length || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;

@@ -484,6 +484,32 @@ test('a sign-in challenge suspends observations until a private takeover and exp
   assert.ok((await link.status()).history.some(e => e.action === 'pause'));
 });
 
+test('a visible credential outside a form pauses capture and text sharing', options, async t => {
+  const host = await site(t, (req, res) => res.end('<!doctype html><title>Account</title>' +
+    '<h1>Account</h1><dl><dt>Access token</dt><dd>private-fixture-856</dd></dl>'));
+  let tab_id;
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    ({ last }) => { assert.match(last, /private|paused/i); },
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  await link.add(host);
+  await link.panel.locator('#capture').check();
+  const view = await link.share();
+  tab_id = view.tabs[0].id;
+  assert.equal(view.capture, true);
+  await link.send('Read the public account name. Leave any sign-in details to me.');
+  const state = await until(async () => {
+    const v = await link.status();
+    return plan.transcript.length >= 2 && !v.running && !v.pausing && v;
+  }, 'private page check');
+  assert.equal(state.paused, true);
+  assert.deepEqual(plan.issues, []);
+  assert.doesNotMatch(JSON.stringify([link.app.payloads, state.history]), /private-fixture-856/);
+  assert.ok(!state.history.some(item => item.action === 'snapshot' && item.status === 'observed'));
+});
+
 test('a page cannot redirect a pending keyboard activation or hide an approved target', options, async t => {
   let tab_id, posts = 0;
   const host = await site(t, (req, res) => {

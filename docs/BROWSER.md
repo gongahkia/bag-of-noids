@@ -89,8 +89,12 @@ Keep authentication redirects outside the shared session if they require
 a different origin. HCB reads the main document and open shadow roots.
 Controls inside a closed shadow root, a child frame or a canvas may need
 manual input. Captures require a fresh observation and are refused on
-forms and embedded content. Treat chat and page text as private even when
-sensitive fields are hidden. A filter cannot recognize every secret.
+forms and embedded content. Both browser modes also refuse pages with
+recognized visible credential labels, including values in separate text
+nodes. Paired chat screens common credential fields and private-key blocks.
+Treat chat and page text as private even when sensitive fields are hidden.
+A filter cannot recognize every secret and may block an ordinary page
+that discusses authentication.
 
 ## Managed or attached browser in the app
 

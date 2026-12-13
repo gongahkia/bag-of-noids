@@ -61,6 +61,8 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 			replaced <- struct{}{}
 		case "/data":
 			_, _ = writer.Write([]byte("ok"))
+		case "/access":
+			_, _ = writer.Write([]byte(`<!doctype html><title>Access</title><dl><dt>Access token</dt><dd>private-fixture-856</dd></dl>`))
 		case "/sign-in":
 			_, _ = writer.Write([]byte(`<!doctype html><title>Private page</title><p>Private zone SHIELD-637</p><span id="pin">One-time code</span><input aria-labelledby="pin" value="secret-721"><button>Sign in</button>`))
 		case "/form":
@@ -180,6 +182,12 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	}
 	if _, err := client.Screenshot(context.Background(), session.ID, tabs[0].ID); err == nil || !strings.Contains(err.Error(), "private") {
 		t.Fatalf("managed sign-in allowed capture: %v", err)
+	}
+	if _, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/access"); err == nil || !strings.Contains(err.Error(), "private") {
+		t.Errorf("managed credential text was not blocked: %v", err)
+	}
+	if _, err := client.Screenshot(context.Background(), session.ID, tabs[0].ID); err == nil || !strings.Contains(err.Error(), "private") {
+		t.Errorf("managed credential text allowed capture: %v", err)
 	}
 	form, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/form")
 	if err != nil || form.Title != "RSVP" {

@@ -26,8 +26,9 @@ const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && a.leng
 export const extensionOrigin = value => /^chrome-extension:\/\/[a-p]{32}$/.test(value);
 const safeText = text => String(text || '').slice(0, 4000)
   .replace(/https?:\/\/[^\s<>"']+/gi, value => { try { return new URL(value).origin; } catch { return '[site]'; } })
-  .replace(/\b(?:Authorization|Bearer|password|passcode|api[_ -]?key|token|secret|one[- ]time code|cookie|otp)\b[^\n]*/gi, '[private]')
-  .replace(/\b(?:sk-|ghp_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
+  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, '[private]')
+  .replace(/\b(?:authorization|bearer|password|passcode|passphrase|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|client[-_ ]?secret|token|secret|one[-_ ]time[-_ ]code|verification[-_ ]code|cookie|otp)\b["']?[ \t]*[:=]?[ \t]*(?:\r?\n[ \t]*)?[^\n]*/gi, '[private]')
+  .replace(/\b(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}/g, '[private]');
 
 function chatView(binding) {
   const state = binding.owner.state;

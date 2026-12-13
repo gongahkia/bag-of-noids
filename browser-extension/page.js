@@ -3,7 +3,7 @@
 (() => {
   if (globalThis.hcbPage) return;
   const selector = 'button,a[href],input,textarea,select,summary,[contenteditable="true"],[role="button"],[role="link"],[role="checkbox"],[role="tab"],[role="option"],[role="menuitem"]';
-  const privateControl = /username|user[-_ ]?id|password|passwd|passkey|webauthn|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
+  const privateControl = /username|user[-_ ]?id|password|passwd|passphrase|passcode|passkey|webauthn|(?:access|refresh|auth|id|session)[-_ ]?token|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
   const refs = new Map();
   const bytes = new TextEncoder();
   let gate, observed, observedFocus, marker, cleanup, manual = false;
@@ -35,14 +35,23 @@
     }
     return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   }
+  // A sign-in page can display a credential alongside its label, with no
+  // form at all. A line-by-line replacement would leave the next node public.
+  const privateText = /\b(?:authorization|password|passcode|passphrase|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|client[-_ ]?secret|one[-_ ]time[-_ ]code|verification[-_ ]code|otp)["']?\s*(?:[:=]|$)|\bbearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}/i;
   function rootsFor(scope) {
+    if (privateText.test(document.title)) return;
     const roots = [scope];
     let count = 0;
     for (const root of roots) {
-      const nodes = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-      for (let el; (el = nodes.nextNode());) {
+      const nodes = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let node; (node = nodes.nextNode());) {
         if (++count > 50000) return;
-        if (el.shadowRoot) roots.push(el.shadowRoot);
+        const text = node.nodeType === Node.TEXT_NODE;
+        const el = text ? node.parentElement || root.host : node;
+        if (!el || text && el.matches('script,style,noscript,template')) continue;
+        if (!text && el.shadowRoot) roots.push(el.shadowRoot);
+        if (privateText.test(text ? node.nodeValue : el.getAttribute('aria-label') || '') &&
+            el.getClientRects().length && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return;
       }
     }
     return roots;
@@ -166,6 +175,7 @@
     const modal = roots.map(root => root.querySelector('dialog:modal')).find(Boolean);
     if (!document.body) return { error: 'stale' };
     const scopes = modal ? rootsFor(modal) : [document.body, ...roots.slice(1)];
+    if (!scopes) return { error: 'private' };
     for (const root of scopes) {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let node; (node = walker.nextNode());) {
