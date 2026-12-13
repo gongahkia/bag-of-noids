@@ -518,3 +518,22 @@ check. Restore the original hash through a separate reviewed rollback and
 check the old grant stays revoked. Preserve partial outcomes and total
 usage. This is an additional development diagnostic. It supplies no
 baseline credit or evidence for the reserved generalization claim.
+
+### Order of the reserved live comparison
+
+Run the two frozen builds back to back on each identical input, in
+separate new directories. Alternate which build runs first on successive
+pairs to reduce sensitivity to machine load and service latency. Run only
+one model trial at a time. Keep all three numbered repetitions, including
+failures. Retain the individual label reports as each run finishes and
+the two complete summaries separately. The first repetition still means
+trial 1 within a family. Pairing changes dispatch order only. The first
+development cases measured on the original implementation before edits
+cannot be interleaved retrospectively.
+
+```sh
+nice node scripts/assistant-eval/run.mjs --mode live --split held-out \
+  --binary "$OLD" --out "$LAB/old-work" --paired-binary "$NEW" --paired-out "$LAB/new-work"
+nice node scripts/assistant-eval/run.mjs --mode live --split held-out --without-goal \
+  --binary "$OLD" --out "$LAB/old-control" --paired-binary "$NEW" --paired-out "$LAB/new-control"
+```
