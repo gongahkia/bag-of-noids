@@ -32,6 +32,8 @@ research, desktop control and extension tools. See the
    **Jump to latest** follows replies. Type `/` to see recent requests
    from this chat. Add a space and a search term to filter them. Use
    the arrows and Enter, or click a request, to edit it before sending.
+   Shift+Tab moves focus to the list. Home and End move to the first and
+   last choices. Enter returns the selected text to the message box.
    Only your own complete, unmasked messages are offered. Selecting a
    request clears **Use these tabs once**. No steps or permissions replay.
    Connecting a chat shares no tabs.

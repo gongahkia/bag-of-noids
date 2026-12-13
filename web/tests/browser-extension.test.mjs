@@ -402,6 +402,11 @@ test('a chat can be read, paged and continued in both directions without sharing
   const input = panel.getByLabel('Message this chat');
   await panel.getByText("You're welcome.", { exact: true }).waitFor();
   assert.equal(await turns.count(), 24);
+  for (const view of [panel, desktop]) {
+    const composer = view.getByRole('form', { name: 'Chat composer' });
+    await composer.getByLabel('Message this chat').waitFor();
+    assert.ok(await composer.getByLabel('Use these tabs once').isVisible());
+  }
   const appearance = (node, properties) => node.first().evaluate((el, keys) => {
     const style = getComputedStyle(el);
     return keys.map(key => style[key]);
@@ -460,6 +465,19 @@ test('a chat can be read, paged and continued in both directions without sharing
   assert.doesNotMatch(await previous.textContent(), /continuing conversation|You're welcome/);
   assert.ok(await panel.getByRole('button', { name: 'Send', exact: true }).isDisabled());
   await shot(panel, 'panel-earlier');
+  const beforePicking = await turns.count();
+  await input.press('Shift+Tab');
+  assert.ok(await previous.evaluate(el => document.activeElement === el));
+  await panel.keyboard.press('End');
+  assert.equal(await previous.getAttribute('aria-activedescendant'), await previous.getByRole('option').last().getAttribute('id'));
+  await panel.keyboard.press('Home');
+  await panel.keyboard.press('ArrowDown');
+  assert.equal(await previous.getAttribute('aria-activedescendant'), await input.getAttribute('aria-activedescendant'));
+  await panel.keyboard.press('Enter');
+  assert.equal(await input.inputValue(), 'What should I take along?');
+  assert.ok(await input.evaluate(el => document.activeElement === el));
+  assert.equal(await turns.count(), beforePicking);
+  await input.fill('/');
   await input.press('ArrowDown');
   const active = await input.getAttribute('aria-activedescendant');
   assert.equal(await previous.locator('#' + active).innerText(), 'What should I take along?');
@@ -625,6 +643,14 @@ test('Memory skills follow a different chat through an app restart and a fresh C
   await shot(panel, 'panel-skill-picker');
   await option.click();
   await until(async () => (await input.inputValue()) === original, 'restart skill read');
+  await input.fill('/ open');
+  await option.waitFor();
+  await input.press('Shift+Tab');
+  const picker = panel.getByRole('listbox', { name: 'Skills and earlier requests' });
+  assert.ok(await picker.evaluate(el => document.activeElement === el));
+  await panel.keyboard.press('Enter');
+  await until(async () => (await input.inputValue()) === original, 'keyboard skill read');
+  assert.ok(await input.evaluate(el => document.activeElement === el));
   assert.deepEqual(await panel.evaluate(() => Object.keys(localStorage)), []);
   assert.equal(app.payloads.length, count);
   assert.deepEqual([...first.errors, ...next.errors], []);

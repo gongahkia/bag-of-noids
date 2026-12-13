@@ -102,7 +102,14 @@ export function earlierRequests(input, draft, send, redraw) {
   const tray = el('div', '', 'earlier'), hint = el('p'), list = el('div');
   list.id = 'earlier-requests';
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Earlier requests');
+  list.addEventListener('keydown', event => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Enter' && event.repeat) return event.preventDefault();
+    if (event.key === 'Home' && items.length) select(0);
+    else if (event.key === 'End' && items.length) select(items.length - 1);
+    else if (!handle(event.key)) return;
+    event.preventDefault();
+  });
   hint.setAttribute('role', 'status');
   input.title = 'Type / for saved skills and earlier requests, then a space to filter';
   input.setAttribute('aria-description', input.title + '. Use the arrow keys and Enter to edit.');
@@ -116,9 +123,11 @@ export function earlierRequests(input, draft, send, redraw) {
     index = i;
     const current = list.children[i];
     Array.from(list.children).forEach(row => row.setAttribute('aria-selected', String(row === current)));
-    if (!current) return input.removeAttribute('aria-activedescendant');
-    input.setAttribute('aria-activedescendant', current.id);
-    current.scrollIntoView({ block: 'nearest' });
+    for (const owner of [input, list]) {
+      if (current) owner.setAttribute('aria-activedescendant', current.id);
+      else owner.removeAttribute('aria-activedescendant');
+    }
+    current?.scrollIntoView({ block: 'nearest' });
   }
   function update(view) {
     // Leave slash commands and absolute paths available as ordinary messages.
@@ -140,11 +149,14 @@ export function earlierRequests(input, draft, send, redraw) {
         if (seen.size === 8) break;
       }
     }
+    const title = rows.length ? 'Skills and earlier requests' : 'Earlier requests';
+    if (list.getAttribute('aria-label') !== title) list.setAttribute('aria-label', title);
     const label = loading ? 'Checking Memory…' : error || (next.length ?
-      (rows.length ? 'Skills and earlier requests' : 'Earlier requests') + ' · Space to search' : 'No matching requests · Esc to cancel');
+      title + ' · Space to search' : 'No matching requests · Esc to cancel');
     if (label !== hint.textContent) hint.textContent = label;
     if (next.length !== items.length || next.some((row, i) => row.id !== items[i].id || row.name !== items[i].name || row.revision !== items[i].revision || row.text !== items[i].text)) {
       items = next;
+      list.tabIndex = items.length ? 0 : -1;
       list.replaceChildren(...items.map((item, i) => {
         const row = el('div');
         if (item.name) row.append(el('strong', item.name), item.legacy ? ' · Old draft' : ' · Skill');

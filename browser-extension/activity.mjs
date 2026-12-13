@@ -206,6 +206,7 @@ export function composer(send, suggestions) {
   let view = {}, inFlight = false;
   let answerTo;
   const root = el('form', '', 'hcb-compose');
+  root.setAttribute('aria-label', 'Chat composer');
   const input = el('textarea');
   input.placeholder = 'Ask Hot Cross Buns…';
   input.setAttribute('aria-label', 'Message this chat');
