@@ -843,3 +843,22 @@ elapsed time and missed questions. A missing question or a response that
 claims to have saved something without evidence fails. Do not automatically
 answer any unrelated review. Run on workspace 5 with new profiles and
 separate output folders. These cases are outside the reserved comparison.
+
+### Skill discovery and direct reuse diagnostics
+
+On the first live pass, two chats returned an unavailable message even
+though the host had registered the skill tool. The third read the
+accepted skill after restart but failed during answer preparation. Keep
+the per-attempt failures. Check startup visibility for both compact and
+large tool menus, an unrelated request, a background request and missing
+tools. Use the same permission checks regardless of visibility.
+
+Repeat the identical live triplet on the new menu. If an answer still
+fails after a successful skill read, inspect the category of the rejected
+provider event with a separate disposable profile and a different task.
+Keep command, file, web, plugin and cross-thread actions out of the
+provider's execution path. Record only known event kinds and counts.
+Reject unknowns. Test valid responses and denied attempts with and
+without an HCB tool call. Review the answer and disk outcome separately.
+Any corrective repeat is a development check. Never pool it with the
+first run or use these examples to score generalization.
