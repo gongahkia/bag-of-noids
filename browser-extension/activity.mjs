@@ -206,6 +206,11 @@ export function composer(send, suggestions) {
   input.addEventListener('input', () => update(view));
   input.addEventListener('keydown', event => {
     if (event.isComposing) return;
+    // Holding Enter to choose a suggestion must not send the new draft.
+    if (event.key === 'Enter' && event.repeat && !event.shiftKey) {
+      event.preventDefault();
+      return;
+    }
     if (picker?.handle(event.key)) {
       event.preventDefault();
       return;

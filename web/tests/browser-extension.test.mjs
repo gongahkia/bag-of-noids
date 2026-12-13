@@ -528,7 +528,14 @@ test('a saved browser shortcut stays in its chat, only fills a draft and never r
   await tabs.check();
   await input.fill('/ PICK');
   await panel.getByRole('option', { name: /Pickups/ }).waitFor();
-  await input.press('Enter');
+  await input.evaluate(el => {
+    el.form.addEventListener('submit', () => { el.dataset.attempt = 'sent'; }, { capture: true });
+  });
+  await input.focus();
+  await panel.keyboard.down('Enter');
+  await panel.keyboard.down('Enter');
+  await panel.keyboard.up('Enter');
+  assert.equal(await input.getAttribute('data-attempt'), null, 'holding the selection key must never submit a draft');
   assert.equal(await input.inputValue(), request);
   assert.equal(await tabs.isChecked(), false);
   assert.equal(await input.evaluate(el => el === document.activeElement), true);
