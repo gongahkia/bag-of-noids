@@ -133,33 +133,26 @@ func evaluateGoalWatchResult(finalText string, messages []agent.Message, artifac
 				result.ChangeIDs = append(result.ChangeIDs, id)
 			}
 		}
+		evidence, unverified := verifiedWatchEvidence(decision.Evidence, references)
+		result.Evidence = evidence
 		if attention {
-			evidence, unverified := boundedWatchEvidence(decision.Evidence, references)
-			if evidence != "" {
-				result.Summary += " [evidence: " + evidence + "]"
-				result.Evidence = strings.Split(evidence, "; ")
+			if len(evidence) > 0 {
+				result.Summary += " [evidence: " + watchEvidencePreview(evidence) + "]"
 			} else {
 				result.Status = "review"
 				result.Summary += " [evidence missing or unverified; review Work run]"
 			}
-			if evidence != "" && unverified {
+			if len(evidence) > 0 && unverified {
 				result.Status = "review"
 				result.Summary += " [other references unverified; review Work run]"
 			}
+		} else if unverified {
+			result.Status = "review"
+			result.Summary += " [quiet rationale references unverified; review Work run]"
 		}
 		if forcedAttention && !*decision.Attention {
 			result.Status = "review"
 			result.Rationale = "The Work run created an artifact, connected request or proposed change despite a quiet model decision."
-		}
-		if !attention && len(decision.Evidence) > 0 {
-			evidence, unverified := boundedWatchEvidence(decision.Evidence, references)
-			if evidence != "" {
-				result.Evidence = strings.Split(evidence, "; ")
-			}
-			if unverified {
-				result.Status = "review"
-				result.Summary += " [quiet rationale references unverified; review Work run]"
-			}
 		}
 		return result
 	}
@@ -361,7 +354,9 @@ func (refs watchReferenceSet) allows(reference string) bool {
 	return end <= lineCount
 }
 
-func boundedWatchEvidence(references []string, allowed watchReferenceSet) (string, bool) {
+// Keep exact identifiers within the inbox limits. A shortened display
+// string can contain punctuation from a path and is not a list encoding.
+func verifiedWatchEvidence(references []string, allowed watchReferenceSet) ([]string, bool) {
 	var selected []string
 	seen := map[string]bool{}
 	unverified := false
@@ -370,29 +365,29 @@ func boundedWatchEvidence(references []string, allowed watchReferenceSet) (strin
 			unverified = true
 			break
 		}
-		clean := strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return ' '
-			}
-			return r
-		}, reference)
-		clean = strings.Join(strings.Fields(clean), " ")
-		if clean == "" || seen[clean] {
+		if seen[reference] {
 			continue
 		}
-		seen[clean] = true
-		if !allowed.allows(clean) {
+		if len(selected) == 8 || len(reference) > 512 || strings.TrimSpace(reference) == "" ||
+			strings.IndexFunc(reference, unicode.IsControl) >= 0 || !allowed.allows(reference) {
 			unverified = true
 			continue
 		}
-		if len([]rune(clean)) > 100 {
-			clean = string([]rune(clean)[:100]) + "…"
-		}
-		if len(selected) < 2 {
-			selected = append(selected, clean)
-		}
+		seen[reference] = true
+		selected = append(selected, reference)
 	}
-	return strings.Join(selected, "; "), unverified
+	return selected, unverified
+}
+
+func watchEvidencePreview(references []string) string {
+	var preview []string
+	for _, reference := range references[:min(2, len(references))] {
+		if text := []rune(reference); len(text) > 100 {
+			reference = string(text[:100]) + "…"
+		}
+		preview = append(preview, reference)
+	}
+	return strings.Join(preview, "; ")
 }
 
 // Only trusted runtime error events participate; source content cannot declare

@@ -264,7 +264,10 @@ Unchanged attempts keep only the combined input digest. The host does not
 verify whether a changed message is relevant.
 
 A watch asks Work for an explicit `attention` decision and an evidence-backed
-summary. A quiet completed run stays out of the inbox. A draft artifact or a
+summary. Its short preview shows up to two references. The saved decision
+and any resulting inbox update keep up to eight distinct verified
+references of at most 512 bytes each. A reference outside those limits
+requires review. A quiet completed run stays out of the inbox. A draft artifact or a
 successful reviewed suggestion always surfaces, even if the model marks its
 response quiet; malformed responses also surface. A watch can use selected
 read-only connector material but cannot send mail or approve a connected action. With

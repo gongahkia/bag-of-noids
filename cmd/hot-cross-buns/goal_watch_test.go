@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -226,9 +227,77 @@ func TestGoalWatchAlertShowsBoundedEvidenceOrReviewWarning(t *testing.T) {
 	if !attention || !strings.Contains(summary, "evidence missing or unverified; review Work run") {
 		t.Fatalf("unsupported alert was not flagged: %t %q", attention, summary)
 	}
-	value, _ := boundedWatchEvidence([]string{"source/venue.md:1\nspoofed", strings.Repeat("x", 120)}, references)
+	selected, unverified := verifiedWatchEvidence([]string{"source/venue.md:1\nspoofed", strings.Repeat("x", 120)}, references)
+	if !unverified || len(selected) != 0 {
+		t.Errorf("accepted invalid evidence: %v", selected)
+	}
+	value := watchEvidencePreview(selected)
 	if strings.Contains(value, "\n") || len(value) > 210 {
 		t.Fatalf("unsafe evidence: %q", value)
+	}
+}
+
+func TestGoalWatchEvidenceSurvivesTheNotificationPreview(t *testing.T) {
+	long := "source/" + strings.Repeat("report-", 19) + "July; final.md:2"
+	sources := []string{long, "north; west", "meter-3"}
+	allowed := watchReferenceSet{items: map[string]bool{long: true, sources[1]: true, sources[2]: true}}
+	evaluate := func(alert bool, refs ...string) jobs.WatchDecision {
+		t.Helper()
+		data, err := json.Marshal(goalWatchDecision{Attention: &alert, Summary: "Water usage changed.", NextStep: "Check meter.", Evidence: refs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return evaluateGoalWatchResult(string(data), nil, nil, allowed, nil)
+	}
+	for _, alert := range []bool{true, false} {
+		d := evaluate(alert, append(slices.Clone(sources), long)...)
+		want := "quiet"
+		if alert {
+			want = "attention"
+		}
+		if !slices.Equal(d.Evidence, sources) || d.Status != want {
+			t.Errorf("lost or split an exact citation: %+v", d)
+		}
+		if strings.Contains(d.Summary, long) || strings.Contains(d.Summary, sources[2]) {
+			t.Fatal("structured citations expanded the notification preview")
+		}
+		a := jobs.Attempt{ID: "attempt-1", Status: "completed", Summary: d.Summary, WatchDecision: &d, WatchAttention: alert}
+		entry, err := recordJobInbox(t.TempDir(), jobs.Definition{ID: "water", Name: "Water usage", AlertWhen: "Usage changes"}, a)
+		if err != nil || alert && !slices.Equal(entry.Evidence, sources) || !alert && entry.ID != "" {
+			t.Errorf("inbox evidence = %v, id = %q, err = %v", entry.Evidence, entry.ID, err)
+		}
+		invalid := evaluate(alert, long, "invented")
+		if invalid.Status != "review" || !slices.Equal(invalid.Evidence, []string{long}) {
+			t.Errorf("invalid reference accepted: %+v", invalid)
+		}
+	}
+	tooLong := strings.Repeat("€", 171)
+	allowed.items[tooLong] = true
+	if d := evaluate(false, tooLong); d.Status != "review" || len(d.Evidence) != 0 {
+		t.Error("an oversize reference must not turn into a different reference")
+	}
+	many := strings.Fields("one two three four five six seven eight nine")
+	for _, id := range many {
+		allowed.items[id] = true
+	}
+	if d := evaluate(true, many...); d.Status != "review" || !slices.Equal(d.Evidence, many[:8]) {
+		t.Errorf("overflow = %+v", d)
+	}
+
+	now := time.Now()
+	goals := must(goal.Open(t.TempDir()))
+	garden := must(goals.Add("Garden", "Maintain irrigation", t.TempDir()))
+	plan := must(goals.InitializePlan(garden.ID, "Check water", []string{"Read gauge", "Review rates", "Inspect hose"}))
+	var refs []string
+	for _, step := range plan.Steps {
+		refs = append(refs, "goal plan step "+step.ID)
+	}
+	allowed = newWatchReferenceSet(artifact.Manifest{}, nil, plan, workspace.Work{})
+	decision := evaluate(true, refs...)
+	digest := localWatchDecisionDigest(decision, plan, now, nil)
+	plan.Steps[2].DueAt = now.Add(-time.Hour)
+	if digest == "" || digest == localWatchDecisionDigest(decision, plan, now, nil) {
+		t.Error("the third cited step changed without changing the notification digest")
 	}
 }
 
