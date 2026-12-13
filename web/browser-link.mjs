@@ -25,6 +25,7 @@ const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && a.leng
 
 export const extensionOrigin = value => /^chrome-extension:\/\/[a-p]{32}$/.test(value);
 const safeText = text => String(text || '').slice(0, 4000)
+  .replace(/\b\d{1,5}-[\w-]{43}(?![\w-])/g, '[private]')
   .replace(/https?:\/\/[^\s<>"']+/gi, value => { try { return new URL(value).origin; } catch { return '[site]'; } })
   .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi, '[private]')
   .replace(/\b(?:authorization|bearer|password|passcode|passphrase|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|client[-_ ]?secret|token|secret|one[-_ ]time[-_ ]code|verification[-_ ]code|cookie|otp)\b["']?[ \t]*[:=]?[ \t]*(?:\r?\n[ \t]*)?[^\n]*/gi, '[private]')
@@ -40,7 +41,7 @@ function chatView(binding) {
     const key = JSON.stringify([role, value, at]);
     if (seen.has(key)) return;
     seen.add(key);
-    messages.push({ role, text: value, at });
+    messages.push({ role, text: value, at, reusable: role === 'You' && text === value });
   };
   const recent = values => (values || []).slice(-binding.limit);
   const items = transcriptItems(recent(state.messages), recent(state.dialogue), recent(state.chat_updates));

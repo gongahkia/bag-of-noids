@@ -1,4 +1,4 @@
-import { conversation } from './chat.mjs';
+import { conversation, earlierRequests } from './chat.mjs';
 import { activity, button, composer, el } from './activity.mjs';
 
 const $ = id => document.getElementById(id);
@@ -11,7 +11,7 @@ const send = data => new Promise(resolve => {
   port.postMessage({ request, data });
 });
 
-const monitor = activity(send, { compact: true }), editor = composer(send), chat = conversation(send);
+const monitor = activity(send, { compact: true }), editor = composer(send, earlierRequests), chat = conversation(send);
 $('selection').after(monitor.root);
 const submit = editor.root.querySelector('[type=submit]');
 submit.title = submit.textContent;

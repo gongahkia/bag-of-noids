@@ -172,7 +172,7 @@ export function activity(send, { compact = false } = {}) {
   return { root, update, revoke };
 }
 
-export function composer(send) {
+export function composer(send, suggestions) {
   let view = {}, inFlight = false;
   const root = el('form', '', 'hcb-compose');
   const input = el('textarea');
@@ -187,17 +187,29 @@ export function composer(send) {
   submit.type = 'submit';
   row.append(label, submit);
   root.append(input, row);
+  const picker = suggestions?.(input, text => {
+    check.checked = false;
+    input.value = text;
+    input.focus();
+    update(view);
+  });
   const update = value => {
     if (view.policy !== value.policy || !value.session || value.paused || value.pausing || value.resuming || !value.paired) check.checked = false;
     if (!value.paired) input.value = '';
     view = value;
     root.hidden = !view.paired;
     check.disabled = inFlight || !view.session || view.paused || !!view.pausing || !!view.resuming;
-    submit.disabled = inFlight || !input.value.trim() || !!(view.chatBusy || view.running || view.review);
+    const choosing = picker?.update(view);
+    submit.disabled = !!choosing || inFlight || !input.value.trim() || !!(view.chatBusy || view.running || view.review);
   };
   input.addEventListener('input', () => update(view));
   input.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.isComposing) return;
+    if (picker?.handle(event.key)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       if (!submit.disabled) root.requestSubmit();
     }

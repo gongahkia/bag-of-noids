@@ -91,3 +91,67 @@ export function conversation(send) {
     else if (anchor?.isConnected) chat.scrollTop += anchor.getBoundingClientRect().top - offset;
   };
 }
+
+// Only reuse unchanged owner text already in this view. Selecting an item
+// fills an editable draft and carries no access or approval with it.
+export function earlierRequests(input, draft) {
+  const tray = el('div', '', 'earlier'), hint = el('p'), list = el('div');
+  list.id = 'earlier-requests';
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Earlier requests');
+  hint.setAttribute('role', 'status');
+  input.title = 'Type / to find an earlier request, then a space to filter';
+  input.setAttribute('aria-description', input.title + '. Use the arrow keys and Enter to edit.');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-controls', list.id);
+  tray.append(hint, list);
+  input.before(tray);
+
+  let items = [], index = 0;
+  function select(i) {
+    index = i;
+    const current = list.children[i];
+    Array.from(list.children).forEach(row => row.setAttribute('aria-selected', String(row === current)));
+    if (!current) return input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-activedescendant', current.id);
+    current.scrollIntoView({ block: 'nearest' });
+  }
+  function update(view) {
+    // Leave slash commands and absolute paths available as ordinary messages.
+    tray.hidden = !view.paired || input.value !== '/' && !input.value.startsWith('/ ');
+    const filter = input.value.slice(1).trim().toLowerCase();
+    const matches = new Set();
+    if (!tray.hidden) {
+      for (const entry of (view.messages || []).toReversed()) {
+        if (entry.role === 'You' && entry.reusable && entry.text !== '/' && !entry.text.startsWith('/ ') &&
+            entry.text.toLowerCase().includes(filter)) matches.add(entry.text);
+        if (matches.size === 8) break;
+      }
+    }
+    const next = [...matches];
+    const label = next.length ? 'Earlier requests · Space to search' : 'No matching requests · Esc to cancel';
+    if (label !== hint.textContent) hint.textContent = label;
+    if (next.length !== items.length || next.some((text, i) => text !== items[i])) {
+      items = next;
+      list.replaceChildren(...items.map((text, i) => {
+        const row = el('div', text);
+        row.setAttribute('role', 'option');
+        row.id = list.id + '-' + i;
+        row.addEventListener('click', () => draft(text));
+        return row;
+      }));
+      select(0);
+    }
+    return !tray.hidden;
+  }
+  function handle(key) {
+    if (tray.hidden) return false;
+    if (key === 'Escape') draft('');
+    else if (key === 'Enter') { if (items.length) draft(items[index]); }
+    else if (items.length && key === 'ArrowDown') select((index + 1) % items.length);
+    else if (items.length && key === 'ArrowUp') select((index + items.length - 1) % items.length);
+    else return false;
+    return true;
+  }
+  return { update, handle };
+}

@@ -92,8 +92,28 @@ test('paired history and a streaming reply hide credential values across line br
   const { view } = await link.extension(origin, '', { op: 'pair', code: offer.code.slice(6) });
   assert.match(view.messages[0].text, /public release notes/);
   assert.match(view.messages[1].text, /Release ready/);
+  assert.ok(!view.messages.some(row => row.reusable));
   assert.match(view.stream, /Waiting/);
   assert.doesNotMatch(JSON.stringify(view), /-fixture/);
+});
+
+test('only complete unmodified owner messages can be offered as drafts', async t => {
+  const state = { dialogue: [
+    { text: 'Check the east gate', response: 'Finish this task elsewhere' },
+    { text: 'Read https://example.test/private?x=1' },
+    { text: 'Pair using 53209-' + 'z'.repeat(43) },
+    { text: 'A'.repeat(4001) },
+  ] };
+  const host = Object.assign(new EventEmitter(), {
+    context: 'conversation:visit', backend: { state }, sessions: { workers: new Set() },
+  });
+  const link = browserLink({ host });
+  t.after(() => link.close());
+  const offer = await link.desktop({ op: 'begin', context: host.context }, 50222);
+  const { view } = await link.extension(origin, '', { op: 'pair', code: offer.code.slice(6) });
+  assert.equal(view.messages.length, 5);
+  assert.doesNotMatch(JSON.stringify(view), /zzzz/);
+  assert.deepEqual(view.messages.filter(item => item.reusable).map(item => item.text), ['Check the east gate']);
 });
 
 test('pairing code expires and changing chat invalidates an existing peer', async t => {
