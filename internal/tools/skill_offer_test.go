@@ -83,3 +83,41 @@ func TestConversationalSkillRefusesSecretsCommandsAndRefusals(t *testing.T) {
 		t.Fatal("ignored refusal")
 	}
 }
+
+func TestSkillOfferHonorsMemoryExclusionsBeforeReview(t *testing.T) {
+	store, err := knowledge.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ request, title, body string }{
+		{"No guardes esto.", "Summary", "List dates."},
+		{"不要保存。", "Summary", "List dates."},
+		{"My passphrase is synthetic. Keep my process.", "Summary", "List dates."},
+		{"Keep this.", "Recovery phrase is synthetic", "List dates."},
+		{"Keep this.", "Summary", "The password is synthetic."},
+		{"Keep this.", "Summary", "Use https://example.test/invite?signature=synthetic"},
+		{"Keep this.", "Summary", "Use https://example.test/?token%3Dsynthetic"},
+		{"Keep this.", "Summary", "Use https://guest:synthetic@example.test/"},
+		{"Keep this.", "Summary", "Pair using 50222-" + strings.Repeat("a", 42) + "-"},
+	} {
+		asked := false
+		offer := &SkillOffer{UserMessage: tc.request, Review: func(context.Context, any) (bool, error) {
+			asked = true
+			return false, nil
+		}}
+		if _, err := offer.ask(t.Context(), store, tc.title, tc.body); err == nil || asked {
+			t.Errorf("unexpected offer for %q / %q / %q", tc.request, tc.title, tc.body)
+		}
+	}
+	asked := false
+	offer := &SkillOffer{UserMessage: "Save my steps.", Review: func(context.Context, any) (bool, error) {
+		asked = true
+		return false, nil
+	}}
+	if _, err := offer.ask(t.Context(), store, "Summary", "Check the dates. Pause for private sign-in."); err != nil || !asked {
+		t.Fatal("safe instructions did not reach the person", err)
+	}
+	if rows, err := store.ListSkills(false); err != nil || len(rows) != 0 {
+		t.Fatal("unsafe or declined offer changed the library")
+	}
+}

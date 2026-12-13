@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strings"
 	"sync/atomic"
-	"unicode"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
@@ -20,19 +19,21 @@ type SkillOffer struct {
 	asked       atomic.Bool
 }
 
-var privateSkillText = regexp.MustCompile(`(?i)\b(?:\d{1,5}-[\w-]{43}\b|(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}|(?:password|passcode|passphrase|authorization|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|secret|token|cookie|otp)["']?\s*[:=]|bearer\s+\S+)|-----BEGIN [A-Z ]*PRIVATE KEY-----`)
+var privateSkillText = regexp.MustCompile(`(?i)\b(?:\d{1,5}-[\w-]{43}(?:[^\w-]|$)|(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}|(?:password|passcode|passphrase|authorization|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|secret|token|cookie|otp)["']?\s*[:=]|bearer\s+\S+)|-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 
 func (o *SkillOffer) ask(ctx context.Context, store knowledge.Store, name, body string) (agent.ToolResult, error) {
-	if o.Review == nil || negativeRemember.MatchString(o.UserMessage) {
+	// A shortened procedure cannot override a refusal or hide credentials
+	// elsewhere in the request. Explicit review covers softer concerns.
+	deny, _ := memorySuitability(o.UserMessage, body)
+	if o.Review == nil || negativeRemember.MatchString(o.UserMessage) || deny != "" || privateSkillText.MatchString(o.UserMessage) {
 		return agent.ToolResult{}, errors.New("do not offer or save a skill for this request")
 	}
 	if err := knowledge.ValidateTextSkill(name, body); err != nil {
 		return agent.ToolResult{}, err
 	}
-	if len(body) > 4000 || strings.HasPrefix(body, "/") || privateSkillText.MatchString(name+"\n"+body) ||
-		strings.IndexFunc(body, func(r rune) bool {
-			return unicode.Is(unicode.Bidi_Control, r) || (unicode.IsControl(r) && r != '\n' && r != '\t')
-		}) >= 0 {
+	preview := name + "\n" + body
+	if len(body) > 4000 || strings.HasPrefix(body, "/") || privateSkillText.MatchString(preview) ||
+		memoryCredential.MatchString(preview) || privateBrowserDetail(preview) {
 		return agent.ToolResult{}, errors.New("use short, self-contained instructions without secrets, commands or hidden characters")
 	}
 	all, err := store.ListSkills(false)

@@ -187,6 +187,20 @@ test('the skill picker requires separate access and can only read the selected r
   assert.equal(writes.length, 0);
 });
 
+test('a stored credential cannot become a skill name or a draft in the paired picker', async t => {
+  const { pair, request, row } = skillFixture(t);
+  await pair(true);
+  const original = { ...row };
+  for (const value of ['Recovery phrase is synthetic', 'seed phrase: synthetic', 'AKIA' + 'X'.repeat(16)]) {
+    Object.assign(row, original, { name: value });
+    assert.deepEqual(await request('list'), { skills: [] });
+    Object.assign(row, original, { text: value });
+    await assert.rejects(request('read', row), { status: 409 });
+  }
+  Object.assign(row, original);
+  assert.equal((await request('read', row)).skill.text, original.text);
+});
+
 test('late Memory reads cannot return after the sharing permission changes', async t => {
   const { pair, access, request, barrier, row } = skillFixture(t);
   await pair(true);
