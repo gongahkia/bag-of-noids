@@ -49,6 +49,10 @@ print(json.dumps({"content": json.dumps(` + result + `)}))
 	if _, err := failed.Apply(t.Context()); err == nil || !strings.Contains(err.Error(), "exact expected") {
 		t.Fatalf("accepted a partial match: %v", err)
 	}
+	envelope := must(c.Prepare(t.Context(), proposal("trial", "12", `{"content":"confidential-test-value"}`)))
+	if _, err := envelope.Apply(t.Context()); err == nil || !strings.Contains(err.Error(), "content string") || strings.Contains(err.Error(), "confidential-test-value") {
+		t.Fatalf("missing guidance or revealed the reviewed example: %v", err)
+	}
 	malformed := must(c.Prepare(t.Context(), proposal("trial", "'private-output'", "2")))
 	if _, err := malformed.Apply(t.Context()); err == nil || !strings.Contains(err.Error(), "output_schema") || strings.Contains(err.Error(), "private-output") {
 		t.Fatalf("passed a malformed response or disclosed its value: %v", err)

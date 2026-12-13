@@ -759,7 +759,7 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 			return fmt.Errorf("not installed: example %d (%s) does not contain the expected text. Repair it and request a new review", index+1, check.Tool)
 		}
 		if check.Exact != nil && result.Content != *check.Exact {
-			return fmt.Errorf("not installed: example %d (%s) did not match the exact expected result. Repair it and request a new review", index+1, check.Tool)
+			return fmt.Errorf("not installed: example %d (%s) did not match the exact expected result. Compare only the content string, including spacing and key order, without the outer JSON object. Repair it and request a new review", index+1, check.Tool)
 		}
 	}
 	return nil
