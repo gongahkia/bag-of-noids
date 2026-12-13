@@ -237,7 +237,7 @@ func (t SidecarTool) MayHaveSideEffects() bool {
 func (t SidecarTool) Definition() agent.ToolDefinition {
 	return agent.ToolDefinition{
 		Name:        externalToolName(t.installed.Manifest.ID, t.specification.Name),
-		Description: "Extension " + t.installed.Manifest.ID + ": " + t.specification.Description,
+		Description: "Extension " + t.installed.Manifest.ID + ": " + t.specification.Description + t.specification.contract.outputHint,
 		Parameters:  append(json.RawMessage(nil), t.specification.Parameters...),
 	}
 }

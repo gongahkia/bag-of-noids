@@ -4,13 +4,41 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 var simpleOutputField = regexp.MustCompile(`^\$\.[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+func outputFieldHint(schema *jsonschema.Schema) string {
+	var object jsonschema.Types
+	object.Add("object")
+	if len(schema.Properties) == 0 || schema.Types != nil && *schema.Types&object == 0 {
+		return ""
+	}
+	// The list is advisory. Never copy schema descriptions, examples or nested values.
+	var keys []string
+	for _, name := range slices.Sorted(maps.Keys(schema.Properties)) {
+		field := schema.Properties[name]
+		if len(name) > 24 || !simpleOutputField.MatchString("$."+name) || privateDiagnostic(name+":") ||
+			field.Bool != nil && !*field.Bool {
+			continue
+		}
+		keys = append(keys, name)
+		if len(keys) == 6 {
+			break
+		}
+	}
+	if len(keys) == 0 {
+		return ""
+	}
+	names, _ := json.Marshal(keys)
+	return " JSON keys for bind include " + string(names) + "."
+}
 
 // ValidateBindings checks a partial call and normalizes unambiguous field
 // names in the caller's plan. Execute still validates the fully resolved
@@ -69,7 +97,7 @@ func (t SidecarTool) ValidateBindings(previous agent.Tool, literals map[string]j
 				}
 			}
 			if !allowed {
-				return fmt.Errorf("previous tool does not produce field %q. Bind a top-level field by its bare name without a result wrapper", field)
+				return fmt.Errorf("previous tool does not produce field %q. Bind a top-level field by its bare name without a result wrapper.%s", field, source.specification.contract.outputHint)
 			}
 		}
 		if !overlap(target, output) {

@@ -156,3 +156,62 @@ func TestBindingPreflightChecksOnlyProvableConflicts(t *testing.T) {
 		}
 	}
 }
+
+func TestOutputFieldDiscoveryUsesOnlyBoundedValidatedNames(t *testing.T) {
+	makeTool := func(raw string) SidecarTool {
+		t.Helper()
+		spec := ToolManifest{Name: "route", Description: "Plan a route.", Parameters: json.RawMessage(`{"type":"object"}`), OutputSchema: json.RawMessage(raw)}
+		if err := spec.compile(); err != nil {
+			t.Fatal(err)
+		}
+		return SidecarTool{specification: spec}
+	}
+	plain := makeTool("").Definition()
+	before := makeTool(`{
+		"type":"object","properties":{
+			"zone":{"type":"string","description":"private explanation","examples":["sample street"]},
+			"arrivals":{"type":"object","properties":{"hidden":{}}},
+			"denied":false, "password":{"type":"string"}, "access_token":{},
+			"extra\ninstruction":{}, "a.dotted.name":{}, "$text":{}, "a_key_over_the_documented_limit":{}
+		},"additionalProperties":false
+	}`)
+	def := before.Definition()
+	if string(def.Parameters) != string(plain.Parameters) || def.Name != plain.Name ||
+		!strings.HasPrefix(def.Description, plain.Description) || !strings.Contains(def.Description, `["arrivals","zone"]`) {
+		t.Fatalf("unexpected discovery metadata: %s", def.Description)
+	}
+	for _, private := range []string{"private explanation", "sample street", "hidden", "denied", "password", "access_token", "instruction", "dotted", "$text", "a_key_over"} {
+		if strings.Contains(def.Description, private) {
+			t.Errorf("exposed %q", private)
+		}
+	}
+	for _, raw := range []string{`{"type":"string","properties":{"unused":{}}}`, `{"type":"object","additionalProperties":true}`, `{"type":"object","properties":{"token":{}}}`} {
+		if makeTool(raw).Definition().Description != plain.Description {
+			t.Errorf("claimed field names for %s", raw)
+		}
+	}
+	uncompiled := SidecarTool{specification: ToolManifest{Name: "route", Description: "Plan a route.", Parameters: plain.Parameters, OutputSchema: before.specification.OutputSchema}}
+	if uncompiled.Definition().Description != plain.Description {
+		t.Fatal("advertised fields before validation")
+	}
+	many := makeTool(`{"type":"object","properties":{"z":{},"g":{},"f":{},"d":{},"b":{},"c":{},"e":{},"a":{}}}`)
+	if hint := many.Definition().Description; !strings.Contains(hint, `["a","b","c","d","e","f"]`) || len(hint)-len(plain.Description) > 192 {
+		t.Fatalf("unbounded or unstable hint: %s", hint)
+	}
+	fields := map[string]bool{}
+	for _, prefix := range []string{"u", "v", "w", "x", "y", "z"} {
+		fields[prefix+strings.Repeat("a", 23)] = true
+	}
+	data, err := json.Marshal(map[string]any{"type": "object", "properties": fields})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size := len(makeTool(string(data)).Definition().Description) - len(plain.Description); size == 0 || size > 192 {
+		t.Fatalf("unexpected hint size %d", size)
+	}
+	next := makeTool("")
+	err = next.ValidateBindings(before, nil, map[string]string{"destination": "unknown"})
+	if err == nil || !strings.Contains(err.Error(), `["arrivals","zone"]`) || strings.Contains(err.Error(), "hidden") {
+		t.Fatalf("expected safe correction for unknown field, got %v", err)
+	}
+}

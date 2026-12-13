@@ -84,6 +84,7 @@ func readValue(d *json.Decoder, depth int) (any, error) {
 
 type toolContract struct {
 	input, output *jsonschema.Schema
+	outputHint    string
 }
 
 func compileSchema(data json.RawMessage, object bool) (*jsonschema.Schema, error) {
@@ -119,6 +120,7 @@ func (t *ToolManifest) compile() error {
 			return fmt.Errorf("extension tool %q output_schema: %w", t.Name, err)
 		}
 		t.contract.output = output
+		t.contract.outputHint = outputFieldHint(output)
 	}
 	return nil
 }
