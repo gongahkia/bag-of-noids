@@ -973,3 +973,12 @@ all prior text as untrusted comparison data. No new persistent store,
 permission, implicit reminder or automatic suppression of deliveries.
 Repeat the normal feedback week with both allowances. Keep delivery
 errors separate from judgments about whether an interruption was useful.
+
+The original schedule review authorized only the last result. Preserve
+that limit for existing agreements. Only a new personal context review
+for a conditional recurring task may authorize additional inbox history.
+Name the count and task scope in the review. Bind that choice to the
+stored schedule and policy digest. A general scheduling permission, title
+edit, pause or resume cannot expand it. Check an unchanged old digest,
+decline, fresh approval, opt-out and removal of the condition. Exclude
+all results from earlier agreements even after a new review.
