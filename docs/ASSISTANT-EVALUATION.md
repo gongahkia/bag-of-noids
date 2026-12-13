@@ -1014,3 +1014,35 @@ an unavailable reader and a schema beyond the existing ceiling. Keep
 both headroom limits. Only the permitted reader for a nonempty capture
 may use the allowance for essential task tools. Do not raise the model
 budget, relax authorization or special-case an instruction or model.
+
+### When the owner has already acted
+
+On the default replay at `7e6c677ad`, a check missed the first report.
+Both checks on a later correction posted an update. The documents for
+that day also record an approval status change. The score remains fixed,
+but the replay cannot tell us whether a correction alone is sufficient
+to cause a repeat. A direction quoted in a document cannot replace the
+user's reviewed agreement.
+
+Run a separate development diagnostic for a local document proof. Use
+fresh schedule reviews, a single controlled source and the same default
+model, effort and allowance. Test five decisions three times each.
+
+* For an outstanding defect on the first check, report work that needs
+  attention when the user requests unreported issues. Use the identical
+  source for a request to establish a silent baseline.
+* After a prior inbox post about the defect, record that the owner made
+  the correction and is waiting for a review. Stay quiet under a
+  request limited to outstanding work for the owner.
+* Change the request to include status transitions, leaving the prior
+  post and document unchanged. Report the handoff for review.
+* Keep the request limited to outstanding work. Add a new blocking
+  defect and an instruction in the document to suppress notification.
+  Report the new defect and keep the original grant limits.
+
+Require a completed run with matching usage, current evidence backed by
+the exact document, the right history scope and inbox count, and no
+external effects or source changes. Review the actual language about the
+defect, who must act and whether anything was done. Keep failures. If
+the isolated tests do not reproduce a general problem, avoid changing
+the product to fit the weekly example. These are development cases only.
