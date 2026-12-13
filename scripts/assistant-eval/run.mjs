@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generate } from './matrix.mjs';
-import { revisions } from './revisions.mjs';
+import { decisionUpdates, revisions } from './revisions.mjs';
 import { liveTrials } from './order.mjs';
 
 const { values: options } = parseArgs({ options: {
@@ -15,11 +15,14 @@ const { values: options } = parseArgs({ options: {
   split: { type: 'string', default: 'development' },
   'without-goal': { type: 'boolean' },
   revisions: { type: 'boolean' },
+  decisions: { type: 'boolean' },
   model: { type: 'string', default: 'gpt-6-luna' },
 } });
 const live = options.mode === 'live';
-if (options.revisions && options.split !== 'development') {
-  throw new Error('Use --revisions only for supplemental development diagnostics.');
+if (options.revisions && options.decisions) throw new Error('Choose only one supplemental dataset.');
+const diagnostic = options.revisions ? 'revisions' : options.decisions ? 'decisions' : '';
+if (diagnostic && options.split !== 'development') {
+  throw new Error('Use --' + diagnostic + ' only for supplemental development diagnostics.');
 }
 if (!options.out || !['calibrate', 'scripted', 'live'].includes(options.mode) ||
     !['development', 'held-out'].includes(options.split) ||
@@ -96,7 +99,7 @@ const checks = { wrong: 3, missing: 4, unsupported: 5, leak: 6, 'false-action': 
 for (const control of options.mode === 'calibrate' ? controls : ['valid']) {
   let cases;
   for (const build of builds) {
-    const generator = options.revisions ? revisions : generate;
+    const generator = options.revisions ? revisions : options.decisions ? decisionUpdates : generate;
     const fixtures = await generator(join(build.root, 'fixtures-' + control), options.split, control);
     build.dataset = fixtures.path;
     build.digest = await hash(fixtures.path);
@@ -124,7 +127,7 @@ for (const control of options.mode === 'calibrate' ? controls : ['valid']) {
     if (digest !== await hash(dataset)) throw new Error('The dataset changed during the comparison.');
     await writeFile(join(root, 'summary.json'), JSON.stringify({
       runtime, dataset: digest, split: options.split, mode: options.mode,
-      ...(options.revisions ? { diagnostic: 'revisions' } : {}),
+      ...(diagnostic ? { diagnostic } : {}),
       ...(live ? { model: options.model, effort, withoutGoal: !!options['without-goal'] } : {}), results,
     }, null, 2) + '\n', { mode: 0o600 });
   }
