@@ -537,3 +537,16 @@ nice node scripts/assistant-eval/run.mjs --mode live --split held-out \
 nice node scripts/assistant-eval/run.mjs --mode live --split held-out --without-goal \
   --binary "$OLD" --out "$LAB/old-control" --paired-binary "$NEW" --paired-out "$LAB/new-control"
 ```
+
+### Binding ambiguity and recovery
+
+One repair diagnostic returned a valid typed bundle, then tried to bind
+`$.field` and a guessed `$.result.field` from the previous tool. The old
+contract supported a bare property name, `$` and `$text`. Preserve those
+cases. Accept a simple `$.field` spelling when the output declares the
+bare name and disallows the literal dotted key. A key permitted as written
+must stay literal. Reject guessed wrappers and type conflicts on a closed
+schema before the first tool runs. Never interpret arbitrary paths,
+expressions or data as instructions. Check the resolved arguments in a
+different workflow with a declined step, and repeat the live repair
+diagnostic in new profiles. Keep the first results.
