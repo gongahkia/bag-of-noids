@@ -45,3 +45,20 @@ test('incomplete, duplicated and mismatched evidence are not paired', () => {
     assert.throws(() => compare(batch(), changed));
   }
 });
+
+test('matching the same changed case on both builds cannot hide drift between budgets', () => {
+  const changed = batch();
+  changed.results[0].inputs[0] = 'different';
+  assert.throws(() => compare(structuredClone(changed), changed), /Changed input/);
+});
+
+test('audit exclusions retain strict results, effort, and all attempts', () => {
+  const changed = batch();
+  const row = changed.results.find(r => r.label === 'a-12-1');
+  Object.assign(row, { strict: true, passed: false, category: 'audit' });
+  const { before, after } = compare(batch(), changed).results[12];
+  assert.equal(after.strict, before.successes);
+  assert.equal(after.successes, before.successes - 1);
+  assert.equal(after.requests, before.requests);
+  assert.deepEqual(after.patterns.a, ['audit', '+', '+']);
+});

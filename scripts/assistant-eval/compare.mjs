@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { audit } from './audit.mjs';
 
 const read = async path => JSON.parse(await readFile(path, 'utf8'));
 
 async function load(root) {
   const summary = await read(join(root, 'summary.json'));
   assert.equal(summary.mode, 'live');
+  const checked = await audit(root, { requireContext: true, requireMeter: true });
+  const verified = new Map(checked.map(row => [row.label, row]));
   const builds = new Set();
   for (const result of summary.results) {
     assert.match(result.label, /^[a-z]+-(12|3)-[123]$/);
@@ -21,7 +24,8 @@ async function load(root) {
     assert.equal(result.passed, trial.status === 'passed');
     assert.equal(result.source, trial.case_sha256);
     assert.equal(result.id, trial.case_id);
-    result.inputs = [trial.source_sha256, trial.contract_sha256];
+    const check = verified.get(result.label);
+    result.inputs = [...check.sources, trial.contract_sha256];
     result.external = trial.transaction?.external_actions?.state;
     result.delivery = trial.transaction?.delivery?.state;
     result.usage = trial.usage;
@@ -31,6 +35,9 @@ async function load(root) {
       assert.equal(trial.transaction.history.state, 'passed');
       assert.equal(trial.transaction.verification.state, 'passed');
     }
+    result.strict = result.passed;
+    result.passed = check.accepted;
+    if (result.strict && !result.passed) result.category = 'audit';
   }
   assert.equal(builds.size, 1);
   return { ...summary, build: [...builds][0] };
@@ -48,7 +55,8 @@ export function score(rows) {
     family, attempts.map(r => r.passed ? '+' : r.category),
   ]));
   return {
-    trials: rows.length, successes, families: Object.keys(families).length,
+    trials: rows.length, successes, strict: rows.filter(row => row.strict ?? row.passed).length,
+    families: Object.keys(families).length,
     first: Object.values(families).filter(a => a[0].passed).length,
     consistent: Object.values(families).filter(a => a.every(r => r.passed)).length,
     requests: total(r => r.metrics.model_requests), retries: total(r => r.metrics.retries),
@@ -84,8 +92,8 @@ export function compare(before, after) {
           assert.equal(row.family, family);
           assert.equal(row.budget, budget);
           const identity = [row.id, row.source, ...row.inputs];
-          if (inputs.has(label)) assert.deepEqual(inputs.get(label), identity, 'Changed input for ' + label);
-          inputs.set(label, identity);
+          if (inputs.has(family)) assert.deepEqual(inputs.get(family), identity, 'Changed input for ' + label);
+          inputs.set(family, identity);
           rows.push(row);
         }
       }
