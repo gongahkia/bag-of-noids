@@ -17,9 +17,10 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
 )
 
-// SuggestChange can only queue a reviewed candidate. It has no direct write
-// path to active knowledge or a goal plan.
+// SuggestChange queues candidates for review. In foreground chats a plain
+// text skill can be reviewed conversationally during this same turn.
 type SuggestChange struct {
+	SkillOffer     *SkillOffer
 	Plans          *LocalPlans
 	Notes          *knowledge.Store
 	DisableNotes   bool
@@ -46,12 +47,15 @@ func (t SuggestChange) Definition() agent.ToolDefinition {
 	schema["properties"].(map[string]any)["knowledge_sources"] = json.RawMessage(`{"type":"array","maxItems":8,"items":{"type":"string","maxLength":128}}`)
 	schema["properties"].(map[string]any)["routine"] = json.RawMessage(`{"type":"object","additionalProperties":false,"required":["parameters","sources","effects","max_requests","max_tokens"],"properties":{"parameters":{"type":"array","maxItems":16,"items":{"type":"object","additionalProperties":false,"required":["name","description"],"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,31}$"},"description":{"type":"string","maxLength":512}}}},"sources":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":1024}},"effects":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","enum":["read","draft","code","filesystem","browser","desktop","publish","settings"]}},"max_requests":{"type":"integer","minimum":1,"maximum":128},"max_tokens":{"type":"integer","minimum":1000,"maximum":1000000}}}`)
 	definition.Parameters, _ = json.Marshal(schema)
+	if t.SkillOffer != nil {
+		definition.Description += " For an ordinary reusable skill or shortcut, use kind skill, title (a short name) and body (the exact reusable instructions). This asks the person in chat and saves only if they agree. Do not ask separately, infer approval, include secrets or retry a decline."
+	}
 	definition.Description += " To save a reusable parameterized routine, use kind skill with skill_id, description, procedure body using {{parameter_name}} slots, and routine metadata containing parameters, source prerequisites, effect labels and request/token limits. Include steps and their verification in the procedure. Saving requires user acceptance and reuse requires skill_prepare review. Routine metadata grants no permissions. When a note or routine derives from saved memories/notes/skills, provide their exact IDs in knowledge_sources. The host pins current source revisions; changed or forgotten sources invalidate the derived item. Captured provenance is supplied by the host."
 	return definition
 
 }
 
-func (t SuggestChange) Execute(_ context.Context, raw json.RawMessage) (agent.ToolResult, error) {
+func (t SuggestChange) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
 	var args struct {
 		KnowledgeSources     []string                `json:"knowledge_sources"`
 		Routine              *knowledge.Routine      `json:"routine"`
@@ -170,6 +174,16 @@ func (t SuggestChange) Execute(_ context.Context, raw json.RawMessage) (agent.To
 	}
 	if args.Kind == "skill" {
 		goalID = ""
+		if t.SkillOffer != nil && args.Routine == nil && len(args.KnowledgeSources) == 0 {
+			if t.Notes == nil || len(args.SourceRefs) != 0 {
+				return agent.ToolResult{}, errors.New("an independent text skill requires a local library and no source references")
+			}
+			name := strings.TrimSpace(args.Title)
+			if name == "" {
+				name = strings.TrimSpace(args.Description)
+			}
+			return t.SkillOffer.ask(ctx, *t.Notes, name, strings.TrimSpace(args.Body))
+		}
 	}
 	if args.Kind == "plan" && strings.TrimSpace(args.Body) != "" {
 		return agent.ToolResult{}, errors.New("plan changes must use plan_change, not body text; remove body and retain the requested dependency_action, depends_on, scheduling and status fields inside plan_change")

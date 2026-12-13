@@ -639,7 +639,11 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		plans = &tools.LocalPlans{Store: goals, GoalID: request.GoalID, AllowGlobal: request.ForegroundApp}
 		surface = append(surface, plans.Tools()...)
 	}
-	surface = append(surface, tools.SuggestChange{Plans: plans, Notes: &knowledgeStore, DisableNotes: request.DisableNoteProposals, ExcludedIDs: request.ExcludedKnowledgeIDs, Store: suggestions, GoalID: request.GoalID, ConversationID: conversation.ID, WorkID: request.RunID, SourcePath: request.SourcePath})
+	var offer *tools.SkillOffer
+	if request.ForegroundApp && request.ScheduledJobID == "" && request.ApproveAppChange != nil {
+		offer = &tools.SkillOffer{Review: request.ApproveAppChange, UserMessage: request.Objective}
+	}
+	surface = append(surface, tools.SuggestChange{SkillOffer: offer, Plans: plans, Notes: &knowledgeStore, DisableNotes: request.DisableNoteProposals, ExcludedIDs: request.ExcludedKnowledgeIDs, Store: suggestions, GoalID: request.GoalID, ConversationID: conversation.ID, WorkID: request.RunID, SourcePath: request.SourcePath})
 	for i, tool := range surface {
 		switch tool.Definition().Name {
 		case "read_file", "extract_document", "inspect_table", "sum_table":

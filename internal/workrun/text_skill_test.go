@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/action"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -64,5 +65,51 @@ func TestMemorySkillAfterRestartAndModelChange(t *testing.T) {
 			t.Fatalf("fresh %s model: %s: %v", name, out, err)
 		}
 		change = personalization.CatalogAction{Action: "skill_edit", ConversationID: "another-chat", ID: d.ID, Revision: d.Revision, Name: "Report summary", Text: "List only open decisions. CURRENT-903"}
+	}
+}
+
+func TestSkillQuestionUsesCurrentApprovalOnly(t *testing.T) {
+	state := t.TempDir()
+	args := json.RawMessage(`{"kind":"skill","title":"Travel brief","body":"Compare departures and ask before changing anything."}`)
+	model := &scriptedModel{turns: []agent.Turn{
+		{ToolCalls: []agent.ToolCall{{ID: "suggest", Name: "suggest_change", Arguments: args}}},
+		{Text: "I saved the skill."},
+	}}
+	op := (Service{Executor: Executor{StateDir: state, Model: model}}).Start(t.Context(), Request{SourcePath: t.TempDir(), Objective: "Save a reusable travel brief skill.", ForegroundApp: true, Mode: action.Inspect, Contract: artifact.InspectionContract(), MaxSteps: 4, DisableDelegation: true})
+	defer op.Cancel()
+	select {
+	case review := <-op.Interactions:
+		if review.Kind != "app_change" || review.Remember != "" {
+			t.Fatal(review)
+		}
+		preview, _ := json.Marshal(review.Preview)
+		if !strings.Contains(string(preview), `"action":"save_skill"`) {
+			t.Fatal(string(preview))
+		}
+		if result := personalization.ApplyMemoryCatalog(state, personalization.CatalogAction{Action: "skill_list"}); len(result.Skills) > 0 || result.Error != "" {
+			t.Fatal(result)
+		}
+		if err := op.Respond(review.ID+1, true); err == nil {
+			t.Fatal("accepted wrong question")
+		}
+		if err := op.Respond(review.ID, true); err != nil {
+			t.Fatal(err)
+		}
+	case result := <-op.Done:
+		t.Fatal("no question", result.Err)
+	case <-time.After(15 * time.Second):
+		t.Fatal("timed out waiting for skill question")
+	}
+	select {
+	case result := <-op.Done:
+		if result.Err != nil {
+			t.Fatal(result.Err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("question did not finish")
+	}
+	got := personalization.ApplyMemoryCatalog(state, personalization.CatalogAction{Action: "skill_list"})
+	if got.Error != "" || len(got.Skills) != 1 || got.Skills[0].Name != "Travel brief" {
+		t.Fatal(got)
 	}
 }

@@ -48,13 +48,8 @@ func (s Store) ReviewTextSkill(action, id, revision, name, body string) (Documen
 	}
 
 	name = strings.TrimSpace(name)
-	if name == "" || len(name) > 256 || strings.IndexFunc(name, func(r rune) bool {
-		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
-	}) >= 0 {
-		return Document{}, errors.New("enter a single readable skill name up to 256 bytes")
-	}
-	if strings.TrimSpace(body) == "" || len(body) > maxSkillBytes {
-		return Document{}, errors.New("enter skill instructions up to 32 KiB")
+	if err := ValidateTextSkill(name, body); err != nil {
+		return Document{}, err
 	}
 	if d.Title == d.Description {
 		d.Description = name
@@ -79,4 +74,16 @@ func (s Store) ReviewTextSkill(action, id, revision, name, body string) (Documen
 		return d, s.create(d)
 	}
 	return d, s.write(d)
+}
+
+func ValidateTextSkill(name, body string) error {
+	if name == "" || len(name) > 256 || strings.IndexFunc(name, func(r rune) bool {
+		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || unicode.Is(unicode.Bidi_Control, r)
+	}) >= 0 {
+		return errors.New("enter a single readable skill name up to 256 bytes")
+	}
+	if strings.TrimSpace(body) == "" || len(body) > maxSkillBytes {
+		return errors.New("enter skill instructions up to 32 KiB")
+	}
+	return nil
 }

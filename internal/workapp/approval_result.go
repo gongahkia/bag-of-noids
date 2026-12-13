@@ -162,6 +162,14 @@ func approvalMessage(interaction workrun.Interaction) message {
 		}
 		result.result.Footer = "Allow once runs this call. Always allow runs this tool without asking, in chat and in scheduled tasks, until the extension's files change or you disable or remove it."
 	}
+	var skill struct{ Setting, Action, Name, Instructions string }
+	if interaction.Kind == "app_change" && json.Unmarshal(preview, &skill) == nil && skill.Setting == "memory" && skill.Action == "save_skill" {
+		result.result.Title = "Would you like me to save “" + skill.Name + "” as a skill in Memory?"
+		result.result.Summary = skill.Instructions
+		result.result.Fields = nil
+		result.text = result.result.Title + "\n" + skill.Instructions + "\n/approve to save · /deny to skip"
+		return result
+	}
 	var consolidation struct {
 		Setting, Action, Effect string
 		Title                   string `json:"proposed_title"`
