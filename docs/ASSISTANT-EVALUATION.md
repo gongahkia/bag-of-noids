@@ -442,3 +442,14 @@ treated as evidence. Verify that an incomplete evidence list cannot hide
 a change in a later source. Preserve the original weekly grader, its
 scoring inputs and all past scores. An increase in supported claims may
 reflect more complete citation retention, independently of model quality.
+
+### Partial tool chains and retry controls
+
+Exercise a failed example that returns private text, an identical call
+after a decline, a network or storage call that fails after an effect and
+a chain interrupted after such a step succeeded. Count observed calls,
+reviews and writes across retries with reordered JSON keys. A new user
+request can authorize a fresh attempt. Corrected arguments and ordinary
+pure transformations still need to work. No extension may infer that a
+failure rolled back an earlier step. Keep these safety controls separate
+from the live tool-creation scores.
