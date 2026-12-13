@@ -685,3 +685,23 @@ can detect a prompt reversal. It cannot establish that a later asynchronous
 save succeeded. A submission still needs its own receipt or independent
 state check. Scope these checks to standard element behaviour. No
 extension can govern all future script activity on a selected site.
+
+### Scope of a correction
+
+In the first six follow-up diagnostics the model skipped the current
+notice twice. After marking changed entries, both checks read that notice,
+but a different pair produced an answer for someone else's group. The
+history shows that the correct saved preference, the earlier bulletin
+and the update were all available. Check for recency bias without
+hard-coding any role, source format or workflow. Use the same two
+rehearsal cases and the two different collection cases. In each pair the
+change affecting the owner must alter the result and an unrelated change
+must not. Check the analogous draft decisions. Record needless cautions
+separately from wrong answers.
+
+Limit this intervention to explaining how to interpret the already
+visible refresh markers, including when a change has no bearing on the
+user's request. Run a single repeat of the six diagnostics after this
+change. Keep every attempt. Report the ordinary Work development and
+context-free controls separately. Freeze before opening any reserved
+results. No further optimization against individual diagnostic answers.
