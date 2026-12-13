@@ -1077,3 +1077,38 @@ next step for an alert, including an honest no-action response where
 appropriate. Test ordinary prose and tool calls alongside structured
 decisions. Retain this entire intermediate run, then repeat the proof,
 delivery and complete weekly checks on the updated candidate.
+
+### A fresh chat connecting different argument names
+
+One of three repeats at `b14333508` exhausted the request allowance
+while forming a tool chain. The reviewer refused a standalone call.
+The report names the failed tools but does not establish which
+arguments caused the errors. Inspection showed that the manager can
+see the tools' input parameters but not even the names of declared
+output fields in their tool definitions. A separate full manifest
+inspection by extension ID is available. That can disclose source code
+and should be unnecessary for simple composition.
+
+Before a change, use an independent document tool pair in a fresh
+conversation. One tool takes an ordered list of section titles and
+returns the opening title and section count. A second tool formats
+those values under different argument names. Provide the human task
+and the list, without field names or a sample call. Use three lists
+and three clean profiles. Keep the same live model and 12-request
+limit throughout. Inspect the actual chain, arguments, order, exact
+bundle and outcome. Only two one-use grants are valid. Refuse separate
+calls, wrong targets, unrequested setup and extra effects. Count an
+incorrect final result or a standalone computation as failure. Keep
+the source read-only. Record fixed error categories without tool
+payloads. Also repeat the original repair experiment and keep each
+attempt. Report any within-task recovery separately.
+
+Check whether bounded field names in discovery reduce guessing.
+Show only simple top-level identifiers from validated, available
+output contracts. Check deterministic order, size limits, omitted
+sensitive names and hostile or nested metadata, untyped legacy tools,
+unavailable bundles, changed grants and small contexts. No values,
+examples or source code belong in the hint. Keep the existing binding
+grammar and validation. In a different domain confirm a partial chain
+cannot cause a second write on retry, and that a decline still stops
+execution. The change is not a delegation of authority.
