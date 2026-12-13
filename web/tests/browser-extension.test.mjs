@@ -6,6 +6,12 @@ import { runtime, companion, click, site, shot, until, scenario, call } from './
 
 const options = { skip: !runtime && 'Set HCB_BROWSER_EVAL_RUNTIME to the installed HCB Playwright directory.', timeout: 80000 };
 
+async function toolbar(worker, expected, title) {
+  await until(async () => worker.evaluate(async ([text, title]) =>
+    (await chrome.action.getBadgeText({})) === text && (await chrome.action.getTitle({})) === title,
+  [expected, title]), 'private toolbar status ' + expected);
+}
+
 test('the unpacked extension shares only selected tabs, pauses on takeover and disconnects on revoke', options, async t => {
   const page = await site(t, (req, res) => res.end('<title>Fixture</title><button>Change</button>'));
   const { context, worker, panel, desktop, pair, add, share, status, errors } = await companion(t);
@@ -29,6 +35,7 @@ test('the unpacked extension shares only selected tabs, pauses on takeover and d
   await panel.getByRole('button', { name: 'Resume sharing' }).waitFor();
   assert.deepEqual(await groups(), [['🍞', 'grey']]);
   assert.equal(await panel.locator('#badge').innerText(), 'Paused');
+  await toolbar(worker, 'II', 'Hot Cross Buns · Paused');
   await shot(panel, 'panel-paused');
   await click(panel, 'Resume sharing');
   await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
@@ -36,10 +43,30 @@ test('the unpacked extension shares only selected tabs, pauses on takeover and d
   await until(async () => (await status()).paused, 'pointer takeover');
   await click(panel, 'Disconnect chat and revoke access');
   await until(async () => !(await status()).paired, 'revocation');
+  await toolbar(worker, '', 'Open Hot Cross Buns for this tab');
   await until(async () => worker.evaluate(async () => !(await chrome.tabGroups.query({})).length &&
     !(await chrome.declarativeNetRequest.getSessionRules()).length), 'clean rules');
   assert.equal(await desktop.title() !== '', true);
   assert.deepEqual(errors, []);
+});
+
+test('the toolbar reports a background task without revealing its page and clears on stop', options, async t => {
+  const siteURL = await site(t, (req, res) => res.end('<h1>A private meeting</h1>'));
+  const link = await companion(t, scenario([() => ['tabs', {}]]));
+  await link.pair();
+  await link.add(siteURL);
+  await link.share();
+  link.app.block();
+  try {
+    await link.send('Inspect the private meeting without changing anything.');
+    await until(async () => (await link.status()).running, 'admitted browser run');
+    await toolbar(link.worker, '…', 'Hot Cross Buns · Working');
+    await click(link.panel, 'Stop task and sharing');
+    await until(async () => !(await link.status()).session, 'stop');
+  } finally { link.app.release(); }
+  await toolbar(link.worker, '', 'Open Hot Cross Buns for this tab');
+  assert.equal((await link.status()).paired, true);
+  assert.ok(!(await link.status()).history.some(row => row.action === 'snapshot'));
 });
 
 test('two changing sites, the side panel and HCB agree on every step through a reviewed submission', options, async t => {
@@ -74,7 +101,7 @@ test('two changing sites, the side panel and HCB agree on every step through a r
     ({ ref }) => ['click', { tab_id: second, ref: ref('Book once') }],
     ({ result }) => { assert.match(result.text, /Confirmed pickup P-851/); },
   ]);
-  const { panel, desktop, pair, add, share, send, status, errors, app } = await companion(t, plan);
+  const { panel, desktop, pair, add, share, send, status, errors, app, worker } = await companion(t, plan);
   t.after(() => {
     if (!t.passed) t.diagnostic(JSON.stringify({ issues: plan.issues, steps: plan.transcript.map(row => row.request), modelCalls: app.payloads.length, errors }));
   });
@@ -106,6 +133,7 @@ test('two changing sites, the side panel and HCB agree on every step through a r
     const surface = index % 2 ? desktop : panel;
     await Promise.all([desktop, panel].map(p => p.locator('.hcb-review').getByText('Allow once').waitFor()));
     if (index === 0) {
+      await toolbar(worker, '?', 'Hot Cross Buns · Review needed');
       for (const p of [desktop, panel]) {
         assert.match(await p.locator('.hcb-review').innerText(), /Town/);
         assert.match(await p.locator('.hcb-review').innerText(), /Cedar/);
@@ -127,6 +155,7 @@ test('two changing sites, the side panel and HCB agree on every step through a r
     await surface.locator('.hcb-review').getByText('Allow once').click();
   }
   await until(async () => !(await status()).running && plan.transcript.length === 9, 'confirmed receipt');
+  await toolbar(worker, '', 'Open Hot Cross Buns for this tab');
   assert.deepEqual(plan.issues, []);
   assert.deepEqual(submissions, [{ town: 'Cedar', slot: 'pm' }]);
   assert.equal(await page.locator('#result').innerText(), 'Confirmed pickup P-851');

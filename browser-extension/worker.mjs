@@ -24,7 +24,29 @@ async function post(binding, body) {
   return res.json();
 }
 
+// The browser may show this badge on an unrelated tab. Keep it generic,
+// including when an error, a field value or a site name is available.
+let lastTitle;
+function toolbar() {
+  const state = view.pausing || view.resuming ? ['…', 'Changing access'] :
+    view.paused ? ['II', 'Paused', '#84560d'] :
+    view.review || view.otherReview ? ['?', 'Review needed', '#84560d'] :
+    view.issue || trouble ? ['!', 'Check the side panel', '#872d20'] :
+    view.running || view.chatBusy ? ['…', 'Working'] : [''];
+  const [text, label, color = '#485841'] = state;
+  const title = label ? 'Hot Cross Buns · ' + label : chrome.runtime.getManifest().action.default_title;
+  if (title === lastTitle) return;
+  lastTitle = title;
+  void Promise.all([
+    chrome.action.setTitle({ title }),
+    chrome.action.setBadgeBackgroundColor({ color }),
+    chrome.action.setBadgeText({ text }),
+  ]).catch(() => { lastTitle = undefined; });
+}
+toolbar();
+
 function publish() {
+  toolbar();
   panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen }, trouble, opening,
     choices: choices.map(({ id, url }) => ({ id, url })) });
 }

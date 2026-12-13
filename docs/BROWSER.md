@@ -29,7 +29,12 @@ research, desktop control and extension tools. See the
    longer than 4,000 characters in full in the app. The panel shows simple
    headings, bullets, emphasis and code. Links and images stay inert.
    Enter sends, Shift+Enter adds a line. Scrolling up keeps your place.
-   **Jump to latest** follows replies.
+   **Jump to latest** follows replies. Type `/` to see recent requests
+   from this chat. Add a space and a search term to filter them. Use
+   the arrows and Enter, or click a request, to edit it before sending.
+   Only your own complete, unmasked messages are offered. Selecting a
+   request clears **Use these tabs once**. No steps or permissions replay.
+   Use a [reviewed routine](ROUTINES.md) to keep a reusable procedure.
    Connecting a chat shares no tabs.
 5. To use a page, click the toolbar icon on that page to grant temporary
    site access, then **Add current tab**. Repeat for up to eight unpinned,
@@ -57,6 +62,11 @@ research, desktop control and extension tools. See the
    Choose **Unpair** to disconnect the chat and revoke access. Closing the
    panel, moving a shared tab out of the group or changing the app chat
    also ends the connection. The original tabs remain yours.
+
+The toolbar icon shows **…** during work or an access change, **?** for
+a review, **II** on pause and **!** for a problem. Its title describes
+the state without naming the site or task. Check the actual result in
+the chat or on the site. An idle badge does not confirm success.
 
 The local service keeps one paired chat at a time. It checks the extension
 origin and a random session credential on every request. The credential
