@@ -78,6 +78,11 @@ Check the receipt or other effect before relying on a transaction.
 The paired transcript itself contains chat content. Only pair an intended
 chat, and keep secrets out of chat even with the display filters.
 
+On a long page, HCB can ask to scroll using the arrow, page, Home and
+End keys. In the extension the focused control's nearest scrolling region
+takes precedence over the surrounding page. The extension can wait for
+newly visible text after a scroll.
+
 For a dropdown, either browser mode
 requires a single enabled option with an unambiguous label or value.
 A site can still react to the change. If it immediately reverses the

@@ -900,3 +900,38 @@ test('only an unambiguous enabled choice may change a field and a reversal is un
   assert.doesNotMatch(JSON.stringify(history), /route[34]|Valley|Shore|Lake/);
   assert.deepEqual(plan.issues, []);
 });
+
+test('reviewed scroll keys move the focused panel and reveal dynamic content without moving the page', options, async t => {
+  let tab_id;
+  const url = await site(t, (req, res) => res.end('<!doctype html><style>body{height:260vh}' +
+    '#calendar{overflow:auto;width:310px;height:170px} section{width:1800px;height:1400px}</style>' +
+    '<div id=calendar><section><button autofocus>Time slots</button></section></div><output></output>' +
+    '<script>calendar.onscroll=()=>{if(calendar.scrollLeft>0&&calendar.scrollTop>0)' +
+    'document.querySelector("output").textContent="Thursday slots available"}</script>'));
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    ({ result }) => { assert.ok(result.elements.find(e => e.focused)); return ['press', { tab_id, key: 'ArrowRight' }]; },
+    () => ['press', { tab_id, key: 'PageDown' }],
+    () => ['snapshot', { tab_id, wait_for: 'Thursday slots available' }],
+    ({ result }) => { assert.match(result.text, /Thursday slots available/); },
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(url);
+  tab_id = (await link.share()).tabs[0].id;
+  await link.send('Look through the horizontal calendar and scroll down for available slots.');
+  const offset = () => page.evaluate(() => [calendar.scrollLeft, calendar.scrollTop, scrollY]);
+  const first = await approval(link, plan, 'press');
+  assert.deepEqual(await offset(), [0, 0, 0]);
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  const second = await approval(link, plan, 'press', first.id);
+  assert.equal(second.detail, 'PageDown');
+  const [across, down, outer] = await offset();
+  assert.ok(across > 0 && down === 0 && outer === 0);
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await until(async () => !(await link.status()).running, 'dynamic update');
+  const [x, y, top] = await offset();
+  assert.ok(x === across && y > 0 && top === 0);
+  assert.match(await page.locator('output').innerText(), /Thursday slots/);
+  assert.deepEqual(plan.issues, []);
+});

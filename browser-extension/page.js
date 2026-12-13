@@ -288,15 +288,30 @@
     return el.selectedOptions.length === 1 && el.selectedOptions[0] === option && option.value === value &&
       option.label === label ? 'observed' : 'uncertain';
   }
+  function scrollTarget(focused, horizontal) {
+    const axis = horizontal ? 'overflowX' : 'overflowY';
+    for (let el = focused; el; el = el.parentElement || el.getRootNode().host) {
+      if (el.matches('dialog:modal')) return el;
+      const overflow = horizontal ? el.scrollWidth > el.clientWidth : el.scrollHeight > el.clientHeight;
+      if (overflow && ['auto', 'scroll'].includes(getComputedStyle(el)[axis])) return el;
+    }
+    return document.querySelector('dialog:modal') || document.scrollingElement;
+  }
   function press(key) {
     const focused = activeControl();
     if (sensitive(focused)) return { error: 'private' };
     if (focused !== observedFocus) return { error: 'stale' };
-    if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp'].includes(key)) {
-      const target = document.querySelector('dialog:modal') || document.scrollingElement;
+    if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(key)) {
+      const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+      const target = scrollTarget(focused, horizontal);
+      if (!target) return { error: 'blocked' };
       const amount = key.startsWith('Page') ? target.clientHeight * 0.85 : 48;
-      const top = key === 'Home' ? 0 : key === 'End' ? target.scrollHeight : target.scrollTop + (/Up$/.test(key) ? -amount : amount);
-      target.scrollTo({ top, behavior: 'instant' });
+      const delta = /Up$|Left$/.test(key) ? -amount : amount;
+      if (horizontal) target.scrollBy({ left: delta, behavior: 'instant' });
+      else {
+        const top = key === 'Home' ? 0 : key === 'End' ? target.scrollHeight : target.scrollTop + delta;
+        target.scrollTo({ top, behavior: 'instant' });
+      }
     } else if (key === 'Escape' && document.querySelector('dialog:modal')) document.querySelector('dialog:modal').close();
     else if (key === 'Tab') {
       const focusable = [...refs.values()].map(item => item.el).filter(el => el.tabIndex >= 0 && !el.disabled && visible(el) && !sensitive(el));

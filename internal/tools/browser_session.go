@@ -286,7 +286,7 @@ func (tool browserSelectTool) Execute(ctx context.Context, raw json.RawMessage) 
 }
 
 func (browserPressTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_press", Description: "Use PageDown, PageUp, Home, End or arrows to scroll a selected tab. Use Tab for focus, Enter or Space to activate and Escape to dismiss a dialog. This is a remote mutation and always requires fresh developer approval. Browser developer tools, clipboard shortcuts, and arbitrary key chords are unavailable.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","key"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"key":{"type":"string","minLength":1,"maxLength":64}}}`)}
+	return agent.ToolDefinition{Name: "browser_press", Description: "Use PageDown, PageUp, Home, End or arrows to scroll the focused region or page in a selected tab. Use Tab for focus, Enter or Space to activate and Escape to dismiss a dialog. This is a remote mutation and always requires fresh developer approval. Browser developer tools, clipboard shortcuts, and arbitrary key chords are unavailable.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","key"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"key":{"type":"string","minLength":1,"maxLength":64}}}`)}
 }
 
 func (tool browserPressTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
