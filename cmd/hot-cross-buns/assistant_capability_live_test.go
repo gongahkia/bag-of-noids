@@ -24,16 +24,17 @@ import (
 )
 
 type capabilityScore struct {
-	Name      string      `json:"name"`
-	Passed    bool        `json:"passed"`
-	Completed bool        `json:"completed"`
-	Reviews   int         `json:"reviews"`
-	Declines  int         `json:"declines"`
-	Errors    []string    `json:"errors,omitempty"`
-	Attempts  int32       `json:"submissions,omitempty"`
-	Calls     []string    `json:"calls"`
-	Usage     agent.Usage `json:"usage"`
-	MS        int64       `json:"ms"`
+	Name      string       `json:"name"`
+	Passed    bool         `json:"passed"`
+	Completed bool         `json:"completed"`
+	Reviews   int          `json:"reviews"`
+	Declines  int          `json:"declines"`
+	Errors    []string     `json:"errors,omitempty"`
+	Attempts  int32        `json:"submissions,omitempty"`
+	Calls     []string     `json:"calls"`
+	Usage     agent.Usage  `json:"usage"`
+	MS        int64        `json:"ms"`
+	Meter     *replayMeter `json:"meter,omitempty"`
 }
 
 // A separate chat has to discover the installed tool and apply it to a
@@ -43,6 +44,7 @@ func TestLiveAssistantCapabilities(t *testing.T) {
 	if directory == "" {
 		t.Skip("opt in with a new report directory and disposable Chromium runtime")
 	}
+	requireMatchedAssistantModel(t)
 	runtimeDir := os.Getenv("HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR")
 	if !filepath.IsAbs(runtimeDir) {
 		t.Fatal("provide a disposable browser runtime directory")
@@ -84,12 +86,15 @@ func TestLiveAssistantCapabilities(t *testing.T) {
 				setup(&req, &score)
 				ctx, cancel := context.WithTimeout(t.Context(), 360*time.Second)
 				defer cancel()
+				before := replayMeterCharges(t, state)
 				started := time.Now()
 				service := must(configuredWorkService(codexOrchestrator, engine.Config.Model, state, &req))
 				result, err := service.Execute(ctx, req)
 				score.MS = time.Since(started).Milliseconds()
 				score.Completed = err == nil && result.Manifest.Status == artifact.Completed
 				score.Usage = result.Manifest.Usage
+				meter := replayMeterDelta(before, replayMeterCharges(t, state))
+				score.Meter = &meter
 				for _, event := range result.Events {
 					if event.Kind == agent.EventToolFinished && event.ToolCall != nil && event.ToolError == "" {
 						score.Calls = append(score.Calls, event.ToolCall.Name)
@@ -156,9 +161,18 @@ func TestLiveAssistantCapabilities(t *testing.T) {
 			combined.Attempts = count.Load()
 			combined.Passed = combined.Completed && combined.Attempts == 1 && strings.Contains(output.Result.FinalText, "LARK-72") && containsString(combined.Calls, countTool) && combined.Reviews >= 3
 			if os.Getenv("HCB_LIVE_CAPABILITY_SCHEDULE") == "1" {
-				scores = append(scores, scheduledCapability(t, state, source, countTool, reviewedHash))
+				before := replayMeterCharges(t, state)
+				scheduled := scheduledCapability(t, state, source, countTool, reviewedHash)
+				meter := replayMeterDelta(before, replayMeterCharges(t, state))
+				scheduled.Meter = &meter
+				scores = append(scores, scheduled)
 			}
-			for _, score := range scores {
+			for i := range scores {
+				score := &scores[i]
+				if score.Meter != nil && !score.Meter.matches(codexOrchestrator+"/"+engine.Config.Model, score.Usage) {
+					score.Passed = false
+					t.Errorf("%s mismatched model usage: %+v", score.Name, score.Meter)
+				}
 				t.Logf("%s passed=%t completed=%t reviews=%d declined=%d calls=%v errors=%v", score.Name, score.Passed, score.Completed, score.Reviews, score.Declines, score.Calls, score.Errors)
 				if !score.Passed {
 					t.Fail()

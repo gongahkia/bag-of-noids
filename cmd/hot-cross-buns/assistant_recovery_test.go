@@ -21,6 +21,7 @@ import (
 )
 
 type recoveryCheck struct {
+	Meter                                                       replayMeter
 	Provider, Model, Desk                                       string
 	Exhausted, Retained, Refreshed, Evidence, Correct, ReadOnly bool
 	Before, After                                               agent.Usage
@@ -36,8 +37,9 @@ func TestLiveAssistantBudgetRecovery(t *testing.T) {
 	if out == "" {
 		t.Skip("opt in with a new absolute report directory and a signed-in Codex CLI")
 	}
-	if !filepath.IsAbs(out) || codexOrchestratorModel() != "gpt-6-luna" || os.Getenv("HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT") != "medium" {
-		t.Fatal("use the frozen model and effort and an absolute report directory")
+	requireMatchedAssistantModel(t)
+	if !filepath.IsAbs(out) {
+		t.Fatal("use an absolute report directory")
 	}
 	if err := os.Mkdir(out, 0700); err != nil {
 		t.Fatal(err)
@@ -66,6 +68,10 @@ func testCollectionNotices(t *testing.T, out string) {
 					t.Fatal(err)
 				}
 				defer func() {
+					report.Meter = replayMeterDelta(nil, replayMeterCharges(t, state))
+					if !report.Meter.matches(report.Provider+"/"+report.Model, report.Before, report.After) {
+						t.Errorf("mismatched model usage: %+v", report.Meter)
+					}
 					if err := os.WriteFile(filepath.Join(out, fmt.Sprintf("trial-%d.json", i+1)), must(json.MarshalIndent(report, "", "  ")), 0600); err != nil {
 						t.Error(err)
 					}

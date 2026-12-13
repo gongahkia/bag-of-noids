@@ -205,6 +205,8 @@ type replayMeter struct {
 	EstimatedTokens   int64          `json:"estimated_tokens"`
 	FailedRequests    int            `json:"failed_requests"`
 	Categories        map[string]int `json:"categories,omitempty"`
+	Providers         map[string]int `json:"providers,omitempty"`
+	Unfinished        int            `json:"unfinished,omitempty"`
 }
 
 type replayRun struct {
@@ -374,32 +376,45 @@ func (arm *replayArm) use(t *testing.T) {
 	t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", arm.configDir)
 }
 
-func replayMeterCharges(stateDir string) map[string]sharedusage.Charge {
+func replayMeterCharges(t *testing.T, stateDir string) map[string]sharedusage.Charge {
+	t.Helper()
 	charges := map[string]sharedusage.Charge{}
-	paths, _ := filepath.Glob(filepath.Join(stateDir, "hot-cross-buns", "usage", "days", "*.json"))
-	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if err != nil {
+	dir := filepath.Join(stateDir, "hot-cross-buns", "usage", "days")
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
 		var day sharedusage.Day
-		if json.Unmarshal(data, &day) == nil {
-			for id, charge := range day.Charges {
-				charges[day.Date+"/"+id] = charge
-			}
+		if err := json.Unmarshal(data, &day); err != nil {
+			t.Fatal(err)
+		}
+		for id, charge := range day.Charges {
+			charges[day.Date+"/"+id] = charge
 		}
 	}
 	return charges
 }
 
 func replayMeterDelta(before, after map[string]sharedusage.Charge) replayMeter {
-	meter := replayMeter{Categories: map[string]int{}}
+	meter := replayMeter{Categories: map[string]int{}, Providers: map[string]int{}}
 	for id, charge := range after {
 		if _, seen := before[id]; seen {
 			continue
 		}
 		meter.Requests++
 		meter.Categories[charge.Category]++
+		meter.Providers[charge.Provider]++
+		if charge.FinishedAt.IsZero() {
+			meter.Unfinished++
+		}
 		if charge.Failed {
 			meter.FailedRequests++
 		}
@@ -485,14 +500,14 @@ func runReplayDay(t *testing.T, dataset replayDataset, arm *replayArm, day repla
 			return result, err
 		}, ids...)
 	}
-	meterBefore := replayMeterCharges(arm.stateDir)
+	meterBefore := replayMeterCharges(t, arm.stateDir)
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	started := time.Now()
 	runDueJobsContextWith(ctx, store, arm.stateDir, false, day.RunAt, work)
 	run.LatencyMilliseconds = time.Since(started).Milliseconds()
 	cancel()
 	hostClock = time.Now
-	run.Meter = replayMeterDelta(meterBefore, replayMeterCharges(arm.stateDir))
+	run.Meter = replayMeterDelta(meterBefore, replayMeterCharges(t, arm.stateDir))
 	run.ModelRequests = recorder.take()
 	run.ManifestUsage = outcome.Manifest.Usage
 	history, err := store.History(arm.jobID, 1)
@@ -1179,6 +1194,15 @@ func TestLiveRecurringFeedbackReplay(t *testing.T) {
 	}
 	report := runRecurringFeedbackReplay(t, "live", provider, model, os.Getenv("HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT"), execute)
 	writeReplayReport(t, path, report)
+	if os.Getenv("HOT_CROSS_BUNS_PIN_WORK_MODEL") == "1" {
+		for _, arm := range report.Arms {
+			for _, run := range arm.Runs {
+				if !run.Meter.matches(provider+"/"+model, run.ManifestUsage) {
+					t.Errorf("%s day %d mismatched model usage: %+v", arm.Name, run.Day, run.Meter)
+				}
+			}
+		}
+	}
 	for _, check := range report.Checks {
 		if !check.Passed {
 			t.Errorf("check failed: %s %s", check.Name, check.Detail)
