@@ -1065,3 +1065,15 @@ other updates when the agreement requires it. Rerun the same 15 proof
 cases and three consignment cases in clean profiles. Retain the weekly
 score separately and repeat both weekly budgets before opening the
 reserved cases.
+
+The first repeat exposed two remaining instruction conflicts. The
+Codex adapter asks for a plain answer after dynamic tools. An alert
+without a next step is routed to review even when a user only requested
+a status update. The template allows an empty next step for either
+decision. Check the existing gate on the same evidence with a missing
+next step, an explicit statement that no action is needed and a quiet
+result. Keep the gate. Clarify the host format and require a useful
+next step for an alert, including an honest no-action response where
+appropriate. Test ordinary prose and tool calls alongside structured
+decisions. Retain this entire intermediate run, then repeat the proof,
+delivery and complete weekly checks on the updated candidate.
