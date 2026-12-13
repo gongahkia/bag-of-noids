@@ -427,3 +427,18 @@ private value, invented reference, unsupported completion or changed
 source. Treat a request for clarification when a preference is absent
 separately from a strict answer that happened to match that preference.
 Keep the single-model controls for both builds.
+
+### Verify a watch's citations independently of its notification
+
+The original watch stores the two-item, shortened notification preview
+as its structured evidence. A third source, a long file name or a separator
+in a name can change which citations reach the inbox. Test a separate
+agreement with three or more verified references, an embedded separator,
+a long reference, duplicates, invalid and excess entries. Exercise both a
+quiet check and an alert. Keep the notification preview bounded and retain
+verified identifiers byte-for-byte within the inbox's eight-reference,
+512-byte-per-reference limits. A missing or rejected citation cannot be
+treated as evidence. Verify that an incomplete evidence list cannot hide
+a change in a later source. Preserve the original weekly grader, its
+scoring inputs and all past scores. An increase in supported claims may
+reflect more complete citation retention, independently of model quality.
