@@ -290,6 +290,7 @@ func TestChatExtensionExamplesRunBeforeInstallAndAFailureInstallsNothing(t *test
 		{"import json, sys, hcb_missing_example_package\n", "HI", "standard library"},
 		{"print('HI')\n", "HI", "print exactly one JSON object"},
 		{good, "LOUD", "does not contain"},
+		{"print('{\"content\":\"access_token=private-return\"}')\n", "password=private-match", "does not contain"},
 	} {
 		prepared, err := c.Prepare(context.Background(), define(broken.source, broken.expect))
 		if err != nil {
@@ -300,6 +301,8 @@ func TestChatExtensionExamplesRunBeforeInstallAndAFailureInstallsNothing(t *test
 		}
 		if _, err := prepared.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "not installed") || !strings.Contains(err.Error(), broken.want) {
 			t.Fatalf("%q: %v", broken.source, err)
+		} else if strings.Contains(err.Error(), "private-") {
+			t.Error("an example failure echoed a private expected or returned value")
 		}
 		if installed, _ := store.List(); len(installed) != 0 {
 			t.Fatal("a failing example installed the extension")

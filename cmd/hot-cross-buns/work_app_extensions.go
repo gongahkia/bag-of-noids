@@ -753,21 +753,14 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 		}
 		result, err := tool.Tool.Execute(ctx, check.Arguments)
 		if err != nil {
-			return fmt.Errorf("not installed: example %d (%s %s) failed: %w. Fix the tool and send the extension again for review", index+1, check.Tool, check.Arguments, err)
+			return fmt.Errorf("not installed: example %d (%s) failed: %w. Fix the tool and send the extension again for review", index+1, check.Tool, err)
 		}
 		if check.Expect != "" && !strings.Contains(result.Content, check.Expect) {
-			return fmt.Errorf("not installed: example %d (%s %s) returned %q, which does not contain %q. Fix the tool and send the extension again for review", index+1, check.Tool, check.Arguments, clipText(result.Content, 500), check.Expect)
+			return fmt.Errorf("not installed: example %d (%s) does not contain the expected text. Repair it and request a new review", index+1, check.Tool)
 		}
 		if check.Exact != nil && result.Content != *check.Exact {
 			return fmt.Errorf("not installed: example %d (%s) did not match the exact expected result. Repair it and request a new review", index+1, check.Tool)
 		}
 	}
 	return nil
-}
-
-func clipText(value string, limit int) string {
-	if len(value) > limit {
-		return value[:limit] + "…"
-	}
-	return value
 }
