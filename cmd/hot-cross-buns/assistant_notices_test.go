@@ -36,6 +36,9 @@ func priorNotice(t *testing.T, arm *replayArm, at time.Time, summary, delivery s
 	// The scheduler advances the due date. The job store orders history by actual execution time.
 	a.Status, a.FinishedAt = "completed", time.Now().UTC()
 	a.Summary, a.Conversation = summary, d.OriginConversationID
+	if delivery == "unavailable" {
+		a.Conversation = "missing-chat"
+	}
 	a.NotificationPolicySHA256 = jobNotificationPolicyHash(d)
 	a.WatchDecision = &jobs.WatchDecision{Status: "attention", Summary: summary}
 	if delivery == "quiet" {
@@ -109,6 +112,36 @@ func TestAssistantNoticeHistory(t *testing.T) {
 	}
 }
 
+func TestAssistantNoticeHistoryCoverage(t *testing.T) {
+	for _, test := range []struct {
+		name, oldest, want string
+		count              int
+	}{
+		{"missing receipt", "unknown", "all confirmed posts on file", 3},
+		{"three posts", "inbox", "all confirmed posts on file", 3},
+		{"fourth post", "inbox", "partial", 4},
+		{"missing chat", "unavailable", "partial", 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			arm := newReplayArm(t, studioNotices(), "coverage", false, "scripted", "daily")
+			store := must(jobs.Open(arm.stateDir))
+			d := must(store.Load(arm.jobID))
+			at := time.Now().UTC().AddDate(0, 0, -test.count)
+			priorNotice(t, arm, at, "First delivery", test.oldest)
+			for i := 1; i < test.count; i++ {
+				priorNotice(t, arm, at.AddDate(0, 0, i), fmt.Sprintf("Order %d", i), "inbox")
+			}
+			prompt := must(preparedJobWorkRequest(d, arm.stateDir)).System
+			if !strings.Contains(prompt, `"inbox_history":"`+test.want+`"`) {
+				t.Errorf("expected inbox history %q", test.want)
+			}
+			if strings.Contains(prompt, "First delivery") != (test.oldest == "inbox" && test.count <= 3) {
+				t.Error("incorrect history scope for the oldest check")
+			}
+		})
+	}
+}
+
 func TestAssistantNoticeSummaryBudget(t *testing.T) {
 	arm := newReplayArm(t, studioNotices(), "long", false, "scripted", "daily")
 	store := must(jobs.Open(arm.stateDir))
@@ -120,10 +153,13 @@ func TestAssistantNoticeSummaryBudget(t *testing.T) {
 			delivery = "quiet"
 		}
 		priorNotice(t, arm, at.AddDate(0, 0, i), id+strings.Repeat("紙", 500), delivery)
+		prompt := must(preparedJobWorkRequest(d, arm.stateDir)).System
+		if !strings.Contains(prompt, `"inbox_history":"partial"`) || !strings.Contains(prompt, `"truncated":true`) {
+			t.Error("abbreviated updates appeared complete")
+		}
 		if i < 3 {
 			continue
 		}
-		prompt := must(preparedJobWorkRequest(d, arm.stateDir)).System
 		if strings.Contains(prompt, "superseded紙") || strings.Contains(prompt, "\ufffd") || strings.Contains(prompt, "\\ufffd") || 3*strings.Count(prompt, "紙") > 2400 {
 			t.Fatal("history lost its bound or split a character")
 		}

@@ -329,8 +329,11 @@ A quiet check carries no delivery receipt. A post about one item does
 not imply that a different item was resolved. Posting means the update
 reached the HCB inbox. It says nothing about whether you read it. HCB
 looks back at most 64 attempts and limits the combined summaries to
-2,400 bytes. It withholds this history when a memory withdrawal calls
-for screening. The model can still repeat a notice or miss a change.
+2,400 bytes. HCB marks the comparison as partial when a limit cuts
+off history, a post is shortened or its chat is unavailable. A missing
+receipt leaves delivery unconfirmed. It withholds this history when a
+memory withdrawal calls for screening. The model can still repeat a
+notice or miss a change.
 
 - Cron is evaluated in an explicit IANA timezone and claimed in UTC.
 - `missed` is either `skip` or `run_once`; replaying every missed interval

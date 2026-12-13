@@ -137,7 +137,7 @@ func TestAssistantNoticeReviewProtectsExistingSchedules(t *testing.T) {
 	priorNotice(t, arm, now.Add(-2*time.Hour), "Private previous delivery", "inbox")
 	priorNotice(t, arm, now.Add(-time.Hour), "Checked arrivals", "quiet")
 	before := must(preparedJobWorkRequest(d, c.stateDir)).System
-	if !strings.Contains(before, "Checked arrivals") || strings.Contains(before, "Private previous delivery") {
+	if !strings.Contains(before, "Checked arrivals") || strings.Contains(before, "Private previous delivery") || strings.Contains(before, "inbox_history") {
 		t.Error("legacy schedule received more or less than its latest result")
 	}
 	old := must(d.CheckPolicyDigest())

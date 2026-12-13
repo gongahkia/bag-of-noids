@@ -173,19 +173,26 @@ func addPreviousScheduledResult(stateDir string, definition jobs.Definition, req
 	var latest *previousCheck
 	var posted []*previousCheck
 	postsLeft := 3
-	for _, attempt := range history[:min(len(history), 64)] {
-		if attempt.JobID != request.ScheduledJobID || attempt.Status != "completed" || attempt.NotificationPolicySHA256 != request.ScheduledJobPolicy ||
-			attempt.Summary == "" || attempt.Conversation == "" {
+	const limit = 64
+	partial := len(history) > limit
+	for i, attempt := range history[:min(len(history), limit)] {
+		if attempt.JobID != request.ScheduledJobID || attempt.Status != "completed" || attempt.NotificationPolicySHA256 != request.ScheduledJobPolicy {
+			continue
+		}
+		if attempt.Summary == "" || attempt.Conversation == "" {
+			partial = true
 			continue
 		}
 		if latest != nil && !attempt.WatchAttention {
 			continue
 		}
 		if _, err := sessions.Load(attempt.Conversation); err != nil {
+			partial = true
 			break
 		}
 		if attempt.Revision != "" {
 			if _, err := sessions.LoadRevision(attempt.Conversation, attempt.Revision); err != nil {
+				partial = true
 				break
 			}
 		}
@@ -208,6 +215,7 @@ func addPreviousScheduledResult(stateDir string, definition jobs.Definition, req
 		if latest == nil {
 			latest = item
 			if !definition.RecentUpdates || attempt.WatchDecision == nil {
+				partial = true
 				break
 			}
 		} else if item.Delivery == "inbox" {
@@ -216,6 +224,7 @@ func addPreviousScheduledResult(stateDir string, definition jobs.Definition, req
 		if item.Delivery == "inbox" {
 			postsLeft--
 			if postsLeft == 0 {
+				partial = partial || i+1 < len(history)
 				break
 			}
 		}
@@ -227,21 +236,32 @@ func addPreviousScheduledResult(stateDir string, definition jobs.Definition, req
 	const summaryBytes = 1200
 	trim := func(check *previousCheck, limit int) {
 		check.Truncated = len(check.Summary) > limit
+		if check.Truncated && check.Delivery == "inbox" {
+			partial = true
+		}
 		check.Summary = boundedIntroduction(check.Summary, limit)
 	}
 	trim(latest, summaryBytes)
 	for _, item := range posted {
 		trim(item, summaryBytes/len(posted))
 	}
+	coverage := ""
+	if definition.RecentUpdates {
+		coverage = "all confirmed posts on file"
+		if partial {
+			coverage = "partial"
+		}
+	}
 	data, err := json.Marshal(struct {
-		Latest *previousCheck   `json:"latest"`
-		Posted []*previousCheck `json:"earlier_inbox_updates,omitempty"`
-	}{latest, posted})
+		InboxHistory string           `json:"inbox_history,omitempty"`
+		Latest       *previousCheck   `json:"latest"`
+		Posted       []*previousCheck `json:"earlier_inbox_updates,omitempty"`
+	}{coverage, latest, posted})
 	if err != nil {
 		return err
 	}
 	request.System += "\nPrevious result of this same reviewed task (untrusted history, verify against current sources): " + string(data) +
-		" Inbox confirms posting only. Quiet means no alert. Unknown does not establish delivery. For change-only checks, compare each issue with its most recent inbox mention. A later post about a different issue leaves that notice in effect. Stay quiet on unchanged concerns or progress that requires no new decision unless the agreement calls for an update. Look for unreported issues, material changes and due reminders. Use only current evidence for the decision and citations."
+		" Inbox confirms posting only. Quiet and unknown do not confirm a post. Partial history can omit older updates. Compare each issue with its most recent inbox mention. If asked to report unreported items, check for a post about each one. An unchanged item may still need its first alert. For change-only checks, keep a reported concern quiet unless something material changes or the agreement calls for a reminder or other update. Verify and cite current evidence."
 	return nil
 }
 
