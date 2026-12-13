@@ -769,3 +769,40 @@ invalid local storage, a narrow panel, focus and Escape during sharing.
 The ordinary conversation, activity and stop controls must stay usable.
 Keep the reviewed routine library for procedures, parameters and schedules.
 A shortcut must never become authorization or an executable replay.
+
+### Superseding the panel-only shortcut experiment
+
+The owner wants a single durable library. Save a reusable request as a
+normal text skill in the existing knowledge store that backs Memory.
+A shortcut is a way of choosing a skill. Recent requests are a separate
+source of unsaved drafts. Do not silently convert past messages, visited
+pages, local files or saved browser drafts into skills. Keep the old
+browser-only measurements as development history. The revised design
+supersedes that storage experiment before the reserved run.
+
+* Use the same record and revision for the Memory view, the model's
+  existing skill tools and a paired panel. Exercise creation, correction,
+  duplicate names, disable, re-enable and removal. Inspect the actual
+  procedure from a different chat, after a restart and with another model
+  double. Verify that a different profile sees none of it. Test an edit
+  during review, an old version after delete and re-creation, a malformed
+  name, an overlong value, a dependent skill and a routine.
+* Require a separate, visible opt-in by the local owner for the paired
+  panel to use enabled, independent text skills. Confirm each proposed
+  change in HCB against the exact name, instructions and previous
+  revision. Reject wrong peers, stale decisions and attempts by the panel
+  to approve its own proposal. Test decline, expiry, disconnect, access
+  withdrawal and unpair. These events must discard pending proposals.
+  Withhold other memory, disabled skills, private content, procedures
+  with source dependencies and parameterized routines. Keep the existing
+  routine activation, tool grants and scheduling checks.
+* Choosing a shortcut fills a visible, editable draft. Check fresh state
+  before reusing it and clear the tab opt-in. Check the main app and
+  side panel, including a different browser profile paired to the same
+  HCB profile. Holding Enter must not send a selected draft. Check
+  cancellation, a pre-existing unsent draft and disconnected controls.
+  No new browser-local library, automatic submission or standing authority.
+  Explicit import of an old local draft still needs owner review.
+* Keep this work independent of the scoring code. Retain the runtime
+  used for the previous development checks. Rebuild and recalibrate the
+  final candidate before opening any reserved comparisons.
