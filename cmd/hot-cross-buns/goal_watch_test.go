@@ -192,6 +192,16 @@ func TestGoalWatchAlertShowsBoundedEvidenceOrReviewWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	references := newWatchReferenceSet(artifact.Manifest{Evidence: []artifact.Evidence{{ID: "local-venue", Locator: "source/venue.md", SHA256: hex.EncodeToString(digest[:]), SnapshotPath: "evidence/retained.txt"}}}, nil, goal.Plan{Steps: []goal.Step{{ID: "2"}}}, workspace.Work{Path: workPath, Source: root})
+	for _, status := range []struct{ decision, want string }{
+		{`{"attention":true,"summary":"Venue changed.","evidence":["local-venue"]}`, "review"},
+		{`{"attention":true,"summary":"Venue changed.","next_step":"No action is needed.","evidence":["local-venue"]}`, "attention"},
+		{`{"attention":false,"summary":"Venue changed.","evidence":["local-venue"]}`, "quiet"},
+	} {
+		got := evaluateGoalWatchResult(status.decision, nil, nil, references, nil)
+		if got.Status != status.want || !containsString(got.Evidence, "local-venue") {
+			t.Errorf("expected %s with retained evidence, got %+v", status.want, got)
+		}
+	}
 	withEvidence := `{"attention":true,"summary":"Venue changed.","evidence":["source/venue.md:3","source/venue.md:3","goal plan step 2"]}`
 	attention, summary := classifyGoalWatchResult(withEvidence, nil, nil, references)
 	if !attention || !strings.Contains(summary, "[evidence: goal plan step 2]") || !strings.Contains(summary, "other references unverified") {

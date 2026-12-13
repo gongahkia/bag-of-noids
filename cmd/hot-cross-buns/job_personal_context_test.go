@@ -297,7 +297,7 @@ func TestAssistantNoticeFirstCheckWithReviewedHistory(t *testing.T) {
 		t.Fatalf("malformed check must surface for review without replay: %+v, %v", result, err)
 	}
 	prompt := model.requests[0].System
-	for _, expected := range []string{first, d.AlertWhen, "JSON decision", "only for work", "status changes"} {
+	for _, expected := range []string{first, d.AlertWhen, "JSON decision", "only for work", "status changes", "next_step is required", "no action is needed"} {
 		if !strings.Contains(prompt, expected) {
 			t.Errorf("scheduled request omitted %q", expected)
 		}
