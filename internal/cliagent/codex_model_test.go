@@ -72,6 +72,27 @@ func TestCodexDynamicToolCallsReturnToHCBLoopWithSampleUsage(t *testing.T) {
 	}
 }
 
+func TestCodexRejectsItemsWithOnlySafeCategories(t *testing.T) {
+	for kind, category := range map[string]string{
+		"imageGeneration": "image generation", "imageView": "image viewing", "webSearch": "web search",
+		"collabAgentToolCall": "agent call", "subAgentActivity": "agent activity", "commandExecution": "command",
+		"fileChange": "file change", "mcpToolCall": "MCP call", "hookPrompt": "hook", "sleep": "sleep",
+		"functionCallOutput": "tool output", "enteredReviewMode": "review start", "exitedReviewMode": "review end",
+		"unlisted-private-marker": "unknown type",
+	} {
+		wire := codexEvents(t,
+			`{"method":"rawResponse/completed","params":{"threadId":"own","turnId":"turn","usage":{"inputTokens":155,"outputTokens":19}}}`,
+			`{"method":"item/completed","params":{"threadId":"own","turnId":"turn","item":{"type":"agentMessage","text":"private text"}}}`,
+			`{"id":0,"method":"item/tool/call","params":{"threadId":"own","turnId":"turn","callId":"one","tool":"read_file","arguments":{"path":"note.txt"}}}`,
+			`{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"`+kind+`","name":"private tool","text":"private argument"}}}`)
+		turn, err := readCodexModelTurn(t.Context(), wire, "own", "turn", map[string]bool{"read_file": true})
+		want := codexTurnError("HCB stopped this turn because Codex reported an unsupported event (" + category + ")")
+		if !errors.Is(err, want) || len(turn.ToolCalls) != 0 || turn.Text != "" || turn.Usage.InputTokens != 155 || turn.Usage.OutputTokens != 19 {
+			t.Errorf("%s: expected a bounded error, metered usage and no partial results", category)
+		}
+	}
+}
+
 func TestCodexDynamicToolCallsStayInScopeWithoutPartialCalls(t *testing.T) {
 	scope := map[string]bool{"read_file": true}
 	valid := `{"id":0,"method":"item/tool/call","params":{"threadId":"own","turnId":"turn","callId":"ok","tool":"read_file","arguments":{"path":"notes.txt"}}}`
@@ -91,8 +112,8 @@ func TestCodexDynamicToolCallsStayInScopeWithoutPartialCalls(t *testing.T) {
 		}
 	}
 	// Without registered HCB tools a dynamic tool item is a built-in action.
-	if _, err := readCodexModelTurn(context.Background(), codexEvents(t, `{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"dynamicToolCall"}}}`), "own", "turn", nil); err == nil {
-		t.Fatal("accepted a dynamic tool item on a turn without HCB tools")
+	if _, err := readCodexModelTurn(context.Background(), codexEvents(t, `{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"dynamicToolCall"}}}`), "own", "turn", nil); !errors.Is(err, codexTurnError("HCB stopped this turn because Codex reported an unsupported event (unexpected tool call)")) {
+		t.Fatal("expected a safe rejection of a dynamic tool item on a turn without HCB tools")
 	}
 }
 

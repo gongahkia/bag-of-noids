@@ -418,6 +418,22 @@ type codexTurnError string
 
 func (err codexTurnError) Error() string { return string(err) }
 
+// Use a closed vocabulary in diagnostics. Provider-supplied labels and
+// arguments can contain private tool names, site data or file paths.
+func unsupportedCodexItem(kind string) error {
+	category := map[string]string{
+		"imageGeneration": "image generation", "imageView": "image viewing", "webSearch": "web search",
+		"collabAgentToolCall": "agent call", "subAgentActivity": "agent activity", "commandExecution": "command",
+		"fileChange": "file change", "mcpToolCall": "MCP call", "hookPrompt": "hook", "sleep": "sleep",
+		"functionCallOutput": "tool output", "enteredReviewMode": "review start", "exitedReviewMode": "review end",
+		"dynamicToolCall": "unexpected tool call",
+	}[kind]
+	if category == "" {
+		category = "unknown type"
+	}
+	return codexTurnError("HCB stopped this turn because Codex reported an unsupported event (" + category + ")")
+}
+
 // codexCallSettle is how long the reader waits after an HCB tool call for
 // parallel calls from the same response and the response's usage report.
 var codexCallSettle = 400 * time.Millisecond
@@ -497,14 +513,14 @@ func readCodexModelTurn(ctx context.Context, wire *rpcWire, thread, turn string,
 				case "userMessage", "reasoning", "plan", "contextCompaction":
 				case "dynamicToolCall":
 					if len(allowed) == 0 {
-						return fail(codexTurnError("Codex attempted a built-in action outside the HCB tool loop"))
+						return fail(unsupportedCodexItem(p.Item.Type))
 					}
 				case "agentMessage":
 					if event.Method == "item/completed" {
 						result.Text = p.Item.Text
 					}
 				default:
-					return fail(codexTurnError("Codex attempted a built-in action outside the HCB tool loop"))
+					return fail(unsupportedCodexItem(p.Item.Type))
 				}
 			case "rawResponse/completed":
 				// One upstream sample. The thread is new for each HCB turn, so
