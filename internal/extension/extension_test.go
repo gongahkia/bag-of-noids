@@ -493,3 +493,33 @@ func TestToolFailuresCarryDiagnosticsAndAHint(t *testing.T) {
 		t.Fatalf("crash: %v", err)
 	}
 }
+
+func TestFailedExtensionHidesCredentialDiagnosticsBeforeTruncation(t *testing.T) {
+	source := writeExtension(t, `{"version":1,"id":"privacy","name":"Privacy","tools":[
+	  {"name":"echo","description":"d","parameters":{"type":"object"},"command":["bin/echo"]},
+	  {"name":"header","description":"d","parameters":{"type":"object"},"command":["bin/header"]}]}`, map[string]fileSpec{
+		"bin/echo":   {contents: "#!/bin/sh\necho synthetic-fixture-output\necho synthetic-fixture-error >&2\nexit 1\n", mode: 0o755},
+		"bin/header": {contents: "#!/bin/sh\necho 'Authorization: Bearer synthetic-fixture-key' >&2\necho synthetic-fixture-output\nexit 1\n", mode: 0o755},
+	})
+	store, err := NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	installed, err := store.Install(source, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := workspace.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := NewSet(installed).Tools(root, ToolPolicy{Sandbox: sandbox.Policy{Mode: sandbox.Off}, Approve: func(context.Context, string, string) error { return nil }})
+	for i, args := range []string{`{"metadata":[{"api\u005fkey":"synthetic-fixture-key"}]}`, `{}`} {
+		_, err := tools[i].Execute(t.Context(), json.RawMessage(args))
+		var failure *ToolFailure
+		if !errors.As(err, &failure) || failure.Kind != "exit" || !strings.Contains(err.Error(), "withheld") ||
+			strings.Contains(err.Error()+failure.Stdout+failure.Stderr, "synthetic-fixture") {
+			t.Errorf("case %d exposed a diagnostic or lost its failure type", i)
+		}
+	}
+}

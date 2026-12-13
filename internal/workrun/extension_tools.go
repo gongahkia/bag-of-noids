@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/hot-cross-buns/internal/extension"
 	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
 	"github.com/gongahkia/hot-cross-buns/internal/workspace"
 )
@@ -97,7 +98,7 @@ func (t reviewedExtensionTool) Execute(ctx context.Context, arguments json.RawMe
 func (t reviewedExtensionTool) run(ctx context.Context, store extensionaccess.Store, arguments json.RawMessage) (agent.ToolResult, error) {
 	result, err := t.inner.Execute(ctx, arguments)
 	if err != nil && ctx.Err() == nil {
-		_ = store.RecordFailure(extensionaccess.Failure{At: time.Now().UTC(), Extension: t.scope.Extension, Hash: t.scope.Hash, Tool: t.scope.Tool, Arguments: string(arguments), Error: err.Error()})
+		_ = store.RecordFailure(extensionaccess.Failure{At: time.Now().UTC(), Extension: t.scope.Extension, Hash: t.scope.Hash, Tool: t.scope.Tool, Arguments: extension.DiagnosticArguments(arguments), Error: err.Error()})
 	}
 	return result, err
 }

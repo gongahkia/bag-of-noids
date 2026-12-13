@@ -352,6 +352,11 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 		if proxy != nil {
 			value.Blocked = proxy.Blocked()
 		}
+		// A failing script can echo an argument without its identifying key.
+		// Screen both streams before taking the bounded diagnostic excerpts.
+		if privateDiagnostic(string(arguments)) || privateDiagnostic(diagnostics.String()) || privateDiagnostic(output.String()) {
+			value.Stderr, value.Stdout = "Diagnostic output withheld because it may contain credentials.", ""
+		}
 		return value
 	}
 	runErr := command.Run()

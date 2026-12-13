@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -117,6 +118,24 @@ func TestFailedExtensionCallsAreRecordedForSettings(t *testing.T) {
 	failures, err := store.Failures("demo")
 	if err != nil || len(failures) != 1 || failures[0].Error != "script crashed" || failures[0].Arguments != `{"q":1}` || failures[0].Hash != "sha256:x" {
 		t.Fatal(failures, err)
+	}
+	for _, input := range []string{
+		`{"nested":[{"access_token":"synthetic-private-value"}]}`,
+		`{"client\u005fsecret":"synthetic-private-value"}`,
+		`{"url":"https://example.test/report?signature=synthetic-private-value"}`,
+	} {
+		if _, err = extensionTools(request, workspace.Root{})[0].Execute(t.Context(), json.RawMessage(input)); err == nil {
+			t.Fatal("failure hidden")
+		}
+	}
+	failures, err = store.Failures("demo")
+	if err != nil || len(failures) != 4 {
+		t.Fatal("missing extension failure diagnostics")
+	}
+	for _, failure := range failures[:3] {
+		if strings.Contains(failure.Arguments+failure.Error, "synthetic-private") || failure.Hash != "sha256:x" {
+			t.Error("credential-like arguments retained in local settings")
+		}
 	}
 }
 

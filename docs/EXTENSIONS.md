@@ -347,7 +347,11 @@ Each failed call in a run is also kept in
 `<state>/hot-cross-buns/extension-permissions/failures.json`. That covers
 the 20 most recent per extension, with arguments clipped to 500 bytes and
 errors to 4,000. The log stays on this device. Cancelled calls are not
-recorded.
+recorded. HCB withholds the argument record if it recognizes credential
+fields or a signed URL. It omits both output excerpts on a failed call
+when the arguments or either stream look like credentials. The failure
+type stays available for repair. This filter cannot recognize every secret.
+Keep credentials out of tool inputs, examples, source and diagnostic text.
 
 ### Settings → Extensions
 
