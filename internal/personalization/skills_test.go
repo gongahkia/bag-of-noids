@@ -10,10 +10,21 @@ func TestMemorySkillsAcrossConversationsAndProfiles(t *testing.T) {
 	dir := t.TempDir()
 	create := CatalogAction{Action: "skill_create", RequestID: "one", ConversationID: "first", Name: "Meeting report", Text: "Report dates and owners."}
 	r := ApplyMemoryCatalog(dir, create)
-	if r.Error != "" || r.RequestID != "one" || len(r.Skills) != 1 || !r.Skills[0].Enabled || r.Skills[0].Text != "" || r.Catalog != nil {
-		t.Fatal(r)
+	if r.Error == "" || r.RequestID != "one" || len(r.Skills) > 0 || r.Catalog != nil {
+		t.Fatal("only the live skill offer can create a text skill through chat", r)
 	}
-	first := r.Skills[0]
+	store, err := knowledge.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.ReviewTextSkill("create", "", "", create.Name, create.Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := textSkill(saved)
+	if !first.Enabled || first.Text != "" {
+		t.Fatal(first)
+	}
 	page := ApplyMemoryCatalog(dir, CatalogAction{Action: "list", Category: "Routines", ConversationID: "next", Query: "meeting"})
 	if page.Error != "" || page.Catalog == nil || len(page.Catalog.Entries) != 1 {
 		t.Fatal(page)
@@ -37,7 +48,6 @@ func TestMemorySkillsAcrossConversationsAndProfiles(t *testing.T) {
 	if got := ApplyMemoryCatalog(other, read); got.Error == "" || len(got.Skills) > 0 {
 		t.Fatal(got)
 	}
-	store, _ := knowledge.Open(dir)
 	disabled, err := store.SetSkillEnabledReviewed(first.ID, first.Revision, false)
 	if err != nil {
 		t.Fatal(err)

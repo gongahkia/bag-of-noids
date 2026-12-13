@@ -12,6 +12,7 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/action"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
 	"github.com/gongahkia/hot-cross-buns/internal/personalization"
 )
 
@@ -46,14 +47,23 @@ func TestMemorySkillAfterRestartAndModelChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	change := personalization.CatalogAction{Action: "skill_create", ConversationID: "original-chat", Name: "Report notes", Text: "Use three lines. OBSOLETE-841"}
+	store, err := knowledge.Open(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed, err := store.ReviewTextSkill("create", "", "", "Report notes", "Use three lines. OBSOLETE-841")
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := personalization.CatalogAction{Action: "skill_read", ConversationID: "original-chat", ID: seed.ID, Revision: seed.Revision()}
+	expected := seed.Body
 	for _, name := range []string{"first", "second"} {
 		saved := personalization.ApplyMemoryCatalog(state, change)
 		if saved.Error != "" || len(saved.Skills) != 1 {
 			t.Fatal(saved)
 		}
 		d := saved.Skills[0]
-		payload, err := json.Marshal(check{state, name, d.ID, d.Name, change.Text})
+		payload, err := json.Marshal(check{state, name, d.ID, d.Name, expected})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,6 +75,7 @@ func TestMemorySkillAfterRestartAndModelChange(t *testing.T) {
 			t.Fatalf("fresh %s model: %s: %v", name, out, err)
 		}
 		change = personalization.CatalogAction{Action: "skill_edit", ConversationID: "another-chat", ID: d.ID, Revision: d.Revision, Name: "Report summary", Text: "List only open decisions. CURRENT-903"}
+		expected = change.Text
 	}
 }
 

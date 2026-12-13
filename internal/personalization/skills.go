@@ -55,7 +55,7 @@ func skillAction(stateDir string, a CatalogAction) ([]TextSkill, error) {
 		row := textSkill(d)
 		row.Text = d.Body
 		return []TextSkill{row}, nil
-	case "skill_create", "skill_edit", "skill_forget":
+	case "skill_edit", "skill_forget":
 		d, err := store.ReviewTextSkill(strings.TrimPrefix(a.Action, "skill_"), a.ID, a.Revision, a.Name, a.Text)
 		if err != nil || a.Action == "skill_forget" {
 			return nil, err
