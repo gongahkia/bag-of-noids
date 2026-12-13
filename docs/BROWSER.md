@@ -1,15 +1,93 @@
 # Local controlled browser sessions
 
-The local browser app exposes the shared `/browser` management panel. The controlled Chromium session is separate from the browser tab displaying Hot Cross Buns. Source-checkout shell examples below use an explicit internal opt-in; see [development instructions](DEVELOPMENT.md).
+Hot Cross Buns can work in a separate managed Chromium window, attach to a
+dedicated debugging session, or use selected tabs in your own browser through
+an unpacked extension. Each option needs a local controller, a specific
+selection and a one-task grant. Browser access is independent of HTTP
+research, desktop control and extension tools. See the
+[development instructions](DEVELOPMENT.md) for source-checkout commands.
 
-Hot Cross Buns can control a real local Chromium session for browser-based development
-and visual verification. It is not a hosted browser, a remote executor, or a
-general computer-use surface. A browser is available to an agent only when the
-developer explicitly starts or attaches a local session, selects specific tabs,
-and grants that session to one Work run. The browser capability is separate
-from ordinary HTTP research and does not imply desktop/app control.
+## Talk to HCB beside a page
 
-## In the local browser app
+1. Start the local web app and open the chat you want to share. Choose
+   **Browser sharing** in the menu, or enter `/browser` and choose **Share
+   tabs with the browser extension**. The phone interface has no pairing
+   controls.
+2. In a Chromium browser with the side panel API (Chrome 116 or later),
+   open `chrome://extensions`, turn on Developer mode and load the
+   `browser-extension` directory from this checkout with **Load unpacked**.
+   On Windows, macOS and Linux, use the directory that contains
+   `manifest.json`. Reload the extension there after updates.
+3. In HCB choose **Get pairing code**. Click the HCB toolbar icon or use
+   Alt+Shift+H (Option+Shift+H on Mac). Paste the one-use code and select
+   **Connect this chat** within two minutes. Treat the code like a password.
+   The panel talks directly to this app on IPv4 loopback. Keep the local
+   app open.
+4. Read earlier turns or send a message. The panel follows the same saved
+   conversation as the app, including delivered updates and public reply
+   text. It starts with 24 messages and can load up to 120. Read replies
+   longer than 4,000 characters in full in the app. The panel shows simple
+   headings, bullets, emphasis and code. Links and images stay inert.
+   Enter sends, Shift+Enter adds a line. Scrolling up keeps your place.
+   **Jump to latest** follows replies.
+   Connecting a chat shares no tabs.
+5. To use a page, click the toolbar icon on that page to grant temporary
+   site access, then **Add current tab**. Repeat for up to eight unpinned,
+   ungrouped tabs in one window. Check the origins, choose whether to permit
+   captures, then **Group and share**. Look for 🍞 in the tab strip. The
+   group starts paused in gray. Select **Resume sharing** to turn it cyan. The
+   panel also says whether sharing is paused. Each tab stays on its
+   original site, including the same scheme and port.
+6. Check **Use these tabs once** just for the message that needs them.
+   Review the site, proposed field or control and value in either view.
+   **Show tab** switches to a background target. Expand the tab list to
+   switch to any shared tab. A page highlight is a guide. Use the panel or
+   the local HCB controls to approve. Each change needs a fresh decision.
+   Screenshots need both the scope checkbox and approval for each capture.
+   Only the active shared tab is eligible. The app handles other kinds of
+   approval.
+7. Escape, clicking, typing, wheeling or touching a shared page pauses
+   access. Wait for confirmation before signing in privately. Resume only
+   after leaving the sensitive page. A pending review expires on takeover.
+   Decline it and let HCB inspect again. **Stop sharing** ends the group
+   and cancels any running task tied to it. The chat stays connected.
+   Choose **Unpair** to disconnect the chat and revoke access. Closing the
+   panel, moving a shared tab out of the group or changing the app chat
+   also ends the connection. The original tabs remain yours.
+
+The local service keeps one paired chat at a time. It checks the extension
+origin and a random session credential on every request. The credential
+stays in the extension worker's memory. Pairing expires after 12 hours or
+30 seconds without contact. Only tab and rule cleanup metadata is kept
+in session storage. Activity lists contain action, site, time and outcome.
+The paired transcript itself contains chat content. Only pair an intended
+chat, and keep secrets out of chat even with the display filters.
+
+Use **Choose file for upload** under the tab list before sending a task.
+Registration changes the policy. The model receives an identifier and
+name. It must separately request an upload to a file input. Downloads use
+same-origin download links and stay in the local session artifacts. Each
+transfer is bounded to 2 MiB. Check the site and resulting local state
+after an interruption. The broker treats a lost acknowledgement as
+uncertain and does not automatically repeat the command.
+
+The extension uses Chromium's temporary active-tab grant and session
+network rules on the selected tab IDs. It has no all-sites, debugger,
+history or cookie permission. Worker-owned traffic, existing connections,
+cross-origin frames, sites requiring third-party resources and browser
+dialogs have different constraints from managed Chromium. A blocked site
+may need manual completion. A JavaScript alert or native file chooser
+requires the person using the browser. An HTML dialog with visible controls
+can be handled in the normal review flow. A blocking native confirmation
+can time out as uncertain. Check the site yourself before continuing.
+Keep authentication redirects outside the shared session if they require
+a different origin. HCB reads the main document and open shadow roots.
+Controls inside a closed shadow root, a child frame or a canvas may need
+manual input. Captures require a fresh observation and are refused on
+forms and embedded content. Treat chat and page text as private even when
+sensitive fields are hidden. A filter cannot recognize every secret.
+
+## Managed or attached browser in the app
 
 Open `/browser` from the command palette. The shared panel provides:
 
@@ -89,7 +167,7 @@ presents action reviews in chat, including separate reviews for filling a form
 and clicking Submit.
 
 - `browser_tabs`, `browser_snapshot`, and `browser_screenshot` read selected
-  browser state. Screenshots need a separate session-level visual-capture
+  browser state. Pass a short visible phrase as `wait_for` to `browser_snapshot` for a bounded wait with read-only polls. Screenshots need a separate session-level visual-capture
   grant and become bounded untrusted image observations for vision-capable
   providers; text-only models cannot request them.
 - `browser_navigate`, `browser_click`, `browser_fill`, `browser_select`, and
@@ -135,7 +213,7 @@ Actual provider sign-in and redirect requirements still need real-account testin
 
 ## Network and profile boundary
 
-Every session begins with no permitted origins. The developer adds exact
+Managed and attached sessions begin with no permitted origins. The developer adds exact
 origins through private developer commands or the application panel. Public origins are HTTPS on port 443;
 `localhost`, `127.0.0.1`, and `::1` may use HTTP or HTTPS on an explicitly
 approved port. Localhost is resolved before approval and must resolve only to
