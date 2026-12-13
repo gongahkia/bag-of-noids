@@ -36,10 +36,31 @@ func TestLiveMemoryJourney(t *testing.T) {
 	state, source := t.TempDir(), t.TempDir()
 	t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", t.TempDir())
 	t.Setenv("HOT_CROSS_BUNS_STATE_DIR", state)
+	t.Setenv("HOT_CROSS_BUNS_DATA_DIR", t.TempDir())
 	settings := config.Default()
-	settings.Defaults = config.Defaults{Provider: "openai", Model: os.Getenv("HOT_CROSS_BUNS_LIVE_MEMORY_MODEL")}
-	if settings.Defaults.Model == "" {
-		settings.Defaults.Model = "gpt-5-mini"
+	limits := agent.Limits{ModelRequests: 48, Tokens: 350000}
+	switch os.Getenv("HOT_CROSS_BUNS_LIVE_MEMORY_PROVIDER") {
+	case "", "openai":
+		settings.Defaults = config.Defaults{Provider: "openai", Model: os.Getenv("HOT_CROSS_BUNS_LIVE_MEMORY_MODEL")}
+		if settings.Defaults.Model == "" {
+			settings.Defaults.Model = "gpt-5-mini"
+		}
+	case codexOrchestrator:
+		requireMatchedAssistantModel(t)
+		settings.InferenceMode = "allow_cloud"
+		settings.Defaults = config.Defaults{Provider: codexOrchestrator, Model: codexOrchestratorModel()}
+		if err := must(configuredCodexOrchestrator(settings.Defaults.Model)).CheckLogin(); err != nil {
+			t.Fatal(err)
+		}
+		switch os.Getenv("HOT_CROSS_BUNS_LIVE_MEMORY_TOKENS") {
+		case "", "350000":
+		case "1000000":
+			limits.Tokens = 1000000
+		default:
+			t.Fatal("use the standard or diagnostic memory journey allowance")
+		}
+	default:
+		t.Fatal("unknown live memory provider")
 	}
 	no := false
 	settings.Desktop.ReferToChats = &no
@@ -50,7 +71,7 @@ func TestLiveMemoryJourney(t *testing.T) {
 	if err := store.Save(settings); err != nil {
 		t.Fatal(err)
 	}
-	budget := &agent.Budget{Limits: agent.Limits{ModelRequests: 48, Tokens: 350000}}
+	budget := &agent.Budget{Limits: limits}
 	type step struct {
 		Name   string                  `json:"name"`
 		Passed bool                    `json:"passed"`
@@ -60,15 +81,25 @@ func TestLiveMemoryJourney(t *testing.T) {
 		Trace  []knowledge.RecallTrace `json:"trace,omitempty"`
 	}
 	report := struct {
-		Model   string             `json:"model"`
-		Scope   string             `json:"scope"`
-		Steps   []step             `json:"steps"`
-		Usage   agent.Usage        `json:"usage"`
-		Quality eval.MemoryQuality `json:"quality"`
-	}{Model: settings.Defaults.Model, Scope: "Synthetic production Work-service journey; no browser hardware, personal data, connected accounts or local-model parity claim."}
+		Provider string             `json:"provider"`
+		Model    string             `json:"model"`
+		Limits   agent.Limits       `json:"limits"`
+		Meter    *replayMeter       `json:"meter,omitempty"`
+		Scope    string             `json:"scope"`
+		Steps    []step             `json:"steps"`
+		Usage    agent.Usage        `json:"usage"`
+		Quality  eval.MemoryQuality `json:"quality"`
+	}{Provider: settings.Defaults.Provider, Model: settings.Defaults.Model, Limits: limits, Scope: "Synthetic production Work-service journey without personal data or connected accounts."}
 	var metrics []eval.MemoryQualityTrial
 	defer func() {
 		report.Usage = budget.Usage()
+		if report.Provider == codexOrchestrator {
+			meter := replayMeterDelta(nil, replayMeterCharges(t, state))
+			report.Meter = &meter
+			if !meter.matches(report.Provider+"/"+report.Model, report.Usage) {
+				t.Error("unverified memory journey usage")
+			}
+		}
 		report.Quality = eval.ScoreMemoryQuality(metrics)
 		report.Quality.Tokens = report.Usage.InputTokens + report.Usage.OutputTokens
 		encoder := json.NewEncoder(output)
@@ -85,7 +116,7 @@ func TestLiveMemoryJourney(t *testing.T) {
 			p, ok := preview.(map[string]any)
 			return ok && p["setting"] == "memory" && p["action"] == "consolidate", nil
 		}}
-		service, err := configuredWorkService("openai", settings.Defaults.Model, state, &request)
+		service, err := configuredWorkService(settings.Defaults.Provider, settings.Defaults.Model, state, &request)
 		var result workrun.Outcome
 		started := time.Now()
 		if err == nil {
