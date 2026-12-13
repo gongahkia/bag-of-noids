@@ -429,7 +429,8 @@ test('all-chat browsing loads beyond the recent limit and opens a version-checke
 });
 
 test('Memory skill actions persist one exact definition and leave ordinary personal memory private', { timeout: 30000 }, async () => {
-  const app = await fixture({ startInSide: true });
+  const definition = { name: 'travel-change', text: 'Compare all revised departure dates.' };
+  const app = await fixture({ startInSide: true, skills: [definition] });
   const live = await stream(app.url);
   try {
     const { context } = await live.until(s => s.connection === 'connected', 'connection');
@@ -440,8 +441,8 @@ test('Memory skill actions persist one exact definition and leave ordinary perso
       return result.json();
     };
     await memory('add', { memory_kind: 'fact', text: 'Private fixture 918' });
-    const definition = { name: 'Travel change', text: 'Compare all revised departure dates.' };
-    const { skills: [skill] } = await memory('skill_create', definition);
+    await memory('skill_create', definition, 400);
+    const { skills: [skill] } = await memory('skill_list');
     assert.equal(skill.name, definition.name);
     assert.equal(skill.text, undefined);
     assert.deepEqual(await memory('skill_list'), { skills: [skill] });
@@ -449,7 +450,7 @@ test('Memory skill actions persist one exact definition and leave ordinary perso
     assert.deepEqual(await memory('skill_read', identity), { skills: [{ ...skill, ...definition }] });
     const { entries } = await memory('list', { category: 'Routines' });
     assert.ok(entries.some(item => item.id === skill.id && item.revision === skill.revision && item.kind === 'skill'));
-    await memory('skill_create', { ...definition, name: {} }, 400);
+    await memory('skill_edit', { ...identity, name: {} }, 400);
     await memory('skill_activate', identity, 400);
     await memory('skill_read', { ...identity, context: 'conversation:other' }, 409);
     const { skills: [next] } = await memory('skill_edit', { ...identity, ...definition, text: 'Check new meeting times too.' });

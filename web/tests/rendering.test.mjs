@@ -664,21 +664,19 @@ test('Memory editing, forgetting, filtering, and reset use the real pane', async
 });
 
 test('Memory keeps one named skill and reads its current text each time a draft is requested', async () => {
-  let saved, fail = false;
+  let saved = { name: 'Date check', id: 'opaque', text: 'Confirm the active date.', revision: 'initial', enabled: true }, fail = false;
   const drafts = [], calls = [];
   const pane = memoryPane({
-    initialCategory: 'Routines', newSkill: 'Confirm the active date.', manage() {}, useSkill: text => drafts.push(text),
+    initialCategory: 'Routines', manage() {}, useSkill: text => drafts.push(text),
     request: async call => {
       calls.push(call);
       if (call.action === 'list') return {
         categories: { Routines: saved ? 1 : 0, Preferences: 2 }, page: 0, pages: 1, total: 2,
-        entries: saved ? [{ id: saved.id, revision: saved.revision, title: saved.name, text: saved.name, kind: 'skill',
+        entries: saved ? [{ id: saved.id, revision: saved.revision, title: saved.name, text: saved.text, kind: 'skill',
           status: saved.enabled ? 'Enabled' : 'Disabled', category: 'Routines' }] : [],
       };
-      if (call.action !== 'skill_create') {
-        assert.equal(call.id, saved.id);
-        assert.equal(call.revision, saved.revision);
-      }
+      assert.equal(call.id, saved.id);
+      assert.equal(call.revision, saved.revision);
       if (fail) throw Error('Skill changed. Review it again.');
       if (call.action === 'skill_read') return { skills: [{ ...saved }] };
       if (call.action === 'skill_forget') saved = undefined;
@@ -693,27 +691,23 @@ test('Memory keeps one named skill and reads its current text each time a draft 
     assert.ok(button, label);
     button.click(); await new Promise(resolve => setTimeout(resolve, 0));
   };
-  const form = pane.element.querySelector('.memory-create');
-  assert.equal(form.hidden, false);
-  assert.equal(form.querySelector('textarea').value, 'Confirm the active date.');
-  form.querySelector('input').value = 'Date check';
-  await click('Save skill in Memory');
-  assert.equal(saved.name, 'Date check');
   assert.equal(pane.element.querySelector('.memory-content h3').textContent, 'Skills and routines');
   assert.deepEqual(drafts, []);
   await click('Add to draft');
   assert.deepEqual(drafts, ['Confirm the active date.']);
-  await click('View or edit skill');
+  await click('Edit');
   const editor = pane.element.querySelector('.memory-topic textarea');
   assert.equal(editor.value, saved.text);
+  pane.element.querySelector('.memory-topic input').value = 'Venue check';
   editor.value = 'Check the venue as well.';
   fail = true;
-  await click('Save changes');
+  await click('Save');
   assert.equal(editor.value, 'Check the venue as well.');
   assert.match(pane.element.querySelector('[role=alert]').textContent, /changed/);
   fail = false;
-  await click('Save changes');
+  await click('Save');
   await click('Add to draft');
+  assert.equal(saved.name, 'Venue check');
   assert.deepEqual(drafts, ['Confirm the active date.', 'Check the venue as well.']);
   fail = true;
   await click('Add to draft');
@@ -722,10 +716,9 @@ test('Memory keeps one named skill and reads its current text each time a draft 
   saved.enabled = false;
   await pane.load();
   assert.doesNotMatch(pane.element.textContent, /Add to draft/);
-  await click('View or edit skill');
-  await click('Forget skill');
+  await click('Forget');
   assert.ok(saved);
-  await click('Confirm removal');
+  await click('Forget memory');
   assert.equal(saved, undefined);
   assert.equal(pane.element.querySelector('.memory-topic'), null);
 });

@@ -19,6 +19,7 @@ import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
+import { skillAnswer, skillQuestion } from './browser-activity.mjs';
 import { localBrowser } from './local-browser.mjs';
 import { agentEditFollower } from './agent-activity.mjs';
 import {contextMeter} from './context-meter.mjs';
@@ -152,6 +153,17 @@ const approvalReview = inlineApproval({
   }),
   correct: (review, context) => void execute(() => beginCorrection({ kind: 'action', review: review.id }, context)),
 });
+const skillOffer = skillQuestion((id, approved) => {
+  const context = snapshot.context;
+  return execute(() => call({ op: 'approve', id, context, approved }));
+});
+$('streaming').after(skillOffer.root);
+let skillReplyTo;
+$('composer').addEventListener('beforeinput', event => {
+  if (event.isTrusted && event.target.closest('.rich-composer')) {
+    skillReplyTo = snapshot.state?.approval?.skill ? snapshot.state.approval.id : undefined;
+  }
+}, true);
 let noticeReview;
 const reviews = reviewQueue({
   request: body => call({ op: 'review-queue', ...body }),
@@ -216,13 +228,15 @@ input.before(voice.bar);
 function updateComposerProgress() {
   const state = snapshot.state || {};
   const connected = online && snapshot.connection === 'connected' && !snapshot.switching;
-  progress.update(composerTask(snapshot.tasks || [], state), { connected, context: connected ? snapshot.context : undefined });
+  progress.update(state.approval?.skill ? undefined : composerTask(snapshot.tasks || [], state), { connected, context: connected ? snapshot.context : undefined });
 }
 
 function renderProgress() {
   const state = snapshot.state;
   const context = online && snapshot.connection === 'connected' && !snapshot.switching ? snapshot.context : undefined;
-  approvalReview.update(context ? state?.approval : undefined, context);
+  const review = context ? state?.approval : undefined;
+  skillOffer.update(review?.skill ? { ...review.skill, id: review.id } : undefined);
+  approvalReview.update(review?.skill ? undefined : review, context);
   updateComposerProgress();
   revealNoticeReview();
   inspector.update(snapshot.agents, { connected: !!context, context });
@@ -479,6 +493,17 @@ $("composer").addEventListener("submit", event => {
 });
 async function submitMessage() {
     if (!draft || draft.context !== snapshot.context) return;
+    const review = snapshot.state?.approval;
+    if (review?.skill && !pending && !draft.correction && !draft.response_quote && !draft.uploads.length &&
+        !draft.reply_to_task_id && !draft.reply_to_update_id && skillAnswer(input.value) !== undefined) {
+      if (skillReplyTo !== review.id) throw Error('Answer the current skill question in this chat.');
+      const context = snapshot.context, text = input.value;
+      await call({ op: 'approve', id: review.id, context, approved: skillAnswer(text) });
+      if (context === snapshot.context && input.value === text) {
+        input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     if (new TextEncoder().encode(input.value).length > 128 * 1024) throw new Error("Shorten the message to 128 KiB before sending.");
     await flush();
     if (pending && pending.context !== draft.context) {
@@ -727,7 +752,7 @@ async function navigate(route, memoryOptions) {
         if (context !== snapshot.context || draft?.context !== context || !dialog.open || !pane.element.isConnected ||
             input.disabled || input.readOnly || pending || draft.correction) throw Error('Reopen Memory in a chat with an editable draft.');
         const addition = (input.value ? '\n\n' : '') + text;
-        if (input.value.length + addition.length > input.maxLength) throw Error('Shorten your draft before adding this skill.');
+        if (new TextEncoder().encode(input.value + addition).length > input.maxLength) throw Error('Shorten your draft before adding this skill.');
         input.setRangeText(addition, input.value.length, input.value.length, 'end');
         input.dispatchEvent(new Event('input', { bubbles: true }));
         dialog.close(); input.focus();
@@ -735,7 +760,6 @@ async function navigate(route, memoryOptions) {
     });
     openDetail('Memory', pane.element);
     await pane.load();
-    if (memoryOptions?.newSkill !== undefined && dialog.open) pane.element.querySelector('[aria-label="Skill name"]')?.focus();
     return;
   }
   if (route === '/hot-cross-buns' || route === '/new') dialog.close();
@@ -1368,7 +1392,7 @@ let liveActivity = activityView("live", { remember: false, autoExpand: false });
 $("live-activity").append(liveActivity.element);
 function renderLiveActivity(state) {
   const active = !!(state.running || state.working);
-  $("live-activity").hidden = !active;
+  $("live-activity").hidden = !active || !!state.approval?.skill;
   if (active) {
     const traceKey = state.activity?.started_at ? snapshot.context + ":" + state.activity.started_at : "";
     if (liveTraceKey && liveTraceKey !== traceKey) {
@@ -1386,7 +1410,7 @@ setInterval(() => { if (!$("live-activity").hidden) liveActivity.clock(); progre
 
 const streamed = streamingResponse(); $('streaming').append(streamed.element);
 function renderStreaming(state) {
-  const live = state.running && state.activity?.entries?.at(-1);
+  const live = state.running && !state.approval?.skill && state.activity?.entries?.at(-1);
   const text = live?.kind === "text" ? live.text : "";
   const identity = snapshot.context + ':' + (state.activity?.started_at || '') + ':' + (live?.id || '');
   const active = online && snapshot.connection === 'connected';
@@ -1457,10 +1481,6 @@ export function paletteCommands() {
     { label: 'Scheduled tasks', action: scheduled.open },
     { label: 'What needs me', action: () => void execute(() => backendRoute('/overview')) },
     { label: 'Use a saved skill', group: 'Memory', action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines' })) },
-    ...(!draft?.correction && !pending && draft?.context === snapshot.context && input.value.trim() ? [{
-      label: 'Save draft as a skill', group: 'Memory',
-      action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines', newSkill: input.value })),
-    }] : []),
     { label: 'Skills and routines', action: () => void execute(() => backendRoute('/routines')) },
   ];
   for (const node of document.querySelectorAll("[data-route]")) {

@@ -75,5 +75,10 @@
 .hcb .hcb-setup .hcb-row { justify-content: flex-start; }
 .hcb .hcb-skills { display: grid; gap: 6px; margin-block: 8px; }
 .hcb .hcb-skills > p { font-size: .88em; }
-.hcb .hcb-skills .hcb-review { margin-top: 6px; }
+.skill-question { margin-block: 1.4rem .6rem; overflow-wrap: anywhere; line-height: 1.65; }
+.skill-question p { font-size: inherit; color: inherit; margin: 0; }
+.skill-question p + p { padding-block: .55rem; white-space: pre-wrap; unicode-bidi: plaintext; }
+.skill-question div { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
+.skill-question div button { background: transparent; color: inherit; border: 1px solid #deddd9; border-radius: .6rem; font: inherit; font-size: .875rem; padding: .4rem .8rem; min-height: 2.25rem; cursor: pointer; }
+.skill-question div button:hover { background: #f6f5f3; }
 @media (forced-colors: active) { .hcb .hcb-progress, .hcb .hcb-review { border: 1px solid; } }

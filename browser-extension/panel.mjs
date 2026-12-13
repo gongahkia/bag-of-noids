@@ -59,7 +59,7 @@ function render(state) {
 port.onMessage.addListener(message => {
   if (message.type === 'state') return render(message);
   if (message.error) $('error').textContent = message.error;
-  waiting.get(message.request)?.(!message.error);
+  waiting.get(message.request)?.(message.error ? false : message.result ?? true);
   waiting.delete(message.request);
 });
 port.onDisconnect.addListener(() => {

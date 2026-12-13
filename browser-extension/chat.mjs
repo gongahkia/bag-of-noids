@@ -1,4 +1,4 @@
-import { el } from './activity.mjs';
+import { el, skillQuestion } from './activity.mjs';
 import { shortcuts } from './shortcuts.mjs';
 
 // A small text-only subset. Links, images and markup are never loaded from
@@ -41,6 +41,8 @@ function bubble(message) {
 export function conversation(send) {
   const get = id => document.getElementById(id);
   const chat = get('chat'), messages = get('messages'), live = get('live'), older = get('older'), latest = get('latest');
+  const offer = skillQuestion((id, approved) => send({ op: 'skill-answer', id, approved }));
+  live.after(offer.root);
   let last, following = true;
   let rows = new Map();
   const end = () => { chat.scrollTop = chat.scrollHeight; latest.hidden = following = true; };
@@ -85,7 +87,8 @@ export function conversation(send) {
       }
       rows = next;
     }
-    const current = view.stream || (view.chatBusy && !view.review && !view.otherReview ? 'Working…' : '');
+    offer.update(view.skillQuestion);
+    const current = view.skillQuestion ? '' : view.stream || (view.chatBusy && !view.review && !view.otherReview ? 'Working…' : '');
     if (current !== live.textContent) live.textContent = current;
     if (!view.paired) { last = undefined; latest.hidden = following = true; }
     else if (following) end();
@@ -93,15 +96,15 @@ export function conversation(send) {
   };
 }
 
-// Owner-saved shortcuts and earlier requests only fill an editable draft.
-export function earlierRequests(input, draft) {
-  const saved = shortcuts(input, draft);
+// A shortcut fetches a reviewed skill. Earlier requests are unsaved chat text.
+export function earlierRequests(input, draft, send, redraw) {
+  const saved = shortcuts(input, draft, send, redraw);
   const tray = el('div', '', 'earlier'), hint = el('p'), list = el('div');
   list.id = 'earlier-requests';
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Earlier requests');
   hint.setAttribute('role', 'status');
-  input.title = 'Type / for shortcuts and earlier requests, then a space to filter';
+  input.title = 'Type / for saved skills and earlier requests, then a space to filter';
   input.setAttribute('aria-description', input.title + '. Use the arrow keys and Enter to edit.');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', list.id);
@@ -118,44 +121,51 @@ export function earlierRequests(input, draft) {
     current.scrollIntoView({ block: 'nearest' });
   }
   function update(view) {
-    const shortcuts = saved(view);
     // Leave slash commands and absolute paths available as ordinary messages.
-    tray.hidden = !view.paired || input.value !== '/' && !input.value.startsWith('/ ');
+    tray.hidden = !view.paired || !!view.skillQuestion || input.value !== '/' && !input.value.startsWith('/ ');
     const filter = input.value.slice(1).trim().toLowerCase();
-    const matches = new Map();
-    if (!tray.hidden) {
-      for (const { name, text } of shortcuts) {
-        if ([name, text].some(value => value.toLowerCase().includes(filter))) matches.set(text, name);
+    const { rows, loading, error } = saved.update(view, !tray.hidden);
+    const next = [];
+    if (!tray.hidden && !loading) {
+      for (const row of rows) {
+        if (row.name.toLowerCase().includes(filter)) next.push(row);
       }
-      const count = matches.size;
+      const seen = new Set();
       for (const entry of (view.messages || []).toReversed()) {
         if (entry.role === 'You' && entry.reusable && entry.text !== '/' && !entry.text.startsWith('/ ') &&
-            !matches.has(entry.text) && entry.text.toLowerCase().includes(filter)) matches.set(entry.text, '');
-        if (matches.size === count + 8) break;
+            !seen.has(entry.text) && entry.text.toLowerCase().includes(filter)) {
+          next.push({ text: entry.text });
+          seen.add(entry.text);
+        }
+        if (seen.size === 8) break;
       }
     }
-    const next = [...matches];
-    const label = next.length ? (shortcuts.length ? 'Shortcuts and earlier requests' : 'Earlier requests') + ' · Space to search' : 'No matching requests · Esc to cancel';
+    const label = loading ? 'Checking Memory…' : error || (next.length ?
+      (rows.length ? 'Skills and earlier requests' : 'Earlier requests') + ' · Space to search' : 'No matching requests · Esc to cancel');
     if (label !== hint.textContent) hint.textContent = label;
-    if (next.length !== items.length || next.some(([text, name], i) => text !== items[i][0] || name !== items[i][1])) {
+    if (next.length !== items.length || next.some((row, i) => row.id !== items[i].id || row.name !== items[i].name || row.revision !== items[i].revision || row.text !== items[i].text)) {
       items = next;
-      list.replaceChildren(...items.map(([text, name], i) => {
+      list.replaceChildren(...items.map((item, i) => {
         const row = el('div');
-        if (name) row.append(el('strong', name), ' · ');
-        row.append(text);
+        if (item.name) row.append(el('strong', item.name), item.legacy ? ' · Old draft' : ' · Skill');
+        else row.append(item.text);
         row.setAttribute('role', 'option');
         row.id = list.id + '-' + i;
-        row.addEventListener('click', () => draft(text));
+        row.addEventListener('click', () => choose(item));
         return row;
       }));
       select(0);
     }
     return !tray.hidden;
   }
+  function choose(item) {
+    if (item.id) void saved.insert(item);
+    else draft(item.text);
+  }
   function handle(key) {
     if (tray.hidden) return false;
     if (key === 'Escape') draft('');
-    else if (key === 'Enter') { if (items.length) draft(items[index][0]); }
+    else if (key === 'Enter') { if (items.length) choose(items[index]); }
     else if (items.length && key === 'ArrowDown') select((index + 1) % items.length);
     else if (items.length && key === 'ArrowUp') select((index + items.length - 1) % items.length);
     else return false;

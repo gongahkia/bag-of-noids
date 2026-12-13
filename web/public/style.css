@@ -522,7 +522,7 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .memory-tools button > .app-icon, .memory-controls button > .app-icon { width: .85rem; height: .85rem; }
 .memory-create { border: 1px solid var(--line); border-radius: .45rem; padding: .75rem; margin-block: .7rem 1rem; }
 .memory-create h3 { margin-top: 0; }
-.memory-create textarea, .memory-create select, .memory-create input { width: 100%; margin-bottom: .6rem; }
+.memory-create textarea, .memory-create select { margin-bottom: .6rem; }
 @media (prefers-reduced-motion: reduce) { .chat-scroll::before, .chat-scroll::after { transition: none; } }
 @media (max-width: 600px) { .memory-layout { grid-template-columns: 1fr; gap: 1rem; } .memory-nav-label { width: 100%; margin-top: .5rem; } }
 .setting-switch { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); border-radius: 0; padding: .7rem .2rem; font-size: .85rem; text-align: left; }

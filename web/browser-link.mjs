@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { safeText } from '../browser-extension/private-text.mjs';
+import { safeText, shareableSkill } from '../browser-extension/private-text.mjs';
 import { browserSkills } from './browser-skills.mjs';
 import { transcriptItems } from './public/transcript.mjs';
 import { helper } from '../app-host/src/native.mjs';
@@ -107,10 +107,17 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         target: safeText(target || ''), detail } };
     }
   }
+  function skillQuestion(binding) {
+    if (!bound(binding) || !binding.owner.state?.pending_approval) return;
+    const item = reviewFor?.(binding.owner.state, binding.context);
+    if (item?.kind === 'app_change' && shareableSkill(item.skill)) return { id: item.id, ...item.skill };
+  }
   function status(includeChat = false) {
     const session = current();
     const command = controller?.pending?.command;
     const userReview = review()?.view;
+    const include = includeChat && bound(peer);
+    const question = include ? skillQuestion(peer) : undefined;
     const busy = active();
     return {
       version, paired: !!peer, issue, pairing: !!offer, opening: !!controller && !session,
@@ -121,9 +128,9 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       capture: !!session?.visual_capture, running: !!busy, review: userReview,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
-      ...(includeChat && bound(peer) ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope,
+      ...(include ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope, skillQuestion: question,
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
-        otherReview: !userReview && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
+        otherReview: !userReview && !question && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
     };
   }
   function record(action, tab, status) {
@@ -164,7 +171,6 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   function expire() {
     if (offer && (!bound(offer) || offer.until <= now())) { offer = undefined; changed(); }
     if (peer && (!bound(peer) || peer.last + 30000 <= now() || peer.until <= now())) revoke(disconnected);
-    peer?.skills.expire();
   }
   const watch = setInterval(expire, 3000);
   watch.unref();
@@ -413,9 +419,9 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         return { code: port + '-' + offer.secret, expires: offer.until };
       }
       if (body.op === 'revoke') { revoke(); return {}; }
-      if (body.op === 'skill-access' || body.op === 'review-skill') {
+      if (body.op === 'skill-access') {
         if (!bound(peer) || body.context !== peer.context) denied();
-        return body.op === 'skill-access' ? peer.skills.access(body) : peer.skills.review(body);
+        return peer.skills.access(body);
       }
       if (body.op === 'send') {
         if (!peer || body.context !== peer.context) denied();
@@ -434,9 +440,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         peer = { owner: offer.owner, context: offer.context, origin, shortcutScope, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
         const binding = peer;
         binding.skills = browserSkills({
-          owner: binding.owner, initial: offer.skills, now, changed, serialized, mutable: () => host.mutable(),
+          owner: binding.owner, initial: offer.skills, changed, serialized, mutable: () => host.mutable(),
           connected: () => binding === peer && bound(binding) && binding.last + 30000 > now() && binding.until > now(),
-          idle: () => !(active() || binding.owner.state?.running || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval),
         });
         offer = undefined;
         changed();
@@ -447,7 +452,22 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const binding = peer;
       if (body.op === 'next') return next(binding, body.version);
       if (body.op === 'skills') return binding.skills.request(body);
-      if (body.op === 'skill-access' || body.op === 'review-skill') denied();
+      if (body.op === 'skill-answer') {
+        return serialized(async () => {
+          expire();
+          if (binding !== peer || !bound(binding)) denied();
+          const question = skillQuestion(binding);
+          if (!question || question.id !== body.id || typeof body.approved !== 'boolean' || binding.submitted.has(question.id)) {
+            fail('That question changed. Check this chat before answering.');
+          }
+          const approval = binding.owner.state.pending_approval;
+          host.mutable();
+          binding.submitted.add(question.id);
+          await binding.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved });
+          return { accepted: true };
+        });
+      }
+      if (body.op === 'skill-access') denied();
       if (body.op === 'reply') { reply(body); return {}; }
       if (body.op === 'older') {
         return serialized(async () => {

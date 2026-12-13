@@ -173,8 +173,38 @@ export function activity(send, { compact = false } = {}) {
   return { root, update, revoke };
 }
 
+// Only an exact answer to a live skill question can take this path. Other
+// approvals and quoted or qualified text stay outside it.
+export function skillAnswer(text) {
+  const words = text.trim().toLowerCase().replace(/[.!]+$/, '').replace(/,?\s+/g, ' ');
+  if (['yes', 'yes please', 'yes save it', 'save it'].includes(words)) return true;
+  if (['no', 'no thanks', 'no thank you', 'not now', "don't save it", 'don’t save it'].includes(words)) return false;
+}
+
+export function skillQuestion(answer) {
+  const root = el('article', '', 'skill-question');
+  root.setAttribute('aria-label', 'Skill suggestion');
+  root.setAttribute('aria-live', 'polite');
+  root.hidden = true;
+  let current;
+  function update(question) {
+    if (question?.id === current) return;
+    current = question?.id;
+    root.hidden = !question;
+    root.replaceChildren();
+    if (!question) return;
+    const prompt = el('p');
+    prompt.append('Would you like me to save “', el('strong', question.name), '” as a skill in Memory?');
+    const choices = el('div');
+    choices.append(button('Yes, save it', () => answer(question.id, true)), button('No thanks', () => answer(question.id, false)));
+    root.append(prompt, el('p', question.text), choices);
+  }
+  return { root, update };
+}
+
 export function composer(send, suggestions) {
   let view = {}, inFlight = false;
+  let answerTo;
   const root = el('form', '', 'hcb-compose');
   const input = el('textarea');
   input.placeholder = 'Ask Hot Cross Buns…';
@@ -193,17 +223,22 @@ export function composer(send, suggestions) {
     input.value = text;
     input.focus();
     update(view);
-  });
+  }, send, () => update(view));
   const update = value => {
     if (view.policy !== value.policy || !value.session || value.paused || value.pausing || value.resuming || !value.paired) check.checked = false;
     if (!value.paired) input.value = '';
     view = value;
     root.hidden = !view.paired;
-    check.disabled = inFlight || !view.session || view.paused || !!view.pausing || !!view.resuming;
+    if (view.skillQuestion) check.checked = false;
+    check.disabled = inFlight || !!view.skillQuestion || !view.session || view.paused || !!view.pausing || !!view.resuming;
     const choosing = picker?.update(view);
-    submit.disabled = !!choosing || inFlight || !input.value.trim() || !!(view.chatBusy || view.running || view.review);
+    const answering = view.skillQuestion && answerTo === view.skillQuestion.id && skillAnswer(input.value) !== undefined;
+    submit.disabled = !!choosing || inFlight || !input.value.trim() || (!answering && !!(view.chatBusy || view.running || view.review || view.skillQuestion));
   };
-  input.addEventListener('input', () => update(view));
+  input.addEventListener('input', event => {
+    answerTo = event.isTrusted ? view.skillQuestion?.id : undefined;
+    update(view);
+  });
   input.addEventListener('keydown', event => {
     if (event.isComposing) return;
     // Holding Enter to choose a suggestion must not send the new draft.
@@ -228,7 +263,9 @@ export function composer(send, suggestions) {
     check.checked = false;
     update(view);
     try {
-      const ok = await send({ op: 'send', ...scope(view), text, useTabs, id: crypto.randomUUID() });
+      const ok = view.skillQuestion ?
+        await send({ op: 'skill-answer', id: answerTo, approved: skillAnswer(text) }) :
+        await send({ op: 'send', ...scope(view), text, useTabs, id: crypto.randomUUID() });
       if (ok && input.value === text) input.value = '';
     } finally { inFlight = false; update(view); }
   });

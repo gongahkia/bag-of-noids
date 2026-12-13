@@ -19,16 +19,14 @@ export function browserSharing({ context, events, open, dialog }) {
   code.setAttribute('aria-label', 'One-time pairing code');
   const problem = el('p', '', 'hcb-problem');
   problem.setAttribute('role', 'alert');
-  let until, timer, state = {}, reading, dirty, previousProposal;
+  let until, timer, state = {}, reading, dirty;
   const library = el('section', '', 'hcb-skills'), choice = el('label'), allow = el('input');
   allow.type = 'checkbox';
   allow.setAttribute('aria-describedby', 'browser-skill-scope');
   choice.append(allow, ' Share saved skills with this panel');
-  const scope = el('p', 'The panel can read enabled text skills across chats in this profile. Review each change here. No tab access or schedules are included.');
+  const scope = el('p', 'Type / to use enabled skills from Memory across chats. This only fills a draft.');
   scope.id = 'browser-skill-scope';
-  const proposal = el('div', '', 'hcb-review'), result = el('p');
-  result.setAttribute('role', 'status');
-  library.append(choice, scope, proposal, result);
+  library.append(choice, scope);
   allow.addEventListener('change', async () => {
     if (!state.paired) return;
     allow.disabled = true;
@@ -63,29 +61,6 @@ export function browserSharing({ context, events, open, dialog }) {
     if (state.paired) allow.checked = !!state.skillAccess;
     else if (previous.paired || previous.pairing && !state.pairing) allow.checked = false;
     allow.disabled = !!state.pairing;
-    const item = state.pendingSkill;
-    result.textContent = ({ saved: 'Skill saved in Memory.', removed: 'Skill removed from Memory.', declined: 'Change declined.',
-      saving: 'Saving…', expired: 'Review expired.', cancelled: 'Request cancelled.', check: 'Check Memory before trying again.' })[state.skillDecision?.state] || '';
-    result.hidden = !result.textContent;
-    proposal.hidden = !item;
-    if (previousProposal === item?.id) return;
-    previousProposal = item?.id;
-    proposal.replaceChildren();
-    if (!item) return;
-    const removing = item.action === 'forget';
-    proposal.append(el('h2', removing ? 'Forget this skill?' : item.before ? 'Change this skill?' : 'Save this skill?'),
-      el('p', 'This change affects future chats. Existing messages and drafts stay as they are.'));
-    const show = (heading, skill) => {
-      const text = el('div', skill.text, 'hcb-value');
-      text.tabIndex = 0;
-      proposal.append(el('p', heading, 'hcb-kicker'), el('strong', skill.name), text);
-    };
-    if (item.before) show('In Memory', item.before);
-    if (!removing) show('From the side panel', item);
-    const row = el('div', '', 'hcb-row');
-    const decide = approved => send({ op: 'review-skill', id: item.id, approved });
-    row.append(button('Decline', () => decide(false)), button(removing ? 'Forget skill' : 'Save skill', () => decide(true), removing ? 'hcb-stop' : 'hcb-main'));
-    proposal.append(row);
   }
 
   function countdown() {
@@ -140,8 +115,8 @@ export function browserSharing({ context, events, open, dialog }) {
       state = await request({ op: 'status' });
       if (!state.pairing) forget();
       trigger.hidden = !state.paired;
-      trigger.textContent = state.review ? 'Review browser' : state.pendingSkill ? 'Review skill' : state.paused ? 'Browser paused' : 'Browser';
-      trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.pendingSkill ? 'review skill' : state.paused ? 'paused' : 'connected'));
+      trigger.textContent = state.review ? 'Review browser' : state.paused ? 'Browser paused' : 'Browser';
+      trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.paused ? 'paused' : 'connected'));
       setup.hidden = state.paired;
       countdown();
       monitor.update(state);

@@ -154,7 +154,7 @@ export function richComposer(input) {
       keydown(event, editor) {
         if (event.isComposing || event.defaultPrevented) return false;
         if (composerListKey(event, editor)) { event.preventDefault(); return true; }
-        const forwarded = new KeyboardEvent('keydown', { key: event.key, code: event.code, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, isComposing: event.isComposing, bubbles: true, cancelable: true });
+        const forwarded = new KeyboardEvent('keydown', { key: event.key, code: event.code, repeat: event.repeat, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, isComposing: event.isComposing, bubbles: true, cancelable: true });
         input.dispatchEvent(forwarded); if (forwarded.defaultPrevented) { event.preventDefault(); return true; } return false;
       },
       paste(event) { const forwarded = new ClipboardEvent('paste', { clipboardData: event.clipboardData, bubbles: true, cancelable: true }); input.dispatchEvent(forwarded); if (forwarded.defaultPrevented) { event.preventDefault(); return true; } return false; },

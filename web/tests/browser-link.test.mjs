@@ -136,11 +136,8 @@ function skillFixture(t) {
         await readBarrier?.();
         return result([call.id === row.id ? row : secret]);
       }
-      if (call.id && (call.id !== row.id || call.revision !== row.revision)) return { error: 'stale' };
       writes.push(call);
-      if (call.action === 'skill_forget') return result([]);
-      Object.assign(row, { name: call.name, text: call.text, revision: 'b'.repeat(64) });
-      return result([row]);
+      throw Error('The panel may only read skills.');
     },
   };
   const host = Object.assign(new EventEmitter(), {
@@ -168,7 +165,7 @@ function skillFixture(t) {
   return { pair, access, request, extension, desktop, writes, row, secret, host, advance: ms => { time += ms; }, barrier: fn => { readBarrier = fn; } };
 }
 
-test('saved skills require separate owner access, disclose only the selected revision and bind review to the original proposal', async t => {
+test('the skill picker requires separate access and can only read the selected revision', async t => {
   const { pair, desktop, request, extension, access, row, secret, writes } = skillFixture(t);
   assert.equal((await pair()).skillGrant, undefined);
   await assert.rejects(request('list'), { status: 403 });
@@ -181,75 +178,12 @@ test('saved skills require separate owner access, disclose only the selected rev
   assert.deepEqual(await request('read', { id, revision }), { skill: { id, revision, name, text } });
   await assert.rejects(request('read', secret), { status: 409 });
   await assert.rejects(request('read', { id, revision: 'c'.repeat(64) }), { status: 409 });
-  for (const text of ['/new', '  / run', 'http://example.org/path?secret=a', 'api_key=abc', 'h\u202eide', 'x'.repeat(4001)]) {
-    await assert.rejects(request('create', { name, text }), { status: 409 });
+  for (const action of ['create', 'edit', 'forget', 'approve', 'cancel', 'skill_create']) {
+    await assert.rejects(request(action, { id, revision, name, text }), { status: 403 });
   }
-  const change = { id, revision, name: 'New receipts', text: 'Group by month.' };
-  const { proposal } = await request('edit', change);
-  const { pendingSkill } = await desktop();
-  assert.equal(pendingSkill.id, proposal);
-  assert.deepEqual(pendingSkill.before, { id, revision, name, text });
-  assert.equal(pendingSkill.text, change.text);
-  assert.doesNotMatch(JSON.stringify(await extension({ op: 'next' })), /Group by month|Check for duplicates|secret-fixture|unrelated-private-fact/);
-  assert.equal((await desktop('status', { context: 'other' })).pendingSkill, undefined);
-  await assert.rejects(request('edit', change), { status: 409 });
-  await assert.rejects(extension({ op: 'review-skill', id: proposal, approved: true }), { status: 403 });
-  const approve = { id: proposal, approved: true, text: 'other' };
-  await assert.rejects(desktop('review-skill', { ...approve, context: 'other' }), { status: 403 });
-  await assert.rejects(desktop('review-skill', { ...approve, id: randomUUID() }), { status: 409 });
-  assert.equal(writes.length, 0);
-  await desktop('review-skill', approve);
-  assert.equal(writes.length, 1);
-  assert.deepEqual(writes[0], { request_id: writes[0].request_id, action: 'skill_edit', ...change });
-  assert.equal(row.text, change.text);
-  await assert.rejects(desktop('review-skill', approve), { status: 409 });
-  const deletion = await request('forget', { id, revision: row.revision });
-  assert.equal((await desktop()).pendingSkill.before.text, change.text);
-  await desktop('review-skill', { id: deletion.proposal, approved: true });
-  assert.equal(writes.length, 2);
-  assert.equal(writes[1].action, 'skill_forget');
-  assert.equal(writes[1].revision, row.revision);
-});
-
-test('cancellation, expiry, stale edits and lost pairing discard proposed skill changes', async t => {
-  const { pair, access, desktop, request, extension, writes, row, advance, host } = skillFixture(t);
-  const { skillGrant } = await pair(true);
-  const create = () => request('create', { name: 'Trip review', text: 'Review dates.' });
-  const approve = id => desktop('review-skill', { id, approved: true });
-  let { proposal } = await create();
-  await desktop('review-skill', { id: proposal, approved: false });
-  assert.equal((await desktop()).skillDecision.state, 'declined');
-  await assert.rejects(approve(proposal), { status: 409 });
-  ({ proposal } = await create());
-  await request('cancel', { id: proposal });
-  await assert.rejects(approve(proposal), { status: 409 });
-  ({ proposal } = await create());
-  for (let i = 0; i < 6; i++) {
-    advance(20000);
-    await extension({ op: 'next' });
-  }
-  assert.equal((await desktop()).skillDecision.state, 'expired');
-  await assert.rejects(approve(proposal), { status: 409 });
-  ({ proposal } = await request('edit', { ...row, text: 'New text.' }));
-  row.revision = 'c'.repeat(64);
-  await assert.rejects(approve(proposal), { status: 409 });
-  assert.equal((await desktop()).skillDecision.state, 'check');
-  ({ proposal } = await create());
   await access(false);
   await access(true);
-  await assert.rejects(request('list', { grant: skillGrant }), { status: 403 });
-  await assert.rejects(approve(proposal), { status: 409 });
-  ({ proposal } = await create());
-  advance(30001);
-  await assert.rejects(approve(proposal), { status: 403 });
-  await pair(true);
-  ({ proposal } = await create());
-  await desktop('revoke');
-  await pair(true);
-  await assert.rejects(approve(proposal), { status: 409 });
-  ({ proposal } = await create());
-  host.context = 'conversation:new';
-  await assert.rejects(approve(proposal), { status: 403 });
+  await assert.rejects(request('list', { grant }), { status: 403 });
   assert.equal(writes.length, 0);
 });
 
@@ -264,6 +198,42 @@ test('late Memory reads cannot return after the sharing permission changes', asy
   await access(true);
   gate.resolve();
   await assert.rejects(read, { status: 403 });
+});
+
+test('an answer can resolve only the current safe skill question from the paired chat', async t => {
+  const seen = [];
+  const state = {
+    messages: [{ role: 'Hot Cross Buns', text: 'Would you like me to save a skill?' }],
+    pending_approval: { id: 9, token: 'private-review-token' },
+  };
+  const host = Object.assign(new EventEmitter(), {
+    context: 'conversation:house', backend: { state, apply: async frame => { seen.push(frame); } },
+    sessions: { workers: new Set() }, mutable() {},
+  });
+  let review = { id: 'another', kind: 'app_change', result: { title: 'Save a skill?' } };
+  const link = browserLink({ host, reviewFor: () => review, serialized: run => run() });
+  t.after(() => link.close());
+  const offer = await link.desktop({ op: 'begin', context: host.context }, 50222);
+  const { token, view } = await link.extension(origin, '', { op: 'pair', code: offer.code.slice(6) });
+  assert.equal(view.skillQuestion, undefined);
+  const ext = body => link.extension(origin, 'Bearer ' + token, body);
+  const answer = id => ext({ op: 'skill-answer', id, approved: true });
+  await assert.rejects(answer('another'), { status: 409 });
+  review = { id: 'private', kind: 'app_change', skill: { name: 'Brief', text: 'password: hidden-fixture' } };
+  assert.doesNotMatch(JSON.stringify(await ext({ op: 'next' })), /hidden-fixture|private-review-token/);
+  await assert.rejects(answer('private'), { status: 409 });
+  review = { id: 'current', kind: 'app_change', skill: { name: 'Brief', text: 'Compare two versions.' } };
+  assert.deepEqual((await ext({ op: 'next' })).view.skillQuestion, { id: review.id, ...review.skill });
+  await assert.rejects(answer('stale'), { status: 409 });
+  await assert.rejects(ext({ op: 'skill-answer', id: 'current', approved: 'yes' }), { status: 409 });
+  assert.deepEqual(seen, []);
+  await ext({ op: 'skill-answer', id: 'current', approved: false, permission_choice: 'always' });
+  assert.deepEqual(seen, [{ type: 'approval', interaction_id: 9, approval_token: 'private-review-token', approved: false }]);
+  await assert.rejects(answer('current'), { status: 409 });
+  review.id = 'after';
+  host.context = 'conversation:new';
+  await assert.rejects(answer('after'), { status: 403 });
+  assert.equal(seen.length, 1);
 });
 
 test('only complete unmodified owner messages can be offered as drafts', async t => {

@@ -19,6 +19,8 @@ async function post(binding, body) {
     method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', redirect: 'error',
     cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
   });
+  if (!res.ok && body.op === 'skills') fault(res.status === 403 ?
+    'Allow saved skills in Browser sharing in HCB.' : 'This skill is unavailable or changed. Reopen it in Memory.');
   if (res.status === 403) fault('Pair again from the selected chat in Hot Cross Buns.');
   if (!res.ok) fault('Check the current approval, scope or task in Hot Cross Buns.');
   return res.json();
@@ -370,6 +372,16 @@ async function input(data) {
   }
   if (!peer) fault('Pair with a local chat first.');
   const binding = peer;
+  if (data.op === 'skill-answer') {
+    if (!view.skillQuestion || data.id !== view.skillQuestion.id) fault('That question has changed.');
+    return post(binding, data);
+  }
+  if (data.op === 'skills') {
+    if (!view.skillGrant || data.grant !== view.skillGrant) fault('Check saved skill access in HCB.');
+    const result = await post(binding, data);
+    if (binding !== peer || data.grant !== view.skillGrant) fault('Saved skill access changed.');
+    return result;
+  }
   if (data.op === 'reveal') {
     const current = group, key = current?.key, review = view.review;
     const item = current?.items.find(tab => tab.id === review?.tab);
@@ -411,12 +423,15 @@ chrome.runtime.onConnect.addListener(port => {
   publish();
   port.onMessage.addListener(async ({ request, data }) => {
     if (panel !== port) return;
-    let error = '';
-    try { await input(data); }
+    let error = '', result;
+    try {
+      const reply = await input(data);
+      if (data.op === 'skills' && data.grant === view.skillGrant) result = reply;
+    }
     catch (e) { error = e.name === 'Error' ? e.message : 'Connection interrupted. Check your chat and tabs before trying again.'; }
     if (panel !== port) return;
     publish();
-    port.postMessage({ type: 'reply', request, error });
+    port.postMessage({ type: 'reply', request, error, result });
   });
   port.onDisconnect.addListener(() => {
     if (panel !== port) return;

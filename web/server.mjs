@@ -154,7 +154,11 @@ function reviewFor(state, context) {
   // Go binds this message index to its pending interaction. Some typed reviews
   // replace the generic request-ID field with their own fields.
   if (!action?.token || message?.result?.kind !== "approval") return null;
+  const preview = message.result.preview;
+  const skill = action.kind === "app_change" && !action.remember && preview?.setting === 'memory' &&
+    preview.action === 'save_skill' && typeof preview.name === 'string' && typeof preview.instructions === 'string';
   return { id: digest([context, action, message]), result: message.result, kind: action.kind, permission: action.kind === "file_access", scheduling: action.kind === "schedule_change", mcp: action.kind === "mcp_call", extension: action.kind === "extension_call",
+    ...(skill ? { skill: { name: preview.name, text: preview.instructions } } : {}),
     remember: typeof action.remember === "string" ? action.remember : "", repeats: Number.isSafeInteger(action.repeats) ? action.repeats : 0, canCorrect: state.can_correct_action === true };
 }
 
@@ -813,7 +817,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       case "memory": {
         host.mutable();
         const owner = host.backend;
-        const skill = ['skill_list', 'skill_read', 'skill_create', 'skill_edit', 'skill_forget'].includes(body.action);
+        const skill = ['skill_list', 'skill_read', 'skill_edit', 'skill_forget'].includes(body.action);
         if (!skill && !["list", "add", "correct", "forget", "accept", "reject", "pin", "unpin", "snooze", "unsnooze", "exclude", "include"].includes(body.action) ||
             skill && (typeof (body.name ?? '') !== 'string' || Buffer.byteLength(body.name || '') > 256) ||
             typeof (body.query ?? "") !== "string" || (body.query || "").length > 512 ||

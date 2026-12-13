@@ -34,15 +34,15 @@ export const call = (id, name, args) => ({ role: 'assistant', tool_calls: [
 ] });
 export const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
 
-export async function companion(t, options, nativePanel) {
+export async function companion(t, options, nativePanel, existingApp) {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
-  const app = await fixture({ chatCount: 1, inlineWork: true, ...options });
+  const app = existingApp || await fixture({ chatCount: 1, inlineWork: true, ...options });
   const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-'));
   const path = fileURLToPath(new URL('../../browser-extension', import.meta.url));
   let context;
   t.after(async () => {
     await context?.close();
-    await app.close();
+    if (!existingApp) await app.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   context = await chromium.launchPersistentContext(profile, {
@@ -71,17 +71,18 @@ export async function companion(t, options, nativePanel) {
     return response.json();
   };
   const status = () => post({ op: 'status' });
-  const pairingCode = async () => {
+  const pairingCode = async (skills = false) => {
     await desktop.locator('#history-toggle').click();
     await click(desktop, 'Browser sharing');
+    if (skills) await desktop.getByLabel('Share saved skills with this panel').check();
     await shot(desktop, 'desktop-connect');
     await click(desktop, 'Get pairing code');
     const codeInput = desktop.getByLabel('One-time pairing code');
     await codeInput.waitFor();
     return codeInput.inputValue();
   };
-  const pair = async () => {
-    const code = await pairingCode();
+  const pair = async (skills = false) => {
+    const code = await pairingCode(skills);
     await panel.getByLabel('One-time pairing code').fill(code);
     await click(panel, 'Connect this chat');
     await until(async () => (await status()).paired, 'local pairing');
