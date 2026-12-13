@@ -662,3 +662,26 @@ For any duplicate validation, compare the visible tool descriptions with
 the writer receipts. A failed check, later edit, stale receipt or missing
 validation must still need repair or verification. Preserve the final
 independent seal. Do not infer task success from the presence of a file.
+
+### Editable forms and delayed changes
+
+Use synthetic local pages to check outcomes that a successful input event
+cannot establish. Include a form whose rich-text editor changes while a
+button review is open, a submitter that changes its HTTP method, a link
+that inherits a different target window and a text field that immediately
+or asynchronously reverts a fill. Check both browser transports. Native
+form collections do not necessarily cover editable text regions. Keep
+form contents and files in the document for comparison. Never include the
+field values in an observation or activity history. Assert that the
+originally approved button stays physically present and zero calls reach
+the submit handler after its state changes.
+
+Verify an ordinary fill, the unchanged form and a link with an explicit
+same-tab target as controls. Count actual input events and check the new
+value in the fixture independently. If the site rejects, replaces or
+undoes the change during the observation window, report an uncertain
+outcome and check the page before another action. An observation window
+can detect a prompt reversal. It cannot establish that a later asynchronous
+save succeeded. A submission still needs its own receipt or independent
+state check. Scope these checks to standard element behaviour. No
+extension can govern all future script activity on a selected site.
