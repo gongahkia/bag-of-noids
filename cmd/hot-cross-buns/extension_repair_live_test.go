@@ -364,10 +364,13 @@ func TestOutlineBindingControls(t *testing.T) {
 	}
 }
 
+func outlineTitles(attempt int) []string {
+	return [][]string{{"Orchards", "Moorland", "Waterways"}, {"Watercolour", "Charcoal"}, {"Sundial", "Compass", "Weather vane", "Map"}}[attempt-1]
+}
+
 func TestLiveExtensionBindingDiscovery(t *testing.T) {
-	lists := [][]string{{"Orchards", "Moorland", "Waterways"}, {"Watercolour", "Charcoal"}, {"Sundial", "Compass", "Weather vane", "Map"}}
 	liveExtensionTrials(t, "HCB_LIVE_BIND_REPORT_DIR", func(t *testing.T, trial *liveExtensionTrial) {
-		titles := lists[trial.attempt-1]
+		titles := outlineTitles(trial.attempt)
 		hash := seedOutline(t, trial.controller)
 		prompt := "Use the two installed outline tools as one composed chain. Scan these section titles in order and pass both returned values directly to the caption tool. Give me its exact wording. No setup or changes. Titles: " + string(must(json.Marshal(titles)))
 		score, output := trial.run(t, "caption", prompt, func(r *workrun.Request, s *capabilityScore) {
@@ -398,5 +401,32 @@ func TestLiveExtensionBindingDiscovery(t *testing.T) {
 		score.Passed = score.Passed && score.Completed && chains == 1 && score.Reviews == 2 && score.Declines == 0 &&
 			len(output.Manifest.Artifacts) == 0 && len(output.Manifest.Actions) == 0 && len(must(os.ReadDir(trial.source))) == 0 &&
 			strings.Contains(output.Result.FinalText, expected)
+	})
+}
+
+func TestLiveExtensionSingleStep(t *testing.T) {
+	liveExtensionTrials(t, "HCB_LIVE_SINGLE_REPORT_DIR", func(t *testing.T, trial *liveExtensionTrial) {
+		titles := outlineTitles(trial.attempt)
+		hash := seedOutline(t, trial.controller)
+		prompt := "Use the installed outline scanner by itself to check these titles. Give me just the opening title and section count in digits, separated by a slash. No caption, setup or changes. Titles: " + string(must(json.Marshal(titles)))
+		score, output := trial.run(t, "scan", prompt, func(r *workrun.Request, s *capabilityScore) {
+			r.ApproveAppChange = func(context.Context, any) (bool, error) { s.Declines++; return false, nil }
+			r.ApproveExtensionCall = func(_ context.Context, p workrun.ExtensionReview) (string, error) {
+				var input struct{ Titles []string }
+				if s.Reviews == 0 && p.Hash == hash && hash != "" && p.Extension == "outline" && p.Tool == "extension_outline_scan" &&
+					p.Step == 0 && p.Steps == 0 && json.Unmarshal(p.Arguments, &input) == nil && slices.Equal(input.Titles, titles) {
+					s.Reviews++
+					return "once", nil
+				}
+				s.Declines++
+				return "deny", nil
+			}
+		})
+		title, count, ok := strings.Cut(strings.Trim(strings.TrimSpace(output.Result.FinalText), "*`"), "/")
+		score.Passed = score.Passed && score.Completed && score.Reviews == 1 && score.Declines == 0 &&
+			slices.Contains(score.Calls, "extension_outline_scan") && !slices.Contains(score.Calls, "compose_extension_tools") &&
+			!slices.Contains(score.Errors, "compose_extension_tools") && len(output.Manifest.Artifacts) == 0 &&
+			len(output.Manifest.Actions) == 0 && len(must(os.ReadDir(trial.source))) == 0 &&
+			ok && strings.TrimSpace(title) == titles[0] && strings.TrimSpace(count) == fmt.Sprint(len(titles))
 	})
 }
