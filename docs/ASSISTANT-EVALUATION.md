@@ -881,3 +881,28 @@ An oversized user turn must still fail before inference. Preserve selected
 attachments and connector permissions. Rerun the unmodified companion
 journey, including admission deduplication, disconnect and revocation.
 This diagnostic uses no reserved stories and does not change scoring.
+
+### Accessibility checks on real extension events
+
+Supplement the keyboard, focus, announcement and viewport assertions
+with an accessibility scan at existing screenshot checkpoints in the
+Linux Chromium journeys. Use synthetic data and disposable profiles on
+workspace 5. Inspect the panel during pairing, sharing, review, recovery,
+chat and skill reuse. Check the corresponding HCB controls on desktop.
+Separate automated rule failures from items that need human inspection.
+Check visible control names in Chromium's accessibility tree. Keep the
+scanner out of the shipped app and keep the scan output private. A clean
+scan cannot establish assistive technology compatibility. Repeat the
+ordinary uninstrumented journeys after any changes. This supplemental
+check does not touch the reserved cases, grading or model settings.
+
+### Private text at incomplete boundaries
+
+Check truncated history and partial streamed replies independently.
+For synthetic pairing codes, provider key prefixes and URLs containing
+a test login, cut the string while the sensitive part is incomplete.
+The paired view must withhold the fragment, keep the preceding public
+text and exclude the clipped request from draft reuse. Complete public
+dates, plain messages and a finished public site's origin should remain
+readable. Never record an actual credential. Use a local fixture without
+browser control or inference. Repeat with Chromium after the unit check.
