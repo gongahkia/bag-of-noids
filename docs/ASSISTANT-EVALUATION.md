@@ -719,3 +719,30 @@ reference for each editable region and require an individual review to
 fill it. Check literal text with markup characters using the fixture DOM
 and count input events. Never interpret inserted markup. Rich formatting
 and editing embedded frames are outside this test.
+
+### Shared token allowances
+
+Both products exhausted the standard allowance in the independent memory
+journey. Preserve both results and complete the larger diagnostic pair.
+The scheduled check already shortens repeated guidance when it alone
+would use up the per-run token budget. Test whether this projection also
+respects an active limit on a foreground plan or a shared budget that
+spans multiple tasks. Compare the remaining tokens to the cost of
+repeating the full instructions across the remaining requests. Limit a
+single task's projection by its step count. Count an enclosing allowance
+over all its remaining requests, including future tasks.
+
+Use a second context with a project rule and a reviewed browser action.
+Check equal and ample allowances, an exhausted allowance, prior spending
+and a single remaining request. Preserve the host contract, user scope,
+memory withdrawal, evidence requirements, tools and reviews. Keep the
+existing reservation and settlement mechanism, model and limits. Check
+the distinction between the current withdrawal request and the text of
+the item being removed. A quoted stored value alone gives no permission.
+Verify a fresh version, a stale version and a request to keep the item.
+
+If the issue transfers, run the unmodified memory journey once more at
+each allowance on the new product. Include the full history and actual
+usage. Do not select the best attempt or adjust the answer checks.
+Use the same primary Work and recurring replay tests as planned. Keep
+all of these diagnostics separate from the reserved comparison.
