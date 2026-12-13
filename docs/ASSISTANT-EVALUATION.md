@@ -630,3 +630,35 @@ separate control. Preserve source hashes, output, costs, actual model
 and a read-only evidence check. Repeat on the same candidate under new
 guidance only if the problem transfers. Use generic guidance about public
 and internal references. Never infer a reference from fixture formatting.
+
+### Follow-ups with new or irrelevant information
+
+The one-turn workshop checks passed. They did not explain failures in
+two-turn Work, including repeated validation after a writer already
+returned current successful checks. Test this boundary separately before
+further product changes. Leave the existing cases, scoring and splits
+alone. Use `--revisions` in development only. This diagnostic has no
+reserved cases and contributes nothing to the primary score.
+
+Use six new folder histories in three pairs. The owner asks in their own
+words for an option that still meets a project rule, a reference for the
+current instruction, or a revised short local file. In each pair one
+update changes the choice and one is irrelevant. Do not ask for special
+labels. Check the decision, public reference, prohibited content, current
+source evidence, final bytes where applicable, transaction and meter.
+Calibrate with missing facts, wrong decisions, unsupported references,
+privacy leaks and invented completion. Preserve both records in each
+task. A newer notice alone does not mean the older terms have expired.
+Inspect the number and order of reads, writes and repeated validations.
+Run once on the development candidate and repeat with the same 12-call
+budget after any changes. Judge the explanations independently.
+
+If stale replay or missed updates transfer, use the actual frozen
+snapshots to help the model distinguish changes from earlier readings.
+Keep filenames out of system instructions. Only describe files already
+visible through normal scoped listing. Test a removed file, unchanged
+bytes, a changed folder, excluded paths, a small window and a restart.
+For any duplicate validation, compare the visible tool descriptions with
+the writer receipts. A failed check, later edit, stale receipt or missing
+validation must still need repair or verification. Preserve the final
+independent seal. Do not infer task success from the presence of a file.
