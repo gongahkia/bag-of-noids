@@ -28,13 +28,10 @@ function bubble(message) {
   const row = el('article', '', message.role === 'You' ? 'mine' : '');
   const name = message.role === 'HCB' ? 'Hot Cross Buns' : message.role;
   row.setAttribute('aria-label', name);
-  const byline = el('div', name, 'byline');
   if (Date.parse(message.at)) {
-    const time = el('time', new Date(message.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    time.dateTime = message.at;
-    byline.append(time);
+    row.title = name + ' · ' + new Date(message.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   }
-  row.append(byline);
+  if (message.role === 'Update') row.append(el('div', name, 'meta'));
   if (message.role === 'You') row.append(el('p', message.text));
   else messageText(row, message.text);
   return row;

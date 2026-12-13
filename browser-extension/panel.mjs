@@ -13,6 +13,10 @@ const send = data => new Promise(resolve => {
 
 const monitor = activity(send, { compact: true }), editor = composer(send), chat = conversation(send);
 $('selection').after(monitor.root);
+const submit = editor.root.querySelector('[type=submit]');
+submit.title = submit.textContent;
+submit.setAttribute('aria-label', submit.textContent);
+submit.append($('send-icon').content.cloneNode(true));
 const revoke = monitor.revoke;
 revoke.setAttribute('aria-label', revoke.textContent);
 revoke.title = revoke.textContent;
@@ -27,6 +31,7 @@ function render(state) {
   $('error').textContent = state.trouble || '';
   $('badge').textContent = !view.paired ? 'Offline' : !view.session ? 'Connected' : view.paused ? 'Paused' : 'Shared';
   $('badge').dataset.active = String(!!view.paired);
+  $('badge').dataset.paused = String(!!view.paused);
   $('setup').hidden = !!view.paired;
   revoke.hidden = !view.paired;
   $('selection-options').hidden = !state.choices.length;

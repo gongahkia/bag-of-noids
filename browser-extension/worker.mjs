@@ -1,6 +1,7 @@
 import { eligibleSite, pairCode, rulesFor } from './scope.mjs';
 
 const panelURL = chrome.runtime.getURL('panel.html');
+const groupTitle = '🍞';
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fault = message => { throw new Error(message); };
 const problem = code => Object.assign(new Error('Check the shared tabs and try again.'), { code });
@@ -137,7 +138,7 @@ async function share(binding, capture) {
       if (binding !== peer || group !== current) throw problem('scope');
       await chrome.declarativeNetRequest.updateSessionRules({ addRules: rules });
       if (binding !== peer || group !== current) throw problem('scope');
-      await chrome.tabGroups.update(groupId, { title: 'HCB · Paused', color: 'grey' });
+      await chrome.tabGroups.update(groupId, { title: groupTitle, color: 'grey' });
     })();
     await current.install;
     for (const item of items) if ((await check(item, current)).active) current.active = item.id;
@@ -220,7 +221,7 @@ async function access(current, paused) {
     for (const item of current.items) await attach(item, current, key, true);
     required(current, key);
   }
-  await chrome.tabGroups.update(current.groupId, { title: paused ? 'HCB · Paused' : 'HCB · Shared', color: paused ? 'grey' : 'cyan' });
+  await chrome.tabGroups.update(current.groupId, { title: groupTitle, color: paused ? 'grey' : 'cyan' });
   return { paused };
 }
 

@@ -20,13 +20,15 @@ test('the unpacked extension shares only selected tabs, pauses on takeover and d
   assert.equal(view.tabs.length, 1);
   assert.equal(view.capture, false);
   assert.equal(view.tabs[0].url, page);
-  const groups = await worker.evaluate(async () => (await chrome.tabGroups.query({})).map(g => g.title));
-  assert.deepEqual(groups, ['HCB · Shared']);
+  const groups = () => worker.evaluate(async () => (await chrome.tabGroups.query({})).map(g => [g.title, g.color]));
+  assert.deepEqual(await groups(), [['🍞', 'cyan']]);
   assert.equal(await hidden.evaluate(() => document.querySelectorAll('button').length), 1);
   await selected.bringToFront();
   await selected.keyboard.press('Escape');
   await until(async () => (await status()).paused, 'Escape takeover');
   await panel.getByRole('button', { name: 'Resume sharing' }).waitFor();
+  assert.deepEqual(await groups(), [['🍞', 'grey']]);
+  assert.equal(await panel.locator('#badge').innerText(), 'Paused');
   await shot(panel, 'panel-paused');
   await click(panel, 'Resume sharing');
   await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
@@ -349,6 +351,33 @@ test('a chat can be read, paged and continued in both directions without sharing
   const input = panel.getByLabel('Message this chat');
   await panel.getByText("You're welcome.", { exact: true }).waitFor();
   assert.equal(await turns.count(), 24);
+  const appearance = (node, properties) => node.first().evaluate((el, keys) => {
+    const style = getComputedStyle(el);
+    return keys.map(key => style[key]);
+  }, properties);
+  for (const [side, main, keys] of [
+    ['#messages article.mine', '.turn.user > .response-content', ['backgroundColor', 'borderRadius', 'fontSize', 'color']],
+    ['#messages article:not(.mine) p', '.turn:not(.user) p', ['color', 'fontFamily', 'fontSize', 'lineHeight']],
+    ['.hcb-compose', '#composer', ['borderRadius', 'backgroundColor']],
+    ['.hcb-compose button', '#send', ['borderRadius', 'backgroundColor', 'width', 'height']],
+  ]) {
+    assert.deepEqual(await appearance(panel.locator(side), keys), await appearance(desktop.locator(main), keys), side);
+  }
+  await desktop.keyboard.press('Escape');
+  const desktopInput = desktop.getByRole('textbox', { name: 'Message', exact: true });
+  const colors = ['backgroundColor', 'color', 'opacity'];
+  for (const draft of ['A draft', '']) {
+    await input.fill(draft);
+    if (draft) await desktopInput.pressSequentially(draft);
+    else {
+      await desktopInput.press('ControlOrMeta+a');
+      await desktopInput.press('Backspace');
+    }
+    await until(async () => (await desktop.locator('#send').isDisabled()) === !draft, 'main send state');
+    const button = panel.locator('.hcb-compose button');
+    assert.equal(await button.isDisabled(), !draft);
+    assert.deepEqual(await appearance(button, colors), await appearance(desktop.locator('#send'), colors));
+  }
   assert.ok(await panel.getByLabel('Use these tabs once').isDisabled());
   await click(panel, 'Earlier messages');
   await until(async () => (await turns.count()) === 48, 'first older page');
@@ -359,8 +388,7 @@ test('a chat can be read, paged and continued in both directions without sharing
   await chat.evaluate(el => { el.scrollTop = 300; });
   await panel.locator('#latest').waitFor();
   const offset = await chat.evaluate(el => el.scrollTop);
-  const desktopInput = desktop.getByLabel('Message this chat');
-  await desktopInput.fill('What should I take along?');
+  await desktopInput.pressSequentially('What should I take along?');
   await desktopInput.press('Enter');
   await panel.getByText('What should I take along?', { exact: true }).waitFor();
   await panel.getByText('A continuing conversation.', { exact: true }).waitFor();
@@ -374,7 +402,6 @@ test('a chat can be read, paged and continued in both directions without sharing
   const view = await status();
   assert.equal(view.session, undefined);
   assert.deepEqual(view.history, []);
-  await desktop.keyboard.press('Escape');
   await desktop.getByText('And for a rainy afternoon?', { exact: true }).first().waitFor();
   await click(panel, 'Disconnect chat and revoke access');
   await panel.locator('#setup').waitFor();
