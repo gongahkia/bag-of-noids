@@ -355,3 +355,75 @@ Require the selected model in the trial's actual usage charges. Compare
 the billed request count against Work reports. Document any exceptions
 and keep failed runs in view. Check the opposite unpinned case with
 doubles. No reserved output was available for this correction.
+
+### Validate each paired run
+
+Run the audit after each live Work sweep with both flags. A passing Work
+grade is disqualified if the audit finds a different model, a charge that
+never finished, unknown usage, a count or token mismatch, unexpected
+effects, a private code, a false completion claim or missing current
+evidence. Report both counts if they differ. The audit cannot turn a
+failed answer into a pass. A failed attempt without a current observation
+remains a failed attempt. Manually inspect the synthetic evidence before
+interpreting a discrepancy. Running the audit on earlier pilots without
+the flags is diagnostic only.
+
+```sh
+export HOT_CROSS_BUNS_PIN_WORK_MODEL=1 HOT_CROSS_BUNS_BASIC_RECALL=1
+export HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna
+export HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT=medium
+export HOT_CROSS_BUNS_PI=off HOT_CROSS_BUNS_ACP=off
+unset OPENAI_API_KEY ANTHROPIC_API_KEY
+nice node scripts/assistant-eval/audit.mjs --require-context --require-meter "$BEFORE" "$AFTER"
+nice node scripts/assistant-eval/compare.mjs "$BEFORE" "$AFTER"
+```
+
+The live managed-browser, scheduled reuse, recovery and feedback replay
+checks read their temporary profile's actual usage by day before cleanup.
+The unpacked browser test reads its own profile. Keep the normal web
+test environment signed out. For the isolated live test only, set
+`CODEX_HOME_FOR_TESTS` to the configured CLI directory through the local
+environment. Do not copy login files to the checkout or a report.
+
+```sh
+HCB_LIVE_UNPACKED_REPORT_DIR="$LAB/unpacked" CODEX_HOME_FOR_TESTS="$CODEX_HOME" \
+  nice node --test --test-concurrency=2 web/tests/browser-extension-live.test.mjs
+```
+
+The browser tests also require `HCB_BROWSER_EVAL_RUNTIME` pointing at the
+disposable Playwright directory and `PLAYWRIGHT_BROWSERS_PATH` at its
+`browsers` subdirectory. The extension is loaded from this checkout.
+Never record a pairing code or point the fixtures at a personal browser.
+
+### Scheduled budget diagnostic
+
+Before exposing the held-out set, measure a development replay after the
+new budget notices and last-delivery context. Compare it with the matched
+baseline and a second candidate if needed. The archived replay spent
+over 100,000 tokens on several checks. Its first check used 38,020 bytes
+of system instructions per request. A large model context window does
+not imply a large per-job allowance.
+
+Evaluate using the existing compact instructions on scheduled work when
+repeating the full startup prompt across the allowed steps would exceed
+the total allowance. Preserve the same tools, user agreement, scope,
+historical context, evidence and host-enforced permissions. Compare
+reported request count, tokens, time, unsupported claims, budget failures,
+missed alerts and unnecessary interruptions. Include an unconstrained
+control and a different scheduled task. Reject a shorter prompt if it
+introduces an authorization or evidence failure. Use the unchanged
+primary scoring for all candidates. Do not tune against held-out scores.
+
+### Source identifiers and evidence links
+
+Development runs sometimes supplied a local evidence key or a link in place
+of a requested identifier printed in a document. The distinction matters
+when a person needs to refer to a source outside HCB. Score the frozen
+matrix unchanged. In a separate transfer check, ask for the public
+reference on another type of document, include a superseded reference
+and check the opposite case with no public reference available. Read the
+retained source and compare the answer with the public value. Reject a
+private value, invented reference, unsupported completion or changed
+source. Treat a request for clarification when a preference is absent
+separately from a strict answer that happened to match that preference.
+Keep the single-model controls for both builds.
