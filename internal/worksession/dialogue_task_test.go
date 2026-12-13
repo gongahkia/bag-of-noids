@@ -110,6 +110,38 @@ func TestDialogueTaskConcurrentRetriesClaimOnlyOneDispatch(t *testing.T) {
 	}
 }
 
+func TestDialogueReadersRequireTheSameGuardAsUpdates(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := s.CreateChat(t.TempDir(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := readyTask(t, s, parent.ID)
+	_, child, claimed, err := s.BindDialogueTask(parent.ID, turn.ID, parent.SourcePath, turn.Revision, time.Now())
+	if err != nil || !claimed {
+		t.Fatal(claimed, err)
+	}
+	guard := filepath.Join(s.root, parent.ID, "dialogue", ".lock")
+	if err := os.Remove(guard); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(guard, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReadDialogue(parent.ID, turn.ID); err == nil {
+		t.Error("read a turn without a valid guard")
+	}
+	if _, _, err := s.DialoguePage(parent.ID, 0, 10); err == nil {
+		t.Error("read a page without a valid guard")
+	}
+	if _, err := s.DialogueTask(child.ID); err == nil {
+		t.Error("validated a task against an unguarded turn")
+	}
+}
+
 func TestDialogueTaskRejectsChangedScopeDecisionAndDeletedOwner(t *testing.T) {
 	s, _ := Open(t.TempDir())
 	parent, _ := s.CreateChat(t.TempDir(), time.Now())

@@ -78,6 +78,17 @@ CI notes (December 2026):
 - The fixture model has no tokenizer, so every byte counts as a token. Web
   journeys below 32K exercise the compact Work surface and must leave room
   for the prompt, the task's tools and their results.
+- In [the Ubuntu race job on cfc715ce5](https://github.com/gongahkia/hot-cross-buns/actions/runs/48929116402/job/150486754059),
+  concurrent retries of one task failed with “lock must be an ordinary
+  file”. A turn is published by atomic rename. An unguarded reader could
+  open the old revision, then compare its file identity with the new one.
+  To reproduce on Linux, pause a single `ReadDialogue` reader between
+  opening the turn JSON and checking the directory entry while a second
+  retry advances the turn. Both files are regular and their identities
+  differ. All three read paths now hold a shared lease on the dialogue
+  guard used exclusively for writes. Keep the file identity check and
+  the revision check. Exercise this with
+  `nice go test -race -count=100 -p 1 -parallel 2 -run '^TestDialogueTaskConcurrentRetriesClaimOnlyOneDispatch$' ./internal/worksession`.
 - Windows has no strict process sandbox yet, so journeys that run a
   verification command (coding, specialist recovery) are skipped there.
 - Open item: on Windows, `web/tests/local-runtime.test.mjs` passes its

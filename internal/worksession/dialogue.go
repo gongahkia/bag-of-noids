@@ -136,6 +136,28 @@ func (store Store) dialogueRoot(conversation string, create bool) (*os.Root, err
 	return root.OpenRoot(path)
 }
 
+// Updates publish a new file by rename. Readers must hold a shared
+// lease across lookup and validation so a writer cannot replace the
+// selected turn between opening it and checking its identity.
+func lockDialogue(root *os.Root, mode int) (func(), error) {
+	flags := os.O_CREATE | os.O_RDONLY
+	if mode == filelock.Exclusive {
+		flags = os.O_CREATE | os.O_RDWR
+	}
+	lock, err := filelock.OpenRootFile(root, ".lock", flags, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := filelock.Lock(lock, mode); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return func() {
+		filelock.Unlock(lock)
+		lock.Close()
+	}, nil
+}
+
 func dialogueNames(root *os.Root) ([]string, error) {
 	directory, err := root.Open(".")
 	if err != nil {
@@ -219,15 +241,11 @@ func (store Store) admitDialogue(conversation, clientID, text, reply string, opt
 		return DialogueTurn{}, err
 	}
 	defer root.Close()
-	lock, err := filelock.OpenRootFile(root, ".lock", os.O_CREATE|os.O_RDWR, 0600)
+	release, err := lockDialogue(root, filelock.Exclusive)
 	if err != nil {
 		return DialogueTurn{}, err
 	}
-	defer lock.Close()
-	if err := filelock.Lock(lock, filelock.Exclusive); err != nil {
-		return DialogueTurn{}, err
-	}
-	defer filelock.Unlock(lock)
+	defer release()
 	names, err := dialogueNames(root)
 	if err != nil {
 		return DialogueTurn{}, err
@@ -275,6 +293,11 @@ func (store Store) DialoguePage(conversation string, before uint64, limit int) (
 		return nil, false, err
 	}
 	defer root.Close()
+	release, err := lockDialogue(root, filelock.Shared)
+	if err != nil {
+		return nil, false, err
+	}
+	defer release()
 	names, err := dialogueNames(root)
 	if err != nil {
 		return nil, false, err
@@ -345,15 +368,11 @@ func (store Store) UpdateDialogue(next DialogueTurn, expected uint64) (DialogueT
 		return DialogueTurn{}, err
 	}
 	defer root.Close()
-	lock, err := filelock.OpenRootFile(root, ".lock", os.O_CREATE|os.O_RDWR, 0600)
+	release, err := lockDialogue(root, filelock.Exclusive)
 	if err != nil {
 		return DialogueTurn{}, err
 	}
-	defer lock.Close()
-	if err := filelock.Lock(lock, filelock.Exclusive); err != nil {
-		return DialogueTurn{}, err
-	}
-	defer filelock.Unlock(lock)
+	defer release()
 	prior, err := readDialogue(root, dialogueFilename(next), next.ConversationID)
 	if err != nil {
 		return DialogueTurn{}, err

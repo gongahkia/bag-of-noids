@@ -54,6 +54,11 @@ func (s Store) ReadDialogue(conversation, id string) (DialogueTurn, error) {
 		return DialogueTurn{}, err
 	}
 	defer root.Close()
+	release, err := lockDialogue(root, filelock.Shared)
+	if err != nil {
+		return DialogueTurn{}, err
+	}
+	defer release()
 	names, err := dialogueNames(root)
 	if err != nil {
 		return DialogueTurn{}, err
@@ -246,6 +251,11 @@ func (s Store) DialogueTask(childID string) (*DialogueTaskOrigin, error) {
 		return nil, err
 	}
 	defer dialogue.Close()
+	release, err := lockDialogue(dialogue, filelock.Shared)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	turn, err := readDialogue(dialogue, fmt.Sprintf("%020d-%s.json", origin.TurnSequence, origin.TurnID), parent.ID)
 	if err != nil {
 		return nil, err
