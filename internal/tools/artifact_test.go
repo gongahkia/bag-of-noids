@@ -126,6 +126,40 @@ func TestTypedArtifactToolsProduceValidStructuredFiles(t *testing.T) {
 	}
 }
 
+func TestWriterInspectionDoesNotAuthorizeLaterChanges(t *testing.T) {
+	root := testWorkspace(t)
+	contract := artifact.DefaultContract("draft.md")
+	contract.Artifacts[0].Validations = append(contract.Artifacts[0].Validations, artifact.Validation{Kind: artifact.Contains, Value: "required"})
+	write := WriteArtifact{Root: root, Contract: contract}
+	status := ArtifactStatus{Root: root, Contract: contract}
+	if help := status.Definition().Description; !strings.Contains(help, "latest write") || !strings.Contains(help, "changed") {
+		t.Error("tool description does not distinguish inline checks from stale checks")
+	}
+	for i, content := range []string{"required", "incomplete", "required after repair"} {
+		result := executeTool(t, write, `{"path":"draft.md","content":"`+content+`"}`)
+		var written struct {
+			Result struct {
+				Status   artifact.Inspection `json:"artifact_status"`
+				Guidance string              `json:"validation_guidance"`
+			}
+		}
+		if err := json.Unmarshal([]byte(result), &written); err != nil {
+			t.Fatal(err)
+		}
+		var checked struct{ Result artifact.Inspection }
+		if err := json.Unmarshal([]byte(executeTool(t, status, `{}`)), &checked); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(written.Result.Status, checked.Result) || checked.Result.Passed != (i != 1) {
+			t.Fatalf("inspection did not follow edit %d", i)
+		}
+		if (i == 1) != strings.Contains(written.Result.Guidance, "Repair") ||
+			(i != 1) != strings.Contains(written.Result.Guidance, "unless output changes") {
+			t.Fatalf("guidance does not match the current inspection on edit %d", i)
+		}
+	}
+}
+
 func TestSingleArtifactWritesReturnCurrentHostInspection(t *testing.T) {
 	for _, check := range []struct {
 		name, path, arguments string

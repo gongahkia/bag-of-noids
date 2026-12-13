@@ -163,6 +163,11 @@ func stagedResult(root workspace.Root, contract artifact.Contract, path string, 
 	if len(contract.Artifacts) == 1 && contract.Artifacts[0].Path == path {
 		if inspection, err := artifact.Inspect(root, contract); err == nil {
 			fields["artifact_status"] = inspection
+			if inspection.Passed {
+				fields["validation_guidance"] = "Host checks passed. No separate artifact_status call is needed unless output changes. Verify the requested content before reporting completion."
+			} else {
+				fields["validation_guidance"] = "Repair the failed checks and inspect the new result before reporting completion."
+			}
 		} else {
 			fields["inspection_error"] = "Saved the file, but could not validate output. Check artifact_status before reporting completion."
 		}
@@ -181,7 +186,7 @@ type ArtifactStatus struct {
 func (t ArtifactStatus) Definition() agent.ToolDefinition {
 	return agent.ToolDefinition{
 		Name:        "artifact_status",
-		Description: "Inspect all staged output and run the developer-owned outcome contract. Completion is allowed only when the returned passed field is true.",
+		Description: "Run the developer-owned outcome contract on all staged files. Use the same artifact_status from the latest write if present and nothing changed afterward. Completion requires passed=true.",
 		Parameters:  schema(`{"type":"object","additionalProperties":false}`),
 	}
 }
