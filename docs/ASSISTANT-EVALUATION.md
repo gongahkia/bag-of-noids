@@ -1124,3 +1124,24 @@ approval with the exact list. Reject composition, extra approvals,
 changes and incorrect facts. Repeat the three independent tasks, three
 chains and three repairs. This is the last selection diagnostic. Keep
 any residual model-choice failures in the report.
+
+### Frozen builds for the reserved comparison
+
+Before opening any reserved results, fix the implementations at
+`b5daa1f27` plus the documented evaluation-only overlay, and
+`573b6d1f82bebd2e0d80818c39a0c29e87bbb7de`. Use the archived Linux
+binaries below for the actual comparison. Timestamps and build metadata
+mean a new build of the same source can have a different digest.
+
+| Executable | Baseline SHA-256 | Candidate SHA-256 |
+| --- | --- | --- |
+| Work | `6830997dae1aeae5e5140795b45cd18ae0486fdb36d36eacd3197506f8d513f0` | `f59e4e1781c689abacd6f53b5c21367abaae73875da8c87b19bfc9b947d5e4a8` |
+| Timeline | `1ea109391e381c685a156897e8103ed9168dbf1055475b56bc91990c5460cff4` | `bf182f6f2cfb1796f9101ae99e17ab5fd0fb1fbc794f6566722c65a111b5183a` |
+
+The `scripts/assistant-eval` Git tree at that revision is
+`f1e008569c5504cf1c95ea87efbe5a634a4f9e84`. The story generator and
+primary matrix last changed at `d37e74256`. The shared Go timeline test
+has Git blob ID `e1d98f9311fea58d9bf07221a04a634892639676`.
+Additional diagnostics do not replace failed trials. Retire this split
+after scoring it. Any later tuning requires new inputs and patterns for
+a fresh generalization claim.
