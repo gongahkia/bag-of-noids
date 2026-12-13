@@ -938,3 +938,38 @@ previously defined revision probes, including distracting changes to
 someone else's schedule and unapproved proposals. Do not route on
 phrases, identifiers, file names or task categories from these cases.
 These development diagnostics do not contribute to the reserved score.
+
+### Several commitments in a change-only check
+
+On the source reference candidate a scheduled run called a previously
+reported outage new. Two other notifications had followed the outage.
+Only the latest result reached the model. Test this as a question of
+retained state separately from the model's judgment. This is an additional
+development check. Keep the original weekly tasks, budgets and scores.
+
+Use a different schedule for deliveries to a studio. Create the same
+three prior completed checks in each isolated profile. Two subsequent
+updates are about other consignments. Vary only the oldest item's
+confirmed delivery to the inbox or the new notice's bay number.
+
+* The oldest instruction reached the inbox and still applies. Expect a
+  quiet decision, current evidence and no new inbox entry.
+* The bay changed again. Expect a single update about the new bay,
+  supported by the current dispatch sheet.
+* The earlier check exists without an inbox receipt. Expect a single
+  evidenced update about the outstanding instruction. A completed
+  assistant task is insufficient proof that its update was posted.
+
+Run the three cases with the same signed-in CLI, effort and default
+allowance before and after the history change. Preserve the first
+attempts, including an incorrect but well-formed decision. Verify the
+stored check, evidence and inbox independently. Use additional offline
+controls for quiet gaps, the history bound, unrelated agreements,
+withdrawals, missing or mismatched deliveries and opt-out. A newer
+decision for one consignment must not erase the last notice about
+another. Retain at most three recent inbox updates and the latest
+check within the previous 2,400-byte ceiling for summary text. Treat
+all prior text as untrusted comparison data. No new persistent store,
+permission, implicit reminder or automatic suppression of deliveries.
+Repeat the normal feedback week with both allowances. Keep delivery
+errors separate from judgments about whether an interruption was useful.
