@@ -57,7 +57,8 @@ func TestRefreshedSourceListingAfterReopen(t *testing.T) {
 		t.Fatalf("followup: %v, calls=%d", err, len(model.requests))
 	}
 	system := model.requests[0].System
-	if !strings.Contains(system, "1 added, 1 changed, 1 no longer captured") || !strings.Contains(system, "source_changes") {
+	if !strings.Contains(system, "1 added, 1 changed, 1 no longer captured") || !strings.Contains(system, "source_changes") ||
+		!strings.Contains(system, "saved constraints") || !strings.Contains(system, "unaffected facts") {
 		t.Error("no comparison to the previous frozen folder")
 	}
 	for _, private := range []string{"hidden.txt", "add me.txt", "old.txt", source} {
