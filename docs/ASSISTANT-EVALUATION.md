@@ -982,3 +982,14 @@ stored schedule and policy digest. A general scheduling permission, title
 edit, pause or resume cannot expand it. Check an unchanged old digest,
 decline, fresh approval, opt-out and removal of the condition. Exclude
 all results from earlier agreements even after a new review.
+
+On the first two live triplets with expanded history, one of two runs
+stayed quiet on an open item without a confirmed inbox post. Preserve
+both results. Distinguish a complete view of available confirmed posts
+from a partial view. Test an older fourth post, a cut summary, an
+unavailable conversation, two matching receipts plus an unposted result
+and a schedule with the old scope. A recent sample must not be described
+as a complete delivery record. A missing receipt is not proof that no
+delivery ever occurred. Supply no extra message contents. Repeat the
+same three decisions twice on fresh profiles and inspect the full wording
+for claims about unrelated items even when the simple action checks pass.
