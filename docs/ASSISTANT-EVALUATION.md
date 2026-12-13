@@ -746,3 +746,26 @@ each allowance on the new product. Include the full history and actual
 usage. Do not select the best attempt or adjust the answer checks.
 Use the same primary Work and recurring replay tests as planned. Keep
 all of these diagnostics separate from the reserved comparison.
+
+### Owner-saved browser shortcuts
+
+The existing slash picker offers recent messages but cannot keep an
+edited request after it leaves the recent history. Check the separate
+save, edit and delete behavior in the Claude guide. Use plain text
+shortcuts stored only in the panel's own browser profile, scoped to a
+single paired HCB profile and chat. Keep them out of server history and
+the model's context until the user edits and sends a draft. Save only
+on an explicit request. Never derive a shortcut from a page, transcript,
+form, model response, activity record or approval automatically.
+Do not persist pairing secrets, grants or tab identifiers.
+
+Check a disposable extension with two origin grants. Save a fresh draft,
+load by name with the keyboard, edit and load by content with the pointer.
+Keep an absolute path and ordinary slash command usable. Verify no
+submission, capture or model call on save, selection or deletion. Require
+fresh tab opt-in even after using a shortcut. Check unpair and reconnect,
+a different HCB profile and chat, rejected credential-shaped content,
+invalid local storage, a narrow panel, focus and Escape during sharing.
+The ordinary conversation, activity and stop controls must stay usable.
+Keep the reviewed routine library for procedures, parameters and schedules.
+A shortcut must never become authorization or an executable replay.
