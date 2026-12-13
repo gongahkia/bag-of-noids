@@ -550,3 +550,9 @@ schema before the first tool runs. Never interpret arbitrary paths,
 expressions or data as instructions. Check the resolved arguments in a
 different workflow with a declined step, and repeat the live repair
 diagnostic in new profiles. Keep the first results.
+
+A separate trial compared the whole sidecar JSON envelope with the
+`content` field. Keep the exact comparison. State which value is tested
+in setup help and in the error without including either value. Confirm
+that a deliberately sensitive expected example stays out of the error.
+Check the same rule with numbers, text and structured results.
