@@ -705,3 +705,17 @@ user's request. Run a single repeat of the six diagnostics after this
 change. Keep every attempt. Report the ordinary Work development and
 context-free controls separately. Freeze before opening any reserved
 results. No further optimization against individual diagnostic answers.
+
+### Plain text in editable regions
+
+The stale form check uses an inline editor, but the extension's selector
+only offered regions marked `contenteditable="true"` and the managed
+selector omitted editors. Check a named bare editable region and a
+plain-text-only region in both transports. Include one disabled region,
+one private region and a nested control. The visible editor name can
+come from a label. Keep its previous value and child text out of
+observations, review targets and history. Give the assistant one fresh
+reference for each editable region and require an individual review to
+fill it. Check literal text with markup characters using the fixture DOM
+and count input events. Never interpret inserted markup. Rich formatting
+and editing embedded frames are outside this test.
