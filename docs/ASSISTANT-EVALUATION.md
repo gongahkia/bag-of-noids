@@ -129,6 +129,11 @@ implementation.
 
 ## Running the matrix
 
+The offline Node checks for the generator, ordering, scoring and audit
+run in `make check` and in the existing Linux, macOS and Windows CI jobs.
+They use synthetic reports and require no subscription. The live commands
+below are separate opt-in runs.
+
 Build with Node 24 and `nice make runtime`. Give each invocation a new
 directory under a private scratch root. The explicit binary can be from an
 archived checkout. Point PATH at the native Codex CLI directory containing
@@ -137,7 +142,7 @@ Use HCB's existing ChatGPT login. The runner selects an isolated configuration
 and the signed-in model route. It does not change the user's HCB settings.
 
 ```sh
-nice node --test scripts/assistant-eval/matrix.test.mjs
+nice node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
 nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode calibrate --out "$LAB/calibration"
 nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --out "$LAB/development"
 nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --without-goal --out "$LAB/control"

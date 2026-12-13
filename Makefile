@@ -75,6 +75,7 @@ check: build test vet
 	node --test --test-concurrency=$(WEB_TEST_CONCURRENCY) web/tests/*.test.mjs
 	HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$(CURDIR)/runtime/hot-cross-buns-runtime$(if $(filter Windows_NT,$(OS)),.exe,)" npm test --prefix app-host
 	node --test scripts/google-oauth-build.test.mjs
+	node --test --test-concurrency=$(WEB_TEST_CONCURRENCY) scripts/assistant-eval/*.test.mjs
 
 fmt:
 	gofmt -w cmd internal

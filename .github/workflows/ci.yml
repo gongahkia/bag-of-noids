@@ -49,6 +49,7 @@ jobs:
           node --test web/tests/*.test.mjs
           HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$PWD/runtime/hot-cross-buns-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
           node --test scripts/google-oauth-build.test.mjs
+          node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
           node --test companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
       - name: Check Linux companion user-service lifecycle
         if: runner.os == 'Linux'
@@ -220,6 +221,7 @@ jobs:
           node --test web/tests/*.test.mjs
           HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$PWD/runtime/hot-cross-buns-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
           node --test scripts/google-oauth-build.test.mjs
+          node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
           node --test companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
       - name: Build Windows ARM64 runtime
         shell: bash
