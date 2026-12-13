@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { checkCharges, meter } from './meter.mjs';
 import { checkContext, checkOutcome } from './audit.mjs';
 
 const sample = { passed: true, secret: 'private-49de', evidence: true, external: 'none', delivery: 'not_attempted' };
@@ -35,4 +36,17 @@ test('each recorded turn carries the intended project or an empty control', () =
   assert.equal(checkContext(undefined, goal, true), false);
   assert.equal(checkContext({ ...full, GoalPlanContext: 'Pick' }, goal, false), false);
   assert.equal(checkContext({ ...full, MemoryContext: 'Buy lilacs' }, goal, false), false);
+});
+
+test('pinning is checked against actual completed requests, including retries', async () => {
+  const charge = { Provider: 'codex-cli/chosen', Failed: false, Estimated: false, Tokens: 30, FinishedAt: '2026-12-01T12:00:00Z' };
+  assert.ok(checkCharges([charge, charge], 'chosen', { requests: 2, tokens: 60 }).valid);
+  for (const change of [{ Provider: 'codex-cli/other' }, { Provider: 'other/chosen' }, { Failed: true },
+    { Estimated: true }, { Tokens: null }, { FinishedAt: '' }, { FinishedAt: '0001-01-01T00:00:00Z' }]) {
+    assert.equal(checkCharges([charge, { ...charge, ...change }], 'chosen').valid, false);
+  }
+  assert.equal(checkCharges([], 'chosen').valid, false);
+  assert.equal(checkCharges([charge], 'chosen', { requests: 2 }).valid, false);
+  assert.equal(checkCharges([charge], 'chosen', { tokens: 32 }).valid, false);
+  assert.equal((await meter('missing-disposable-report', 'chosen')).valid, false);
 });

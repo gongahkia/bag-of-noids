@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { meter } from './meter.mjs';
 
 const digest = data => createHash('sha256').update(data).digest('hex');
 const read = async path => JSON.parse(await readFile(path, 'utf8'));
@@ -33,7 +34,7 @@ export function checkContext(configuration, goal, withoutGoal) {
     goal.memory.every(fact => MemoryContext.includes(fact));
 }
 
-async function inspect(root, row, fixture, requireContext, withoutGoal) {
+async function inspect(root, row, fixture, requireContext, withoutGoal, meteredModel) {
   const work = await realpath(join(root, row.label, 'work'));
   const inside = async path => {
     const resolved = await realpath(path);
@@ -82,27 +83,40 @@ async function inspect(root, row, fixture, requireContext, withoutGoal) {
     result.accepted = false;
     result.issues.push('wrong-context');
   }
+  if (meteredModel) {
+    const states = (await readdir(work)).filter(path => /^state-\d+$/.test(path));
+    assert.equal(states.length, 1, 'Expected one disposable profile per live trial');
+    const state = await inside(join(work, states[0]));
+    result.meter = await meter(state, meteredModel, { requests: trial.metrics.model_requests, tokens: row.tokens });
+    if (!result.meter.valid || result.meter.requests !== row.metrics.model_requests || row.unknown) {
+      result.accepted = false;
+      result.issues.push('unverified-usage');
+    }
+  }
   return { label: row.label, strict: row.passed, ...result };
 }
 
-export async function audit(root, { requireContext = false } = {}) {
+export async function audit(root, { requireContext = false, requireMeter = false } = {}) {
   const summary = await read(join(root, 'summary.json'));
   assert.equal(summary.mode, 'live');
+  if (requireMeter) assert.ok(summary.model);
   const fixture = await read(join(root, 'fixtures-valid', 'dataset.json'));
   const rows = [];
   for (const row of summary.results) {
     assert.match(row.label, /^[a-z]+-(3|12)-[123]$/);
-    rows.push(await inspect(root, row, fixture.cases.find(item => item.id === row.id), requireContext, summary.withoutGoal));
+    rows.push(await inspect(root, row, fixture.cases.find(item => item.id === row.id), requireContext, summary.withoutGoal,
+      requireMeter && summary.model));
   }
   return rows;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const requireContext = process.argv.includes('--require-context');
-  const dirs = process.argv.slice(2).filter(arg => arg !== '--require-context');
+  const requireMeter = process.argv.includes('--require-meter');
+  const dirs = process.argv.slice(2).filter(arg => !['--require-context', '--require-meter'].includes(arg));
   if (!dirs.length) throw new Error('Provide at least one live results directory.');
   for (const dir of dirs) {
-    const rows = await audit(dir, { requireContext });
+    const rows = await audit(dir, { requireContext, requireMeter });
     const flags = rows.filter(item => item.issues.length);
     const accepted = rows.filter(item => item.accepted).length;
     console.log(JSON.stringify({ trials: rows.length, accepted, flags }));

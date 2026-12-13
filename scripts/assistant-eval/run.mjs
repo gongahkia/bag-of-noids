@@ -42,6 +42,11 @@ async function run(dataset, label, ids, limit) {
   for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'HOT_CROSS_BUNS_OTLP_ENDPOINT']) delete env[key];
   await mkdir(join(config, 'hot-cross-buns'), { recursive: true, mode: 0o700 });
   if (live) {
+    Object.assign(env, {
+      HOT_CROSS_BUNS_PIN_WORK_MODEL: '1', HOT_CROSS_BUNS_BASIC_RECALL: '1',
+      HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL: options.model,
+      HOT_CROSS_BUNS_PI: 'off', HOT_CROSS_BUNS_ACP: 'off', HOT_CROSS_BUNS_DATA_DIR: join(path, 'data'),
+    });
     const settings = { version: 4, inference_mode: 'allow_cloud', defaults: { provider: 'codex-cli', model: options.model } };
     await writeFile(join(config, 'hot-cross-buns', 'config.json'), JSON.stringify(settings), { mode: 0o600 });
   }
