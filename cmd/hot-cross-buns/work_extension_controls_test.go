@@ -137,7 +137,8 @@ func TestChatExtensionNetworkAndStorageAreReviewedAndShownInSettings(t *testing.
 	define := func(network []string) workrun.AppChange {
 		return extensionChange(t, map[string]any{"action": "create", "id": "notes", "name": "Notes", "network": network, "storage": true, "replace": true, "tools": []map[string]any{{
 			"name": "save", "description": "Save a note.", "language": "python", "source": source,
-			"examples": []map[string]any{{"arguments": map[string]any{"text": "example"}, "expect": "saved 1"}},
+			"parameters": map[string]any{"type": "object", "properties": map[string]any{"text": map[string]string{"type": "string"}}, "required": []string{"text"}},
+			"examples":   []map[string]any{{"arguments": map[string]any{"text": "example"}, "expect": "saved 1"}},
 		}}})
 	}
 	if _, err := c.Prepare(context.Background(), define([]string{"localhost"})); err == nil || !strings.Contains(err.Error(), "domain name") {
