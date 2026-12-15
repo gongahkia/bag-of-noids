@@ -26,6 +26,14 @@ type NativeProviderAction struct {
 	Input         *NativeProviderInput `json:"input,omitempty"`
 	ReplaceKey    bool                 `json:"replace_key,omitempty"`
 	APIKey        string               `json:"api_key,omitempty"`
+	// Fallbacks replaces the ordered backup chat models (action "fallbacks").
+	Fallbacks []ModelChoice `json:"fallbacks,omitempty"`
+}
+
+// ModelChoice names one provider and model.
+type ModelChoice struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
 }
 type NativeProviderInput struct {
 	Model        string            `json:"model"`
@@ -89,6 +97,7 @@ type NativeProviderResult struct {
 // credential values, native login files or private provider options.
 type NativeModelInventory struct {
 	InferenceMode string              `json:"inference_mode,omitempty"`
+	Fallbacks     []ModelChoice       `json:"fallbacks"`
 	Agents        []NativeAgentModel  `json:"agents"`
 	Providers     []NativeProviderRow `json:"providers"`
 }

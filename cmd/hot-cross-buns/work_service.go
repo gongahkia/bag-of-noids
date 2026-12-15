@@ -64,6 +64,7 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	if err != nil {
 		return workrun.Service{}, err
 	}
+	withFallbacks(backend, provider, modelName, settings.ModelFallbacks)
 	registry, err := connector.NewRegistry(settings.Connectors)
 	if err != nil {
 		return workrun.Service{}, err

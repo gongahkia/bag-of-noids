@@ -45,9 +45,12 @@ type Settings struct {
 	WorkRoles      []WorkRole         `json:"work_roles,omitempty"`
 	Version        int                `json:"version"`
 	Defaults       Defaults           `json:"defaults"`
-	Embeddings     EmbeddingSettings  `json:"embeddings"`
-	Theme          string             `json:"theme,omitempty"`
-	TUI            TUISettings        `json:"tui,omitzero"`
+	// ModelFallbacks are backup chat models, in order, for steps whose
+	// chosen provider is unavailable. Local Only still applies to each.
+	ModelFallbacks []ModelChoice     `json:"model_fallbacks,omitempty"`
+	Embeddings     EmbeddingSettings `json:"embeddings"`
+	Theme          string            `json:"theme,omitempty"`
+	TUI            TUISettings       `json:"tui,omitzero"`
 	// ProviderEndpoints stores explicit non-secret endpoint overrides by
 	// provider ID. Credentials remain exclusively in Hot Cross Buns's auth store.
 	ProviderEndpoints map[string]string `json:"provider_endpoints,omitempty"`
@@ -131,6 +134,15 @@ type Defaults struct {
 	Provider string `json:"provider,omitempty"`
 	Model    string `json:"model,omitempty"`
 }
+
+// ModelChoice names one provider and model.
+type ModelChoice struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+}
+
+// MaxFallbacks bounds how many backups a step may try.
+const MaxFallbacks = 3
 
 // Extension records whether a globally installed extension is available to
 // native runs. Extension files live in Hot Cross Buns's data directory, not config.json.

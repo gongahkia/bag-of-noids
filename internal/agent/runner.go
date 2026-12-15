@@ -224,6 +224,9 @@ turnLoop:
 			ctx := WithReasoningReporter(ctx, func(text string) {
 				r.emit(options.OnEvent, Event{Kind: EventReasoningDelta, At: now(), Step: step, Text: text})
 			})
+			ctx = WithFallbackReporter(ctx, func(text string) {
+				r.emit(options.OnEvent, Event{Kind: EventModelFallback, At: now(), Step: step, Attempt: attempt, Text: text})
+			})
 			if options.CompleteTurn != nil {
 				turn, err = options.CompleteTurn(WithContextReporter(ctx, options.OnContext), r.Model, request)
 			} else if model, ok := r.Model.(StreamingModel); ok {

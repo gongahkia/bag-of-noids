@@ -463,6 +463,17 @@ type codexTurnError string
 
 func (err codexTurnError) Error() string { return string(err) }
 
+// ProviderUnavailable marks an exhausted plan or rejected login, which a
+// backup model can work around; other Codex failures are not marked.
+func (err codexTurnError) ProviderUnavailable() bool {
+	return err == codexUsageLimit || err == codexLoginRejected
+}
+
+const (
+	codexUsageLimit    codexTurnError = "Codex plan usage limit reached. Try again later or select another orchestrator"
+	codexLoginRejected codexTurnError = "Codex login was rejected. Sign into Codex locally and try again"
+)
+
 // Use a closed vocabulary in diagnostics. Provider-supplied labels and
 // arguments can contain private tool names, site data or file paths.
 func unsupportedCodexItem(kind string) error {
@@ -598,9 +609,9 @@ func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn st
 					info := string(p.Turn.Error.Info)
 					switch {
 					case strings.Contains(info, "usageLimitExceeded"):
-						return fail(codexTurnError("Codex plan usage limit reached. Try again later or select another orchestrator"))
+						return fail(codexUsageLimit)
 					case strings.Contains(info, "unauthorized"):
-						return fail(codexTurnError("Codex login was rejected. Sign into Codex locally and try again"))
+						return fail(codexLoginRejected)
 					default:
 						return fail(codexTurnError("Codex could not complete the turn. Check the local login, model and plan availability"))
 					}

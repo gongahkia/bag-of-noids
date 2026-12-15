@@ -353,6 +353,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (host.sessions.busy) throw new RequestError(409, "Wait for active work to finish before changing inference mode.");
       if (body.mode === "local_only") voice.stopLive();
       action.inference_mode = body.mode;
+    } else if (body.action === "fallbacks") {
+      const list = body.fallbacks;
+      const id = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$/.test(value);
+      if (!Array.isArray(list) || list.length > 3 || !list.every(item => item && id(item.provider) && id(item.model))) throw new RequestError(400, "Choose up to three backup models.");
+      action.fallbacks = list.map(({ provider, model }) => ({ provider, model }));
     } else if (body.action === "endpoint_review") {
       if (typeof body.provider !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(body.provider) ||
           typeof body.endpoint !== "string" || body.endpoint.length > 2048 ||

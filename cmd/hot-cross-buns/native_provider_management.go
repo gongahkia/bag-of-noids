@@ -237,6 +237,9 @@ func (b *nativeProviderBackend) Apply(a modelcatalog.NativeProviderAction) (resu
 	if a.Action == "endpoint_review" || a.Action == "endpoint_save" {
 		return b.endpointAction(a)
 	}
+	if a.Action == "fallbacks" {
+		return b.fallbackAction(a, r)
+	}
 	if a.Action == "inference_mode" {
 		if a.InferenceMode != "local_only" && a.InferenceMode != "allow_cloud" {
 			return fail("Choose Local Only or allow cloud inference.")

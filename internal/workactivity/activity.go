@@ -178,6 +178,9 @@ func (t *Trace) Record(event agent.Event) {
 				t.Entries[active].State = "running"
 			}
 		}
+	case agent.EventModelFallback:
+		t.closeText(at)
+		t.append(Entry{Kind: "status", Text: boundedName(event.Text), State: "completed", StartedAt: at, FinishedAt: &at})
 	case agent.EventSteeringApplied, agent.EventContextCompacted, agent.EventCompletionBlocked:
 		t.closeText(at)
 		label := "Applied your guidance"
