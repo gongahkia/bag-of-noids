@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -357,5 +358,59 @@ func TestReviewedClientCannotDowngradeToLegacyDaemon(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("legacy daemon received no request")
+	}
+}
+
+type slowCandidatesDriver struct{ serviceDriver }
+
+func (driver *slowCandidatesDriver) CandidateTabs(ctx context.Context) ([]Tab, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(200 * time.Millisecond):
+		return driver.tabs, nil
+	}
+}
+
+// The decoder may stop at the closing brace and leave the request's newline
+// for the disconnect watcher. That newline must not cancel the request.
+func TestServiceKeepsRequestWhoseTrailingNewlineArrivesSeparately(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	session, err := store.Start(StartOptions{})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	_, token, err := CreateToken(store, session.ID)
+	if err != nil {
+		t.Fatalf("CreateToken: %v", err)
+	}
+	driver := &slowCandidatesDriver{serviceDriver{tabs: []Tab{{ID: "tab-one", URL: "http://127.0.0.1:4500/"}}}}
+	service, err := NewService(ServiceConfig{Store: store, SessionID: session.ID, Token: token, Driver: driver, Socket: socketPath(store, session.ID)})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	host, peer := net.Pipe()
+	defer peer.Close()
+	go service.serveConnection(context.Background(), host)
+	request, err := json.Marshal(rpcRequest{ID: 1, Token: token, Method: "candidate_tabs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = peer.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := peer.Write(request); err != nil {
+		t.Fatalf("write request: %v", err)
+	}
+	if _, err := peer.Write([]byte("\n")); err != nil {
+		t.Fatalf("write newline: %v", err)
+	}
+	var response rpcResponse
+	if err := json.NewDecoder(peer).Decode(&response); err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	if response.Error != "" {
+		t.Fatalf("request with a separate trailing newline failed: %s", response.Error)
 	}
 }

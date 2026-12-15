@@ -185,10 +185,18 @@ func (service *Service) serveConnection(ctx context.Context, connection net.Conn
 	}
 	// One request per connection. A caller that disconnects/cancels must also
 	// cancel its engine work, rather than leaving the controller lock held.
+	// The JSON decoder can stop at the closing brace and leave the request's
+	// trailing newline unread, depending on how its bytes were split across
+	// reads. That newline is part of the request, not a sign the caller left.
 	go func() {
 		var extra [1]byte
-		_, _ = connection.Read(extra[:])
-		cancel()
+		for {
+			n, err := connection.Read(extra[:])
+			if err != nil || (n == 1 && !strings.ContainsRune(" \t\r\n", rune(extra[0]))) {
+				cancel()
+				return
+			}
+		}
 	}()
 	// Unconditional revocation must not queue behind a stalled browser action.
 	// Reviewed requests still go through the normal policy check below.
