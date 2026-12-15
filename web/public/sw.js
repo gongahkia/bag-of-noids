@@ -1,5 +1,51 @@
 // Shows Web Push notifications from the laptop and opens the app when one is
-// tapped. It caches nothing: the app needs the laptop to be reachable anyway.
+// tapped. On a paired phone it also keeps a copy of the page's own files
+// (never /api/ data), fetched fresh when the laptop answers, so the app can
+// open and show its last saved state while the laptop sleeps.
+const SHELL = 'hcb-shell-v1';
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', event => {
+  const request = event.request, url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/events/') || url.pathname === '/sw.js' || url.pathname.startsWith('/pair')) return;
+  event.respondWith((async () => {
+    try {
+      // A sleeping laptop behind a private network can hang rather than
+      // refuse, so a page load waits at most a few seconds before the copy.
+      const response = await (request.mode === 'navigate'
+        ? Promise.race([fetch(request), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))])
+        : fetch(request));
+      // Only plain successful pages and files are kept. A redirect to pairing
+      // or a refusal passes through and is never replaced by the copy.
+      if (response.ok && response.type === 'basic' && !response.redirected) {
+        const copy = response.clone();
+        event.waitUntil(caches.open(SHELL).then(cache => cache.put(request.mode === 'navigate' ? '/' : request, copy)).catch(() => {}));
+      }
+      return response;
+    } catch (error) {
+      const kept = await caches.match(request.mode === 'navigate' ? '/' : request);
+      if (kept) return kept;
+      throw error;
+    }
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'forget') event.waitUntil(caches.delete(SHELL));
+  // The page lists the files it loaded before this worker took control.
+  if (event.data?.type === 'keep' && Array.isArray(event.data.urls)) event.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    for (const href of event.data.urls.slice(0, 200)) {
+      const url = new URL(href, self.location.origin);
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/events/') || url.pathname.startsWith('/pair')) continue;
+      try { const response = await fetch(url, { credentials: 'same-origin' }); if (response.ok && !response.redirected) await cache.put(url.pathname === '/' ? '/' : url, response); } catch {}
+    }
+  })());
+});
+
 self.addEventListener('push', event => {
   let message = {};
   try { message = event.data ? event.data.json() : {}; } catch {}

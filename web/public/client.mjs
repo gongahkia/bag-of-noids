@@ -1,4 +1,5 @@
 import { taskBread } from './task-identity.mjs';
+import { offlineStore, laptopState, savedAt } from './offline.mjs';
 import { technicalActivity } from './technical-activity.mjs';
 import { taskHandoff } from './task-handoff.mjs';
 import { voiceInput } from './voice.mjs';
@@ -258,7 +259,8 @@ function remember(key, value) {
   catch { issue = "This browser could not save the draft for reload."; }
 }
 function status() {
-  $("status").textContent = issue || (!online ? "Connecting to local host…" :
+  $("status").textContent = issue || (!online && offlineAt ? `Your laptop is asleep or offline. Showing what was saved at ${savedAt(offlineAt)}; you can read but not send.` :
+    !online ? "Connecting to local host…" :
     snapshot.connection === "reconnecting" ? "Reconnecting to your work…" :
     snapshot.connection === "disconnected" ? "The local host disconnected." : snapshot.issue || "");
 }
@@ -1566,9 +1568,32 @@ events.addEventListener('capture', async ({ data }) => {
 });
 events.onopen = () => { online = true; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); };
 events.onerror = () => { online = false; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); };
-events.onmessage = ({ data }) => {
+// A paired phone keeps the last state it saw and shows it, read-only, while
+// the laptop sleeps. The laptop's own page reaches it over loopback and keeps
+// nothing.
+const onPhone = !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+const saved = onPhone ? offlineStore() : undefined;
+let offlineAt;
+if (onPhone && navigator.serviceWorker) {
+  navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(worker => worker.active?.postMessage({
+    type: 'keep', urls: ['/', ...performance.getEntriesByType('resource').map(entry => entry.name)],
+  })).catch(() => {});
+  setTimeout(async () => {
+    if (online) return;
+    const reach = await laptopState();
+    if (reach === 'unpaired') { await saved.forget(); navigator.serviceWorker.controller?.postMessage({ type: 'forget' }); return; }
+    if (reach !== 'unreachable' || online) return;
+    const last = await saved.load();
+    if (!last || online) return;
+    offlineAt = last.at;
+    // Never connected: nothing here may look live or send.
+    events.onmessage({ data: JSON.stringify({ ...last.snapshot, connection: 'saved', switching: false }) }, true);
+  }, 4000);
+}
+events.onmessage = ({ data }, fromSaved = false) => {
   const previous = snapshot;
   snapshot = JSON.parse(data);
+  if (!fromSaved) { offlineAt = undefined; saved?.remember(snapshot); }
   if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
   if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.context);

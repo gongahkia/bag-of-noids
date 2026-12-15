@@ -90,6 +90,20 @@ later).
 The app also has a web manifest and icons, so it can be added to the Home
 Screen and opens without browser chrome.
 
+## While the laptop sleeps
+
+A paired phone keeps two things in its own browser storage: the last app
+state it received (IndexedDB, written at most every three seconds, capped at
+4 MB) and a copy of the page's own files (the service worker's cache, never
+`/api/` data). If the laptop does not answer within a few seconds, the phone
+opens from that copy and shows the saved chats read-only, with the time they
+were saved; it can't send until the laptop answers again. When the laptop
+answers that the phone is no longer paired, the phone deletes both. The
+laptop's own page, on the loopback address, keeps neither.
+
+`web/tests/phone-offline.test.mjs` checks this in Chromium when
+`HCB_BROWSER_EVAL_RUNTIME` is set.
+
 ## Relation to `companion/`
 
 `companion/` is the older, separately started server with bearer tokens and
