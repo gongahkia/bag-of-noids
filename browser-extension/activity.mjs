@@ -26,6 +26,12 @@ const tabName = (view, tab) => {
   const index = view.tabs?.findIndex(item => item.id === tab) ?? -1;
   return index < 0 ? '' : 'Tab ' + (index + 1) + ' · ' + displaySite(view.tabs[index].url);
 };
+// Key names as people know them, not as the browser spells them.
+const keys = { ArrowRight: '→ Right arrow', ArrowLeft: '← Left arrow', ArrowUp: '↑ Up arrow', ArrowDown: '↓ Down arrow',
+  Escape: 'Esc', ' ': 'Space', Backspace: 'Backspace', Delete: 'Delete', Enter: 'Return', Tab: 'Tab', PageDown: 'Page Down', PageUp: 'Page Up' };
+const keyName = combo => combo.split('+').map(part => keys[part] || (part === 'Control' ? 'Ctrl' : part === 'Meta' ? 'Cmd' : part)).join(' + ');
+// Activity shows only results worth reading; a step that worked needs no word.
+const outcomes = { observed: '', uncertain: 'result unclear', choice: 'choice unavailable', blocked: 'blocked', stale: 'page changed', declined: 'declined' };
 const scope = view => ({ session: view.session, policy: view.policy });
 const stamp = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -132,7 +138,7 @@ export function activity(send, { compact = false } = {}) {
         } else if (compact && !stale && view.offscreen === proposal.id) {
           title.append(button('Show target', () => send({ ...binding, op: 'reveal' }), 'hcb-quiet'));
         }
-        const label = action === 'press' ? 'Press ' + detail + (target ? ' on ' + target : '') :
+        const label = action === 'press' ? 'Press ' + keyName(detail) + (target ? ' on ' + target : '') :
           action === 'fill' && !detail ? 'Clear ' + target : [verbs[action] || action, target].filter(Boolean).join(' ');
         review.append(title, el('strong', stale ? 'Action expired' : label));
         if (detail && !stale && action !== 'press') {
@@ -152,7 +158,7 @@ export function activity(send, { compact = false } = {}) {
     if (previousScope !== view.policy) {
       previousScope = view.policy;
       label.textContent = tabs.length + (tabs.length === 1 ? ' tab' : ' tabs') + ' · ' +
-        (view.capture ? (compact ? 'Capture on' : 'Capture allowed') : 'No capture');
+        (view.capture ? 'Screenshots on' : 'Screenshots off');
       const grant = scope(view);
       scopeText.replaceChildren(...tabs.map((item, index) => {
         const name = 'Tab ' + (index + 1) + ' · ' + new URL(item.url).origin;
@@ -169,7 +175,7 @@ export function activity(send, { compact = false } = {}) {
         const row = el('li');
         const verb = verbs[item.action] || 'Activity';
         const site = tabName(view, item.tab) || displaySite(item.site);
-        const status = item.status === 'choice' ? 'choice unavailable' : item.status;
+        const status = item.status in outcomes ? outcomes[item.status] : item.status;
         row.append(el('time', stamp.format(item.at)), el('span', [verb, site, status].filter(Boolean).join(' · ')));
         return row;
       }));

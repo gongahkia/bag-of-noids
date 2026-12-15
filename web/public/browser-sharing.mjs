@@ -11,8 +11,10 @@ export function browserSharing({ context, events, open, dialog }) {
   install.append('Open ', el('code', 'chrome://extensions'), ', turn on Developer mode and choose Load unpacked. Select the ',
     el('code', 'browser-extension'), ' folder in your local Hot Cross Buns installation.');
   steps.append(install,
-    el('li', 'Click the HCB toolbar icon on a site or press Alt + Shift + H (Option + Shift + H on Mac). Paste the code in the panel to share recent messages in this chat.'),
-    el('li', 'Add tabs individually and review the sites. Sharing starts paused. Each browser change needs your approval.'));
+    el('li', 'On any site, click the HCB toolbar icon or press Alt + Shift + H (Option + Shift + H on Mac), then choose Connect to Hot Cross Buns. This chat asks you to allow it.'),
+    el('li', 'Add the tabs HCB may use. Sharing starts paused, and each change to a page needs your approval.'));
+  const byCode = el('details', '', 'hcb-by-code');
+  byCode.append(el('summary', 'Use a pairing code instead'), el('p', 'For a panel that cannot reach HCB on its own. Get a one-use code here and paste it in the panel.', 'hint'));
   const code = el('input'), expiry = el('output');
   code.type = 'password';
   code.autocomplete = 'off';
@@ -43,21 +45,22 @@ export function browserSharing({ context, events, open, dialog }) {
     code.value = offer.code;
     until = offer.expires;
     countdown();
-  }, 'hcb-main');
+  });
   const copy = button('Copy code', async () => {
     try { await navigator.clipboard.writeText(code.value); copy.textContent = 'Copied'; }
     catch { code.focus(); code.select(); problem.textContent = 'Copy the selected pairing code with your keyboard.'; }
   });
   const cancel = button('Cancel pairing', () => send({ op: 'revoke' }), 'hcb-quiet');
   actions.append(get, copy, cancel);
-  setup.append(intro, steps, library, code, actions, expiry);
+  byCode.append(code, actions, expiry);
+  setup.append(intro, steps, library, byCode);
   const monitor = activity(send), editor = composer(send);
   root.append(problem, setup, monitor.root, editor.root);
 
   function skills(previous) {
     if (state.paired !== previous.paired) {
       if (state.paired) monitor.root.after(library);
-      else code.before(library);
+      else byCode.before(library);
     }
     if (state.paired) allow.checked = !!state.skillAccess;
     else if (previous.paired || previous.pairing && !state.pairing) allow.checked = false;

@@ -121,3 +121,6 @@ body.paired main { display: flex; flex-direction: column; gap: .5rem; padding: 0
   .hcb .hcb-activity > .hcb-row button { font-size: .78rem; }
   .hcb .hcb-shelf summary { font-size: .71rem; }
 }
+#choices .choice-name { display: grid; min-width: 0; padding: .45rem 0; }
+#choices .choice-name strong { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#choices .choice-name small { color: var(--quiet); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

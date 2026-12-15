@@ -84,6 +84,16 @@ fixture profile with the `fixture` model and synthetic pages.
 | 14 | Panel | Disclosures use native triangles ("▶ Activity · 3") where the app uses chevrons. | Low |
 | 15 | Settings, Permissions | Each group starts with long explanations. The current setting reads well; the rest belongs under a "Learn more". | Low |
 
+### Fixed after the third pass
+
+- **1.** Browser sharing leads with **Connect to Hot Cross Buns** and the Allow in this chat. The code is under **Use a pairing code instead**, and Get pairing code is no longer the main button.
+- **2.** Before pairing, the panel badge reads **Not connected**.
+- **3.** The strip above the composer stays hidden until the first step or approval. Until then, the transcript's **Thinking** line is the only indicator.
+- **4.** When a task is named after the message just above it, the row shows only "Opened task" and its status.
+- **5.** Approvals name keys as people know them, such as "Press → Right arrow" and "Esc".
+- **6 and 7.** The tab picker shows each tab's page title above its site. The labels are now **Share these tabs**, **Let HCB take screenshots of these tabs**, **Screenshots on/off** and **Disconnect**.
+- **8.** Activity drops "observed". Only results worth reading remain, such as "result unclear" or "choice unavailable". The list still scrolls inside its shelf.
+
 ## Connector logos
 
 Asana, ClickUp, Trello, Zoom, Calendly, Zendesk, HubSpot, Airtable, Box, Figma and Miro now show their logos in Connections. See [Connector logo assets](CONNECTOR-LOGOS.md) for the source, processing and checksums.

@@ -331,15 +331,16 @@ test('pairing starts with the current tab and the person can add every regular t
   await link.pair();
   const listed = () => link.panel.locator('#choices li').allTextContents();
   await until(async () => (await listed()).length === 1, 'current tab added on pairing');
-  assert.match((await listed())[0], new RegExp('1 · ' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  // Each tab shows its page title, then its number and site.
+  assert.equal((await listed())[0], 'Notice1 · ' + new URL(first).host + 'Remove');
   // Chrome's own permission prompt cannot be answered from a test.
   await link.panel.evaluate(() => { chrome.permissions.request = async () => true; });
   await click(link.panel, 'Add all tabs in this window');
   await until(async () => (await listed()).length === 2, 'other regular tab added');
-  assert.ok((await listed()).some(text => text.includes(second)));
+  assert.ok((await listed()).some(text => text.includes(new URL(second).host)));
   await link.panel.getByRole('button', { name: 'Remove tab 1' }).click();
   await until(async () => (await listed()).length === 1, 'pruned');
-  assert.ok((await listed())[0].includes(second));
+  assert.ok((await listed())[0].includes(new URL(second).host));
   const view = await link.share();
   assert.deepEqual(view.tabs.map(tab => tab.url), [second]);
   await link.panel.evaluate(() => { chrome.permissions.request = async () => false; });
@@ -1129,7 +1130,7 @@ test('closing during group setup cannot leave a late network rule behind', optio
       return update(change);
     };
   });
-  await click(link.panel, 'Group and share');
+  await click(link.panel, 'Share these tabs');
   await until(async () => link.worker.evaluate(() => !!globalThis.finishInstall), 'pending installation');
   await link.panel.close();
   await until(async () => !(await link.status()).paired, 'connection revoked');

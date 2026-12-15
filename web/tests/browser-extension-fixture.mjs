@@ -76,6 +76,7 @@ export async function companion(t, options, nativePanel, existingApp) {
     await click(desktop, 'Browser sharing');
     if (skills) await desktop.getByLabel('Share saved skills with this panel').check();
     await shot(desktop, 'desktop-connect');
+    await desktop.locator('.hcb-by-code > summary').click();
     await click(desktop, 'Get pairing code');
     const codeInput = desktop.getByLabel('One-time pairing code');
     await codeInput.waitFor();
@@ -99,7 +100,7 @@ export async function companion(t, options, nativePanel, existingApp) {
     return tab;
   };
   const share = async () => {
-    await click(panel, 'Group and share');
+    await click(panel, 'Share these tabs');
     await panel.getByRole('button', { name: 'Resume sharing' }).waitFor();
     assert.equal((await status()).paused, true);
     await click(panel, 'Resume sharing');

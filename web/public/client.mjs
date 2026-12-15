@@ -1356,7 +1356,7 @@ function renderTranscript(state) {
         const peer = (state.peers || []).find(item => item.conversation_id === value.task_chat && item.turn_id === value.id);
         const card=element('article',undefined,'turn assistant-task');card.setAttribute('aria-label','Task update');
         const title = value.task_title || (snapshot.tasks || []).find(task => task.id === value.task_chat)?.title || value.text;
-        card.append(taskHandoff({ id: value.task_chat, title, emoji: value.task_emoji, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued,
+        card.append(taskHandoff({ id: value.task_chat, title, emoji: value.task_emoji, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued, request: value.text,
           open: () => void execute(() => openTaskConversation(value.task_chat)) }));
         if (value.task_result || peer?.summary) { const result = element('div', undefined, 'response-content'); result.append(prose(value.task_result || peer.summary)); filePreviews.decorate(result, peer?.run_id); card.append(result); }
         nodes.push(card);

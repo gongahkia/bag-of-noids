@@ -20,7 +20,7 @@ submit.append($('send-icon').content.cloneNode(true));
 const revoke = monitor.revoke;
 revoke.setAttribute('aria-label', revoke.textContent);
 revoke.title = revoke.textContent;
-revoke.textContent = 'Unpair';
+revoke.textContent = 'Disconnect';
 revoke.hidden = true;
 document.querySelector('header').append(revoke);
 document.body.append(editor.root);
@@ -29,7 +29,7 @@ let view = {}, tabs;
 function render(state) {
   view = state.view;
   $('error').textContent = state.trouble || '';
-  $('badge').textContent = !view.paired ? 'Offline' : !view.session ? 'Connected' : view.paused ? 'Paused' : 'Shared';
+  $('badge').textContent = !view.paired ? 'Not connected' : !view.session ? 'Connected' : view.paused ? 'Paused' : 'Shared';
   $('badge').dataset.active = String(!!view.paired);
   $('badge').dataset.paused = String(!!view.paused);
   $('setup').hidden = !!view.paired;
@@ -42,16 +42,22 @@ function render(state) {
   $('selection').hidden = !view.paired || !!view.session;
   $('add').disabled = $('add-all').disabled = state.opening || state.choices.length >= 20;
   $('share').disabled = state.opening || !state.choices.length;
-  $('share').textContent = state.opening ? 'Connecting…' : 'Group and share';
+  $('share').textContent = state.opening ? 'Connecting…' : 'Share these tabs';
   if (view.session || !view.paired) $('capture').checked = false;
   const list = JSON.stringify(state.choices);
   if (tabs !== list) {
     tabs = list;
-    $('choices').replaceChildren(...state.choices.map(({ id, url }, index) => {
+    $('choices').replaceChildren(...state.choices.map(({ id, url, title }, index) => {
       const row = el('li');
       const remove = button('Remove', () => send({ op: 'remove', id }), 'hcb-quiet');
       remove.setAttribute('aria-label', 'Remove tab ' + (index + 1));
-      row.append(el('span', (index + 1) + ' · ' + url), remove);
+      // The page title says which tab this is; the site says what HCB may reach.
+      let site = url;
+      try { site = new URL(url).host; } catch {}
+      const name = el('span', '', 'choice-name');
+      name.append(el('strong', title || site), el('small', (index + 1) + ' · ' + site));
+      name.title = url;
+      row.append(name, remove);
       return row;
     }));
   }

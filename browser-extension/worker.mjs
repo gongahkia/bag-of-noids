@@ -70,7 +70,7 @@ function publish() {
   const splitAvailable = typeof chrome.tabs.createSplit === 'function' && (group?.items.length || 0) >= 2;
   const split = !!group?.items.some(item => (item.split ?? -1) !== -1);
   panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen, splitAvailable, split }, trouble, opening, connecting,
-    choices: choices.map(({ id, url }) => ({ id, url })) });
+    choices: choices.map(({ id, url, title }) => ({ id, url, title })) });
 }
 
 // Only cleanup metadata survives suspension. Never persist access, chat or
@@ -164,7 +164,7 @@ async function addTab(tab) {
     fault('Choose an unpinned tab outside a tab group in the same window.');
   }
   if (choices.some(item => item.tabId === tab.id)) fault('This tab is already on the list.');
-  choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url });
+  choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url, title: (tab.title || '').slice(0, 120) });
 }
 
 // Every regular tab in the current window that HCB may reach. Tabs the
@@ -179,7 +179,7 @@ async function addAllTabs() {
     if (choices.length >= maxTabs) break;
     if (choices.some(item => item.tabId === tab.id) || tab.groupId !== -1 || tab.pinned || tab.incognito ||
         !eligibleSite(tab.url, peer.port)) continue;
-    choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url: eligibleSite(tab.url, peer.port) });
+    choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url: eligibleSite(tab.url, peer.port), title: (tab.title || '').slice(0, 120) });
     added++;
   }
   if (!added) fault('No other regular tabs in this window can be shared.');

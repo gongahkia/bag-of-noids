@@ -200,7 +200,9 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
     // A finished task needs no strip above the composer: its activity stays in
     // the transcript. Failures, stops and pending proposals still show.
     const settled = task && !task.active && task.state === 'completed' && !needsApproval;
-    container.hidden = (!task || settled) && (!proposals || proposals.hidden);
+    // Before the first step, the transcript's own "Thinking" line is enough.
+    const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length;
+    container.hidden = (!task || settled || starting) && (!proposals || proposals.hidden);
     root.hidden = !task;
     if (!task) { stepRows.clear(); key = ''; rendering = ''; wasActive = false; body.replaceChildren(); return; }
     const state = !connected ? 'disconnected' : task.state;

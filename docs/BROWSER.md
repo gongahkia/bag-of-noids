@@ -27,7 +27,8 @@ research, desktop control and extension tools. See the
    panel cannot prove the app it reached is HCB, so use one-click pairing
    on a computer you control. While one panel waits, another extension
    cannot ask. For HCB on another port, open **Use a pairing code
-   instead**, choose **Get pairing code** in HCB, and paste the one-use code
+   instead** in the panel and in HCB's Browser sharing, choose **Get pairing
+   code** in HCB, and paste the one-use code
    within two minutes. Treat the code like a password. The panel talks
    directly to this app on IPv4 loopback. Keep the local app open.
 4. Read earlier turns or send a message. The panel follows the same saved
@@ -65,8 +66,9 @@ research, desktop control and extension tools. See the
    current tab** adds another tab you clicked the icon on. **Add all tabs in
    this window** asks Chrome once for access to https sites, then lists
    every unpinned, ungrouped tab in the window. Remove any tab HCB should
-   not use. Up to twenty tabs in one window can be shared. Check the origins, choose whether to permit
-   captures, then **Group and share**. Look for 🍞 in the tab strip. The
+   not use. Up to twenty tabs in one window can be shared. Each tab shows its page title and
+   site. Choose whether HCB may take screenshots of them, then **Share these
+   tabs**. Look for 🍞 in the tab strip. The
    group starts paused in gray. Select **Resume sharing** to turn it cyan. The
    panel also says whether sharing is paused. Each tab stays on its
    original site, including the same scheme and port.
@@ -108,7 +110,7 @@ research, desktop control and extension tools. See the
    after leaving the sensitive page. A pending review expires on takeover.
    Decline it and let HCB inspect again. **Stop sharing** ends the group
    and cancels any running task tied to it. The chat stays connected.
-   Choose **Unpair** to disconnect the chat and revoke access. Closing the
+   Choose **Disconnect** to disconnect the chat and revoke access. Closing the
    panel, moving a shared tab out of the group or changing the app chat
    also ends the connection. The original tabs remain yours.
 
