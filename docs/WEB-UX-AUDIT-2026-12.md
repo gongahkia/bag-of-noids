@@ -44,6 +44,46 @@ real chats, files or accounts.
 
 - "Your details" still opens in the chat area rather than as a screen like the other settings.
 
+## Third pass: the assistant and the browser panel
+
+15 December 2026. A review of the main chat at 1280×800 and 375×812, light
+and dark system themes, and the browser side panel, using screenshots from
+the extension suite (`HCB_BROWSER_EVAL_SHOTS`). It ran on a throwaway
+fixture profile with the `fixture` model and synthetic pages.
+
+### Working well
+
+- The app and the panel read as one product: the same type, warm neutrals,
+  pill buttons and quiet text links.
+- Approvals in the panel are specific: the tab, the action and any value to
+  be typed, then Decline or Allow once.
+- Sharing is safe by default. It starts with chosen tabs only and screenshots
+  off, and Pause and Stop are always visible.
+- The chat card links the two surfaces: steps, the latest capture and
+  Show tab.
+- Settings now scans as grouped lists, and the phone layout holds up.
+- Animations respect reduced motion.
+
+### Findings
+
+| # | Where | Finding | Impact |
+| --- | --- | --- | --- |
+| 1 | App, Browser sharing | The dialog still describes the old flow ("Paste the code in the panel") and its main button is Get pairing code. With one-click Connect, the code is the fallback. Its green button also differs from the dark buttons elsewhere. | High: the first instructions a person reads are wrong |
+| 2 | Panel, before connecting | The badge reads "Offline" while HCB is running. It means "not connected yet" but reads as a fault. | High |
+| 3 | App, while working | "Thinking" in the transcript and "Working on it" above the composer show at the same time. | Medium |
+| 4 | App, after a reply | The "Opened task" row repeats the whole message just sent, directly under it. | Medium |
+| 5 | Panel, approval | Keys and tabs use internal names: "Press ArrowRight", "Tab 1 · 127.0.0.1:58819". | Medium |
+| 6 | Panel, tab list | Shared tabs show as "1 · http://…" instead of page title and site. | Medium |
+| 7 | Panel, wording | "Group and share", "1 tab · No capture", "Allow visible page captures", "observed" and "Unpair" are app-internal terms. | Medium |
+| 8 | Panel, Activity | Rows are timestamp, verb, tab, host, "observed". The list is cut off under the composer. The chat card already words the same steps better. | Medium |
+| 9 | App, empty chat | With the introduction skipped, a new profile is a blank page with a composer. Nothing says what HCB can do. | Medium |
+| 10 | App and panel | No dark theme. Both stay light when the system is dark. | Medium |
+| 11 | App, Tasks | The Tasks button appears only after the first task. Its popover says "No active tasks", with finished ones folded away. | Low |
+| 12 | App, menu | Browser sharing is the only menu item without an icon. Connections is also in Settings › Connectors. | Low |
+| 13 | Panel | Pause and Stop task and sharing are unequal text buttons, and Pause does not say what it pauses. | Low |
+| 14 | Panel | Disclosures use native triangles ("▶ Activity · 3") where the app uses chevrons. | Low |
+| 15 | Settings, Permissions | Each group starts with long explanations. The current setting reads well; the rest belongs under a "Learn more". | Low |
+
 ## Connector logos
 
 Asana, ClickUp, Trello, Zoom, Calendly, Zendesk, HubSpot, Airtable, Box, Figma and Miro now show their logos in Connections. See [Connector logo assets](CONNECTOR-LOGOS.md) for the source, processing and checksums.
