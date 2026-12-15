@@ -11,7 +11,7 @@ import { fixture } from './fixture.mjs';
 const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
 const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 180000 };
 
-test('settings panels from the backend open as grouped rows', options, async t => {
+test('settings panels and provider setup open in the full page', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1 });
   const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-panels-'));
@@ -34,5 +34,14 @@ test('settings panels from the backend open as grouped rows', options, async t =
     assert.ok(rows > 0, route + ' shows grouped setting rows');
     await page.locator('#back-detail').click();
   }
+  // Provider setup from the model picker: choose a provider and reach the
+  // review button, without saving anything.
+  await page.locator('#model-picker').click();
+  await page.getByRole('button', { name: 'Set up a provider', exact: true }).click();
+  await page.locator('#detail[open] #detail-title').filter({ hasText: 'Provider setup' }).waitFor();
+  assert.ok(await page.locator('#detail-body select option').count() > 0, 'providers are listed');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Review settings', exact: true }).waitFor();
+  assert.ok(await page.locator('#detail-title .brand-mark, #detail-title svg, #detail-title img').count() > 0, 'the provider mark leads the title');
   assert.deepEqual(errors, []);
 });

@@ -43,6 +43,7 @@ const assets = new Map([
   ['/live-events.mjs', ['live-events.mjs', 'text/javascript; charset=utf-8']],
   ['/offline.mjs', ['offline.mjs', 'text/javascript; charset=utf-8']],
   ['/panel-view.mjs', ['panel-view.mjs', 'text/javascript; charset=utf-8']],
+  ['/provider-setup.mjs', ['provider-setup.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
