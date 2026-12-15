@@ -101,7 +101,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const upload = action === 'upload' && detail.split(' upload=')[1];
       const unknownFile = action === 'upload' && !session.allowed_uploads?.some(file => file.id === upload);
       const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target || unknownFile;
-      return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined,
+      // A fill or option review can cover the rest of this page's form.
+      return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined, page: !!item.remember && ['fill', 'select'].includes(action),
         // Go has bounded and screened the proposed effect. Its exact text is
         // needed for this decision only. History records just the operation.
         target: safeText(target || ''), detail } };
@@ -378,11 +379,12 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       await serialized(async () => {
         const pending = review();
         if (binding !== peer || c !== controller || !pending || body.id !== pending.view.id ||
-            typeof body.approved !== 'boolean' || body.approved && (pending.view.stale || c.policy !== body.policy)) {
+            typeof body.approved !== 'boolean' || body.approved && (pending.view.stale || c.policy !== body.policy) ||
+            body.page !== undefined && (body.page !== true || !body.approved || !pending.view.page)) {
           fail('The proposed action changed. Check the page and current review.');
         }
         const approval = pending.owner.state.pending_approval;
-        await pending.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved });
+        await pending.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved, ...(body.page ? { permission_choice: 'always' } : {}) });
         if (!body.approved && binding === peer && controller === c) record(pending.view.action, pending.view.tab, 'declined');
       });
     } else if (body.op === 'upload') {

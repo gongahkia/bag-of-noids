@@ -219,8 +219,11 @@ export function inlineApproval({ choose, correct }) {
     const suggest = always && review.repeats >= 3;
     actions.append(textButton('Decline', decide(false)),
       textButton('Allow once', decide(true, always ? 'once' : undefined), !suggest));
-    if (always) actions.append(textButton('Always allow', decide(true, 'always'), suggest, always));
+    // On a shared tab the wider choice covers only the rest of this page's form.
+    const page = review.kind === 'browser';
+    if (always) actions.append(textButton(page ? 'Allow for this page' : 'Always allow', decide(true, 'always'), suggest, always));
     rule.textContent = suggest ? `You've allowed this ${review.repeats} times. ${always}.`
+      : always && page ? 'Allow for this page: ' + always.charAt(0).toLowerCase() + always.slice(1) + ', until HCB clicks, presses a key or leaves the page. Submitting always asks.'
       : always ? 'Always allow: ' + always + '.'
       : alwaysAsks.has(review.kind) ? 'This always asks, because it sends, publishes or controls your browser or computer.' : '';
     rule.hidden = !rule.textContent;

@@ -501,8 +501,23 @@ func (s Service) start(ctx context.Context, request Request, execute func(contex
 		}
 		return tools.CommandDeny, err
 	}
+	pageFills := browserPageFills{}
 	request.ApproveBrowser = func(ctx context.Context, argv []string) (tools.CommandDecision, error) {
-		approved, err := ask(ctx, "browser", argv)
+		key, fill := pageFills.classify(argv)
+		if fill && pageFills.allows(key) {
+			return tools.CommandAllowOnce, nil
+		}
+		var approved bool
+		var err error
+		if fill {
+			choice := "once"
+			approved, err = askWith(ctx, "browser", argv, browserPageFillLabel, 0, &choice)
+			if approved && err == nil && choice == "always" {
+				pageFills.grant(key)
+			}
+		} else {
+			approved, err = ask(ctx, "browser", argv)
+		}
 		if approved {
 			return tools.CommandAllowOnce, err
 		}

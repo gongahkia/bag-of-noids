@@ -492,3 +492,48 @@ test('only the paired dialogue, public stream and delivered updates travel to th
   host.backend = { state: { title: 'New private conversation' } };
   await assert.rejects(request('next'), { status: 403 });
 });
+
+test('allowing a fill for this page covers the next field but a click asks again', { timeout: 60000 }, async t => {
+  let step = 0;
+  const { extension, pair, desktop, access } = await client(t, { inlineWork: true, respond: (payload, { classification }) => {
+    if (classification || !payload.tools?.some(tool => tool.function?.name === 'browser_snapshot')) return;
+    step++;
+    if (step === 1) return message('read', 'browser_snapshot', { tab_id: tab.id });
+    if (step === 2) return message('town', 'browser_fill', { tab_id: tab.id, ref: 'input-234', value: 'cedar-731' });
+    if (step === 3) return message('county', 'browser_fill', { tab_id: tab.id, ref: 'input-235', value: 'birch-552' });
+    if (step === 4) return message('submit', 'browser_click', { tab_id: tab.id, ref: 'button-9' });
+    return { role: 'assistant', content: 'Both fields were filled.' };
+  } });
+  await pair();
+  const view = await access(await extension({ op: 'share', tabs: [tab], capture: false }), false);
+  const { session, policy } = view;
+  await extension({ op: 'send', id: randomUUID(), text: 'Fill the form on the shared page.', useTabs: true, session, policy });
+  const snapshot = { tab_id: tab.id, url: tab.url, text: 'Form', elements: [{ ref: 'input-234', role: 'textbox', name: 'Town' }, { ref: 'input-235', role: 'textbox', name: 'County' }, { ref: 'button-9', role: 'button', name: 'Save' }] };
+  const read = await command(extension, 'snapshot');
+  await extension({ op: 'reply', session, id: read.id, result: snapshot });
+  const nextReview = async () => {
+    for (let i = 0; i < 160; i++) {
+      const review = (await desktop({ op: 'status' })).review;
+      if (review) return review;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.fail('browser action review not available');
+  };
+  const first = await nextReview();
+  assert.equal(first.action, 'fill');
+  assert.equal(first.page, true);
+  await extension({ op: 'review', id: first.id, session, policy, approved: false, page: true }, 409);
+  await extension({ op: 'review', id: first.id, session, policy, approved: true, page: true });
+  const town = await command(extension, 'fill');
+  assert.equal(town.params.value, 'cedar-731');
+  await extension({ op: 'reply', session, id: town.id, result: snapshot });
+  // The second field runs without another review.
+  const county = await command(extension, 'fill');
+  assert.equal(county.params.value, 'birch-552');
+  await extension({ op: 'reply', session, id: county.id, result: snapshot });
+  const click = await nextReview();
+  assert.equal(click.action, 'click');
+  assert.equal(click.page, false);
+  await extension({ op: 'review', id: click.id, session, policy, approved: true, page: true }, 409);
+  await extension({ op: 'review', id: click.id, session, policy, approved: false });
+});

@@ -155,8 +155,10 @@ export function activity(send, { compact = false, reviews = true } = {}) {
         if (stale) review.append(el('p', 'Decline this request. HCB must inspect the page again.'));
         const buttons = el('div', '', 'hcb-row');
         buttons.append(button('Decline', () => send({ ...binding, approved: false })));
+        if (!stale && proposal.page) buttons.append(button('Allow for this page', () => send({ ...binding, approved: true, page: true })));
         if (!stale) buttons.append(button('Allow once', () => send({ ...binding, approved: true }), 'hcb-main'));
         review.append(buttons);
+        if (!stale && proposal.page) review.append(el('p', 'Allow for this page also fills other fields here until HCB clicks, presses a key or leaves the page. Submitting always asks.', 'hcb-note'));
       }
     }
     if (previousScope !== view.policy) {

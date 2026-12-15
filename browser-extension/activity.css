@@ -88,3 +88,4 @@
 .hcb summary::before { content: ""; display: inline-block; width: .38em; height: .38em; margin: 0 .55em .12em .1em; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 150ms ease; }
 .hcb details[open] > summary::before { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .hcb summary::before { transition: none; } }
+.hcb .hcb-note { margin: 6px 0 0; font-size: .82em; color: var(--quiet); }
