@@ -37,7 +37,7 @@ function render(state) {
   $('selection-options').hidden = !state.choices.length;
   document.body.classList.toggle('paired', !!view.paired);
   $('selection').hidden = !view.paired || !!view.session;
-  $('add').disabled = state.opening || state.choices.length >= 8;
+  $('add').disabled = $('add-all').disabled = state.opening || state.choices.length >= 20;
   $('share').disabled = state.opening || !state.choices.length;
   $('share').textContent = state.opening ? 'Connecting…' : 'Group and share';
   if (view.session || !view.paired) $('capture').checked = false;
@@ -79,6 +79,15 @@ $('pair').addEventListener('submit', async event => {
   if (ok) $('add').focus();
 });
 $('add').addEventListener('click', () => send({ op: 'add' }));
+// Chrome asks for https site access only when the person chooses this.
+// It must be requested straight from the click. The extension still acts
+// only on tabs the person shares, each kept on its own site.
+$('add-all').addEventListener('click', () => {
+  chrome.permissions.request({ origins: ['https://*/*'] }).then(granted => {
+    if (granted) return send({ op: 'add-all' });
+    $('error').textContent = 'Chrome did not grant access to other tabs. Add tabs one at a time instead.';
+  }, () => { $('error').textContent = 'Chrome could not ask for access to other tabs.'; });
+});
 $('share').addEventListener('click', () => send({ op: 'share', capture: $('capture').checked }));
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && view.session && !view.paused) {

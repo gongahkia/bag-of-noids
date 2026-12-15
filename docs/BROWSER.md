@@ -54,8 +54,11 @@ research, desktop control and extension tools. See the
    Ask HCB to save one to use it elsewhere. See [skills and
    routines](ROUTINES.md) for details and parameterized workflows.
 5. To use a page, click the toolbar icon on that page to grant temporary
-   site access, then **Add current tab**. Repeat for up to eight unpinned,
-   ungrouped tabs in one window. Check the origins, choose whether to permit
+   site access. After pairing, that tab is already on the list. **Add
+   current tab** adds another tab you clicked the icon on. **Add all tabs in
+   this window** asks Chrome once for access to https sites, then lists
+   every unpinned, ungrouped tab in the window. Remove any tab HCB should
+   not use. Up to twenty tabs in one window can be shared. Check the origins, choose whether to permit
    captures, then **Group and share**. Look for 🍞 in the tab strip. The
    group starts paused in gray. Select **Resume sharing** to turn it cyan. The
    panel also says whether sharing is paused. Each tab stays on its

@@ -25,8 +25,8 @@ type linkScope struct {
 }
 
 func (scope linkScope) session(ctx context.Context) (Session, error) {
-	if len(scope.Tabs) == 0 || len(scope.Tabs) > 8 {
-		return Session{}, errors.New("share between one and eight browser tabs")
+	if len(scope.Tabs) == 0 || len(scope.Tabs) > 20 {
+		return Session{}, errors.New("share between one and twenty browser tabs")
 	}
 	session := Session{Mode: ModeExtension, Headed: true, Paused: true, VisualCapture: scope.Visual}
 	for _, tab := range scope.Tabs {

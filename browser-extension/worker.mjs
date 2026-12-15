@@ -153,9 +153,10 @@ async function end(binding, message) {
   await Promise.allSettled([closed, post(binding, { op: 'revoke' })]);
 }
 
-async function addTab() {
-  if (group || opening || choices.length >= 8) fault('Stop sharing first or choose up to eight tabs.');
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+const maxTabs = 20;
+async function addTab(tab) {
+  if (group || opening || choices.length >= maxTabs) fault('Stop sharing first or choose up to twenty tabs.');
+  if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const url = tab && eligibleSite(tab.url, peer.port);
   if (!url || tab.incognito) fault('On a regular HTTPS page, click the HCB toolbar icon to allow access, then add that tab.');
   if (tab.groupId !== -1 || tab.pinned || choices.length && choices[0].windowId !== tab.windowId) {
@@ -163,6 +164,24 @@ async function addTab() {
   }
   if (choices.some(item => item.tabId === tab.id)) fault('This tab is already on the list.');
   choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url });
+}
+
+// Every regular tab in the current window that HCB may reach. Tabs the
+// person cannot share (pinned, grouped, private, other schemes) are skipped.
+async function addAllTabs() {
+  if (group || opening) fault('Stop sharing first.');
+  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const windowId = choices[0]?.windowId ?? active?.windowId;
+  const tabs = await chrome.tabs.query({ windowId });
+  let added = 0;
+  for (const tab of tabs.sort((a, b) => a.index - b.index)) {
+    if (choices.length >= maxTabs) break;
+    if (choices.some(item => item.tabId === tab.id) || tab.groupId !== -1 || tab.pinned || tab.incognito ||
+        !eligibleSite(tab.url, peer.port)) continue;
+    choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url: eligibleSite(tab.url, peer.port) });
+    added++;
+  }
+  if (!added) fault('No other regular tabs in this window can be shared.');
 }
 
 async function share(binding, capture) {
@@ -398,6 +417,8 @@ async function input(data) {
     peer = binding;
     choices = [];
     view = initial;
+    // Start with the tab the panel was opened on, when it can be shared.
+    await addTab().catch(() => {});
     publish();
     listen(binding).catch(() => end(binding, 'Disconnected. Verify any unfinished action before pairing again.'));
     return;
@@ -462,6 +483,7 @@ async function input(data) {
     return;
   }
   if (data.op === 'add') return addTab();
+  if (data.op === 'add-all') return addAllTabs();
   if (data.op === 'remove' && !opening) { choices = choices.filter(item => item.id !== data.id); return; }
   if (data.op === 'share') return share(binding, !!data.capture);
   if (data.op === 'revoke') return end(binding, '');

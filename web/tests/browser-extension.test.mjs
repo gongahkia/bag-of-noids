@@ -246,6 +246,33 @@ test('a working glow and status pill show on shared pages during a task without 
   assert.deepEqual(link.errors, []);
 });
 
+test('pairing starts with the current tab and the person can add every regular tab, then prune', options, async t => {
+  const first = await site(t, (req, res) => res.end('<!doctype html><title>Notice</title><h1>Notice</h1>'));
+  const second = await site(t, (req, res) => res.end('<!doctype html><title>Form</title><h1>Form</h1>'));
+  const link = await companion(t, scenario([]));
+  const one = await link.context.newPage();
+  await one.goto(first);
+  const two = await link.context.newPage();
+  await two.goto(second);
+  await one.bringToFront();
+  await link.pair();
+  const listed = () => link.panel.locator('#choices li').allTextContents();
+  await until(async () => (await listed()).length === 1, 'current tab added on pairing');
+  assert.match((await listed())[0], new RegExp('1 · ' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  // Chrome's own permission prompt cannot be answered from a test.
+  await link.panel.evaluate(() => { chrome.permissions.request = async () => true; });
+  await click(link.panel, 'Add all tabs in this window');
+  await until(async () => (await listed()).length === 2, 'other regular tab added');
+  assert.ok((await listed()).some(text => text.includes(second)));
+  await link.panel.getByRole('button', { name: 'Remove tab 1' }).click();
+  await until(async () => (await listed()).length === 1, 'pruned');
+  assert.ok((await listed())[0].includes(second));
+  const view = await link.share();
+  assert.deepEqual(view.tabs.map(tab => tab.url), [second]);
+  await link.panel.evaluate(() => { chrome.permissions.request = async () => false; });
+  assert.deepEqual(link.errors, []);
+});
+
 test('two shared tabs can be shown side by side and separated without changing access', options, async t => {
   const first = await site(t, (req, res) => res.end('<!doctype html><title>Notice</title><h1>Notice</h1>'));
   const second = await site(t, (req, res) => res.end('<!doctype html><title>Form</title><h1>Form</h1>'));

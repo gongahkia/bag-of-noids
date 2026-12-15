@@ -224,8 +224,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
 
   function share(body, port) {
     if (controller) fail('Stop the current browser session before sharing again.');
-    if (!Array.isArray(body.tabs) || !body.tabs.length || body.tabs.length > 8 || typeof body.capture !== 'boolean') {
-      fail('Select up to eight tabs.');
+    if (!Array.isArray(body.tabs) || !body.tabs.length || body.tabs.length > 20 || typeof body.capture !== 'boolean') {
+      fail('Select up to twenty tabs.');
     }
     const tabs = body.tabs.map(({ id, url }) => {
       let site;
