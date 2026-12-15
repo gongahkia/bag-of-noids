@@ -28,7 +28,7 @@ func TestBundledGoogleSetupPreservesScopeAndManualOption(t *testing.T) {
 	manual, bundled := false, false
 	for _, a := range screen.Actions {
 		manual = manual || a.Action == "add-google"
-		bundled = bundled || a.Action == "add-google-bundled" && len(a.Fields) == 2 && a.Review
+		bundled = bundled || a.Action == "add-google-bundled" && len(a.Fields) == 3 && a.Fields[2].Label == "Access" && a.Review
 	}
 	if !manual || !bundled {
 		t.Fatal("missing setup option")
@@ -43,6 +43,15 @@ func TestBundledGoogleSetupPreservesScopeAndManualOption(t *testing.T) {
 	}
 	if !usesBundledGoogle(d) || strings.Contains(d.OAuthScopes, "gmail.send") || strings.Contains(d.OAuthScopes, "/auth/documents") {
 		t.Fatal("incorrect client or scope")
+	}
+	if strings.Contains(d.OAuthScopes, "calendar") {
+		t.Fatal("an older two-field form keeps email-only access")
+	}
+	if _, err := c.call(context.Background(), "add-google-bundled", []string{"google-two", "Work Google", googleAccessEmailCalendar}); err != nil {
+		t.Fatal(err)
+	}
+	if both, _, err := configuredConnector("google-two"); err != nil || !strings.Contains(both.OAuthScopes, connector.GoogleCalendarReadScope) || strings.Contains(both.OAuthScopes, connector.GoogleCalendarWriteScope) {
+		t.Fatalf("email and calendar should request read-only calendar access in the same sign-in: %+v %v", both.OAuthScopes, err)
 	}
 	if _, found, err := credentials.Read(d.CredentialRef()); err != nil || found {
 		t.Fatal("setup created credentials", err)
@@ -82,5 +91,21 @@ func TestBundledGoogleSetupPreservesScopeAndManualOption(t *testing.T) {
 		if usesBundledGoogle(changed) {
 			t.Fatal("distribution client material could reach a changed endpoint or client")
 		}
+	}
+}
+
+func TestGoogleSignInCanCoverEmailAndCalendarAtOnce(t *testing.T) {
+	both, err := googleSignInScopes(googleAccessEmailCalendar)
+	if err != nil || !strings.Contains(both, connector.GoogleDailyOAuthScopes) || !strings.Contains(both, connector.GoogleCalendarReadScope) || strings.Contains(both, connector.GoogleCalendarWriteScope) {
+		t.Fatalf("email and calendar should be read-only scopes in one request: %q %v", both, err)
+	}
+	if only, _ := googleSignInScopes(googleAccessEmail); strings.Contains(only, "calendar") {
+		t.Fatalf("email only must not ask for the calendar: %q", only)
+	}
+	if _, err := googleSignInScopes("everything"); err == nil {
+		t.Fatal("an unknown access choice is refused")
+	}
+	if field := googleAccessField(); field.Value != googleAccessEmailCalendar || len(field.Options) != 2 {
+		t.Fatalf("field=%+v", field)
 	}
 }

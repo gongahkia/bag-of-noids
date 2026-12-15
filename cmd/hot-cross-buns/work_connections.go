@@ -54,16 +54,26 @@ func (c *connectionControls) call(ctx context.Context, operation string, args []
 	switch operation {
 	case "status", "select":
 	case "add-google", "add-google-bundled":
+		access := googleAccessEmail
 		if operation == "add-google-bundled" {
-			if !bundledGoogleAvailable() || len(args) != 2 {
+			if !bundledGoogleAvailable() || len(args) < 2 || len(args) > 3 {
 				return workapp.ControlScreen{}, errors.New("this build has no configured Google sign-in; use your own desktop OAuth client")
 			}
-			args = append(append([]string(nil), args...), googleDesktopClientID)
+			if len(args) == 3 {
+				access = args[2]
+			}
+			args = []string{args[0], args[1], googleDesktopClientID}
+		} else if len(args) == 4 {
+			access, args = args[3], args[:3]
 		}
 		if len(args) != 3 {
 			return workapp.ControlScreen{}, errors.New("provide a connection ID, display name and desktop OAuth client ID")
 		}
-		d := connector.Descriptor{Version: connector.DescriptorVersion, ID: strings.TrimSpace(args[0]), Name: strings.TrimSpace(args[1]), Kind: connector.KindGoogle, Resource: "https://www.googleapis.com", Authentication: connector.AuthOAuth, OAuthClientID: strings.TrimSpace(args[2]), OAuthAuthorizeURL: connector.GoogleOAuthAuthorizeURL, OAuthTokenURL: connector.GoogleOAuthTokenURL, OAuthRedirectURL: connector.GoogleOAuthRedirectURL, OAuthScopes: "openid https://www.googleapis.com/auth/userinfo.email " + connector.GoogleDailyOAuthScopes}
+		scopes, err := googleSignInScopes(access)
+		if err != nil {
+			return workapp.ControlScreen{}, err
+		}
+		d := connector.Descriptor{Version: connector.DescriptorVersion, ID: strings.TrimSpace(args[0]), Name: strings.TrimSpace(args[1]), Kind: connector.KindGoogle, Resource: "https://www.googleapis.com", Authentication: connector.AuthOAuth, OAuthClientID: strings.TrimSpace(args[2]), OAuthAuthorizeURL: connector.GoogleOAuthAuthorizeURL, OAuthTokenURL: connector.GoogleOAuthTokenURL, OAuthRedirectURL: connector.GoogleOAuthRedirectURL, OAuthScopes: scopes}
 		if err := addNativeConnection(d); err != nil {
 			return workapp.ControlScreen{}, err
 		}
@@ -355,7 +365,7 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 			screen.Panel.Notice = "A browser sign-in is waiting. Open its connection to continue or cancel."
 		}
 		screen.Actions = append(screen.Actions,
-			workapp.ControlAction{Key: "G", Label: "Connect Google", Icon: connector.KindGoogle, Detail: "Read Gmail and optionally enable calendar access and reviewed event or email changes.", Action: "add-google", Description: "Read email. This setup requires your own Google Cloud desktop OAuth client; Hot Cross Buns does not yet provide a managed Google sign-in app. You will sign in after saving, and choose access per chat or follow-up.", Links: []uisnapshot.Link{{Label: "Google desktop sign-in guide", URL: "https://developers.google.com/identity/protocols/oauth2/native-app"}}, Review: true, Fields: []workapp.ControlField{{Label: "Connection ID", Value: "google", Help: "A unique lowercase name, for example google-personal."}, {Label: "Display name", Value: "Google"}, {Label: "Desktop OAuth client ID", Help: "From a Google Cloud OAuth client of type Desktop app. No client secret here."}}},
+			workapp.ControlAction{Key: "G", Label: "Connect Google", Icon: connector.KindGoogle, Detail: "Read Gmail and your calendar in one sign-in; reviewed event or email changes stay optional.", Action: "add-google", Description: "Read email. This setup requires your own Google Cloud desktop OAuth client; Hot Cross Buns does not yet provide a managed Google sign-in app. You will sign in after saving, and choose access per chat or follow-up.", Links: []uisnapshot.Link{{Label: "Google desktop sign-in guide", URL: "https://developers.google.com/identity/protocols/oauth2/native-app"}}, Review: true, Fields: []workapp.ControlField{{Label: "Connection ID", Value: "google", Help: "A unique lowercase name, for example google-personal."}, {Label: "Display name", Value: "Google"}, {Label: "Desktop OAuth client ID", Help: "From a Google Cloud OAuth client of type Desktop app. No client secret here."}, googleAccessField()}},
 			workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 		if bundledGoogleAvailable() {
 			for i := range screen.Actions {
