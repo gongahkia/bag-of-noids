@@ -597,9 +597,10 @@ test('disconnect after a real site effect records uncertainty and never sends a 
   await link.panel.locator('.hcb-review').getByText('Allow once').click();
   await until(() => posts, 'first server effect');
   await link.panel.close();
-  await until(async () => !(await link.status()).paired, 'panel disconnect');
+  // Closing the panel stops sharing and keeps the pairing.
+  await until(async () => !(await link.status()).session, 'sharing stopped');
   const final = await link.status();
-  assert.equal(final.session, undefined);
+  assert.equal(final.paired, true);
   assert.match(final.issue, /may have happened/);
   assert.equal(posts, 1);
   assert.equal(plan.transcript.filter(item => item.request === 'click').length, 1);
@@ -1151,12 +1152,12 @@ test('closing during group setup cannot leave a late network rule behind', optio
   await click(link.panel, 'Share these tabs');
   await until(async () => link.worker.evaluate(() => !!globalThis.finishInstall), 'pending installation');
   await link.panel.close();
-  await until(async () => !(await link.status()).paired, 'connection revoked');
   await link.worker.evaluate(() => globalThis.finishInstall());
   await until(async () => link.worker.evaluate(async () =>
     !(await chrome.tabGroups.query({})).length && !(await chrome.declarativeNetRequest.getSessionRules()).length &&
     !(await chrome.storage.session.get('cleanup')).cleanup), 'late rule cleanup');
   assert.equal(tab.isClosed(), false);
+  assert.equal((await link.status()).paired, true, 'closing the panel keeps the pairing');
 });
 
 test('a blocked native dialog requires human intervention and never replays the click', options, async t => {

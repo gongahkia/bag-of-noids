@@ -22,7 +22,7 @@ async function post(binding, body) {
   });
   if (!res.ok && body.op === 'skills') fault(res.status === 403 ?
     'Allow saved skills in Browser sharing in HCB.' : 'This skill is unavailable or changed. Reopen it in Memory.');
-  if (res.status === 403) fault('Pair again from the selected chat in Hot Cross Buns.');
+  if (res.status === 403) throw Object.assign(new Error('Pair again from the selected chat in Hot Cross Buns.'), { code: 'revoked' });
   if (!res.ok) fault('Check the current approval, scope or task in Hot Cross Buns.');
   return res.json();
 }
@@ -146,6 +146,7 @@ function clearGroup() {
 async function end(binding, message) {
   if (!binding || binding !== peer) return;
   peer = undefined;
+  await chrome.storage.session.remove('hcbPeer').catch(() => {});
   choices = [];
   view = {};
   trouble = message;
@@ -153,6 +154,26 @@ async function end(binding, message) {
   publish();
   await Promise.allSettled([closed, post(binding, { op: 'revoke' })]);
 }
+
+async function stopSharing(binding) {
+  if (!binding || binding !== peer) return;
+  const current = group;
+  if (!current) { publish(); return; }
+  lock(current);
+  const session = current.session;
+  await Promise.allSettled([clearGroup(), session ? post(binding, { op: 'stop', session }) : undefined]);
+  publish();
+}
+
+// A worker the browser restarted resumes the pairing it had.
+chrome.storage.session.get('hcbPeer').then(({ hcbPeer }) => {
+  if (peer || !Number.isInteger(hcbPeer?.port) || typeof hcbPeer.token !== 'string') return;
+  const binding = { port: hcbPeer.port, token: hcbPeer.token };
+  peer = binding;
+  view = {};
+  publish();
+  listen(binding).catch(() => end(binding, 'Disconnected. Verify any unfinished action before pairing again.'));
+}).catch(() => {});
 
 const maxTabs = 20;
 async function addTab(tab) {
@@ -215,7 +236,9 @@ async function share(binding, capture) {
     await post(binding, { op: 'share', tabs: items.map(({ id, url }) => ({ id, url })), capture });
     choices = [];
   } catch {
-    await end(binding, 'Sharing could not start. Check the tabs, then reconnect.');
+    // Closing the panel during setup cancels sharing but keeps the pairing.
+    if (!panel && binding === peer) { choices = []; await clearGroup(); }
+    else await end(binding, 'Sharing could not start. Check the tabs, then reconnect.');
   } finally {
     opening = false;
     publish();
@@ -381,9 +404,23 @@ async function mark(current, review) {
     } else await run(item, 'clear', {}, key).catch(() => {});
   }
 }
+// A poll that fails on the network (sleep, a brief restart) is retried before
+// the pairing ends. The app ends a pairing it has not heard from in 30 s, and
+// a refused token is never retried.
+const pollPauses = [1000, 2000, 4000, 8000];
+async function poll(binding, body) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await post(binding, body); }
+    catch (error) {
+      const network = error?.name === 'TypeError' || error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      if (!network || binding !== peer || attempt >= pollPauses.length) throw error;
+      await wait(pollPauses[attempt]);
+    }
+  }
+}
 async function listen(binding) {
   while (binding === peer) {
-    const { command, view: update } = await post(binding, { op: 'next', version: view.version });
+    const { command, view: update } = await poll(binding, { op: 'next', version: view.version });
     if (binding !== peer) return;
     if (update.session && !group) throw problem('scope');
     if (update.session && group) {
@@ -422,6 +459,9 @@ async function joined(binding, owner, token, initial) {
   choices = [];
   view = initial;
   await chrome.storage.local.set({ hcbPort: binding.port }).catch(() => {});
+  // Session storage is memory-only, cleared when the browser quits, and not
+  // readable by page scripts. It lets a restarted worker keep this pairing.
+  await chrome.storage.session.set({ hcbPeer: { port: binding.port, token } }).catch(() => {});
   // Start with the tab the panel was opened on, when it can be shared.
   await addTab().catch(() => {});
   publish();
@@ -552,9 +592,12 @@ chrome.runtime.onConnect.addListener(port => {
     publish();
     port.postMessage({ type: 'reply', request, error, result });
   });
+  // Closing the panel stops sharing tabs, as before, but keeps the chat
+  // pairing, so reopening it needs no new Allow in Hot Cross Buns.
   port.onDisconnect.addListener(() => {
     if (panel !== port) return;
     panel = undefined;
-    void end(peer, '');
+    choices = [];
+    void stopSharing(peer);
   });
 });

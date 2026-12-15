@@ -357,7 +357,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     const c = controller;
     if (!c?.session || c.session.id !== body.session) fail('Open the current shared browser session.');
     if (body.op === 'stop') {
-      await stop();
+      // Stopping never hides that the last action may have happened.
+      await stop(issue === problems.uncertain ? issue : '');
       return status();
     }
     if (body.op === 'pause') {
