@@ -10,7 +10,7 @@ body.hcb {
 }
 .hcb button { font-size: .875rem; font-weight: 500; border-radius: .35rem; }
 .hcb button:hover:not(:disabled) { background: var(--mist); border-color: #d8d7d4; }
-.hcb button.hcb-main { background: var(--ink); }
+.hcb button.hcb-main { background: #37352f; }
 .hcb button.hcb-main:hover:not(:disabled) { background: #55534e; }
 .hcb button:disabled { opacity: .48; }
 .hcb :focus-visible { outline: 2px solid var(--green); }

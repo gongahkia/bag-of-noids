@@ -74,8 +74,12 @@ research, desktop control and extension tools. See the
    original site, including the same scheme and port.
 6. While sharing is on, **Use shared tabs** starts ticked, so a message
    can use the shared tabs. Untick it for messages that should not; it stays
-   unticked until sharing stops or restarts.
-   Review the site, proposed field or control and value in either view.
+   unticked until sharing stops or restarts. The chat's own message box in
+   HCB shows the same **Use shared tabs** option while sharing is on.
+   Review the site, proposed field or control and value in the panel or in
+   the chat's approval. The page labels the highlighted field with the action
+   and the value. Browser sharing in HCB holds the setup and sharing
+   controls; it points to the chat or the panel for approvals.
    **Show tab** switches to a background target. If it is out of view,
    **Show target** scrolls to the proposed control and leaves the decision
    pending. Expand the tab list to switch to any shared tab. A change to

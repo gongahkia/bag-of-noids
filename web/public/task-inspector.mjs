@@ -257,14 +257,20 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
 
 export function taskConversations({ request, openChat, openSelection }) {
   const pane = taskInspector({ id: 'agent-inspector', title: 'Tasks', iconName: 'bot', openChat,
-    emptyText: 'No active tasks.', visibleWhen: () => true, showEmpty: true });
+    emptyText: 'Nothing running now.', visibleWhen: () => true, showEmpty: true });
   const past = element('details', undefined, 'inactive-tasks');
-  past.append(element('summary', 'Past tasks'));
+  const pastSummary = element('summary', 'Past tasks');
+  past.append(pastSummary);
+  // With nothing running, past tasks open by themselves until the person
+  // folds or unfolds them.
+  let chosen = false;
+  pastSummary.addEventListener('click', () => { chosen = true; });
   let tasks = [], activity = [], connected = false, context, signature = '', hasSaved = false, matched = new Set(), searching = false, previouslyOpen = false;
   function apply() {
     const query = menu.query.toLocaleLowerCase();
     pane.update(tasks.filter(task => task.parent && task.active && (!query || task.title.toLocaleLowerCase().includes(query) || matched.has(task.id))), { connected });
     pane.trigger.hidden = !connected || !(hasSaved || tasks.some(task => task.parent));
+    if (!chosen && !searching) past.open = !tasks.some(task => task.parent && task.active);
   }
   const menu = chatMenu({ tasksOnly: true, inactiveOnly: true,
     request: async body => {

@@ -142,6 +142,8 @@
     cleanup = null;
     marker?.remove();
     marker = null;
+    // The pointer's own HCB tag returns once no target label is showing.
+    if (pointer?.tag) pointer.tag.style.display = '';
   }
   // A drawn pointer glides to each reviewed target and presses on actions,
   // so the person can follow HCB around the page. It never takes events.
@@ -176,6 +178,7 @@
     hand.append(ring, svg, tag);
     shadow.append(style, hand);
     pointer.hand = hand;
+    pointer.tag = tag;
     pointer.at = { x: innerWidth / 2, y: Math.min(90, innerHeight / 3) };
     hand.style.transform = 'translate(' + pointer.at.x + 'px,' + pointer.at.y + 'px)';
     document.documentElement.append(pointer);
@@ -202,12 +205,17 @@
     hand.classList.add('pressed');
     setTimeout(() => hand.classList.remove('pressed'), 560);
   }
+  function restoreLayers() {
+    clearTimeout(restoreLayers.timer);
+    for (const layer of restoreLayers.layers || []) if (layer.isConnected) layer.style.setProperty('display', 'block', 'important');
+    restoreLayers.layers = [];
+  }
   function hideCursor() {
     pointer?.remove();
     pointer = null;
   }
 
-  function highlight(el, action, ref) {
+  function highlight(el, action, ref, value) {
     clearMarker();
     marker = document.createElement('div');
     marker.setAttribute('aria-hidden', 'true');
@@ -218,7 +226,14 @@
     frame.style.cssText = 'box-sizing:border-box;position:absolute;border:3px solid #135b4d;border-radius:8px;box-shadow:0 0 0 3px #fff,0 0 0 6px #54cead88;pointer-events:none';
     label.style.cssText = 'position:absolute;font:600 13px/1.4 system-ui;letter-spacing:.01em;padding:4px 10px;background:#124e44;color:white;box-shadow:0 1px 4px #0003;border:1px solid white;border-radius:7px;pointer-events:none';
     const verb = { click: 'Click', fill: 'Fill in', select: 'Choose', press: 'Press', upload: 'Upload', download: 'Download' };
-    label.textContent = '🍞 ' + (verb[action] || 'Review');
+    // One label says what will happen, with the value when there is one.
+    const shown = typeof value === 'string' && value ? ' · ' + (value.length > 40 ? value.slice(0, 39) + '…' : value) : '';
+    label.textContent = '🍞 ' + (verb[action] || 'Review') + shown;
+    label.style.maxWidth = 'min(80vw, 420px)';
+    label.style.overflow = 'hidden';
+    label.style.textOverflow = 'ellipsis';
+    label.style.whiteSpace = 'nowrap';
+    if (pointer?.tag) pointer.tag.style.display = 'none';
     shadow.append(frame, label);
     (el.closest('dialog[open]') || document.documentElement).append(marker);
     // An inserted row or a transition can move a target without resizing
@@ -476,18 +491,20 @@
     if (!gate || key !== gate) return { error: 'paused' };
     if (op === 'clear') { clearMarker(); return { ok: true }; }
     if (op === 'presence') { present(params.text); return { ok: true }; }
+    if (op === 'captured') { restoreLayers(); return { ok: true }; }
     const roots = rootsFor(document);
     if (privatePage(roots, op === 'capture')) return { error: 'private' };
     if (op === 'snapshot') return snapshot(params.tab_id, roots);
     if (!observed || observed !== location.href) return { error: 'stale' };
     if (op === 'capture') {
       if (document.visibilityState !== 'visible') return { error: 'private' };
-      // Keep HCB's own glow out of the picture it sends to the model.
-      for (const layer of [presence, pointer]) {
-        if (!layer) continue;
-        layer.style.setProperty('display', 'none', 'important');
-        setTimeout(() => layer.isConnected && layer.style.setProperty('display', 'block', 'important'), 800);
-      }
+      // Keep HCB's own glow out of the picture it sends to the model until the
+      // worker says the capture is taken; a timer covers a lost message.
+      const layers = [presence, pointer].filter(Boolean);
+      for (const layer of layers) layer.style.setProperty('display', 'none', 'important');
+      clearTimeout(restoreLayers.timer);
+      restoreLayers.layers = layers;
+      restoreLayers.timer = setTimeout(restoreLayers, 5000);
       return { ok: true };
     }
     if (op === 'navigate') {
@@ -511,7 +528,7 @@
         el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
         if (key !== gate || !visible(el) || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
       }
-      return { ok: true, inView: highlight(el, params.action, params.ref) };
+      return { ok: true, inView: highlight(el, params.action, params.ref, params.value) };
     }
     refs.clear();
     observed = undefined;

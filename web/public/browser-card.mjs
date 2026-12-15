@@ -21,8 +21,9 @@ const style = `
 .hcb-card-summary:disabled{cursor:default}
 .hcb-card-summary:focus-visible{outline:2px solid #54cead;border-radius:4px}
 .hcb-card-steps{margin:0;padding-left:20px;font-size:.9em;color:var(--muted,#667)}
-.hcb-card-picture{width:100%;max-height:420px;object-fit:contain;object-position:top;border-radius:10px;border:1px solid #0001;background:#f6f7f8}
-.hcb-card>button.hcb-quiet{justify-self:start}`;
+.hcb-card-picture{width:100%;max-height:200px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid #0001;background:#f6f7f8;cursor:zoom-in}
+.hcb-card-picture[data-full]{max-height:none;object-fit:contain;cursor:zoom-out}
+.hcb-card-head>button.hcb-quiet{margin-left:auto}`;
 
 export function browserCard({ request, anchor }) {
   if (!document.getElementById('hcb-card-style')) {
@@ -48,8 +49,11 @@ export function browserCard({ request, anchor }) {
   const picture = el('img', '', 'hcb-card-picture');
   picture.alt = 'Latest approved capture of a shared tab';
   picture.hidden = true;
+  // A preview strip by default; a click shows the whole capture.
+  picture.addEventListener('click', () => picture.toggleAttribute('data-full'));
   const show = button('Show tab', () => focus(), 'hcb-quiet');
-  card.append(head, summary, steps, picture, show);
+  head.append(show);
+  card.append(head, summary, steps, picture);
   card.hidden = true;
   anchor.after(card);
   let state = {}, shown, loading;

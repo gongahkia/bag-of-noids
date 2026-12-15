@@ -68,8 +68,10 @@ export function responseInteractions({transcript, reply, quote, react = async ()
     decorate(article,ref){
       article.dataset.responseId=ref.id;references.set(article,ref);
       let tools=article.querySelector('.response-tools');if(!tools){tools=element('div',undefined,'response-tools');article.append(tools);}
-      tools.append(actionButton('Reply to this response','reply',()=>reply(ref)));
-      const react=actionButton('React to this response','smile',()=>openMenu(article,ref,react.getBoundingClientRect(),react));tools.append(react);paint(article,ref);
+      // Your own messages are messages; HCB's are responses.
+      const noun=article.matches('.turn.user')?'message':'response';
+      tools.append(actionButton('Reply to this '+noun,'reply',()=>reply(ref)));
+      const react=actionButton('React to this '+noun,'smile',()=>openMenu(article,ref,react.getBoundingClientRect(),react));tools.append(react);paint(article,ref);
       article.addEventListener('contextmenu',event=>{if(event.shiftKey||event.target.closest('a,button,input,textarea,select'))return;event.preventDefault();selected=selection()||undefined;selectionButton.hidePopover?.();openMenu(article,ref,{left:event.clientX,bottom:event.clientY},react);});
     },
     reset(){hideSelection();closeMenu();target=undefined;},

@@ -105,7 +105,7 @@ export async function companion(t, options, nativePanel, existingApp) {
     assert.equal((await status()).paused, true);
     await click(panel, 'Resume sharing');
     await until(async () => { const v = await status(); return v.session && !v.paused; }, 'resume');
-    await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await panel.getByRole('button', { name: 'Pause sharing', exact: true }).waitFor();
     return status();
   };
   const send = async (text, page = panel) => {

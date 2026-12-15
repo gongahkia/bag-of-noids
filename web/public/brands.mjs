@@ -10,7 +10,13 @@ export function specialistBrand(specialist) {
 export function brandLabel(id) { return catalog.get(id)?.label || ''; }
 // "acp" is HCB's route to coding agents over the Agent Client Protocol; people
 // know them as agents, not by the protocol name.
-export function providerLabel(provider) { return brandLabel(providerBrand(provider)) || (provider === 'acp' ? 'Agents' : provider); }
+// Two connections to one company differ by how they connect, not by name.
+const variants = { '-responses': 'Responses API', '-cli': 'command line' };
+export function providerLabel(provider) {
+  const base = brandLabel(providerBrand(provider)) || (provider === 'acp' ? 'Agents' : provider);
+  const variant = Object.entries(variants).find(([suffix]) => String(provider).endsWith(suffix) && base !== provider)?.[1];
+  return variant ? base + ' · ' + variant : base;
+}
 export function providerFallbackIcon(provider) { return provider === 'acp' ? 'bot' : 'cpu'; }
 // Only catalog identities can select local files; display names never select logos.
 export function brandIcon(id, fallback = 'cpu') {

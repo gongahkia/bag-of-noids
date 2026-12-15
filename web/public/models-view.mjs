@@ -80,7 +80,8 @@ export function modelsView({ state, request, choose, local, providers, localRequ
       if (query.trim()) detail.dataset.filtered = 'true';
       detail.open = expanded.has(provider.id) || !!query.trim();
       const summary = element('summary'), name = element('span', undefined, 'model-detail-label');
-      name.append(element('strong', providerLabel(provider.id)), element('small', provider.id, 'hint'));
+      name.append(element('strong', providerLabel(provider.id)));
+      name.title = provider.id;
       summary.append(brandIcon(providerBrand(provider.id)), name, element('span', provider.ready ? 'Configured' : 'Needs setup', 'hint'), icon('chevron-down'));
       detail.append(summary);
       for (const model of provider.models || []) {
@@ -158,8 +159,8 @@ export function modelsView({ state, request, choose, local, providers, localRequ
     for(const row of body.querySelectorAll('details[data-agent]')) { if(row.open)expanded.add(row.dataset.agent);else expanded.delete(row.dataset.agent); }
     const label = composer?.models?.find(model => model.provider === current.provider && model.model === current.model)?.label || current.model;
     currentModel.replaceChildren(brandIcon(providerBrand(current.provider)), element('span', label || 'No model selected'),
-      element('small', 'Current orchestrator', 'hint'), icon('chevron-down'));
-    modelFacts.replaceChildren(...facts([['Provider',current.provider?providerLabel(current.provider):'Not configured'],['Processing',composer?.readiness?.processing?.description],['Access',composer?.readiness?.issue || 'Configured'],['Work budget',composer?.budget?composer.budget.work_steps+' work steps · '+composer.budget.code_steps+' code steps':undefined]]).childNodes);
+      element('small', 'Chat model', 'hint'), icon('chevron-down'));
+    modelFacts.replaceChildren(...facts([['Provider',current.provider?providerLabel(current.provider):'Not configured'],['Processing',composer?.readiness?.processing?.description],['Access',composer?.readiness?.issue || 'Configured'],['Task length',composer?.budget?'Up to '+composer.budget.work_steps+' steps a task':undefined]]).childNodes);
     for(const [id,node] of buttons){node.setAttribute('aria-selected',String(selected===id));node.tabIndex=selected===id?0:-1;node.disabled=busy;}
     const voiceSelected = selected === 'voice';
     overview.hidden = voiceSelected;
@@ -172,7 +173,7 @@ export function modelsView({ state, request, choose, local, providers, localRequ
     }
     body.replaceChildren();
     if(selected==='orchestrator') {
-      body.append(element('h3', 'Allowed orchestrator models', 'sr-only'));
+      body.append(element('h3', 'Chat models you can use', 'sr-only'));
       sources.replaceChildren();
       for (const [id, label] of [['cloud', 'Cloud models'], ['local', 'On this computer']]) {
         const control = button(label, () => {
@@ -214,16 +215,16 @@ export function modelsView({ state, request, choose, local, providers, localRequ
       if (searchFocused) search.focus({ preventScroll: true });
     } else {
       const cli=selected==='cli';const agents=inventory?.agents?.filter(agent=>(agent.kind==='cli')===cli)||[];
-      body.append(heading(cli?'CLI agents':'Native specialists',cli?'Configured for foreground tasks. CLI billing and sign-in are separate from the orchestrator.':'Specialists inherit the orchestrator unless an explicit model is assigned. Availability also depends on task scope.'));
+      body.append(heading(cli?'Coding agents':'Helpers',cli?'Coding tools installed on this computer, such as Codex or Claude Code. They use their own sign-in and billing.':'Helpers take on parts of a task, such as research or files. They use the chat model unless you pick another.'));
       if (!cli && composeTeam) body.append(teamPicker());
       if(!inventory)body.append(element('p','Loading model assignments…','hint'));
-      else if(!agents.length)body.append(element('p',cli?'No CLI agents configured.':'No specialist assignments available.','hint'));
+      else if(!agents.length)body.append(element('p',cli?'No coding agents set up yet.':'No helpers available.','hint'));
       for(const agent of agents)body.append(agentRow(agent));
-      if(cli)body.append(element('p','Capabilities describe adapter support. Credentials and installed CLI compatibility are checked when work starts.','hint'));
+      if(cli)body.append(element('p','Sign-in and the installed version are checked when a task starts.','hint'));
     }
   }
   async function selectModel(model) { if(busy)return;busy=true;notice.hidden=true;render();try{await choose(model); }catch(error){notice.textContent=error.message;notice.hidden=false;}finally{busy=false;render();} }
-  const categories = [['orchestrator', 'Orchestrator'], ['native', 'Specialists'], ['cli', 'CLI agents']];
+  const categories = [['orchestrator', 'Chat model'], ['native', 'Helpers'], ['cli', 'Coding agents']];
   if (voice) categories.push(['voice', 'Voice']);
   for(const [id,label] of categories) {
     const tab=button(label,()=>{notice.hidden=true;selected=id;render();buttons.get(id).focus();motion.reveal();if (id === 'voice' || !inventory) void load();});tab.id='models-tab-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',body.id);buttons.set(id,tab);tabs.append(tab);

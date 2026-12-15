@@ -521,6 +521,13 @@ async function submitMessage() {
       catch (error) { next.localReply = String(error.message || 'The browser control failed.').slice(0, 1000); }
       if (snapshot.context !== next.context) throw new Error('The conversation changed before the control result could be recorded.');
     }
+    // With shared tabs ticked, the message goes to the browser task instead.
+    if (!pending && !control && !next.files.length && !draft.correction && !draft.response_quote &&
+        !draft.reply_to_task_id && !draft.reply_to_update_id && await sharing?.route(next.text)) {
+      input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+      reading.latest();
+      return;
+    }
     pending = next;
     remember(":pending", pending);
     try {
@@ -1032,7 +1039,13 @@ function settingsPanel(nodes, panel) {
         group = element('div', undefined, 'settings-group');
         const intro = element('div', undefined, 'settings-intro settings-text');
         if (lines.length) intro.append(element('strong', lines[0]));
-        for (const line of lines.slice(1)) intro.append(element('small', line, 'hint'));
+        // The current setting leads; longer explanations fold away.
+        if (lines.slice(1).join(' ').length > 90) {
+          const more = element('details', undefined, 'settings-more');
+          more.append(element('summary', 'How this works'));
+          for (const line of lines.slice(1)) more.append(element('small', line, 'hint'));
+          intro.append(more);
+        } else for (const line of lines.slice(1)) intro.append(element('small', line, 'hint'));
         for (const extra of section.querySelectorAll(':scope > dl')) intro.append(extra);
         group.append(intro);
         root.append(group);
@@ -1359,6 +1372,8 @@ function renderTranscript(state) {
         card.append(taskHandoff({ id: value.task_chat, title, emoji: value.task_emoji, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued, request: value.text,
           open: () => void execute(() => openTaskConversation(value.task_chat)) }));
         if (value.task_result || peer?.summary) { const result = element('div', undefined, 'response-content'); result.append(prose(value.task_result || peer.summary)); filePreviews.decorate(result, peer?.run_id); card.append(result); }
+        // The task's answer takes Reply and React, as a direct reply would.
+        card.dataset.messageId = 'dialogue:' + value.id + ':response'; decorate(card);
         nodes.push(card);
       }
       continue;

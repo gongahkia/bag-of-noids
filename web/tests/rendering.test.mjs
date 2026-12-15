@@ -88,7 +88,7 @@ test('the detailed Models view separates orchestrator choices from native and CL
   const state={provider:'openai',model:'manager',composer:{models:[{provider:'openai',model:'manager',label:'Manager'},{provider:'gemini',model:'worker',label:'Alternative'}],budget:{work_steps:24,code_steps:16},readiness:{processing:{description:'Configured provider'}}}};
   let chosen;
   const view=modelsView({state:()=>state,request:async()=>({inventory:{agents:[{name:'source_researcher',kind:'native',inherits:true,continuation:'Retained result',steering:true},{name:'codex',kind:'cli',model:'local-worker',auth:'Local Codex ChatGPT login',continuation:'Native session',steering:true,questions:true,allow_edits:false}]}}),choose:async value=>{chosen=value},local(){},providers(){}});
-  document.body.append(view.element);await view.load();assert.equal(view.element.querySelector('.model-menu'),null);assert.match(view.element.textContent,/Allowed orchestrator models/);
+  document.body.append(view.element);await view.load();assert.equal(view.element.querySelector('.model-menu'),null);assert.match(view.element.textContent,/Chat models you can use/);
   [...view.element.querySelectorAll('.orchestrator-model-row button')].find(button=>!button.disabled).click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(chosen.model,'worker');
   view.element.querySelector('#models-tab-native').click();assert.match(view.element.textContent,/source researcher/);assert.match(view.element.textContent,/Uses the orchestrator model/);
   assert.equal(view.element.querySelector('[data-agent="native:source_researcher"] .brand-logo').getAttribute('src'),'/brands/openai.png');
@@ -1483,13 +1483,13 @@ test('specialist models expose a real select and exact Save review while CLI log
  const state={provider:'openai',model:'manager',composer:{models:[{provider:'local-fixture',model:'reader',label:'Local reader'}]}};
  const view=modelsView({state:()=>state,request:async()=>({inventory:{agents:[{name:'source_researcher',kind:'native',inherits:true},{name:'codex',kind:'cli',auth:'Local Codex ChatGPT login'}]}}),assign:async body=>{calls.push(body);return body.action==='specialist_review'?{review:{id:'a'.repeat(48)}}:{confirmed:true}},choose(){},providers(){}});
  document.body.append(view.element);await view.load();
- [...view.element.querySelectorAll('[role=tab]')].find(node=>node.textContent==='Specialists').click();
+ [...view.element.querySelectorAll('[role=tab]')].find(node=>node.textContent==='Helpers').click();
  const select=view.element.querySelector('select');assert.ok(select);select.value='1';
  view.element.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(calls.length,1);assert.equal(calls[0].model,'reader');assert.equal(calls[0].action,'specialist_review');
  [...view.element.querySelectorAll('button')].find(node=>node.textContent==='Save assignment').click();await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(calls[1].action,'specialist_save');assert.equal(calls[1].reviewId,'a'.repeat(48));
- [...view.element.querySelectorAll('[role=tab]')].find(node=>node.textContent==='CLI agents').click();assert.equal(view.element.querySelector('select'),null);assert.match(view.element.textContent,/Local Codex ChatGPT login/);view.element.remove();
+ [...view.element.querySelectorAll('[role=tab]')].find(node=>node.textContent==='Coding agents').click();assert.equal(view.element.querySelector('select'),null);assert.match(view.element.textContent,/Local Codex ChatGPT login/);view.element.remove();
 });
 
 test('task inspection shows retained results and live activity with an explicit reply action', async () => {
@@ -1832,5 +1832,5 @@ test('user prompts expose the same reply and reaction controls as assistant mess
  const transcript=document.createElement('div');document.body.append(transcript);const calls=[];
  const view=responseInteractions({transcript,reply:ref=>calls.push(ref.id),quote:()=>{},storage:{getItem:()=>null,setItem(){}}});
  const article=turn('My **prompt**',true,'You');transcript.append(article);view.decorate(article,{id:'user:one',digest:'a'.repeat(64),conversation:'chat',role:'user'});
- article.querySelector('[aria-label="Reply to this response"]').click();assert.deepEqual(calls,['user:one']);assert.ok(article.querySelector('[aria-label="React to this response"]'));assert.equal(article.querySelector('strong').textContent,'prompt');view.dispose();transcript.remove();
+ article.querySelector('[aria-label="Reply to this message"]').click();assert.deepEqual(calls,['user:one']);assert.ok(article.querySelector('[aria-label="React to this message"]'));assert.equal(article.querySelector('strong').textContent,'prompt');view.dispose();transcript.remove();
 });

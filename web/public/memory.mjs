@@ -29,8 +29,7 @@ export function memoryPane({ request, manage, useSkill, initialCategory = 'Prefe
   const form = element('form', undefined, 'memory-search');
   const search = element('input');
   search.type = 'search'; search.placeholder = 'Search this section…'; search.setAttribute('aria-label', 'Search memory');
-  const submit = element('button', 'Search', 'quiet'); submit.type = 'submit';
-  form.append(search, submit);
+  form.append(search);
   const tools = element('div', undefined, 'memory-tools');
   const add = button('Add memory', () => { creation.hidden = !creation.hidden; if (!creation.hidden) creation.querySelector('textarea').focus(); }); add.prepend(icon('plus'));
   tools.append(add, button('Memory & privacy', () => manage('/memory')), button('Refresh', () => void load()));
@@ -93,11 +92,13 @@ export function memoryPane({ request, manage, useSkill, initialCategory = 'Prefe
     const localFile = catalog.markdown_files?.find(file => file.category === category);
     if (localFile) {
       const file = element('details', undefined, 'memory-source');
-      file.append(element('summary', 'Local Markdown file'), element('code', localFile.path), element('p', category === 'Routines' ? 'This index is read-only. Edit skills here in Memory.' : 'Edit existing memory between its markers. Refresh Memory to import changes.', 'hint'));
+      file.append(element('summary', 'Saved as a file on this computer'), element('code', localFile.path), element('p', category === 'Routines' ? 'This index is read-only. Edit skills here in Memory.' : 'Edit existing memory between its markers. Refresh Memory to import changes.', 'hint'));
       list.append(file);
     }
     const visibleEntries = catalog.entries.filter(topic => topic.kind !== 'note');
-    if (!visibleEntries.length) list.append(element('p', search.value ? 'No matching items in this section.' : 'Nothing here yet.', 'memory-empty hint'));
+    if (!visibleEntries.length) list.append(element('p', search.value ? 'No matching items in this section.' :
+      category === 'Routines' ? 'Nothing here yet. Ask in chat to save a skill, such as “Save this as a skill”.' :
+      'Nothing here yet. Tell HCB in chat, such as “Remember that I prefer mornings”, or choose Add memory.', 'memory-empty hint'));
     for (const name of categories) {
       const entries = visibleEntries.filter(topic => topic.category === name);
       if (!entries.length) continue;
@@ -207,6 +208,9 @@ export function memoryPane({ request, manage, useSkill, initialCategory = 'Prefe
     return node;
   }
   form.addEventListener('submit', event => { event.preventDefault(); page = 0; void load(); });
+  // Results follow the typing, as in Settings.
+  let typing;
+  search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => form.requestSubmit(), 250); });
   creation.addEventListener('submit', event => {
     event.preventDefault();
     void perform(async () => {

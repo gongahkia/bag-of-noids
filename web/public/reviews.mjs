@@ -99,6 +99,22 @@ export function alwaysScope(review) {
   return review.remember || '';
 }
 
+const browserTitles = { click: 'Click on a shared tab', fill: 'Fill in a field on a shared tab', select: 'Choose an option on a shared tab',
+  press: 'Press a key on a shared tab', download: 'Download from a shared tab', upload: 'Upload a file to a shared tab',
+  navigate: 'Open a page in a shared tab', screenshot: 'Capture a shared tab', snapshot: 'Read a shared tab' };
+
+// Browser reviews arrive as the exact command HCB will run:
+// ['browser', action, session, tab, detail]. Show the action and its full
+// value as text; the exact data stays one tap away.
+export function browserReview(preview) {
+  if (!Array.isArray(preview) || preview[0] !== 'browser' || typeof preview[1] !== 'string') return null;
+  const action = preview[1], detail = typeof preview[4] === 'string' ? preview[4] : '';
+  const match = /^\S+ (value|key|upload)=([\s\S]*)$/.exec(detail);
+  const value = action === 'navigate' ? detail : match && match[1] !== 'upload' ? match[2] : '';
+  const label = action === 'navigate' ? 'Full destination' : action === 'press' ? 'Key' : 'Proposed value';
+  return { title: browserTitles[action] || 'Act on a shared tab', value, label };
+}
+
 export function inlineApproval({ choose, correct }) {
   const root = element('section', undefined, 'inline-approval');
   root.hidden = true;
@@ -177,12 +193,22 @@ export function inlineApproval({ choose, correct }) {
     scope.hidden = !scope.textContent;
     const { preview, ...reviewDetails } = result;
     if (reviewDetails.footer?.includes('/approve')) delete reviewDetails.footer;
-    details.append(describeResult(reviewDetails));
+    const browser = browserReview(preview);
+    if (browser) {
+      title.textContent = browser.title;
+      if (browser.value) {
+        const value = element('div', browser.value, 'review-value');
+        value.tabIndex = 0;
+        value.setAttribute('role', 'region');
+        value.setAttribute('aria-label', browser.label);
+        details.append(value);
+      }
+    } else details.append(describeResult(reviewDetails));
     if (preview !== undefined) {
       const raw = element('details', undefined, 'task-evidence');
       raw.append(element('summary', 'Exact request data'), element('pre', JSON.stringify(preview, null, 2)));
       // The exact payload is the main detail when the host has no formatted preview.
-      raw.open = !review.permission && !result.summary;
+      raw.open = !browser && !review.permission && !result.summary;
       details.append(raw);
     }
 

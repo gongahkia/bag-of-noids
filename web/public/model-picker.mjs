@@ -3,7 +3,7 @@ import { icon } from './icons.mjs';
 import { brandIcon, providerBrand, providerFallbackIcon, providerLabel } from './brands.mjs';
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 
-const efforts = [['low','Low','12 work steps · 8 code steps'],['standard','Standard','24 work steps · 16 code steps'],['high','High','48 work steps · 32 code steps']];
+const efforts = [['low','Low','Quick questions · up to 12 steps'],['standard','Standard','Most tasks · up to 24 steps'],['high','High','Long, careful tasks · up to 48 steps']];
 export function modelPicker({ select, local, providers }) {
   const root = element('div', undefined, 'model-menu'); root.id = 'model-menu'; root.setAttribute('popover', 'auto'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Model and effort');
   const layout = element('div', undefined, 'model-menu-layout'), rail = element('nav', undefined, 'model-provider-rail'); rail.setAttribute('aria-label', 'Model providers');
@@ -32,6 +32,8 @@ export function modelPicker({ select, local, providers }) {
     const names = [...new Set(values.map(item => item.provider))];
     if (provider && !names.includes(provider)) provider = '';
     const filter = (value, text, mark) => { const node = button('', () => { provider = value; paint(); rail.querySelector('[aria-pressed="true"]')?.focus(); motion.reveal(); }); node.title = text; node.setAttribute('aria-label', text); node.setAttribute('aria-pressed', String(provider === value)); node.append(mark); return node; };
+    // The rail is icons only, so the search box names the chosen provider.
+    search.placeholder = provider ? 'Search ' + providerLabel(provider) + ' models…' : 'Search all models…';
     rail.replaceChildren(filter('', 'All models', icon('cpu')), ...names.map(name => filter(name, providerLabel(name), brandIcon(providerBrand(name), providerFallbackIcon(name)))));
     const terms = search.value.toLowerCase().trim().split(/\s+/);
     const matches = values.filter(item => (!provider || item.provider === provider) && terms.every(term => (item.label + ' ' + item.model + ' ' + providerLabel(item.provider)).toLowerCase().includes(term)));

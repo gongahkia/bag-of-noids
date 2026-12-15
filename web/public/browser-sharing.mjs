@@ -1,4 +1,5 @@
-import { activity, button, composer, el } from './browser-activity.mjs';
+import { activity, button, el } from './browser-activity.mjs';
+import { icon } from './icons.mjs';
 import { browserCard } from './browser-card.mjs';
 
 export function browserSharing({ context, events, open, dialog }) {
@@ -54,8 +55,26 @@ export function browserSharing({ context, events, open, dialog }) {
   actions.append(get, copy, cancel);
   byCode.append(code, actions, expiry);
   setup.append(intro, steps, library, byCode);
-  const monitor = activity(send), editor = composer(send);
-  root.append(problem, setup, monitor.root, editor.root);
+  // Approvals happen in the chat and the side panel, and messages go through
+  // the chat's own box; this dialog only connects and controls sharing.
+  const monitor = activity(send, { reviews: false });
+  root.append(problem, setup, monitor.root);
+  // While tabs are shared, the chat's message box can use them, as in the panel.
+  const useTabs = el('label', '', 'composer-tabs');
+  const useTabsBox = el('input');
+  useTabsBox.type = 'checkbox';
+  useTabs.append(useTabsBox, ' Use shared tabs');
+  useTabs.hidden = true;
+  let sharedSession, tabsOptOut = false;
+  useTabsBox.addEventListener('change', () => { tabsOptOut = !useTabsBox.checked; });
+  document.querySelector('#composer .compose-trailing')?.prepend(useTabs);
+  // Sends a message through the browser link when shared tabs should be used.
+  async function route(text) {
+    if (useTabs.hidden || !useTabsBox.checked || !state.session || state.running) return false;
+    const sent = await send({ op: 'send', session: state.session, policy: state.policy, text, useTabs: true, id: crypto.randomUUID() });
+    if (!sent) throw new Error(problem.textContent || 'The shared tabs could not be used. Try again.');
+    return true;
+  }
 
   function skills(previous) {
     if (state.paired !== previous.paired) {
@@ -90,7 +109,8 @@ export function browserSharing({ context, events, open, dialog }) {
     open(root);
     refresh();
   }
-  const menu = button('Browser sharing', enter, 'quiet');
+  const menu = button('Browser sharing', enter, 'quiet browser-menu');
+  menu.prepend(icon('globe'));
   const trigger = button('Browser', enter, 'quiet hcb-linked');
   trigger.hidden = true;
   document.querySelector('.history-settings').append(menu);
@@ -138,12 +158,16 @@ export function browserSharing({ context, events, open, dialog }) {
       ask.hidden = !state.asking;
       askFrom.textContent = state.askingFrom ? 'Extension ID ends in ' + state.askingFrom + '. The waiting panel shows the same.' : '';
       if (asking) ask.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      trigger.textContent = state.review ? 'Review browser' : state.paused ? 'Browser paused' : 'Browser';
+      // One name for the button; a dot shows when it needs you or is paused.
+      trigger.textContent = 'Browser';
+      trigger.dataset.state = state.review ? 'review' : state.paused ? 'paused' : '';
       trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.paused ? 'paused' : 'connected'));
       setup.hidden = state.paired;
       countdown();
       monitor.update(state);
-      editor.update(state);
+      if (state.session !== sharedSession) { sharedSession = state.session; tabsOptOut = false; }
+      useTabs.hidden = !state.session;
+      useTabsBox.checked = !!state.session && !tabsOptOut;
       card.update(state);
       skills(previous);
       if (state.issue && !state.paired) problem.textContent = state.issue;
@@ -169,5 +193,5 @@ export function browserSharing({ context, events, open, dialog }) {
   events.addEventListener('open', refresh);
   events.addEventListener('browser-link', refresh);
   countdown();
-  return { enter };
+  return { enter, route };
 }

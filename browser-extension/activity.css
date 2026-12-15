@@ -25,8 +25,8 @@
 }
 .hcb button:hover:not(:disabled) { background: #f2f6f2; border-color: #a8bcb0; }
 .hcb button:disabled { opacity: .55; cursor: default; }
-.hcb button.hcb-main { background: var(--green); border-color: transparent; color: white; }
-.hcb button.hcb-main:hover:not(:disabled) { background: #0d4135; }
+.hcb button.hcb-main { background: #37352f; border-color: transparent; color: white; }
+.hcb button.hcb-main:hover:not(:disabled) { background: #55534e; }
 .hcb button.hcb-stop { color: #8a322a; }
 .hcb button.hcb-quiet { color: var(--quiet); border-color: transparent; background: transparent; font-size: .91em; }
 .hcb label { font-size: .95em; display: flex; align-items: center; gap: 7px; cursor: pointer; }
@@ -82,3 +82,9 @@
 .skill-question div button { background: transparent; color: inherit; border: 1px solid #deddd9; border-radius: .6rem; font: inherit; font-size: .875rem; padding: .4rem .8rem; min-height: 2.25rem; cursor: pointer; }
 .skill-question div button:hover { background: #f6f5f3; }
 @media (forced-colors: active) { .hcb .hcb-progress, .hcb .hcb-review { border: 1px solid; } }
+/* Disclosures use the app's chevron rather than the browser's triangle. */
+.hcb summary { list-style: none; }
+.hcb summary::-webkit-details-marker { display: none; }
+.hcb summary::before { content: ""; display: inline-block; width: .38em; height: .38em; margin: 0 .55em .12em .1em; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 150ms ease; }
+.hcb details[open] > summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .hcb summary::before { transition: none; } }

@@ -128,6 +128,27 @@ the composer menus, and contrast, focus and target-size checks.
 | 27 | App, contrast | Activity durations and step statuses use #9b9a97 at 12px, which is 2.8:1 against white and fails WCAG AA. | Low |
 | 28 | Wording | "Disconnect chat and revoke access" in the app, "Disconnect" in the panel. "Review browser" and "Browser" for the same top-bar button. | Low |
 
+### Fixed after the fourth pass
+
+- **16.** A capture hides HCB's glow and pointer until the worker reports the capture taken, with a 5-second fallback, instead of for a fixed 800 ms.
+- **17 and 18.** Browser sharing in HCB holds setup and sharing controls only. Approvals happen in the chat's approval card or the panel; the dialog says so. The dialog's own message box is gone. While sharing is on, the chat's message box offers **Use shared tabs**, ticked by default as in the panel, and sends through the shared tabs. A browser approval in the chat names the action, such as "Fill in a field on a shared tab", and shows the full value as text; the exact request data stays folded. Main buttons in the chat, the dialog and the panel all use the colour of the chat's Send button.
+- **19.** The capture is a 200px preview strip that expands on click. **Show tab** sits in the card's header.
+- **20.** The highlighted field has one label with the action and value, such as "Fill in · Cedar". The pointer's HCB tag hides while it shows.
+- **21.** Your own messages offer "Reply to this message" and "React to this message". HCB's task answers get Reply and React.
+- **22 and 23.** Models tabs read Chat model, Helpers and Coding agents, with plain explanations. Provider rows drop raw ids, which move to a tooltip, and two connections to one company read "Microsoft Azure" and "Microsoft Azure · Responses API". Effort levels read "Quick questions", "Most tasks" and "Long, careful tasks" with their step limits. The model search names the provider chosen in the icon rail.
+- **24.** Memory searches as you type. Empty sections say how to add, and the file disclosure reads "Saved as a file on this computer".
+- **25.** Workspace describes the folder plainly, shows the end of a long path and keeps the full path in a tooltip.
+- **26.** Paused reads "HCB can't see or act on your tabs now. Sign in or type private details, then resume."
+- **27.** Step times and statuses use the muted text colour, which passes WCAG AA.
+- **28.** The app and panel both say **Disconnect**, with "Disconnect chat and revoke access" as its accessible name. The top-bar button always reads **Browser**, with a dot when it needs you or is paused.
+- **11.** With nothing running, past tasks open by themselves, and the empty line reads "Nothing running now".
+- **12.** Browser sharing has a globe icon in the menu. Connections stays as a shortcut to Settings › Connectors on purpose.
+- **13.** Pause reads **Pause sharing**.
+- **14.** Panel and dialog disclosures use a chevron.
+- **15.** In settings groups, the current setting leads and longer explanations fold under **How this works**.
+
+Still open: an empty first-run chat (9) and a dark theme (10).
+
 ## Connector logos
 
 Asana, ClickUp, Trello, Zoom, Calendly, Zendesk, HubSpot, Airtable, Box, Figma and Miro now show their logos in Connections. See [Connector logo assets](CONNECTOR-LOGOS.md) for the source, processing and checksums.

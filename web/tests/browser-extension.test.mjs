@@ -59,7 +59,7 @@ test('the unpacked extension shares only selected tabs, pauses on takeover and d
   await toolbar(worker, 'II', 'Hot Cross Buns · Paused');
   await shot(panel, 'panel-paused');
   await click(panel, 'Resume sharing');
-  await panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await panel.getByRole('button', { name: 'Pause sharing', exact: true }).waitFor();
   await selected.getByRole('button').click();
   await until(async () => (await status()).paused, 'pointer takeover');
   await click(panel, 'Disconnect chat and revoke access');
@@ -152,10 +152,15 @@ test('two changing sites, the side panel and HCB agree on every step through a r
     assert.equal(submissions.length, 0);
     previous = review.id;
     const surface = index % 2 ? desktop : panel;
-    await Promise.all([desktop, panel].map(p => p.locator('.hcb-review').getByText('Allow once').waitFor()));
+    // The same request waits in the panel and in the chat; Browser sharing
+    // only points to them.
+    const chatApproval = desktop.locator('.inline-approval').getByRole('button', { name: 'Allow once' });
+    await panel.locator('.hcb-review').getByText('Allow once').waitFor();
     if (index === 0) {
       await toolbar(worker, '?', 'Hot Cross Buns · Review needed');
-      for (const p of [desktop, panel]) {
+      await desktop.locator('.hcb-progress').getByText('Approve or decline it in the chat or the side panel.').waitFor();
+      assert.equal(await desktop.locator('dialog[open] .hcb-review').count(), 0);
+      for (const p of [panel]) {
         assert.match(await p.locator('.hcb-review').innerText(), /Town/);
         assert.match(await p.locator('.hcb-review').innerText(), /Cedar/);
         const announcement = p.locator('.hcb-review-status[role=status]');
@@ -169,11 +174,16 @@ test('two changing sites, the side panel and HCB agree on every step through a r
       await page.waitForFunction(() => !!document.querySelector('html > div[aria-hidden=true]'));
       await shot(page, 'page-highlight');
       await shot(panel, 'panel-review');
+      await desktop.locator('#close-detail').click();
+      await chatApproval.waitFor();
       await shot(desktop, 'desktop-review');
     }
     if (index === 3) assert.ok(await page.evaluate(() => scrollY > 0));
     if (index === 4) assert.ok(await page.locator('dialog').isVisible());
-    await surface.locator('.hcb-review').getByText('Allow once').click();
+    if (surface === desktop) {
+      if (await desktop.locator('dialog#detail[open]').count()) await desktop.locator('#close-detail').click();
+      await chatApproval.click();
+    } else await panel.locator('.hcb-review').getByText('Allow once').click();
   }
   await until(async () => !(await status()).running && plan.transcript.length === 9, 'confirmed receipt');
   await toolbar(worker, '', 'Open Hot Cross Buns for this tab');
@@ -448,7 +458,14 @@ test('a shared file goes to the right field and an approved download stays in th
   assert.equal(registration.name, 'trip.csv');
   assert.notEqual((await status()).policy, view.policy);
   await until(async () => (await desktop.locator('.hcb-sites').textContent()).includes('trip.csv'), 'desktop upload selection');
-  await send('Open the transfer page here, upload my trip and save the receipt.', desktop);
+  // The chat's own message box can use the shared tabs.
+  await desktop.locator('#close-detail').click();
+  const useTabs = desktop.locator('#composer').getByLabel('Use shared tabs');
+  assert.ok(await useTabs.isChecked());
+  const message = desktop.getByRole('textbox', { name: 'Message', exact: true });
+  await message.pressSequentially('Open the transfer page here, upload my trip and save the receipt.');
+  await message.press('Enter');
+  await until(async () => (await status()).running, 'task admission from the chat');
   let previous;
   for (const action of ['navigate', 'upload', 'download']) {
     const review = await approval(link, plan, action, previous);
@@ -598,11 +615,12 @@ test('a chat can be read, paged and continued in both directions without sharing
   const input = panel.getByLabel('Message this chat');
   await panel.getByText("You're welcome.", { exact: true }).waitFor();
   assert.equal(await turns.count(), 24);
-  for (const view of [panel, desktop]) {
-    const composer = view.getByRole('form', { name: 'Chat composer' });
-    await composer.getByLabel('Message this chat').waitFor();
-    assert.ok(await composer.getByLabel('Use shared tabs').isVisible());
-  }
+  const composer = panel.getByRole('form', { name: 'Chat composer' });
+  await composer.getByLabel('Message this chat').waitFor();
+  assert.ok(await composer.getByLabel('Use shared tabs').isVisible());
+  // In HCB itself, messages go through the chat's own box, not Browser sharing.
+  assert.equal(await desktop.locator('dialog[open] .hcb-compose').count(), 0);
+  assert.equal(await desktop.locator('#composer .composer-tabs').isVisible(), false);
   const appearance = (node, properties) => node.first().evaluate((el, keys) => {
     const style = getComputedStyle(el);
     return keys.map(key => style[key]);
@@ -999,7 +1017,7 @@ test('a sign-in challenge suspends observations until a private takeover and exp
   await page.evaluate(() => { document.body.innerHTML = '<h1>Public receipt</h1>'; });
   assert.equal((await link.status()).paused, true);
   await click(link.panel, 'Resume sharing');
-  await link.panel.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await link.panel.getByRole('button', { name: 'Pause sharing', exact: true }).waitFor();
   resumed = true;
   await link.send('Now check the receipt.');
   await until(async () => {
@@ -1204,12 +1222,21 @@ test('the original path and full multiline form value are visible only at review
   assert.equal(nav.detail, destination);
   await link.panel.locator('.hcb-review').getByText('Allow once').click();
   await approval(link, plan, 'fill', nav.id);
-  for (const surface of [link.panel, link.desktop]) {
-    const preview = surface.locator('.hcb-review .hcb-value');
+  {
+    const preview = link.panel.locator('.hcb-review .hcb-value');
     await preview.waitFor();
     assert.equal(await preview.textContent(), value);
     assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth));
   }
+  await link.desktop.evaluate(() => document.getElementById('detail')?.close());
+  const card = link.desktop.locator('.inline-approval:not([hidden])');
+  await card.waitFor();
+  // The chat's approval names the action and shows the full value as text.
+  await card.getByText('Fill in a field on a shared tab').waitFor();
+  const chatValue = card.locator('.review-value');
+  assert.equal(await chatValue.textContent(), value);
+  assert.ok(await chatValue.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.equal(await card.locator('.task-evidence').evaluate(el => el.open), false);
   assert.equal(await page.locator('textarea').inputValue(), '');
   await link.panel.locator('.hcb-review').getByText('Allow once').click();
   await until(async () => (await page.locator('textarea').inputValue()) === value, 'complete value');

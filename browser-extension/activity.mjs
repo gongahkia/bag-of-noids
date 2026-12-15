@@ -35,7 +35,7 @@ const outcomes = { observed: '', uncertain: 'result unclear', choice: 'choice un
 const scope = view => ({ session: view.session, policy: view.policy });
 const stamp = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export function activity(send, { compact = false } = {}) {
+export function activity(send, { compact = false, reviews = true } = {}) {
   let view = {}, previousScope, previousHistory, previousReview;
   const root = el('section', '', 'hcb-activity');
   root.setAttribute('aria-label', 'Browser controls');
@@ -43,7 +43,7 @@ export function activity(send, { compact = false } = {}) {
   live.setAttribute('role', 'status');
   live.append(heading, next);
   const controls = el('div', '', 'hcb-row');
-  const pause = button('Pause', () => send({ op: 'pause', ...scope(view) }));
+  const pause = button('Pause sharing', () => send({ op: 'pause', ...scope(view) }));
   const resume = button('Resume sharing', () => send({ op: 'resume', ...scope(view) }), 'hcb-main');
   const stop = button('Stop sharing', () => send({ op: 'stop', ...scope(view) }), 'hcb-stop');
   // Chrome 155+ can show two shared tabs side by side in the same window.
@@ -80,12 +80,14 @@ export function activity(send, { compact = false } = {}) {
   sites.append(label, scopeText, transfer, choose);
   const log = el('details', '', 'hcb-log'), summary = el('summary'), events = el('ol');
   log.append(summary, events);
-  const revoke = button('Disconnect chat and revoke access', () => send({ op: 'revoke' }), 'hcb-quiet');
+  const revoke = button('Disconnect', () => send({ op: 'revoke' }), 'hcb-quiet');
+  revoke.setAttribute('aria-label', 'Disconnect chat and revoke access');
+  revoke.title = 'Disconnect chat and revoke access';
   const shelf = el('div', '', 'hcb-shelf');
   shelf.append(sites, log);
   root.append(announcement);
   if (compact) root.append(live, problem, review, controls, shelf);
-  else root.append(live, controls, problem, review, shelf, revoke);
+  else root.append(live, controls, problem, ...(reviews ? [review] : []), shelf, revoke);
 
   function update(value) {
     view = value;
@@ -106,7 +108,8 @@ export function activity(send, { compact = false } = {}) {
       running ? 'Checking the next step' : 'Ready for a task';
     const after = !session ? 'Choose individual tabs in the side panel.' : changing ?
       'Wait for confirmation before entering private details.' : paused ?
-      'Sign in privately now. Resume to allow fresh observations.' : proposal ?
+      'HCB can’t see or act on your tabs now. Sign in or type private details, then resume.' : proposal ?
+      !reviews ? 'Approve or decline it in the chat or the side panel.' :
       proposal.stale ? 'A fresh page check is required.' : proposal.target ? 'Review the highlighted target before allowing this step.' : 'Check the site and action before allowing this step.' : running ?
       'Esc or a click on a shared page pauses control.' : 'Access applies only to messages you send with tabs.';
     if (heading.textContent !== now) heading.textContent = now;
@@ -114,7 +117,8 @@ export function activity(send, { compact = false } = {}) {
     problem.textContent = view.issue || (view.otherReview ? 'Finish the current review in Hot Cross Buns.' : '');
 
     const reviewKey = JSON.stringify([proposal, paused, view.policy, view.activeTab, view.offscreen]);
-    if (previousReview !== reviewKey) {
+    if (!reviews) review.hidden = true;
+    else if (previousReview !== reviewKey) {
       previousReview = reviewKey;
       review.replaceChildren();
       review.hidden = !proposal;

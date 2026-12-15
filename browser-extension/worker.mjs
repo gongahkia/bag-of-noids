@@ -327,7 +327,8 @@ async function capture(current, item, key) {
   await run(item, 'capture', {}, key);
   required(current, key);
   await wait(80);
-  const raw = await chrome.tabs.captureVisibleTab(current.windowId, { format: 'png' });
+  const raw = await chrome.tabs.captureVisibleTab(current.windowId, { format: 'png' })
+    .finally(() => run(item, 'captured', {}, key).catch(() => {}));
   if (!(await check(item, current)).active || start !== activation) throw problem('blocked');
   await run(item, 'capture', {}, key);
   required(current, key);
@@ -370,7 +371,9 @@ async function mark(current, review) {
     if (!item.documentId) continue;
     const ref = reviewRef(review);
     if (review && !review.stale && item.id === review.tab && /^r-[a-f0-9-]+$/.test(ref)) {
-      const outcome = await run(item, 'highlight', { ref, action: review.action }, key).catch(() => null);
+      // Fills and choices show the proposed value beside the field; keys show their name.
+      const value = ['fill', 'select', 'press'].includes(review.action) ? String(review.detail || '').replace(/^\S+ (value|key)=/, '').slice(0, 200) : '';
+      const outcome = await run(item, 'highlight', { ref, action: review.action, value }, key).catch(() => null);
       if (outcome?.inView === false && group === current && key === current.key && current.mark === review.id) {
         current.offscreen = review.id;
         publish();
