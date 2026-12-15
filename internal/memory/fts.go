@@ -173,6 +173,10 @@ func (s Store) memoryFilesOnDisk() (map[string]bool, error) {
 
 func ftsTerm(term string) string { return `"` + strings.ReplaceAll(term, `"`, `""`) + `"` }
 
+const maxRankedTerms = 64
+
+var errTooManyTerms = errors.New("query has too many words for ranked recall")
+
 // rankedSearch returns eligible records that share at least two query words
 // (or every word of a shorter query), by stem, ordered by BM25 relevance with
 // a boost for the current goal.
@@ -182,8 +186,11 @@ func (s Store) rankedSearch(records []Record, query, goalID string, limit int) (
 		terms = append(terms, term)
 	}
 	sort.Strings(terms)
-	if len(terms) > 24 {
-		terms = terms[:24]
+	// Every word counts, as in exact matching; a very long query (a scheduled
+	// task's prompt and event) uses exact matching rather than one index
+	// query per word.
+	if len(terms) > maxRankedTerms {
+		return nil, errTooManyTerms
 	}
 	if len(terms) == 0 || len(records) == 0 {
 		return nil, nil

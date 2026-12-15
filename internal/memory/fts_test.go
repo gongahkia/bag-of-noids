@@ -2,7 +2,9 @@ package memory
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,5 +75,27 @@ func TestRecallFallsBackToWordMatchingWhenTheIndexIsUnusable(t *testing.T) {
 	}
 	if hits, err := store.Search("dentist appointment", "", 5); err != nil || len(hits) != 1 {
 		t.Fatalf("hits=%+v err=%v", hits, err)
+	}
+}
+
+func TestRankedSearchUsesEveryQueryWord(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Add("preference", "Present unresolved decisions first.", "", "user", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	// Words that sort before the matching ones must not push them out, and a
+	// query too long for the index still matches exactly.
+	for _, count := range []int{30, 70} {
+		words := []string{}
+		for i := 0; i < count; i++ {
+			words = append(words, fmt.Sprintf("aa%02d", i))
+		}
+		found, err := store.Search(strings.Join(words, " ")+" unresolved decisions", "", 5)
+		if err != nil || len(found) != 1 {
+			t.Fatalf("%d extra words: found=%v err=%v", count, found, err)
+		}
 	}
 }
