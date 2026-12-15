@@ -172,7 +172,7 @@ function projection(host, corrections) {
   return {
     context: host.context, connection: snapshot.connection, switching: snapshot.sessionSwitching,
     correction: corrections?.overlay({})?.correction,
-    issue: snapshot.error || snapshot.sessionIssue || state?.requests_issue || state?.notice,
+    issue: snapshot.error || snapshot.sessionIssue || state?.requests_issue || state?.notice || snapshot.scheduler?.notice,
     activity: snapshot.chatActivity,
     tasks: taskSummaries(host),
     helpers: delegatedSummaries(host),

@@ -22,6 +22,7 @@ import { answerContext } from './answer-context.mjs';
 import { codePreview } from "./code-preview.mjs";
 import { TerminalPreferences } from "./terminal-preferences.mjs";
 import { ReadingStore } from "./reading-state.mjs";
+import { SchedulerKeeper } from "./scheduler.mjs";
 
 // Local application services. No renderer, IPC, HTTP server, or second agent.
 export class Application extends EventEmitter {
@@ -62,7 +63,7 @@ export class Application extends EventEmitter {
       connection: this.sessions.reconnecting ? "reconnecting" : this.backend?.closed ? "disconnected" : this.backend?.state ? "connected" : "starting",
       sessionSwitching: this.sessions.switching, sessionIssue: this.sessions.issue,
       chatActivity: this.sessions.activity(), allChatsBusy: this.sessions.busy,
-      allChatsQueued: this.sessions.pending, terminalBusy: this.terminalBusy };
+      allChatsQueued: this.sessions.pending, terminalBusy: this.terminalBusy, scheduler: this.scheduler?.status() };
   }
   async start(request = {}) {
     await mkdir(this.workspace, { recursive: true, mode: 0o700 });
@@ -81,10 +82,10 @@ export class Application extends EventEmitter {
     if (this.startScheduler && !this.scheduler) {
       // The Go supervisor owns its profile lock and claims; an existing login
       // service wins ownership. Only this child is stopped with this browser host.
-      const child = spawn(this.binary, ['job', 'supervisor'], { cwd: this.workspace, env: { ...this.env, HOT_CROSS_BUNS_STATE_DIR: this.backendStateRoot }, stdio: 'ignore', windowsHide: true });
-      this.scheduler = child;
-      child.on('error', () => {});
-      child.once('close', () => { if(this.scheduler===child)this.scheduler=undefined; });
+      this.scheduler = new SchedulerKeeper({ binary: this.binary, cwd: this.workspace, env: { ...this.env, HOT_CROSS_BUNS_STATE_DIR: this.backendStateRoot },
+        stateRoot: this.backendStateRoot, logDir: join(this.userData, "logs") });
+      this.scheduler.start();
+      this.scheduler.watch(() => this.emit("change", this.snapshot()));
     }
     return this.snapshot();
   }
@@ -231,14 +232,7 @@ export class Application extends EventEmitter {
   async close() {
     if (this.terminalBusy) throw new Error("Finish or cancel the external step before closing Hot Cross Buns.");
     for (const owner of this.sessions.workers) if (!owner.closed && owner.state?.external?.kind === "editor") await owner.completeExternal("The editor was canceled before launch.");
-    if (this.scheduler && this.scheduler.exitCode === null && this.scheduler.signalCode === null) {
-      const child=this.scheduler;
-      await new Promise(resolve=>{
-        const force=setTimeout(()=>child.kill('SIGKILL'),5000);
-        child.once('close',()=>{clearTimeout(force);resolve();});
-        child.kill('SIGTERM');
-      });
-    }
+    await this.scheduler?.stop();
     await this.drafts.flush(); await this.files.flush(); await this.preferences.flush(); await this.reading.flush(); await this.sessions.stop();
   }
 }

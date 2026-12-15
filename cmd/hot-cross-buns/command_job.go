@@ -1067,6 +1067,9 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	}
 	defer os.Remove(filepath.Join(store.Root(), "supervisor.json"))
 	defer os.Remove(filepath.Join(store.Root(), "supervisor.token"))
+	heartbeat := filepath.Join(store.Root(), "supervisor.heartbeat")
+	defer os.Remove(heartbeat)
+	writeSupervisorHeartbeat(heartbeat, time.Now())
 	fmt.Fprintf(out, "Hot Cross Buns job supervisor running at %s (PID %d). Keep this terminal open.\n", state.URL, state.PID)
 	if phone, phoneErr := loadPhoneNotifications(); phoneErr != nil {
 		fmt.Fprintln(out, "Phone alerts unavailable:", phoneErr)
@@ -1100,6 +1103,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 			return nil
 		case <-ticker.C:
 			now := time.Now()
+			writeSupervisorHeartbeat(heartbeat, now)
 			_, _ = lifecycle.Maintain(ctx, stateDir, now)
 			runScheduledJobs(ctx, store, stateDir, notifications, now, runJobProcessContext)
 			runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
@@ -1107,6 +1111,15 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 				fmt.Fprintln(out, "Memory maintenance deferred:", err)
 			}
 		}
+	}
+}
+
+// writeSupervisorHeartbeat records that the scheduling loop is alive. The app
+// reads its time to tell a stalled or missing supervisor from a quiet one.
+func writeSupervisorHeartbeat(path string, now time.Time) {
+	temp := path + ".tmp"
+	if os.WriteFile(temp, []byte(now.UTC().Format(time.RFC3339)+"\n"), 0o600) == nil {
+		_ = os.Rename(temp, path)
 	}
 }
 
