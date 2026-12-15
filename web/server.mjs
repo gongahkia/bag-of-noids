@@ -911,7 +911,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       }));
     }).catch(error => console.error('Could not notify paired phones: ' + error.message));
   }
-  let lastFrame = Date.now();
+  let lastFrame = 0;
   function broadcast() {
     if (!closing) {
       for (const owner of host.sessions.workers) {
@@ -932,8 +932,26 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         else if (options.desktopNotify) options.desktopNotify('Action needs review', 'Open Hot Cross Buns to review the proposed action.');
       }
     }
+    if (!streams.size) { lastFrame = Date.now(); return; }
+    // Coalesce bursts (a streaming reply changes state many times a second)
+    // into at most one frame per 50 ms, always with the latest state. A
+    // change of chat or of any chat's status goes out at once, so a brief
+    // state such as Reconnecting or Needs review is never skipped.
+    const wait = 50 - (Date.now() - lastFrame);
+    if (wait > 0 && statusMarker() === lastMarker) {
+      frameTimer ||= setTimeout(() => { frameTimer = undefined; sendFrame(); }, wait);
+      return;
+    }
+    sendFrame();
+  }
+  let frameTimer, lastMarker = '';
+  const statusMarker = () => JSON.stringify([host.context, host.backend?.closed, host.backend?.state?.pending_approval?.id,
+    (host.sessions?.activity?.() || []).map(row => row.id + ':' + row.status)]);
+  function sendFrame() {
+    clearTimeout(frameTimer); frameTimer = undefined;
     lastFrame = Date.now();
-    if (!streams.size) return;
+    lastMarker = statusMarker();
+    if (closing || !streams.size) return;
     const frame = "data: " + JSON.stringify(projection(host, corrections)) + "\n\n";
     for (const stream of streams) {
       // A slow client reconnects to the latest snapshot rather than building a queue.
@@ -1194,7 +1212,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
-      clearInterval(ping);
+      clearInterval(ping); clearTimeout(frameTimer);
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();

@@ -1328,6 +1328,21 @@ function contextSources(run, context) {
   return sourceChips.get(run).element;
 }
 
+function focusPath(node, root) {
+  const message = node.closest('[data-message-id]');
+  if (!message || !root.contains(message)) return;
+  const controls = [...message.querySelectorAll('button, a[href], [tabindex], input, textarea, select, summary')];
+  return { id: message.dataset.messageId, index: controls.indexOf(node), label: node.getAttribute('aria-label') || node.textContent };
+}
+function restoreFocus(root, { id, index, label }) {
+  const message = [...root.querySelectorAll('[data-message-id]')].find(node => node.dataset.messageId === id);
+  if (!message) return;
+  const controls = [...message.querySelectorAll('button, a[href], [tabindex], input, textarea, select, summary')];
+  const same = controls[index];
+  const target = same && (same.getAttribute('aria-label') || same.textContent) === label ? same
+    : controls.find(node => (node.getAttribute('aria-label') || node.textContent) === label);
+  target?.focus({ preventScroll: true });
+}
 function renderTranscript(state) {
   const context = snapshot.context;
   resetSourceChips(context);
@@ -1341,6 +1356,8 @@ function renderTranscript(state) {
   const decorate=(article)=>{const ref=references.get(article.dataset.messageId);if(ref)interaction.decorate(article,ref);};
   reading.before(state.conversation_id || context);
   const items = transcriptItems(messages, talks, updates, quiet);
+  // Positions by object: a lookup per message instead of a scan.
+  const messageIndex = new Map(messages.map((message, index) => [message, index]));
   const nodes = [], completions = [];
   if (state.dialogueMore && talks[0]) nodes.push(button("Earlier messages", () => void execute(() => frame({ type: "dialogue_page", dialogue_before: talks[0].sequence }, context))));
   let response;
@@ -1400,7 +1417,7 @@ function renderTranscript(state) {
     if (value.result?.kind === "approval" || !value.text && !value.result && !value.bundle && !value.activity) continue;
     const article = value.role === "You" ? quotedTurn(displayCanvasRevision(value.text),value.role) : turn(value.text,false,value.role), meta = element("div", undefined, "meta");
     article.dataset.fileRun = value.bundle?.RunID || value.run_id || '';
-    article.dataset.messageId = 'message:' + (value.revision_id || value.run_id || value.created_at || '') + ':' + messages.indexOf(value);
+    article.dataset.messageId = 'message:' + (value.revision_id || value.run_id || value.created_at || '') + ':' + messageIndex.get(value);
     decorate(article);
     if (value.result && value.result.title !== 'Context and sources') meta.append(button(value.result.title || "Details", () => openDetail(value.result.title || "Details", describeResult(value.result))));
     for (const file of value.bundle?.Artifacts || []) if (file.Valid) meta.append(fileButton(file.Path, { kind: "output", bundle: value.bundle.Path, path: file.Path }, context));
@@ -1436,7 +1453,12 @@ function renderTranscript(state) {
     }
   }
   for (const node of nodes) filePreviews.decorate(node, node.dataset.fileRun);
-  $("transcript").replaceChildren(...nodes);
+  // Redrawing replaces every message, so keep keyboard focus on the same
+  // control of the same message when it still exists.
+  const transcript = $("transcript"), active = document.activeElement;
+  const focusAt = transcript.contains(active) && active !== transcript && focusPath(active, transcript);
+  transcript.replaceChildren(...nodes);
+  if (focusAt) restoreFocus(transcript, focusAt);
   find.refresh(state.conversation_id || context);
   for (const complete of completions) requestAnimationFrame(complete);
   reading.after();
