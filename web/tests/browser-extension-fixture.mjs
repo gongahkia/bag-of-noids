@@ -109,10 +109,9 @@ export async function companion(t, options, nativePanel, existingApp) {
   };
   const send = async (text, page = panel) => {
     await page.getByLabel('Message this chat').fill(text);
-    await page.getByLabel('Use these tabs once').check();
+    await page.getByLabel('Use shared tabs').check();
     await click(page, 'Send');
     await until(async () => !(await page.getByLabel('Message this chat').inputValue()), 'task admission');
-    assert.equal(await page.getByLabel('Use these tabs once').isChecked(), false);
   };
   return { app, context, worker, desktop, panel, post, status, pairingCode, pair, add, share, send, errors };
 }

@@ -192,7 +192,7 @@ test('two changing sites, the side panel and HCB agree on every step through a r
   await until(async () => panel.locator('.hcb-shelf').evaluate(el =>
     el.querySelector('.hcb-log li:last-child').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1),
   'keyboard access to the oldest activity');
-  const draft = panel.getByLabel('Message this chat'), useTabs = panel.getByLabel('Use these tabs once');
+  const draft = panel.getByLabel('Message this chat'), useTabs = panel.getByLabel('Use shared tabs');
   const requests = app.payloads.length;
   await useTabs.check();
   await draft.fill('/ book');
@@ -600,7 +600,7 @@ test('a chat can be read, paged and continued in both directions without sharing
   for (const view of [panel, desktop]) {
     const composer = view.getByRole('form', { name: 'Chat composer' });
     await composer.getByLabel('Message this chat').waitFor();
-    assert.ok(await composer.getByLabel('Use these tabs once').isVisible());
+    assert.ok(await composer.getByLabel('Use shared tabs').isVisible());
   }
   const appearance = (node, properties) => node.first().evaluate((el, keys) => {
     const style = getComputedStyle(el);
@@ -629,7 +629,7 @@ test('a chat can be read, paged and continued in both directions without sharing
     assert.equal(await button.isDisabled(), !draft);
     assert.deepEqual(await appearance(button, colors), await appearance(desktop.locator('#send'), colors));
   }
-  assert.ok(await panel.getByLabel('Use these tabs once').isDisabled());
+  assert.ok(await panel.getByLabel('Use shared tabs').isDisabled());
   await click(panel, 'Earlier messages');
   await until(async () => (await turns.count()) === 48, 'first older page');
   await click(panel, 'Earlier messages');
@@ -733,7 +733,7 @@ test('an in-chat skill question saves on an explicit reply and reuses only text 
   await pair(true);
   await desktop.keyboard.press('Escape');
   const input = panel.getByLabel('Message this chat');
-  const tabs = panel.getByLabel('Use these tabs once');
+  const tabs = panel.getByLabel('Use shared tabs');
   await input.fill('Make my pickup comparison a reusable skill. ' + text);
   await input.press('Enter');
   const question = panel.getByRole('article', { name: 'Skill suggestion' });

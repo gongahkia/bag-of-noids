@@ -42,7 +42,7 @@ research, desktop control and extension tools. See the
    Shift+Tab moves focus to the list. Home and End move to the first and
    last choices. Enter returns the selected text to the message box.
    Only your own complete, unmasked messages are offered. Selecting a
-   request clears **Use these tabs once**. No steps or permissions replay.
+   request clears **Use shared tabs**. No steps or permissions replay.
    Connecting a chat shares no tabs.
 
    To keep a procedure, ask HCB in chat to save a skill. Read the name and
@@ -54,7 +54,7 @@ research, desktop control and extension tools. See the
    To pick one by name using `/`, turn on **Share saved skills with this
    panel** in Browser sharing. This is optional for each pairing. HCB
    lists up to 64 enabled text skills. Selecting one fetches the exact
-   revision into a draft and clears **Use these tabs once**. Review the
+   revision into a draft and clears **Use shared tabs**. Review the
    draft and select any tabs before sending. Disabled, restricted or
    changed skills cannot be loaded this way. Old local shortcuts can
    appear as **Old draft** in their original chat with sharing enabled.
@@ -70,7 +70,9 @@ research, desktop control and extension tools. See the
    group starts paused in gray. Select **Resume sharing** to turn it cyan. The
    panel also says whether sharing is paused. Each tab stays on its
    original site, including the same scheme and port.
-6. Check **Use these tabs once** just for the message that needs them.
+6. While sharing is on, **Use shared tabs** starts ticked, so a message
+   can use the shared tabs. Untick it for messages that should not; it stays
+   unticked until sharing stops or restarts.
    Review the site, proposed field or control and value in either view.
    **Show tab** switches to a background target. If it is out of view,
    **Show target** scrolls to the proposed control and leaves the decision

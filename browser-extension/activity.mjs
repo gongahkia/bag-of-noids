@@ -210,7 +210,7 @@ export function skillQuestion(answer) {
 
 export function composer(send, suggestions) {
   let view = {}, inFlight = false;
-  let answerTo;
+  let answerTo, optedOut = false, session;
   const root = el('form', '', 'hcb-compose');
   root.setAttribute('aria-label', 'Chat composer');
   const input = el('textarea');
@@ -220,19 +220,25 @@ export function composer(send, suggestions) {
   input.rows = 2;
   const row = el('div', '', 'hcb-row'), label = el('label'), check = el('input');
   check.type = 'checkbox';
-  label.append(check, ' Use these tabs once');
+  label.append(check, ' Use shared tabs');
   const submit = el('button', 'Send', 'hcb-main');
   submit.type = 'submit';
   row.append(label, submit);
   root.append(input, row);
+  // While tabs are shared, messages use them unless the person unticks the box
+  // for this session. A skill draft starts without tabs, as before.
+  check.addEventListener('change', () => { optedOut = !check.checked; });
   const picker = suggestions?.(input, text => {
     check.checked = false;
+    optedOut = true;
     input.value = text;
     input.focus();
     update(view);
   }, send, () => update(view));
   const update = value => {
+    if (value.session !== session) { session = value.session; optedOut = false; }
     if (view.policy !== value.policy || !value.session || value.paused || value.pausing || value.resuming || !value.paired) check.checked = false;
+    else if (!optedOut && !inFlight && !value.skillQuestion) check.checked = true;
     if (!value.paired) input.value = '';
     view = value;
     root.hidden = !view.paired;
