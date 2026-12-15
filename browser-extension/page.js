@@ -6,7 +6,7 @@
   const privateControl = /username|user[-_ ]?id|password|passwd|passphrase|passcode|passkey|webauthn|(?:access|refresh|auth|id|session)[-_ ]?token|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
   const refs = new Map();
   const bytes = new TextEncoder();
-  let gate, observed, observedFocus, marker, cleanup, presence, manual = false;
+  let gate, observed, observedFocus, marker, cleanup, presence, pointer, manual = false;
 
   function bounded(input, max = 480) {
     let value = String(input || '').slice(0, max).replace(/\s+/g, ' ').trim()
@@ -143,6 +143,70 @@
     marker?.remove();
     marker = null;
   }
+  // A drawn pointer glides to each reviewed target and presses on actions,
+  // so the person can follow HCB around the page. It never takes events.
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function cursor() {
+    if (pointer?.isConnected) return pointer;
+    pointer = document.createElement('hcb-cursor');
+    pointer.setAttribute('aria-hidden', 'true');
+    pointer.style.cssText = 'all:initial!important;display:block!important;pointer-events:none!important;position:fixed!important;left:0!important;top:0!important;z-index:2147483647!important';
+    const shadow = pointer.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent = ':host{all:initial}*{pointer-events:none;box-sizing:border-box}' +
+      '.hand{position:fixed;left:0;top:0;width:0;height:0;will-change:transform}' +
+      '.hand svg{position:absolute;left:-3px;top:-2px;width:22px;height:26px;filter:drop-shadow(0 2px 3px #0005)}' +
+      '.tag{position:absolute;left:16px;top:20px;padding:2px 7px;border-radius:999px;background:#124e44;color:#fff;font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap}' +
+      '.ring{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid #54cead;opacity:0}' +
+      '.pressed svg{transform:scale(.86);transform-origin:3px 2px;transition:transform 90ms}' +
+      '.pressed .ring{animation:ripple 520ms ease-out}' +
+      '@keyframes ripple{0%{transform:scale(.4);opacity:.95}100%{transform:scale(1.9);opacity:0}}';
+    const hand = document.createElement('div');
+    hand.className = 'hand';
+    // Built node by node: pages that enforce Trusted Types refuse innerHTML.
+    const ring = document.createElement('span'), tag = document.createElement('span');
+    ring.className = 'ring';
+    tag.className = 'tag';
+    tag.textContent = '🍞 HCB';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 22 26');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    for (const [name, value] of Object.entries({ d: 'M3 2v19l5-4.6 3.4 7.4 3.4-1.5-3.3-7.2H18z', fill: '#fff', stroke: '#16302b', 'stroke-width': '1.6', 'stroke-linejoin': 'round' })) path.setAttribute(name, value);
+    svg.append(path);
+    hand.append(ring, svg, tag);
+    shadow.append(style, hand);
+    pointer.hand = hand;
+    pointer.at = { x: innerWidth / 2, y: Math.min(90, innerHeight / 3) };
+    hand.style.transform = 'translate(' + pointer.at.x + 'px,' + pointer.at.y + 'px)';
+    document.documentElement.append(pointer);
+    return pointer;
+  }
+  function glide(x, y) {
+    const current = cursor();
+    const { hand, at } = current;
+    if (Math.abs(at.x - x) < 1 && Math.abs(at.y - y) < 1) return;
+    const distance = Math.hypot(x - at.x, y - at.y);
+    hand.style.transition = calm() ? 'none' : 'transform ' + Math.round(Math.min(900, 260 + distance * 0.7)) + 'ms cubic-bezier(.3,.7,.25,1)';
+    hand.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    current.at = { x, y };
+  }
+  function aim(el) {
+    const box = el.getBoundingClientRect();
+    glide(Math.round(box.left + Math.min(box.width / 2, 40)), Math.round(box.top + box.height / 2));
+  }
+  function press() {
+    if (!pointer?.isConnected) return;
+    const { hand } = pointer;
+    hand.classList.remove('pressed');
+    void hand.offsetWidth;
+    hand.classList.add('pressed');
+    setTimeout(() => hand.classList.remove('pressed'), 560);
+  }
+  function hideCursor() {
+    pointer?.remove();
+    pointer = null;
+  }
+
   function highlight(el, action, ref) {
     clearMarker();
     marker = document.createElement('div');
@@ -177,6 +241,7 @@
       }
       last = box;
       if (!inView) return;
+      aim(el);
       Object.assign(frame.style, { left: box.x - 4 + 'px', top: box.y - 4 + 'px', width: box.width + 8 + 'px', height: box.height + 8 + 'px' });
       Object.assign(label.style, { left: Math.max(0, Math.min(box.x, innerWidth - 130)) + 'px',
         top: Math.max(0, Math.min(box.y < 45 ? box.bottom + 10 : box.y - 40, innerHeight - 33)) + 'px' });
@@ -193,6 +258,7 @@
     if (!text) {
       presence?.remove();
       presence = null;
+      hideCursor();
       return;
     }
     if (!presence) {
@@ -417,9 +483,10 @@
     if (op === 'capture') {
       if (document.visibilityState !== 'visible') return { error: 'private' };
       // Keep HCB's own glow out of the picture it sends to the model.
-      if (presence) {
-        presence.style.setProperty('display', 'none', 'important');
-        setTimeout(() => presence?.style.setProperty('display', 'block', 'important'), 800);
+      for (const layer of [presence, pointer]) {
+        if (!layer) continue;
+        layer.style.setProperty('display', 'none', 'important');
+        setTimeout(() => layer.isConnected && layer.style.setProperty('display', 'block', 'important'), 800);
       }
       return { ok: true };
     }
@@ -453,6 +520,8 @@
     if (key !== gate || !visible(el) || !unobstructed(el) || item.mark !== fingerprint(el) || !item.unchanged(el)) return { error: 'stale' };
     if (Date.now() >= expires) return { error: 'timeout' };
     if (op === 'download') return download(el, key);
+    aim(el);
+    if (['click', 'fill', 'select', 'upload'].includes(op)) press();
     if (op === 'click') {
       if (!permitsClick(el)) return { error: 'blocked' };
       el.click();

@@ -1196,6 +1196,14 @@ test('the pending highlight and reveal control follow layout changes without cli
       Math.abs(model.width - target.width - 8) < 1 && Math.abs(model.height - target.height - 8) < 1;
   };
   await until(tracks, 'initial marker');
+  // The drawn pointer rests on the target and never takes the click.
+  const pointer = () => page.evaluate(() => {
+    const host = document.querySelector('hcb-cursor'), box = document.querySelector('button').getBoundingClientRect();
+    return host && { passive: getComputedStyle(host).pointerEvents === 'none', hidden: host.getAttribute('aria-hidden'),
+      front: document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.tagName };
+  });
+  await until(async () => (await pointer())?.passive, 'drawn pointer');
+  assert.deepEqual(await pointer(), { passive: true, hidden: 'true', front: 'BUTTON' });
   const move = height => page.locator('#notice').evaluate((node, height) => { node.style.height = height; }, height);
   await move('120px');
   await until(tracks, 'follow the control after a layout shift', 3500);
