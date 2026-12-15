@@ -74,7 +74,10 @@ research, desktop control and extension tools. See the
    While a task runs, shared pages show a green edge glow and a status pill
    at the top: "Hot Cross Buns is working" or "needs your approval". Both
    ignore the pointer, stay out of page snapshots and are hidden from
-   captures. They disappear when the task ends or you take over. With two
+   captures. They disappear when the task ends or you take over. A small
+   pointer labelled HCB glides to each control before HCB acts on it. It
+   also ignores the pointer, and it skips the motion when the system asks
+   for reduced motion. With two
    or more shared tabs on Chrome 155 or later, **Side by side** shows the
    active shared tab and its neighbour in Chrome's split view, in the same
    window and group. **Separate tabs** undoes it. Layout never changes
