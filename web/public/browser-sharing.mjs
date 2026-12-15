@@ -92,6 +92,21 @@ export function browserSharing({ context, events, open, dialog }) {
   document.querySelector('.history-settings').append(menu);
   document.querySelector('.top-actions').prepend(trigger);
 
+  // A panel that chose Connect waits for this answer. It joins the chat
+  // shown now, so the card names the decision without opening the menu.
+  const ask = el('section', '', 'hcb hcb-ask');
+  ask.setAttribute('role', 'alertdialog');
+  ask.setAttribute('aria-label', 'Connect browser panel');
+  ask.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:40;width:min(420px,calc(100vw - 32px));' +
+    'padding:14px 16px;border-radius:14px;background:var(--surface,#fff);color:inherit;box-shadow:0 0 0 1px #54cead99,0 10px 30px #0d3b3326';
+  const askRow = el('div', '', 'hcb-row');
+  askRow.append(button('Deny', () => send({ op: 'deny' }), 'hcb-quiet'), button('Allow', () => send({ op: 'allow', skills: false }), 'hcb-main'));
+  const askFrom = el('p', '', 'hcb-note');
+  ask.append(el('strong', 'A browser panel wants to connect to this chat'),
+    el('p', 'Allow only if you just chose Connect in the Hot Cross Buns extension. You still pick which tabs to share.'), askFrom, askRow);
+  ask.hidden = true;
+  document.body.append(ask);
+
   async function request(body) {
     const response = await fetch('/api/browser-panel', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -115,6 +130,8 @@ export function browserSharing({ context, events, open, dialog }) {
       state = await request({ op: 'status' });
       if (!state.pairing) forget();
       trigger.hidden = !state.paired;
+      ask.hidden = !state.asking;
+      askFrom.textContent = state.askingFrom ? 'Extension ID ends in ' + state.askingFrom + '. The waiting panel shows the same.' : '';
       trigger.textContent = state.review ? 'Review browser' : state.paused ? 'Browser paused' : 'Browser';
       trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.paused ? 'paused' : 'connected'));
       setup.hidden = state.paired;

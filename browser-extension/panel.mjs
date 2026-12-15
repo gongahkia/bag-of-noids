@@ -33,6 +33,9 @@ function render(state) {
   $('badge').dataset.active = String(!!view.paired);
   $('badge').dataset.paused = String(!!view.paused);
   $('setup').hidden = !!view.paired;
+  $('connect').disabled = !!state.connecting;
+  $('connect').textContent = state.connecting ? 'Waiting for you to allow it in Hot Cross Buns…' : 'Connect to Hot Cross Buns';
+  $('connect-id').textContent = state.connecting ? 'Check that the card in Hot Cross Buns shows extension ID ending in ' + chrome.runtime.id.slice(-6) + '.' : '';
   revoke.hidden = !view.paired;
   $('selection-options').hidden = !state.choices.length;
   document.body.classList.toggle('paired', !!view.paired);
@@ -66,7 +69,7 @@ port.onDisconnect.addListener(() => {
   for (const resolve of waiting.values()) resolve(false);
   waiting.clear();
   render({ view: {}, choices: [], trouble: 'Panel disconnected. Close other HCB panels and reopen from the toolbar.' });
-  $('pair').querySelector('button').disabled = true;
+  $('pair').querySelector('button').disabled = $('connect').disabled = true;
 });
 
 $('pair').addEventListener('submit', async event => {
@@ -77,6 +80,9 @@ $('pair').addEventListener('submit', async event => {
   const ok = await send({ op: 'pair', code });
   event.submitter.disabled = false;
   if (ok) $('add').focus();
+});
+$('connect').addEventListener('click', async () => {
+  if (await send({ op: 'connect' })) $('add').focus();
 });
 $('add').addEventListener('click', () => send({ op: 'add' }));
 // Chrome asks for https site access only when the person chooses this.

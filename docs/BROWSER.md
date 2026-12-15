@@ -18,11 +18,18 @@ research, desktop control and extension tools. See the
    `browser-extension` directory from this checkout with **Load unpacked**.
    On Windows, macOS and Linux, use the directory that contains
    `manifest.json`. Reload the extension there after updates.
-3. In HCB choose **Get pairing code**. Click the HCB toolbar icon or use
-   Alt+Shift+H (Option+Shift+H on Mac). Paste the one-use code and select
-   **Connect this chat** within two minutes. Treat the code like a password.
-   The panel talks directly to this app on IPv4 loopback. Keep the local
-   app open.
+3. Click the HCB toolbar icon or use Alt+Shift+H (Option+Shift+H on Mac),
+   then **Connect to Hot Cross Buns**. The chat open in HCB shows **A browser
+   panel wants to connect to this chat**. Check that its extension ID
+   ending matches the one in the panel, then choose **Allow**. The request
+   expires after two minutes. The panel finds HCB on port 4317 or the port
+   it last paired with, and remembers only that port. Without a code the
+   panel cannot prove the app it reached is HCB, so use one-click pairing
+   on a computer you control. While one panel waits, another extension
+   cannot ask. For HCB on another port, open **Use a pairing code
+   instead**, choose **Get pairing code** in HCB, and paste the one-use code
+   within two minutes. Treat the code like a password. The panel talks
+   directly to this app on IPv4 loopback. Keep the local app open.
 4. Read earlier turns or send a message. The panel follows the same saved
    conversation as the app, including delivered updates and public reply
    text. It starts with 24 messages and can load up to 120. Read replies

@@ -246,6 +246,32 @@ test('a working glow and status pill show on shared pages during a task without 
   assert.deepEqual(link.errors, []);
 });
 
+test('one click asks the open chat, and only the Allow there pairs the panel', options, async t => {
+  const link = await companion(t, scenario([]));
+  const { panel, desktop, worker, app } = link;
+  await worker.evaluate(port => chrome.storage.local.set({ hcbPort: port }), Number(new URL(app.url).port));
+  const card = desktop.getByRole('alertdialog', { name: 'Connect browser panel' });
+  assert.equal(await card.isVisible(), false);
+  await click(panel, 'Connect to Hot Cross Buns');
+  await card.waitFor();
+  const id = await worker.evaluate(() => chrome.runtime.id.slice(-6));
+  await card.getByText('Extension ID ends in ' + id + '.', { exact: false }).waitFor();
+  await panel.getByText('extension ID ending in ' + id + '.', { exact: false }).waitFor();
+  assert.equal((await link.status()).paired, false);
+  await shot(desktop, 'connect-card');
+  await click(card, 'Deny');
+  await panel.getByText('Hot Cross Buns declined or the request expired. Choose Connect to ask again.').waitFor();
+  await card.waitFor({ state: 'hidden' });
+  assert.equal((await link.status()).paired, false);
+  await click(panel, 'Connect to Hot Cross Buns');
+  await card.waitFor();
+  await click(card, 'Allow');
+  await until(async () => (await link.status()).paired, 'paired after Allow');
+  await panel.locator('#add').waitFor();
+  await card.waitFor({ state: 'hidden' });
+  assert.deepEqual(link.errors, []);
+});
+
 test('pairing starts with the current tab and the person can add every regular tab, then prune', options, async t => {
   const first = await site(t, (req, res) => res.end('<!doctype html><title>Notice</title><h1>Notice</h1>'));
   const second = await site(t, (req, res) => res.end('<!doctype html><title>Form</title><h1>Form</h1>'));

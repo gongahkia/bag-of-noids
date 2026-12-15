@@ -68,7 +68,7 @@ function chatView(binding) {
 // One connection can see one conversation. No bearer tokens, page content,
 // form values or absolute paths go into activity history or the event stream.
 export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange }) {
-  let offer, peer, controller, polling, wake, issue = '', version = 0;
+  let offer, asking, peer, controller, polling, wake, issue = '', version = 0;
   const history = [];
   const children = new Set();
   const changed = () => { version++; wake?.(); onChange?.(); };
@@ -120,7 +120,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     const question = include ? skillQuestion(peer) : undefined;
     const busy = active();
     return {
-      version, paired: !!peer, issue, pairing: !!offer, opening: !!controller && !session,
+      version, paired: !!peer, issue, pairing: !!offer, asking: !!(asking && !asking.answer && !peer), askingFrom: asking && !asking.answer && !peer ? asking.origin.slice(-6) : undefined,
+      opening: !!controller && !session,
       session: session?.id, policy: controller?.policy, paused: !!controller?.blocked,
       pausing: !!(controller?.takingOver || controller?.blocked && session && !session.paused),
       resuming: !!controller?.resuming,
@@ -164,12 +165,13 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   }
   function revoke(reason = '') {
     stop(reason);
-    peer = offer = undefined;
+    peer = offer = asking = undefined;
     history.length = 0;
     changed();
   }
   function expire() {
     if (offer && (!bound(offer) || offer.until <= now())) { offer = undefined; changed(); }
+    if (asking && asking.until <= now()) { asking = undefined; changed(); }
     if (peer && (!bound(peer) || peer.last + 30000 <= now() || peer.until <= now())) revoke(disconnected);
   }
   const watch = setInterval(expire, 3000);
@@ -407,6 +409,21 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     });
   }
 
+  // A code or a one-click answer from the chat both end here.
+  function bind(grant, origin) {
+    // Identify legacy drafts for a user-initiated import without revealing a path.
+    const shortcutScope = host.backendStateRoot && grant.context ?
+      createHash('sha256').update(JSON.stringify([host.backendStateRoot, grant.context])).digest('hex') : undefined;
+    peer = { owner: grant.owner, context: grant.context, origin, shortcutScope, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
+    const binding = peer;
+    binding.skills = browserSkills({
+      owner: binding.owner, initial: grant.skills, changed, serialized, mutable: () => host.mutable(),
+      connected: () => binding === peer && bound(binding) && binding.last + 30000 > now() && binding.until > now(),
+    });
+    changed();
+    return { token: peer.token, view: status(true) };
+  }
+
   return {
     async desktop(body, port) {
       expire();
@@ -417,6 +434,16 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         issue = '';
         changed();
         return { code: port + '-' + offer.secret, expires: offer.until };
+      }
+      // One-click pairing: a panel asked to connect and the person answers
+      // here, in the chat it will join. The answer covers that request only.
+      if (body.op === 'allow' || body.op === 'deny') {
+        if (!asking || asking.answer || asking.until <= now() || peer) fail('No browser is waiting to connect.');
+        if (body.op === 'deny') { asking.answer = 'deny'; changed(); return {}; }
+        if (!host.backend?.state || host.context !== body.context || host.sessions.switching) fail('Select the intended chat before pairing.');
+        asking.answer = { owner: host.backend, context: host.context, until: asking.until, skills: body.skills === true };
+        changed();
+        return {};
       }
       if (body.op === 'revoke') { revoke(); return {}; }
       if (body.op === 'skill-access') {
@@ -432,20 +459,30 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     async extension(origin, authorization, body, port) {
       expire();
       if (!extensionOrigin(origin)) denied();
+      if (body.op === 'request') {
+        if (peer) fail('Hot Cross Buns is already connected to a browser panel.', 409);
+        // Never let a second extension take over a request the person may be answering.
+        if (asking && asking.origin !== origin && !asking.answer && asking.until > now()) fail('Another browser panel is waiting to connect.');
+        if (!asking || asking.origin !== origin || asking.answer || asking.until <= now()) {
+          asking = { id: credential(), origin, until: now() + 120000 };
+          changed();
+        }
+        return { request: asking.id };
+      }
+      if (body.op === 'claim') {
+        if (!asking || asking.origin !== origin || !equal(body.request, asking.id) || asking.until <= now()) denied();
+        if (asking.answer === 'deny') { asking = undefined; changed(); fail('Connection declined in Hot Cross Buns.', 403); }
+        if (!asking.answer) return { waiting: true };
+        const granted = asking.answer;
+        asking = undefined;
+        if (!bound(granted) || peer) denied();
+        return bind(granted, origin);
+      }
       if (body.op === 'pair') {
         if (!bound(offer) || !equal(body.code, offer.secret) || peer) denied();
-        // Identify legacy drafts for a user-initiated import without revealing a path.
-        const shortcutScope = host.backendStateRoot && offer.context ?
-          createHash('sha256').update(JSON.stringify([host.backendStateRoot, offer.context])).digest('hex') : undefined;
-        peer = { owner: offer.owner, context: offer.context, origin, shortcutScope, token: credential(), limit: 24, last: now(), until: now() + 12 * 3600000, submitted: new Set() };
-        const binding = peer;
-        binding.skills = browserSkills({
-          owner: binding.owner, initial: offer.skills, changed, serialized, mutable: () => host.mutable(),
-          connected: () => binding === peer && bound(binding) && binding.last + 30000 > now() && binding.until > now(),
-        });
+        const granted = offer;
         offer = undefined;
-        changed();
-        return { token: peer.token, view: status(true) };
+        return bind(granted, origin);
       }
       if (!peer || origin !== peer.origin || !equal(authorization, 'Bearer ' + peer.token)) denied();
       peer.last = now();

@@ -6,7 +6,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fault = message => { throw new Error(message); };
 const problem = code => Object.assign(new Error('Check the shared tabs and try again.'), { code });
 const mutations = new Set(['navigate', 'click', 'press', 'fill', 'select', 'download', 'upload']);
-let panel, peer, group, choices = [], view = {}, trouble = '', opening = false, activation = 0;
+let panel, peer, group, choices = [], view = {}, trouble = '', opening = false, connecting = false, activation = 0;
+const defaultPort = 4317;
 
 chrome.action.onClicked.addListener(tab => {
   if (!tab.incognito) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
@@ -68,7 +69,7 @@ function publish() {
   present(group);
   const splitAvailable = typeof chrome.tabs.createSplit === 'function' && (group?.items.length || 0) >= 2;
   const split = !!group?.items.some(item => (item.split ?? -1) !== -1);
-  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen, splitAvailable, split }, trouble, opening,
+  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen, splitAvailable, split }, trouble, opening, connecting,
     choices: choices.map(({ id, url }) => ({ id, url })) });
 }
 
@@ -404,24 +405,53 @@ async function listen(binding) {
   }
 }
 
+async function joined(binding, owner, token, initial) {
+  binding.token = token;
+  if (!owner || owner !== panel || peer) return post(binding, { op: 'revoke' });
+  peer = binding;
+  choices = [];
+  view = initial;
+  await chrome.storage.local.set({ hcbPort: binding.port }).catch(() => {});
+  // Start with the tab the panel was opened on, when it can be shared.
+  await addTab().catch(() => {});
+  publish();
+  listen(binding).catch(() => end(binding, 'Disconnected. Verify any unfinished action before pairing again.'));
+}
+
 async function input(data) {
   trouble = '';
   if (data.op === 'pair') {
     const binding = pairCode(data.code);
-    if (peer || !binding) fault('Paste the full pairing code from Hot Cross Buns.');
+    if (peer || connecting || !binding) fault('Paste the full pairing code from Hot Cross Buns.');
     const owner = panel;
     const { token, view: initial } = await post(binding, { op: 'pair', code: binding.code });
     delete binding.code;
-    binding.token = token;
-    if (!owner || owner !== panel || peer) return post(binding, { op: 'revoke' });
-    peer = binding;
-    choices = [];
-    view = initial;
-    // Start with the tab the panel was opened on, when it can be shared.
-    await addTab().catch(() => {});
+    return joined(binding, owner, token, initial);
+  }
+  // One-click pairing: ask the local app, then wait while the person allows
+  // or denies it in the chat. Only the app's port is remembered, never access.
+  if (data.op === 'connect') {
+    if (peer || connecting) fault('Already connecting.');
+    const owner = panel;
+    const { hcbPort } = await chrome.storage.local.get('hcbPort');
+    let binding, ask;
+    for (const port of [...new Set([hcbPort, defaultPort].filter(Number.isInteger))]) {
+      try { ask = await post({ port }, { op: 'request' }); binding = { port }; break; } catch {}
+    }
+    if (!ask?.request) fault('Open Hot Cross Buns on this computer and try again, or use a pairing code.');
+    connecting = true;
     publish();
-    listen(binding).catch(() => end(binding, 'Disconnected. Verify any unfinished action before pairing again.'));
-    return;
+    try {
+      for (const until = Date.now() + 120000; Date.now() < until && owner === panel && !peer;) {
+        const reply = await post(binding, { op: 'claim', request: ask.request })
+          .catch(() => fault('Hot Cross Buns declined or the request expired. Choose Connect to ask again.'));
+        if (reply.token) return await joined(binding, owner, reply.token, reply.view);
+        await wait(800);
+      }
+      fault('No answer from Hot Cross Buns. Choose Connect to ask again.');
+    } finally {
+      connecting = false;
+    }
   }
   if (!peer) fault('Pair with a local chat first.');
   const binding = peer;

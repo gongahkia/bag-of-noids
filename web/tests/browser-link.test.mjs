@@ -74,6 +74,30 @@ async function command(extension, name) {
   throw new Error('Missing browser action ' + name);
 }
 
+test('one-click pairing binds only the asking extension after an Allow in the chat', async t => {
+  const { extension, desktop, post } = await client(t);
+  const other = (body, code) => post('link', body, { origin: 'chrome-extension://' + 'b'.repeat(32), 'x-hcb-link': '1' }, code);
+  await desktop({ op: 'allow' }, 409);
+  const { request } = await extension({ op: 'request' });
+  assert.equal((await desktop({ op: 'status' })).asking, true);
+  assert.equal((await desktop({ op: 'status' })).askingFrom, 'aaaaaa');
+  await other({ op: 'request' }, 409);
+  assert.deepEqual(await extension({ op: 'claim', request }), { waiting: true });
+  await other({ op: 'claim', request }, 403);
+  await extension({ op: 'claim', request: request.replace(/.$/, c => c === 'a' ? 'b' : 'a') }, 403);
+  await desktop({ op: 'deny' });
+  await extension({ op: 'claim', request }, 403);
+  assert.equal((await desktop({ op: 'status' })).paired, false);
+  const again = await extension({ op: 'request' });
+  await desktop({ op: 'allow' });
+  assert.equal((await desktop({ op: 'status' })).asking, false);
+  await other({ op: 'claim', request: again.request }, 403);
+  const value = await extension({ op: 'claim', request: again.request });
+  assert.equal(typeof value.token, 'string');
+  assert.equal((await desktop({ op: 'status' })).paired, true);
+  await extension({ op: 'request' }, 409);
+});
+
 test('paired history and a streaming reply hide credential values across line breaks', async t => {
   const state = {
     running: true, title: 'Review access_token=title-fixture',

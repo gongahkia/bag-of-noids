@@ -83,6 +83,7 @@ export async function companion(t, options, nativePanel, existingApp) {
   };
   const pair = async (skills = false) => {
     const code = await pairingCode(skills);
+    await panel.locator('#by-code').evaluate(section => { section.open = true; });
     await panel.getByLabel('One-time pairing code').fill(code);
     await click(panel, 'Connect this chat');
     await until(async () => (await status()).paired, 'local pairing');
