@@ -27,6 +27,7 @@ import { modelPicker } from './model-picker.mjs';
 import { isLocalModel, modelsView } from './models-view.mjs';
 let modelDashboard;
 import { settingsView } from './views.mjs';
+import { liveEvents } from './live-events.mjs';
 import { localModelsView } from './local-models.mjs';
 import { eventEndpoint } from './event-hooks.mjs';
 import { panelField } from './fields.mjs';
@@ -1517,7 +1518,16 @@ function renderStreaming(state) {
   if (text) streamed.update(text, identity, { active }); else streamed.clear();
   reading.after();
 }
-const events = new EventSource("/api/events");
+const events = liveEvents("/api/events", ['capture', 'browser-link']);
+// Tells an open page that the app was updated underneath it.
+let build;
+function updateNotice() {
+  if (document.querySelector('.update-notice')) return;
+  const box = element('div', undefined, 'update-notice'); box.setAttribute('role', 'status');
+  const reload = element('button', 'Reload'); reload.type = 'button'; reload.addEventListener('click', () => location.reload());
+  box.append(element('span', 'Hot Cross Buns was updated. Reload to use the new version.'), reload);
+  document.body.append(box);
+}
 const sharing = browserSharing({ context: () => snapshot.context, events, dialog,
   open: root => { showHistory(false); openDetail('Browser sharing', root); },
 });
@@ -1537,6 +1547,7 @@ events.onerror = () => { online = false; renderLiveActivity(snapshot.state || {}
 events.onmessage = ({ data }) => {
   const previous = snapshot;
   snapshot = JSON.parse(data);
+  if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
   if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.context);
   const receipt = state.uploadResult;

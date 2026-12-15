@@ -3,6 +3,7 @@ import { chatControl } from './public/chat-controls.mjs';
 import { validResponseQuote, quotedRequest } from "../app-host/src/response-reference.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
+import { statSync } from "node:fs";
 import { dirname, join, isAbsolute } from 'node:path';
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
@@ -39,6 +40,7 @@ import brandCatalog from "../internal/branding/catalog.json" with { type: "json"
 
 const assets = new Map([
   ['/browser-sharing.mjs', ['browser-sharing.mjs', 'text/javascript; charset=utf-8']],
+  ['/live-events.mjs', ['live-events.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
@@ -163,6 +165,18 @@ function reviewFor(state, context) {
     remember: typeof action.remember === "string" ? action.remember : "", repeats: Number.isSafeInteger(action.repeats) ? action.repeats : 0, canCorrect: state.can_correct_action === true };
 }
 
+// Identifies the page files this server serves, so an open page can tell
+// that the app was updated and offer a reload.
+let buildID;
+function build() {
+  if (buildID) return buildID;
+  const hash = createHash("sha256");
+  for (const [name] of assets.values()) {
+    try { const info = statSync(new URL("./public/" + name, import.meta.url)); hash.update(name + ":" + info.size + ":" + info.mtimeMs + "\n"); } catch {}
+  }
+  return buildID = hash.digest("hex").slice(0, 16);
+}
+
 function projection(host, corrections) {
   const snapshot = host.snapshot();
   const state = snapshot.state;
@@ -170,7 +184,7 @@ function projection(host, corrections) {
   const voiceControl = activeVoiceControl(host);
   const showRecovery = !!state?.request_recoveries?.some(item => item.current && item.recovery?.retry_safe);
   return {
-    context: host.context, connection: snapshot.connection, switching: snapshot.sessionSwitching,
+    context: host.context, connection: snapshot.connection, switching: snapshot.sessionSwitching, build: build(),
     correction: corrections?.overlay({})?.correction,
     issue: snapshot.error || snapshot.sessionIssue || state?.requests_issue || state?.notice || snapshot.scheduler?.notice,
     activity: snapshot.chatActivity,
@@ -897,6 +911,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       }));
     }).catch(error => console.error('Could not notify paired phones: ' + error.message));
   }
+  let lastFrame = Date.now();
   function broadcast() {
     if (!closing) {
       for (const owner of host.sessions.workers) {
@@ -917,6 +932,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         else if (options.desktopNotify) options.desktopNotify('Action needs review', 'Open Hot Cross Buns to review the proposed action.');
       }
     }
+    lastFrame = Date.now();
     if (!streams.size) return;
     const frame = "data: " + JSON.stringify(projection(host, corrections)) + "\n\n";
     for (const stream of streams) {
@@ -926,6 +942,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
   }
   host.on("change", broadcast);
+  // An idle stream gets the current state again every 20 s. This keeps
+  // connections open through sleep-prone proxies and lets a dead one be
+  // noticed; a full frame, unlike an SSE comment, suits every reader.
+  const ping = setInterval(() => { if (Date.now() - lastFrame >= 20000) broadcast(); }, 5000);
+  ping.unref?.();
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
@@ -1173,6 +1194,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
+      clearInterval(ping);
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();

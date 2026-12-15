@@ -1207,3 +1207,7 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .orchestrator-model-row > .model-catalog-select { flex: 1; min-width: 0; }
 .model-catalog-backup { flex: none; font-size: .8rem; color: var(--muted); }
 .model-catalog-backup[aria-pressed="true"] { color: inherit; }
+
+.update-notice { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: .8rem; padding: .55rem .6rem .55rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); box-shadow: 0 6px 24px rgb(0 0 0 / .12); font-size: .86rem; }
+.update-notice button { background: #37352f; color: #fff; border-radius: 7px; padding: .35rem .8rem; }
+.update-notice button:hover { background: #55534e; }
