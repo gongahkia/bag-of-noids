@@ -59,7 +59,12 @@ body.paired main { display: flex; flex-direction: column; gap: .5rem; padding: 0
 #messages pre, #messages code { background: var(--mist); border-radius: .25rem; padding: .05rem .25rem; font: .87em/1.55 ui-monospace, monospace; }
 #messages pre { padding: .8rem; max-width: 100%; white-space: pre-wrap; }
 #live:not(:empty) { margin-block: .8rem; }
-#live::after { display: inline-block; width: .22rem; height: 1em; background: var(--green); vertical-align: -.15em; margin-left: .25rem; content: ""; }
+#live::after { display: inline-block; width: .22rem; height: 1em; background: var(--green); vertical-align: -.15em; margin-left: .25rem; content: ""; animation: hcb-breathe 1.2s ease-in-out infinite; }
+#live[data-state="working"] { display: flex; align-items: center; gap: .55rem; color: var(--quiet, #706f6b); font-size: .9em; }
+#live[data-state="working"]::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--green); animation: hcb-breathe 1.5s ease-in-out infinite; }
+#live[data-state="working"]::after { display: none; }
+@keyframes hcb-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { #live::after, #live[data-state="working"]::before { animation: none; } }
 #live:empty { display: none; }
 #latest { align-self: center; font-size: .8rem; border-radius: 2rem; }
 .hcb .hcb-activity { flex: 0 0 auto; gap: .38rem; }

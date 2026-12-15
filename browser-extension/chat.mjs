@@ -41,6 +41,9 @@ function bubble(message) {
 export function conversation(send) {
   const get = id => document.getElementById(id);
   const chat = get('chat'), messages = get('messages'), live = get('live'), older = get('older'), latest = get('latest');
+  let since = 0, ticker;
+  const elapsed = () => { const s = Math.max(0, Math.round((Date.now() - since) / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; };
+  const show = text => { if (text !== live.textContent) live.textContent = text; };
   const offer = skillQuestion((id, approved) => send({ op: 'skill-answer', id, approved }));
   live.after(offer.root);
   let last, following = true;
@@ -88,8 +91,15 @@ export function conversation(send) {
       rows = next;
     }
     offer.update(view.skillQuestion);
-    const current = view.skillQuestion ? '' : view.stream || (view.chatBusy && !view.review && !view.otherReview ? 'Working…' : '');
-    if (current !== live.textContent) live.textContent = current;
+    // Like the main chat: a breathing mark and a running time while HCB works,
+    // then the reply streams in behind a breathing caret.
+    const working = !view.skillQuestion && !view.stream && view.chatBusy && !view.review && !view.otherReview;
+    if (working && !since) since = Date.now();
+    if (!working) since = 0;
+    clearInterval(ticker);
+    if (working) ticker = setInterval(() => show('Working · ' + elapsed()), 1000);
+    show(view.skillQuestion ? '' : view.stream || (working ? 'Working · ' + elapsed() : ''));
+    live.dataset.state = working ? 'working' : view.stream ? 'streaming' : '';
     if (!view.paired) { last = undefined; latest.hidden = following = true; }
     else if (following) end();
     else if (anchor?.isConnected) chat.scrollTop += anchor.getBoundingClientRect().top - offset;
