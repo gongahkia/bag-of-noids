@@ -246,6 +246,53 @@ test('a working glow and status pill show on shared pages during a task without 
   assert.deepEqual(link.errors, []);
 });
 
+test('the chat shows a card with the steps, the latest allowed capture and a way back to the tab', options, async t => {
+  let tab_id;
+  const url = await site(t, (req, res) => res.end('<!doctype html><title>Showtimes</title><h1>Tonight</h1><button>7:30 pm</button>'));
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    () => ['screenshot', { tab_id }],
+    () => {},
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(url);
+  await link.panel.locator('#capture').check();
+  tab_id = (await link.share()).tabs[0].id;
+  const card = link.desktop.getByRole('region', { name: 'Shared browser' });
+  await card.waitFor();
+  await card.getByText('No steps yet').waitFor();
+  assert.equal(await card.locator('img').isVisible(), false);
+  const other = await link.worker.evaluate(async () => (await chrome.tabs.create({ url: 'about:blank' })).id);
+  if (await link.desktop.locator('#detail').isVisible()) await link.desktop.locator('#close-detail').click();
+  await click(card, 'Show tab');
+  await until(async () => link.worker.evaluate(async id => !(await chrome.tabs.get(id)).active, other), 'shared tab in front');
+  await link.send('Check the showtimes.');
+  await approval(link, plan, 'screenshot');
+  await card.getByText('Waiting for your approval').waitFor();
+  assert.equal(await card.locator('img').isVisible(), false);
+  await page.bringToFront();
+  // Chrome grants captures after a toolbar click on the page, which a test
+  // cannot make. Stand in with a real picture of the same page.
+  const picture = (await page.screenshot()).toString('base64');
+  await link.worker.evaluate(png => { chrome.tabs.captureVisibleTab = async () => 'data:image/png;base64,' + png; }, picture);
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await until(async () => !(await link.status()).running && plan.transcript.length >= 3, 'task finished');
+  await card.getByText('Read page, captured page in 2 steps ›').waitFor();
+  await until(async () => card.locator('img').evaluate(img => img.complete && img.naturalWidth > 0).catch(() => false), 'capture in the card');
+  await card.locator('.hcb-card-summary').click();
+  assert.equal(await card.locator('.hcb-card-summary').getAttribute('aria-expanded'), 'true');
+  await card.getByText('Capturing the page · Tab 1 · ' + new URL(url).host).waitFor();
+  await shot(link.desktop, 'chat-card');
+  await click(link.panel, 'Stop sharing');
+  await until(async () => !(await link.status()).session, 'sharing ended');
+  await card.getByText('Finished · tabs no longer shared').waitFor();
+  assert.equal(await card.getByRole('button', { name: 'Show tab' }).isVisible(), false);
+  assert.equal(await card.locator('img').isVisible(), true);
+  assert.deepEqual(plan.issues, []);
+  assert.deepEqual(link.errors, []);
+});
+
 test('one click asks the open chat, and only the Allow there pairs the panel', options, async t => {
   const link = await companion(t, scenario([]));
   const { panel, desktop, worker, app } = link;

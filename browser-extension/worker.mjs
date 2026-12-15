@@ -6,7 +6,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fault = message => { throw new Error(message); };
 const problem = code => Object.assign(new Error('Check the shared tabs and try again.'), { code });
 const mutations = new Set(['navigate', 'click', 'press', 'fill', 'select', 'download', 'upload']);
-let panel, peer, group, choices = [], view = {}, trouble = '', opening = false, connecting = false, activation = 0;
+let panel, peer, group, choices = [], view = {}, trouble = '', opening = false, connecting = false, activation = 0, focused;
 const defaultPort = 4317;
 
 chrome.action.onClicked.addListener(tab => {
@@ -390,6 +390,13 @@ async function listen(binding) {
     } else if (group?.session) await clearGroup();
     view = update;
     publish();
+    // Show tab in the chat card: bring that shared tab and its window forward.
+    if (update.focus?.id && update.focus.id !== focused) {
+      focused = update.focus.id;
+      const item = group?.items.find(entry => entry.id === update.focus.tab);
+      if (item) void chrome.tabs.update(item.tabId, { active: true })
+        .then(tab => chrome.windows.update(tab.windowId, { focused: true })).catch(() => {});
+    }
     if (command) {
       const frame = { op: 'reply', session: command.session, id: command.id };
       const current = group;

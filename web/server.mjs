@@ -39,6 +39,7 @@ import brandCatalog from "../internal/branding/catalog.json" with { type: "json"
 
 const assets = new Map([
   ['/browser-sharing.mjs', ['browser-sharing.mjs', 'text/javascript; charset=utf-8']],
+  ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
  ["/file-types.mjs",["file-types.mjs","text/javascript; charset=utf-8"]],

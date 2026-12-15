@@ -68,7 +68,7 @@ function chatView(binding) {
 // One connection can see one conversation. No bearer tokens, page content,
 // form values or absolute paths go into activity history or the event stream.
 export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange }) {
-  let offer, asking, peer, controller, polling, wake, issue = '', version = 0;
+  let offer, asking, peer, controller, polling, wake, picture, issue = '', version = 0;
   const history = [];
   const children = new Set();
   const changed = () => { version++; wake?.(); onChange?.(); };
@@ -127,6 +127,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       resuming: !!controller?.resuming,
       tabs: session?.selected_tabs || [], uploads: session?.allowed_uploads || [],
       capture: !!session?.visual_capture, running: !!busy, review: userReview,
+      preview: picture && { session: picture.session, tab: picture.tab, at: picture.at }, focus: session && controller.focus,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
       ...(include ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope, skillQuestion: question,
@@ -164,6 +165,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     if (id) return owner.controlRun({ request_id: randomUUID(), id, action: 'stop' }).catch(() => {});
   }
   function revoke(reason = '') {
+    picture = undefined;
     stop(reason);
     peer = offer = asking = undefined;
     history.length = 0;
@@ -320,6 +322,11 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
           ref: e.ref, name: e.name || e.role, focused: e.focused === true,
         })));
       } else if (method !== 'screenshot') c.targets.delete(params.tab_id);
+      // The chat card may show the latest approved capture. It stays in
+      // memory with this session and is never written to history.
+      if (method === 'screenshot' && c.session.visual_capture && typeof body.result.png === 'string') {
+        picture = { session: c.session.id, tab: params.tab_id, png: body.result.png, at: now() };
+      }
     }
     c.child.stdin.write(JSON.stringify(error ? { id, error } : { id, result: body.result }) + '\n');
     record(method === 'access' ? (params.paused ? 'pause' : 'resume') : method, params.tab_id, error || 'observed');
@@ -446,6 +453,21 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         return {};
       }
       if (body.op === 'revoke') { revoke(); return {}; }
+      if (body.op === 'preview' || body.op === 'focus') {
+        const c = controller;
+        if (!bound(peer) || body.context !== peer.context) denied();
+        // The latest approved capture stays in memory for this pairing, so the
+        // chat card can still show it once one-time sharing has ended.
+        if (body.op === 'preview') {
+          if (!picture || picture.session !== body.session) fail('No approved page picture yet.');
+          return { png: picture.png, tab: picture.tab, at: picture.at };
+        }
+        if (!c?.session || c.session.id !== body.session) fail('Open the current shared browser session.');
+        if (!c.session.selected_tabs?.some(tab => tab.id === body.tab)) fail('That tab is no longer shared.');
+        c.focus = { tab: body.tab, id: randomUUID() };
+        changed();
+        return {};
+      }
       if (body.op === 'skill-access') {
         if (!bound(peer) || body.context !== peer.context) denied();
         return peer.skills.access(body);

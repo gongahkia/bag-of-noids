@@ -1,4 +1,5 @@
 import { activity, button, composer, el } from './browser-activity.mjs';
+import { browserCard } from './browser-card.mjs';
 
 export function browserSharing({ context, events, open, dialog }) {
   if (location.hostname !== '127.0.0.1') return;
@@ -106,6 +107,7 @@ export function browserSharing({ context, events, open, dialog }) {
     el('p', 'Allow only if you just chose Connect in the Hot Cross Buns extension. You still pick which tabs to share.'), askFrom, askRow);
   ask.hidden = true;
   document.body.append(ask);
+  const card = browserCard({ request, anchor: document.getElementById('active-work') });
 
   async function request(body) {
     const response = await fetch('/api/browser-panel', {
@@ -138,11 +140,13 @@ export function browserSharing({ context, events, open, dialog }) {
       countdown();
       monitor.update(state);
       editor.update(state);
+      card.update(state);
       skills(previous);
       if (state.issue && !state.paired) problem.textContent = state.issue;
     } catch {
       const previous = state;
       state = {};
+      card.update(state);
       skills(previous);
       problem.textContent = 'Browser disconnected. Check the page before trying again.';
     }

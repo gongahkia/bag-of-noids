@@ -90,8 +90,17 @@ research, desktop control and extension tools. See the
    window and group. **Separate tabs** undoes it. Layout never changes
    which tabs or sites HCB can use.
    Screenshots need both the scope checkbox and approval for each capture.
-   Only the active shared tab is eligible. The app handles other kinds of
-   approval.
+   Only the active shared tab is eligible. Chrome also requires a toolbar
+   click on that page or **Add all tabs** access first. The app handles
+   other kinds of approval.
+
+   While tabs are shared, the end of the HCB chat shows a **Browser** card
+   with the current step. Its summary, such as "Read page, captured page
+   in 2 steps ›", expands into each step and tab. The card shows only the
+   latest capture you approved, kept in memory until the panel disconnects
+   and never saved to history. Without capture access it stays text only.
+   **Show tab** brings that shared tab and its window to the front. When
+   sharing ends the card stays as a record until the next share.
 7. Escape, clicking, typing, wheeling or touching a shared page pauses
    access. Wait for confirmation before signing in privately. Resume only
    after leaving the sensitive page. A pending review expires on takeover.
