@@ -1,6 +1,19 @@
 import { element, copyTextButton } from './text.mjs';
 import { icon } from './icons.mjs';
 
+// One settings row with a switch: the label names the setting and the hint
+// below it says what it does now.
+function toggleRow(className, title) {
+  const box = element('section', undefined, className + ' settings-toggle');
+  const label = element('label');
+  const text = element('span', undefined, 'settings-text');
+  const hint = element('small', 'Checking…', 'hint');
+  text.append(element('strong', title), hint);
+  const input = element('input', undefined, 'switch'); input.type = 'checkbox'; input.disabled = true; input.setAttribute('role', 'switch');
+  label.append(text, input);
+  box.append(label);
+  return { box, input, hint };
+}
 function action(label, glyph, description, run) {
   const node = element('button', undefined, 'view-link'); node.type = 'button';
   const text = element('span'); text.append(element('strong', label), element('small', description));
@@ -9,12 +22,7 @@ function action(label, glyph, description, run) {
 // "Run in the background": keeps Hot Cross Buns available after this window
 // closes, so scheduled work, triggers and notifications continue.
 function backgroundToggle(request) {
-  const box = element('section', undefined, 'background-service');
-  const label = element('label');
-  const input = element('input'); input.type = 'checkbox'; input.disabled = true;
-  label.append(input, element('span', ' Run in the background'));
-  const hint = element('p', 'Checking…', 'hint');
-  box.append(label, hint);
+  const { box, input, hint } = toggleRow('background-service', 'Run in the background');
   const show = value => {
     input.checked = !!value.installed; input.disabled = value.supported === false;
     hint.textContent = value.stopping ? 'Stopping the background service. Start Hot Cross Buns again from the app when you need it.'
@@ -32,12 +40,7 @@ function backgroundToggle(request) {
 }
 
 function notificationToggle(request) {
-  const box = element('section', undefined, 'desktop-notifications');
-  const label = element('label');
-  const input = element('input'); input.type = 'checkbox'; input.disabled = true;
-  label.append(input, element('span', ' Notifications'));
-  const hint = element('p', 'Checking…', 'hint');
-  box.append(label, hint);
+  const { box, input, hint } = toggleRow('desktop-notifications', 'Notifications');
   const show = value => {
     input.checked = !!value.enabled; input.disabled = value.supported === false;
     hint.textContent = value.supported === false ? 'Not available on this system.' : value.enabled
@@ -53,16 +56,14 @@ function notificationToggle(request) {
 }
 
 export function phonePanel(request) {
-  const box = element('section', undefined, 'phone-access');
-  box.append(element('h3', 'Your phone'));
-  const label = element('label');
-  const input = element('input'); input.type = 'checkbox'; input.disabled = true;
-  label.append(input, element('span', ' Allow phone access'));
-  const hint = element('p', 'Checking…', 'hint');
+  const box = element('div', undefined, 'phone-access');
+  const { box: toggle, input, hint } = toggleRow('phone-toggle', 'Allow phone access');
   const steps = element('ol', undefined, 'phone-steps');
   const pairing = element('div', undefined, 'phone-pairing');
   const devices = element('ul', undefined, 'phone-devices');
-  box.append(label, hint, steps, pairing, devices);
+  const group = element('div', undefined, 'settings-group');
+  group.append(toggle, steps, pairing);
+  box.append(element('h3', 'Phones'), group, devices);
   const act = body => request(body).then(show, error => { hint.textContent = error.message; input.disabled = false; });
   function show(value) {
     input.checked = !!value.enabled; input.disabled = false;
@@ -72,6 +73,7 @@ export function phonePanel(request) {
     steps.replaceChildren();
     pairing.replaceChildren();
     devices.replaceChildren();
+    steps.hidden = pairing.hidden = devices.hidden = !value.enabled;
     if (!value.enabled) return;
     const command = element('code', `tailscale serve --bg ${value.listening || value.port}`);
     const run = element('li');
@@ -89,14 +91,17 @@ export function phonePanel(request) {
       pair.addEventListener('click', () => { pair.disabled = true; act({ action: 'pair' }); });
       pairing.append(pair);
     }
+    devices.hidden = !value.devices.length;
     for (const device of value.devices) {
       const item = element('li');
-      const seen = (device.seen ? ' · last used ' + new Date(device.seen).toLocaleDateString() : '') + (device.notifications ? ' · notifications on' : '');
-      const remove = element('button', 'Remove', 'outline-button');
+      const seen = [device.seen ? 'Last used ' + new Date(device.seen).toLocaleDateString() : '', device.notifications ? 'notifications on' : ''].filter(Boolean).join(' · ');
+      const remove = element('button', 'Remove', 'settings-action');
       remove.type = 'button';
       remove.setAttribute('aria-label', 'Remove ' + device.name);
       remove.addEventListener('click', () => { remove.disabled = true; act({ action: 'remove', id: device.id }); });
-      item.append(element('span', device.name + seen), remove);
+      const name = element('span', undefined, 'settings-text');
+      name.append(element('strong', device.name), element('small', seen || 'Paired', 'hint'));
+      item.append(icon('smartphone'), name, remove);
       devices.append(item);
     }
   }
@@ -108,12 +113,7 @@ export function phonePanel(request) {
 // Push notifications on a paired phone. iOS shows them only for an app added
 // to the Home Screen.
 export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.serviceWorker, fetcher = globalThis.fetch } = {}) {
-  const box = element('section', undefined, 'phone-notifications');
-  const label = element('label');
-  const input = element('input'); input.type = 'checkbox'; input.disabled = true;
-  label.append(input, element('span', ' Notifications on this phone'));
-  const hint = element('p', 'Checking…', 'hint');
-  box.append(label, hint);
+  const { box, input, hint } = toggleRow('phone-notifications', 'Notifications on this phone');
   const supported = !!serviceWorker && 'PushManager' in globalThis && 'Notification' in globalThis;
   const save = subscription => fetcher('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription }) })
     .then(async response => { if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not save notifications.'); });
@@ -148,49 +148,65 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
 export function settingsView({ state = {}, scheduled = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications }) {
   const root = element('section', undefined, 'settings-view');
   root.append(element('p', 'Your assistant, models, and local data.', 'hint'));
-  const status = element('dl', undefined, 'view-facts');
+  const group = title => {
+    if (title) root.append(element('h3', title));
+    const box = element('div', undefined, 'settings-group');
+    root.append(box);
+    return box;
+  };
   // Show the model by the name the picker uses, not its internal identifier.
   const chosen = state.composer?.models?.find(item => item.provider === state.provider && item.model === state.model);
+  const status = element('dl', undefined, 'view-facts settings-facts');
   for (const [name, value] of [['Chat model', chosen?.label || state.model || 'No model selected'], ['Local scheduler', scheduled.running ? 'Running' : 'Stopped']]) status.append(element('dt', name), element('dd', value));
-  root.append(status);
+  group().append(status);
   const groups = [
     ['Assistant', [
       ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
       ['Your details & time zone', 'message-circle', 'Review your introduction answers and the time zone used for schedules.', () => navigate('/introduction')],
       ['Voice', 'mic', 'Speak to Hot Cross Buns and hear replies: transcription and voice models.', () => navigate('/voice')],
-      ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
-      ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
       ['Memory & privacy', 'brain', 'Chat learning, earlier-chat retrieval, and recall settings.', () => backend('/memory')],
       ['Skills and routines', 'book-open', 'Inspect saved procedures and manage future availability.', () => backend('/routines')],
-      ['Extensions', 'code', 'Installed extensions, always-allowed tools, versions, and recent failures.', () => backend('/extensions')],
       ['Scheduled tasks', 'calendar-days', 'Recurring checks and ongoing responsibilities.', () => navigate('/scheduled')],
     ]],
-    ['This device', [
+    ['Connectors', [
+      ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
+      ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
+      ['Extensions', 'code', 'Installed extensions, always-allowed tools, versions, and recent failures.', () => backend('/extensions')],
+    ]],
+    ['Access on this device', [
       ['Permissions', 'eye', 'Live filesystem access, saved folders, and app capabilities.', () => backend('/permissions')],
-      ['Computer access', 'cpu', 'Share an app for one task and pause for private takeover.', () => backend('/computer')],
       ['Browser access', 'globe', 'Choose a private browser, allowed sites, and tabs for a task.', () => backend('/browser')],
+      ['Computer access', 'cpu', 'Share an app for one task and pause for private takeover.', () => backend('/computer')],
+    ]],
+    ['Data', [
       ['Usage & limits', 'chart-no-axes-combined', 'Provider usage and shared request limits.', () => backend('/usage')],
       ['Data & backups', 'folder-search', 'Retained data, exports, and restore reviews.', () => backend('/data')],
       ['Recovery', 'rotate-ccw', 'Review interrupted work and setup that needs attention.', () => backend('/recovery')],
     ]],
   ];
   for (const [name, links] of groups) {
-    root.append(element('h3', name));
-    if (name === 'This device' && backgroundService) root.append(backgroundToggle(backgroundService));
-    if (name === 'This device' && desktopNotifications) root.append(notificationToggle(desktopNotifications));
-    if (name === 'This device' && phoneAccess) root.append(phonePanel(phoneAccess));
-    if (name === 'This device' && phoneNotifications) root.append(phoneNotificationsPanel());
-    for (const item of links) root.append(action(...item));
+    const box = group(name);
+    for (const item of links) box.append(action(...item));
   }
+  if (backgroundService || desktopNotifications || phoneNotifications) {
+    const box = group('This device');
+    if (backgroundService) box.append(backgroundToggle(backgroundService));
+    if (desktopNotifications) box.append(notificationToggle(desktopNotifications));
+    if (phoneNotifications) box.append(phoneNotificationsPanel());
+  }
+  if (phoneAccess) root.append(phonePanel(phoneAccess));
   if (setReactionMode) {
-    root.append(element('h3', 'Conversation'));
-    const label = element('label', 'Quick acknowledgements');
+    const box = group('Conversation');
+    const row = element('label', undefined, 'settings-toggle settings-choice');
+    const text = element('span', undefined, 'settings-text');
+    text.append(element('strong', 'Quick acknowledgements'), element('small', 'Show confirmed conversational acknowledgements as small emoji beside your message. This only changes display in this browser; it never approves work or asks the model for reactions.', 'hint'));
     const select = element('select'); select.setAttribute('aria-label', 'Quick acknowledgements');
     for (const [value, text] of [['off', 'Off · keep text replies'], ['subtle', 'Subtle'], ['expressive', 'Expressive · include greetings']]) {
       const option = element('option', text); option.value = value; select.append(option);
     }
-    select.value = reactionMode; select.addEventListener('change', () => setReactionMode(select.value)); label.append(select);
-    root.append(label, element('p', 'Show confirmed conversational acknowledgements as small emoji beside your message. This only changes display in this browser; it never approves work or asks the model for reactions.', 'hint'));
+    select.value = reactionMode; select.addEventListener('change', () => setReactionMode(select.value));
+    row.append(text, select);
+    box.append(row);
   }
   return root;
 }

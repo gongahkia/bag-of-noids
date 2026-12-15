@@ -259,6 +259,7 @@ func browserControlScreen(ctx context.Context, store *browser.Store, id string) 
 			screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: session.ID, Detail: state + " · open to check connection", Action: "select", Args: []string{session.ID}})
 		}
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "C", Label: "Clear next-task browser", Action: "clear-grant"}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
+		browserGroups(&screen)
 		return screen, nil
 	}
 	recorded, err := store.Get(id)
@@ -339,5 +340,22 @@ func browserControlScreen(ctx context.Context, store *browser.Store, id string) 
 			workapp.ControlAction{Key: "S", Label: "Stop browser", Action: "stop", Args: args, Review: true, Description: "Stop and revoke this session. A managed window closes; a new window starts with fresh sign-in state. An attached browser is disconnected. Already completed external actions are not undone."})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "C", Label: "Clear next-task browser", Action: "clear-grant", Args: []string{id}}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status", Args: []string{id}}, workapp.ControlAction{Key: "B", Label: "All browsers", Action: "status"})
+	browserGroups(&screen)
 	return screen, nil
+}
+
+// browserGroups puts each action under the part of the page it changes, so the
+// desktop shows Setup, the browser window and the next task as separate lists.
+func browserGroups(screen *workapp.ControlScreen) {
+	for i, action := range screen.Actions {
+		switch action.Action {
+		case "install":
+			screen.Actions[i].Group = "Setup"
+		case "clear-grant":
+			screen.Actions[i].Group = "Next task in this chat"
+		case "status":
+		default:
+			screen.Actions[i].Group = "Browser window"
+		}
+	}
 }

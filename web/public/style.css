@@ -1119,3 +1119,59 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .phone-devices { list-style: none; padding: 0; }
 .phone-devices li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .3rem 0; border-top: 1px solid var(--line); }
 .activity-reasoning { white-space: pre-wrap; color: var(--muted); font-style: italic; margin: .2rem 0; max-height: 14rem; overflow: auto; }
+
+/* Settings as grouped lists: a muted section label above a rounded group;
+   each row has an icon tile, a title with a one-line hint, and the value,
+   switch or chevron on the right. */
+.settings-view h3, .phone-access h3 { font-size: .8rem; font-weight: 500; color: var(--muted); margin: 1.6rem .25rem .5rem; }
+.settings-group { background: var(--wash); border-radius: .9rem; overflow: hidden; }
+.settings-group > * + * { border-top: 1px solid var(--line); }
+.settings-group .view-link { padding: .8rem 1rem; border-bottom: 0; }
+.settings-group .view-link:hover { background: #efeeeb; }
+.settings-group .view-link > .app-icon:first-child,
+.phone-devices li > .app-icon:first-child { box-sizing: content-box; width: 1rem; height: 1rem; padding: .45rem; border-radius: .55rem; background: var(--paper); color: #37352f; box-shadow: 0 0 0 1px var(--line); flex: none; }
+.settings-group .view-link > .app-icon:last-child { color: var(--muted); }
+.settings-group .view-link strong { display: block; }
+.settings-group .view-link small { display: block; color: var(--muted); }
+.settings-facts { margin: 0; padding: .35rem 1rem; grid-template-columns: 1fr auto; gap: 0; }
+.settings-facts dt, .settings-facts dd { padding: .55rem 0; font-size: .88rem; }
+.settings-facts dt { color: inherit; }
+.settings-facts dd { color: var(--muted); text-align: right; }
+.settings-facts dt:not(:first-of-type), .settings-facts dt:not(:first-of-type) + dd { border-top: 1px solid var(--line); }
+#detail-body .settings-toggle > label, #detail-body label.settings-toggle { display: flex; align-items: center; gap: 1rem; margin: 0; padding: .8rem 1rem; cursor: pointer; }
+.settings-text { flex: 1; display: grid; gap: .15rem; min-width: 0; }
+.settings-text strong { font-size: .9rem; font-weight: 500; }
+.settings-text small, .settings-toggle .hint { font-size: .78rem; color: var(--muted); margin: 0; }
+#detail-body .settings-choice select { width: auto; max-width: 14rem; flex: none; font-size: .82rem; padding: .35rem .5rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--paper); }
+#detail-body input.switch { appearance: none; flex: none; width: 2.5rem; height: 1.45rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #d6d5d1; position: relative; cursor: pointer; transition: background .15s; }
+#detail-body input.switch::before { content: ''; position: absolute; top: .15rem; left: .15rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
+#detail-body input.switch:checked { background: var(--accent); }
+#detail-body input.switch:checked::before { transform: translateX(1.05rem); }
+#detail-body input.switch:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { #detail-body input.switch, #detail-body input.switch::before { transition: none; } }
+.phone-access { margin-top: 0; }
+.phone-access .phone-steps { margin: 0; padding: .7rem 1rem .7rem 2.2rem; }
+.phone-access .phone-pairing { padding: .7rem 1rem; }
+.phone-access .phone-pairing:empty, .phone-access .phone-steps:empty { display: none; }
+.phone-access .phone-devices { margin: .8rem 0 0; background: var(--wash); border-radius: .9rem; overflow: hidden; }
+.phone-access .phone-devices li { padding: .7rem 1rem; gap: .8rem; justify-content: flex-start; }
+.phone-access .phone-devices li:first-child { border-top: 0; }
+.settings-action { color: var(--accent); font-size: .85rem; font-weight: 500; padding: .3rem .4rem; border-radius: .4rem; }
+.settings-action:hover:not(:disabled) { background: var(--paper); }
+.settings-group .view-link > .brand-mark { flex: none; box-sizing: content-box; padding: .4rem; border-radius: .55rem; background: var(--paper); box-shadow: 0 0 0 1px var(--line); margin: 0; }
+.settings-row .settings-value { color: var(--muted); font-size: .82rem; text-align: right; max-width: 40%; }
+.settings-row .settings-link { color: var(--accent); font-size: .85rem; font-weight: 500; }
+.settings-panel > .hint:first-child { margin-top: 0; }
+.settings-tools { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: -.5rem; }
+.settings-panel .view-section { padding: .2rem .25rem; }
+.settings-panel .view-section h3 { margin: 0 0 .3rem; font-size: .85rem; color: inherit; font-weight: 600; }
+#detail-body .settings-row > .settings-link, #detail-body .settings-row > .settings-value { flex: none; }
+#detail-body .settings-row > .settings-link { color: var(--accent); }
+#detail-body .settings-search { display: block; margin: 0 0 .5rem; }
+#detail-body .settings-search input { width: 100%; padding: .6rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--wash); font-size: .9rem; }
+.settings-panel > .view-section { background: var(--wash); border-radius: .9rem; padding: .8rem 1rem; margin: 1rem 0 0; }
+.settings-panel > .view-section > h3 { margin: 0 0 .35rem; }
+.settings-panel > .view-section p { margin: .3rem 0; color: var(--muted); font-size: .8rem; }
+.settings-panel > .view-section p:first-of-type { color: inherit; font-size: .88rem; }
+.settings-intro { padding: .8rem 1rem; }
+.settings-intro .hint { line-height: 1.45; }

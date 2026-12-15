@@ -36,6 +36,8 @@ type ControlAction struct {
 	Preview         bool
 	ConnectorID     string
 	ConnectorReview string
+	// Group puts the row under a heading, such as Connected or Available.
+	Group string
 }
 type SourceMove struct{ From, To string }
 
@@ -409,7 +411,7 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 		return p
 	}
 	for _, a := range m.controlScreen.Actions {
-		row := uisnapshot.Row{Label: a.Label, Detail: a.Detail, Icon: a.Icon, Brand: branding.Service(a.Icon)}
+		row := uisnapshot.Row{Label: a.Label, Detail: a.Detail, Icon: a.Icon, Brand: branding.Service(a.Icon), Group: a.Group}
 		if a.Action == "seen" || a.Action == "start" || a.Action == "retry" {
 			row.Affordance = "action"
 		}

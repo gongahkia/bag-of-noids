@@ -291,5 +291,17 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: "Revoke " + grant.Root, Detail: access, Action: "revoke", Args: []string{revision, grant.ID}})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "X", Label: "Revoke all filesystem access", Action: "revoke-all", Args: []string{revision}}, workapp.ControlAction{Key: "C", Label: "Computer permissions", Command: "/computer"}, workapp.ControlAction{Key: "B", Label: "Browser permissions", Command: "/browser"}, workapp.ControlAction{Key: "A", Label: "Connected account permissions", Command: "/connections"}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
+	// Each action sits with the section it changes; the other permission
+	// pages form their own list.
+	sections := map[string]string{"mcp-revoke": "MCP servers", "allowed-revoke": "Allowed", "allowed-revoke-all": "Allowed",
+		"schedule-ask": "Scheduled tasks", "schedule-always": "Scheduled tasks", "preview": "Filesystem", "preview-scheduled": "Filesystem",
+		"full-off": "Filesystem", "full-on": "Filesystem", "revoke": "Filesystem", "revoke-all": "Filesystem"}
+	for i, action := range screen.Actions {
+		if action.Command != "" {
+			screen.Actions[i].Group = "Manage permissions"
+		} else {
+			screen.Actions[i].Group = sections[action.Action]
+		}
+	}
 	return screen, nil
 }

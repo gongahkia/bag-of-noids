@@ -1008,6 +1008,82 @@ function editProvider(row, context) {
   $("detail-title").prepend(brandIcon(providerBrand(row.id)));
 }
 
+// Settings pages drawn from the backend panel use the same grouped lists as
+// Settings: rows gather into rounded groups under their headings, with the
+// row's state or next step on the right.
+const settingsPanels = new Set(['connections', 'permissions', 'browser', 'computer', 'data', 'search', 'extensions', 'recovery']);
+const rowAction = { Connected: 'View', Available: 'Connect' };
+function settingsPanel(nodes, panel) {
+  const root = element('div', undefined, 'settings-view settings-panel');
+  const rows = panel.rows || [];
+  let group, heading, tools;
+  const sections = new Map();
+  for (const node of nodes) {
+    const isRow = node.matches?.('button.option');
+    if (node.tagName === 'H3') {
+      heading = node.textContent; root.append(node); group = undefined;
+      // A section that explains this group becomes its first row: the current
+      // setting, then what it means.
+      const section = sections.get(heading);
+      if (section) {
+        sections.delete(heading);
+        section.remove();
+        const lines = [...section.querySelectorAll(':scope > p')].map(line => line.textContent);
+        group = element('div', undefined, 'settings-group');
+        const intro = element('div', undefined, 'settings-intro settings-text');
+        if (lines.length) intro.append(element('strong', lines[0]));
+        for (const line of lines.slice(1)) intro.append(element('small', line, 'hint'));
+        for (const extra of section.querySelectorAll(':scope > dl')) intro.append(extra);
+        group.append(intro);
+        root.append(group);
+      }
+      continue;
+    }
+    if (!isRow) {
+      const title = node.matches?.('.view-section') && node.querySelector(':scope > h3, :scope > summary')?.textContent;
+      if (title) sections.set(title, node);
+      root.append(node); group = undefined; continue;
+    }
+    const item = rows.find(row => row.label === node.dataset.label);
+    // A bare command such as Refresh is not a setting; keep it as a quiet action.
+    if (item && !item.group && !item.detail && !item.icon && !item.brand && !item.state && !item.state_label) {
+      if (!tools) { tools = element('div', undefined, 'settings-tools'); root.prepend(tools); }
+      node.className = 'settings-action'; tools.append(node); continue;
+    }
+    if (!group) { group = element('div', undefined, 'settings-group'); root.append(group); }
+    const mark = node.querySelector('.brand-mark, .app-icon');
+    const text = element('span', undefined, 'settings-text');
+    text.append(element('strong', item?.label || node.dataset.label || ''));
+    for (const small of node.querySelectorAll('small:not(.view-state)')) text.append(small);
+    const state = node.querySelector('small.view-state');
+    const trail = state ? element('span', state.textContent, 'settings-value') :
+      rowAction[heading] ? element('span', rowAction[heading], 'settings-link') : icon('chevron-right');
+    node.replaceChildren(...[mark, text, trail].filter(Boolean));
+    node.className = 'view-link settings-row';
+    group.append(node);
+  }
+  // The page's one-line description leads, under any quiet actions.
+  const lead = [...root.children].find(node => node.matches('p.hint') && node.textContent === panel.subtitle);
+  if (lead) root.querySelector('.settings-tools') ? root.querySelector('.settings-tools').after(lead) : root.prepend(lead);
+  // Long lists, such as every service that can be connected, get a filter.
+  const all = [...root.querySelectorAll('.settings-row')];
+  if (all.length > 8) {
+    const label = element('label', undefined, 'settings-search');
+    const search = element('input');
+    search.type = 'search'; search.placeholder = 'Search'; search.setAttribute('aria-label', 'Search ' + (panel.title || 'settings'));
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLowerCase();
+      for (const row of all) row.hidden = !!query && !row.textContent.toLowerCase().includes(query);
+      for (const box of root.querySelectorAll('.settings-group')) {
+        box.hidden = ![...box.children].some(row => !row.hidden);
+        if (box.previousElementSibling?.tagName === 'H3') box.previousElementSibling.hidden = box.hidden;
+      }
+    });
+    label.append(search);
+    root.querySelector('.settings-tools') ? root.querySelector('.settings-tools').after(label) : root.prepend(label);
+  }
+  return root;
+}
 function renderPanel(panel) {
   const key = JSON.stringify([snapshot.context, panel]);
   if (!panel) {
@@ -1023,10 +1099,12 @@ function renderPanel(panel) {
   const customUsage = panel.kind === 'usage' && panel.usage;
   if (customUsage) nodes.push(usageView(panel.usage));
   if (panel.kind === 'browser' && sharing) {
-    const link = element('button', 'Share tabs with the browser extension', 'quiet');
+    const link = element('button', undefined, 'quiet option');
     link.type = 'button';
+    link.dataset.label = 'Share tabs with the browser extension';
+    link.append(icon('globe'), 'Share tabs with the browser extension', element('small', 'Use tabs from your own Chromium through the Hot Cross Buns side panel.'));
     link.addEventListener('click', sharing.enter);
-    nodes.push(link);
+    nodes.push(element('h3', 'Your browser'), link);
   }
   const controlStart = nodes.length;
   const act = (action, rest = {}, key) => frame({ type: "panel", ...(key ? { key } : {}), panel: { id, action, ...rest } }, context);
@@ -1076,6 +1154,7 @@ function renderPanel(panel) {
     if (!item.input) {
       if (item.label === 'Local tracking' && panel.kind === 'followup-form') { nodes.push(element('p', item.detail, 'hint')); continue; }
       const option = button(item.label, () => void execute(() => act("activate", { row })), "quiet option");
+      option.dataset.label = item.label;
       if (!['remote_mcp', 'http_json'].includes(item.icon) && !['JSON API', 'Connect JSON API', 'Custom MCP server'].includes(item.label)) {
         if (item.brand) option.prepend(brandIcon(item.brand, item.icon || "link"));
         else if (item.icon) option.prepend(icon(item.icon));
@@ -1143,6 +1222,7 @@ function renderPanel(panel) {
     nodes.push(controls);
   }
   if (!nodes.length) nodes.push(element('p', 'This view has no items yet.', 'hint'));
+  if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
   const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled tasks' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;
   showDetail(title, ...nodes);
   if (panel.brand) $("detail-title").prepend(brandIcon(panel.brand, "link"));

@@ -349,7 +349,7 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 			if err != nil {
 				detail = "Credential status unavailable"
 			}
-			screen.Actions = append(screen.Actions, workapp.ControlAction{Label: d.Name, Icon: d.Kind, Detail: connectionServiceLabel(d.Kind) + " · " + detail, Action: "select", Args: []string{d.ID}})
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Label: d.Name, Icon: d.Kind, Detail: connectionServiceLabel(d.Kind) + " · " + detail, Action: "select", Args: []string{d.ID}, Group: "Connected"})
 		}
 		if status.ID != "" && !status.Done {
 			screen.Panel.Notice = "A browser sign-in is waiting. Open its connection to continue or cancel."
@@ -369,6 +369,13 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 		}
 		screen.Panel.Blocks = []uisnapshot.Block{{Title: "Access stays scoped", Lines: []string{"Connecting an account makes it available. Choose it in chat settings or a follow-up agreement before Hot Cross Buns uses it.", "You can start with a message or attached file without connecting any accounts."}}}
 		screen.Actions = append(screen.Actions, serviceConnectionActions()...)
+		// Connected accounts first, then everything that can be added; Refresh
+		// stays a plain action outside both lists.
+		for i := range screen.Actions {
+			if screen.Actions[i].Group == "" && screen.Actions[i].Action != "status" {
+				screen.Actions[i].Group = "Available"
+			}
+		}
 		return screen, nil
 	}
 	d, credentials, err := configuredConnector(id)
