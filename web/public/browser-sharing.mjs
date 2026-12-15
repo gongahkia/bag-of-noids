@@ -93,20 +93,19 @@ export function browserSharing({ context, events, open, dialog }) {
   document.querySelector('.history-settings').append(menu);
   document.querySelector('.top-actions').prepend(trigger);
 
-  // A panel that chose Connect waits for this answer. It joins the chat
-  // shown now, so the card names the decision without opening the menu.
-  const ask = el('section', '', 'hcb hcb-ask');
+  // A panel that chose Connect waits for this answer. HCB asks in the chat
+  // itself, at the end of the conversation, so the request reads as a turn.
+  const ask = el('article', '', 'turn hcb-ask');
   ask.setAttribute('role', 'alertdialog');
   ask.setAttribute('aria-label', 'Connect browser panel');
-  ask.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:40;width:min(420px,calc(100vw - 32px));' +
-    'padding:14px 16px;border-radius:14px;background:var(--surface,#fff);color:inherit;box-shadow:0 0 0 1px #54cead99,0 10px 30px #0d3b3326';
-  const askRow = el('div', '', 'hcb-row');
-  askRow.append(button('Deny', () => send({ op: 'deny' }), 'hcb-quiet'), button('Allow', () => send({ op: 'allow', skills: false }), 'hcb-main'));
-  const askFrom = el('p', '', 'hcb-note');
-  ask.append(el('strong', 'A browser panel wants to connect to this chat'),
-    el('p', 'Allow only if you just chose Connect in the Hot Cross Buns extension. You still pick which tabs to share.'), askFrom, askRow);
+  const askRow = el('div', '', 'hcb-ask-actions');
+  const deny = button('Deny', () => send({ op: 'deny' }), 'approval-choice');
+  const allowAsk = button('Allow', () => send({ op: 'allow', skills: false }), 'approval-choice approval-primary');
+  askRow.append(deny, allowAsk);
+  const askFrom = el('p', '', 'hint');
+  ask.append(el('p', 'A browser panel is asking to join this chat. If you just chose Connect in the Hot Cross Buns extension, allow it here. You still choose which tabs to share.'), askFrom, askRow);
   ask.hidden = true;
-  document.body.append(ask);
+  document.getElementById('active-work').after(ask);
   const card = browserCard({ request, anchor: document.getElementById('active-work') });
 
   async function request(body) {
@@ -132,8 +131,10 @@ export function browserSharing({ context, events, open, dialog }) {
       state = await request({ op: 'status' });
       if (!state.pairing) forget();
       trigger.hidden = !state.paired;
+      const asking = !!state.asking && ask.hidden;
       ask.hidden = !state.asking;
       askFrom.textContent = state.askingFrom ? 'Extension ID ends in ' + state.askingFrom + '. The waiting panel shows the same.' : '';
+      if (asking) ask.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       trigger.textContent = state.review ? 'Review browser' : state.paused ? 'Browser paused' : 'Browser';
       trigger.setAttribute('aria-label', 'Browser sharing · ' + (state.review ? 'review needed' : state.paused ? 'paused' : 'connected'));
       setup.hidden = state.paired;

@@ -19,9 +19,9 @@ research, desktop control and extension tools. See the
    On Windows, macOS and Linux, use the directory that contains
    `manifest.json`. Reload the extension there after updates.
 3. Click the HCB toolbar icon or use Alt+Shift+H (Option+Shift+H on Mac),
-   then **Connect to Hot Cross Buns**. The chat open in HCB shows **A browser
-   panel wants to connect to this chat**. Check that its extension ID
-   ending matches the one in the panel, then choose **Allow**. The request
+   then **Connect to Hot Cross Buns**. HCB asks at the end of the open chat
+   whether the browser panel may join. Check that its extension ID ending
+   matches the one in the panel, then choose **Allow**. The request
    expires after two minutes. The panel finds HCB on port 4317 or the port
    it last paired with, and remembers only that port. Without a code the
    panel cannot prove the app it reached is HCB, so use one-click pairing

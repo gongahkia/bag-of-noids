@@ -1175,3 +1175,8 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-panel > .view-section p:first-of-type { color: inherit; font-size: .88rem; }
 .settings-intro { padding: .8rem 1rem; }
 .settings-intro .hint { line-height: 1.45; }
+/* A browser panel asking to join: HCB asks in the conversation. */
+.turn.hcb-ask { padding: .2rem 0 .2rem .9rem; border-left: 2px solid var(--accent); }
+.turn.hcb-ask .hint { color: var(--muted); font-size: .82rem; }
+.hcb-ask-actions { display: flex; gap: .4rem; margin-top: .4rem; }
+.hcb-ask-actions .approval-choice { min-height: 2.25rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); font-size: .85rem; font-weight: 600; }
