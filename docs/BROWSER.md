@@ -71,7 +71,11 @@ research, desktop control and extension tools. See the
    While a task runs, shared pages show a green edge glow and a status pill
    at the top: "Hot Cross Buns is working" or "needs your approval". Both
    ignore the pointer, stay out of page snapshots and are hidden from
-   captures. They disappear when the task ends or you take over.
+   captures. They disappear when the task ends or you take over. With two
+   or more shared tabs on Chrome 155 or later, **Side by side** shows the
+   active shared tab and its neighbour in Chrome's split view, in the same
+   window and group. **Separate tabs** undoes it. Layout never changes
+   which tabs or sites HCB can use.
    Screenshots need both the scope checkbox and approval for each capture.
    Only the active shared tab is eligible. The app handles other kinds of
    approval.

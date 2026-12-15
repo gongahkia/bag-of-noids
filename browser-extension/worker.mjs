@@ -66,7 +66,9 @@ function present(current) {
 function publish() {
   toolbar();
   present(group);
-  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen }, trouble, opening,
+  const splitAvailable = typeof chrome.tabs.createSplit === 'function' && (group?.items.length || 0) >= 2;
+  const split = !!group?.items.some(item => (item.split ?? -1) !== -1);
+  panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen, splitAvailable, split }, trouble, opening,
     choices: choices.map(({ id, url }) => ({ id, url })) });
 }
 
@@ -75,10 +77,13 @@ function publish() {
 async function removeGroup(saved) {
   if (!saved) return;
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: saved.rules });
+  const ours = [];
   for (const id of saved.ids) {
     const tab = await chrome.tabs.get(id).catch(() => {});
-    if (tab && tab.groupId === saved.groupId) await chrome.tabs.ungroup(id).catch(() => {});
+    if (tab && tab.groupId === saved.groupId) ours.push(id);
   }
+  // One call, so two tabs shown side by side leave the group together.
+  if (ours.length) await chrome.tabs.ungroup(ours).catch(() => {});
   await chrome.storage.session.remove('cleanup');
 }
 let cleaning = chrome.storage.session.get('cleanup').then(({ cleanup }) => removeGroup(cleanup));
@@ -182,7 +187,11 @@ async function share(binding, capture) {
       await chrome.tabGroups.update(groupId, { title: groupTitle, color: 'grey' });
     })();
     await current.install;
-    for (const item of items) if ((await check(item, current)).active) current.active = item.id;
+    for (const item of items) {
+      const tab = await check(item, current);
+      item.split = tab.splitViewId ?? -1;
+      if (tab.active) current.active = item.id;
+    }
     await post(binding, { op: 'share', tabs: items.map(({ id, url }) => ({ id, url })), capture });
     choices = [];
   } catch {
@@ -254,6 +263,10 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => {
   if (tab.groupId !== current.groupId || change.url && eligibleSite(change.url, peer.port) !== item.url) {
     void end(peer, 'A tab left its shared group or site. Check the result before reconnecting.');
     return;
+  }
+  if ('splitViewId' in change) {
+    item.split = change.splitViewId;
+    publish();
   }
   if (change.status === 'loading') item.documentId = undefined;
   if (change.status === 'complete' && current.key && !item.documentId) {
@@ -421,6 +434,31 @@ async function input(data) {
     await check(item, current);
     if (group !== current || peer !== binding) fault('Sharing has ended.');
     await chrome.tabs.update(item.tabId, { active: true });
+    return;
+  }
+  if (data.op === 'split') {
+    const current = group;
+    if (!current?.session || current.session !== data.session || view.policy !== data.policy || current.items.length < 2) fault('That selection has changed.');
+    if (typeof chrome.tabs.createSplit !== 'function') fault('Side by side needs Chrome 155 or later.');
+    const tabs = [];
+    for (const item of current.items) tabs.push({ item, tab: await check(item, current) });
+    if (group !== current || peer !== binding) fault('Sharing has ended.');
+    // Layout only: the tabs keep their window, group, sites and access.
+    const splitOf = ({ item, tab }) => (item.split ?? -1) !== -1 ? item.split : tab.splitViewId ?? -1;
+    const joined = tabs.find(entry => splitOf(entry) !== -1);
+    if (joined) {
+      const id = splitOf(joined);
+      await chrome.tabs.unsplit(id);
+      for (const entry of tabs) if (splitOf(entry) === id) entry.item.split = -1;
+      return;
+    }
+    tabs.sort((a, b) => a.tab.index - b.tab.index);
+    let at = Math.max(0, tabs.findIndex(({ tab }) => tab.active));
+    if (at === tabs.length - 1) at--;
+    const pair = tabs.slice(at, at + 2);
+    const id = await chrome.tabs.createSplit(pair.map(({ tab }) => tab.id))
+      .catch(() => fault('Move the two shared tabs next to each other, then try again.'));
+    for (const { item } of pair) item.split = typeof id === 'number' ? id : 0;
     return;
   }
   if (data.op === 'add') return addTab();

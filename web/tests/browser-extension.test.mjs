@@ -246,6 +246,41 @@ test('a working glow and status pill show on shared pages during a task without 
   assert.deepEqual(link.errors, []);
 });
 
+test('two shared tabs can be shown side by side and separated without changing access', options, async t => {
+  const first = await site(t, (req, res) => res.end('<!doctype html><title>Notice</title><h1>Notice</h1>'));
+  const second = await site(t, (req, res) => res.end('<!doctype html><title>Form</title><h1>Form</h1>'));
+  const link = await companion(t, scenario([]));
+  await link.pair();
+  const page = await link.add(first);
+  await link.add(second);
+  const view = await link.share();
+  const pair = link.panel.getByRole('button', { name: /^(Side by side|Separate tabs)$/ });
+  // The pinned Chromium predates the Chrome 155 split view API.
+  assert.equal(await link.worker.evaluate(() => typeof chrome.tabs.createSplit), 'undefined');
+  assert.equal(await pair.isVisible(), false);
+  await link.worker.evaluate(() => {
+    globalThis.splitCalls = [];
+    chrome.tabs.createSplit = async ids => { splitCalls.push(['split', ids]); return 41; };
+    chrome.tabs.unsplit = async id => { splitCalls.push(['unsplit', id]); };
+  });
+  await page.bringToFront();
+  await until(async () => await pair.isVisible(), 'side by side control');
+  assert.equal(await pair.textContent(), 'Side by side');
+  await pair.click();
+  await until(async () => await pair.textContent() === 'Separate tabs', 'split state');
+  const grouped = await link.worker.evaluate(async () => (await chrome.tabs.query({})).filter(tab => tab.groupId !== -1).map(tab => tab.id).sort());
+  const [[kind, ids]] = await link.worker.evaluate(() => splitCalls);
+  assert.equal(kind, 'split');
+  assert.deepEqual(ids.slice().sort(), grouped);
+  await pair.click();
+  await until(async () => await pair.textContent() === 'Side by side', 'separated state');
+  assert.deepEqual((await link.worker.evaluate(() => splitCalls))[1], ['unsplit', 41]);
+  const after = await link.status();
+  assert.equal(after.session, view.session);
+  assert.equal(after.paused, false);
+  assert.deepEqual(link.errors, []);
+});
+
 async function approval(link, plan, action, previous) {
   return until(async () => {
     assert.deepEqual(plan.issues, []);

@@ -40,7 +40,11 @@ export function activity(send, { compact = false } = {}) {
   const pause = button('Pause', () => send({ op: 'pause', ...scope(view) }));
   const resume = button('Resume sharing', () => send({ op: 'resume', ...scope(view) }), 'hcb-main');
   const stop = button('Stop sharing', () => send({ op: 'stop', ...scope(view) }), 'hcb-stop');
+  // Chrome 155+ can show two shared tabs side by side in the same window.
+  const pair = button('Side by side', () => send({ op: 'split', ...scope(view) }), 'hcb-quiet');
+  pair.hidden = true;
   controls.append(pause, resume, stop);
+  if (compact) controls.append(pair);
   const problem = el('p', '', 'hcb-problem');
   problem.setAttribute('role', 'alert');
   // Keep a live region mounted between reviews. Announce the action and
@@ -88,6 +92,8 @@ export function activity(send, { compact = false } = {}) {
     pause.hidden = paused || changing;
     resume.hidden = !paused || changing;
     stop.textContent = running ? 'Stop task and sharing' : 'Stop sharing';
+    pair.hidden = !compact || !session || !view.splitAvailable || changing;
+    pair.textContent = view.split ? 'Separate tabs' : 'Side by side';
     live.dataset.state = !session ? 'connected' : paused ? 'paused' : proposal ? 'review' : 'active';
     const now = !session ? 'Chat connected' : changing ? (view.pausing ? 'Pausing…' : 'Resuming…') : paused ? 'Paused · you’re in control' :
       proposal ? 'Your approval is needed' : activity ? (verbs[activity.action] || 'Working') + ' · ' + tabName(view, activity.tab) :
