@@ -85,7 +85,16 @@ research, desktop control and extension tools. See the
    pending. Expand the tab list to switch to any shared tab. A change to
    the form while you review it can expire the action even if the button
    looks the same. A page highlight is a guide. Use the panel or
-   the local HCB controls to approve. Each change needs a fresh decision.
+   the local HCB controls to approve. Each change needs a fresh decision,
+   except that a field-fill or option review offers **Allow for this
+   page**: further fills and option choices on that tab then run without
+   asking, for this task only, until HCB clicks, presses a key, navigates,
+   uploads or downloads there. Those always ask, so submitting a form does.
+   Closing the side panel stops sharing tabs but keeps the pairing with the
+   chat; reopening it needs no new Allow. The pairing is kept in the
+   browser's memory-only session storage so a restarted extension worker
+   resumes it, and a dropped connection is retried for a few seconds
+   before the pairing ends.
    While a task runs, shared pages show a green edge glow and a status pill
    at the top: "Hot Cross Buns is working" or "needs your approval". Both
    ignore the pointer, stay out of page snapshots and are hidden from
