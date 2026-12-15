@@ -210,6 +210,42 @@ test('two changing sites, the side panel and HCB agree on every step through a r
   assert.deepEqual(errors, []);
 });
 
+test('a working glow and status pill show on shared pages during a task without reaching snapshots or clicks', options, async t => {
+  let tab_id;
+  const url = await site(t, (req, res) => res.end('<!doctype html><title>Seats</title><style>#c{overflow:auto;width:300px;height:160px}' +
+    'section{width:1600px;height:900px}</style><h1>Choose seats</h1><div id=c><section><button autofocus>Row C</button></section></div>'));
+  const plan = scenario([
+    () => ['snapshot', { tab_id }],
+    ({ result }) => { assert.doesNotMatch(result.text, /Hot Cross Buns|take over/); return ['press', { tab_id, key: 'ArrowRight' }]; },
+    () => ['snapshot', { tab_id }],
+    ({ result }) => { assert.doesNotMatch(result.text, /Hot Cross Buns|take over/); },
+  ]);
+  const link = await companion(t, plan);
+  await link.pair();
+  const page = await link.add(url);
+  tab_id = (await link.share()).tabs[0].id;
+  const glow = () => page.evaluate(() => {
+    const host = document.querySelector('hcb-presence');
+    if (!host) return null;
+    const heading = document.querySelector('h1').getBoundingClientRect();
+    return { blocks: getComputedStyle(host).pointerEvents !== 'none',
+      front: document.elementFromPoint(heading.x + 4, heading.y + 4)?.tagName, hidden: host.getAttribute('aria-hidden') };
+  });
+  assert.equal(await glow(), null);
+  await link.send('Look across the seat map.');
+  const first = await approval(link, plan, 'press');
+  await until(async () => (await glow())?.hidden === 'true', 'working glow');
+  assert.deepEqual(await glow(), { blocks: false, front: 'H1', hidden: 'true' });
+  await shot(page, 'working-glow');
+  await shot(link.panel, 'working-panel');
+  await click(link.panel.locator('.hcb-review'), 'Allow once');
+  await until(async () => !(await link.status()).running && plan.transcript.length >= 4, 'task finished');
+  await until(async () => await glow() === null, 'glow removed after the task');
+  assert.ok(first.id);
+  assert.deepEqual(plan.issues, []);
+  assert.deepEqual(link.errors, []);
+});
+
 async function approval(link, plan, action, previous) {
   return until(async () => {
     assert.deepEqual(plan.issues, []);
@@ -1116,7 +1152,7 @@ test('the pending highlight and reveal control follow layout changes without cli
   const tracks = async () => {
     const { root } = await session.send('DOM.getDocument', { depth: -1, pierce: true });
     const html = root.children.find(node => node.nodeName === 'HTML');
-    const marker = html.children.find(node => node.shadowRoots?.length);
+    const marker = html.children.find(node => node.nodeName === 'DIV' && node.shadowRoots?.length);
     const frame = marker?.shadowRoots[0].children[0];
     if (!frame) return false;
     const { model } = await session.send('DOM.getBoxModel', { nodeId: frame.nodeId });

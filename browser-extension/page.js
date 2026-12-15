@@ -6,7 +6,7 @@
   const privateControl = /username|user[-_ ]?id|password|passwd|passphrase|passcode|passkey|webauthn|(?:access|refresh|auth|id|session)[-_ ]?token|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
   const refs = new Map();
   const bytes = new TextEncoder();
-  let gate, observed, observedFocus, marker, cleanup, manual = false;
+  let gate, observed, observedFocus, marker, cleanup, presence, manual = false;
 
   function bounded(input, max = 480) {
     let value = String(input || '').slice(0, max).replace(/\s+/g, ' ').trim()
@@ -186,10 +186,50 @@
     return inView;
   }
 
+  // A glow around the page and a status pill show while HCB works here.
+  // Neither takes pointer events or appears in snapshots, so a click or key
+  // on the page still reaches the page and still hands control back.
+  function present(text) {
+    if (!text) {
+      presence?.remove();
+      presence = null;
+      return;
+    }
+    if (!presence) {
+      presence = document.createElement('hcb-presence');
+      presence.setAttribute('aria-hidden', 'true');
+      presence.style.cssText = 'all:initial!important;display:block!important;pointer-events:none!important;position:fixed!important;inset:0!important;z-index:2147483646!important';
+      const shadow = presence.attachShadow({ mode: 'closed' });
+      const style = document.createElement('style');
+      style.textContent = ':host{all:initial}*{box-sizing:border-box;pointer-events:none}' +
+        '.glow{position:fixed;inset:0;border-radius:10px;box-shadow:inset 0 0 0 3px #54cead,inset 0 0 26px 4px #54cead70;animation:breathe 2.4s ease-in-out infinite}' +
+        '.pill{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);' +
+        'padding:7px 14px 7px 10px;border-radius:999px;background:#fff;color:#16302b;font:500 13px/1.3 system-ui,sans-serif;' +
+        'box-shadow:0 0 0 1px #54cead99,0 6px 20px #0d3b3326;white-space:nowrap}' +
+        '.pill b{font-weight:650}.pill small{color:#55706a;font-size:12px;overflow:hidden;text-overflow:ellipsis}' +
+        '.dot{width:8px;height:8px;border-radius:50%;background:#2a9d86;animation:breathe 1.2s ease-in-out infinite}' +
+        '@keyframes breathe{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.glow,.dot{animation:none}}';
+      const glow = document.createElement('div');
+      glow.className = 'glow';
+      const pill = document.createElement('div');
+      pill.className = 'pill';
+      pill.append(document.createElement('span'), document.createElement('span'), document.createElement('b'), document.createElement('small'));
+      pill.children[0].className = 'dot';
+      pill.children[1].textContent = '🍞';
+      shadow.append(style, glow, pill);
+      presence.pill = pill;
+    }
+    const [title, detail] = String(text).slice(0, 160).split('\n');
+    presence.pill.children[2].textContent = title;
+    presence.pill.children[3].textContent = detail || '';
+    if (!presence.isConnected) document.documentElement.append(presence);
+  }
+
   function disable() {
     gate = observed = observedFocus = undefined;
     refs.clear();
     clearMarker();
+    present('');
   }
   function intervene(event) {
     if (!gate || !event.isTrusted) return;
@@ -369,11 +409,20 @@
     }
     if (!gate || key !== gate) return { error: 'paused' };
     if (op === 'clear') { clearMarker(); return { ok: true }; }
+    if (op === 'presence') { present(params.text); return { ok: true }; }
     const roots = rootsFor(document);
     if (privatePage(roots, op === 'capture')) return { error: 'private' };
     if (op === 'snapshot') return snapshot(params.tab_id, roots);
     if (!observed || observed !== location.href) return { error: 'stale' };
-    if (op === 'capture') return document.visibilityState === 'visible' ? { ok: true } : { error: 'private' };
+    if (op === 'capture') {
+      if (document.visibilityState !== 'visible') return { error: 'private' };
+      // Keep HCB's own glow out of the picture it sends to the model.
+      if (presence) {
+        presence.style.setProperty('display', 'none', 'important');
+        setTimeout(() => presence?.style.setProperty('display', 'block', 'important'), 800);
+      }
+      return { ok: true };
+    }
     if (op === 'navigate') {
       if (!inScope(params.url)) return { error: 'scope' };
       refs.clear();

@@ -68,6 +68,10 @@ research, desktop control and extension tools. See the
    the form while you review it can expire the action even if the button
    looks the same. A page highlight is a guide. Use the panel or
    the local HCB controls to approve. Each change needs a fresh decision.
+   While a task runs, shared pages show a green edge glow and a status pill
+   at the top: "Hot Cross Buns is working" or "needs your approval". Both
+   ignore the pointer, stay out of page snapshots and are hidden from
+   captures. They disappear when the task ends or you take over.
    Screenshots need both the scope checkbox and approval for each capture.
    Only the active shared tab is eligible. The app handles other kinds of
    approval.

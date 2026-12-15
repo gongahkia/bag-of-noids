@@ -47,8 +47,25 @@ function toolbar() {
 }
 toolbar();
 
+// The in-page glow and pill follow the task: shown while HCB works or waits
+// for approval on these tabs, removed when it stops or the person takes over.
+function presenceText(current) {
+  if (!current?.key || view.paused || view.pausing) return '';
+  if (view.review && !view.review.stale) return 'Hot Cross Buns needs your approval\nCheck the side panel';
+  if (view.running) return 'Hot Cross Buns is working\nClick the page or press Esc to take over';
+  return '';
+}
+function present(current) {
+  const text = presenceText(current);
+  if (!current || current.presence === text) return;
+  current.presence = text;
+  const key = current.key;
+  for (const item of current.items) if (item.documentId && key) void run(item, 'presence', { text }, key).catch(() => {});
+}
+
 function publish() {
   toolbar();
+  present(group);
   panel?.postMessage({ type: 'state', view: { ...view, activeTab: group?.active, offscreen: group?.offscreen }, trouble, opening,
     choices: choices.map(({ id, url }) => ({ id, url })) });
 }
@@ -99,7 +116,7 @@ async function run(item, op, params, gate) {
 function lock(current) {
   if (!current) return;
   current.key = undefined;
-  current.mark = current.offscreen = undefined;
+  current.mark = current.offscreen = current.presence = undefined;
   current.lock = Promise.allSettled(current.items.map(item => {
     const pending = run(item, 'off');
     item.documentId = undefined;
@@ -190,6 +207,7 @@ async function attach(item, current, key, resume = false) {
   item.documentId = frame.documentId;
   await run(item, 'arm', { resume }, key);
   required(current, key);
+  if (current.presence) await run(item, 'presence', { text: current.presence }, key).catch(() => {});
 }
 
 async function takeover(current) {
@@ -275,6 +293,7 @@ async function capture(current, item, key) {
   if (!current.capture || !(await check(item, current)).active) throw problem('blocked');
   await run(item, 'capture', {}, key);
   required(current, key);
+  await wait(80);
   const raw = await chrome.tabs.captureVisibleTab(current.windowId, { format: 'png' });
   if (!(await check(item, current)).active || start !== activation) throw problem('blocked');
   await run(item, 'capture', {}, key);
