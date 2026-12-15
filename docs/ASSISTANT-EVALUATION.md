@@ -398,6 +398,8 @@ HCB_LIVE_UNPACKED_REPORT_DIR="$LAB/unpacked" CODEX_HOME_FOR_TESTS="$CODEX_HOME" 
 The browser tests also require `HCB_BROWSER_EVAL_RUNTIME` pointing at the
 disposable Playwright directory and `PLAYWRIGHT_BROWSERS_PATH` at its
 `browsers` subdirectory. The extension is loaded from this checkout.
+Set `HCB_BROWSER_EVAL_HEADFUL=1` to watch the run in visible windows on
+macOS or Windows. Linux uses `HCB_BROWSER_EVAL_NATIVE=1` instead.
 Never record a pairing code or point the fixtures at a personal browser.
 
 ### Scheduled budget diagnostic

@@ -46,7 +46,7 @@ export async function companion(t, options, nativePanel, existingApp) {
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: !nativePanel,
+    channel: 'chromium', headless: !nativePanel && !process.env.HCB_BROWSER_EVAL_HEADFUL,
     args: ['--disable-extensions-except=' + path, '--load-extension=' + path, '--disable-background-networking', '--no-first-run',
       ...(nativePanel ? ['--force-device-scale-factor=1', '--window-size=1260,858', '--window-position=0,0', '--ozone-platform=x11'] : [])],
     viewport: nativePanel ? null : { width: 1240, height: 870 },
