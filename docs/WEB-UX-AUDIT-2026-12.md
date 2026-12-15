@@ -94,6 +94,40 @@ fixture profile with the `fixture` model and synthetic pages.
 - **6 and 7.** The tab picker shows each tab's page title above its site. The labels are now **Share these tabs**, **Let HCB take screenshots of these tabs**, **Screenshots on/off** and **Disconnect**.
 - **8.** Activity drops "observed". Only results worth reading remain, such as "result unclear" or "choice unavailable". The list still scrolls inside its shelf.
 
+## Fourth pass: states and screens the third pass skipped
+
+15 December 2026, same fixture profile. Covers the paused and approval
+states, the on-page highlight, the chat card, Memory, Models, Workspace,
+the composer menus, and contrast, focus and target-size checks.
+
+### Working well
+
+- Paused is unmistakable in the panel, the tab group and the page. Resume
+  is the main button.
+- On the page, the pill banner says where to look ("Check the side panel"),
+  and the outline marks the exact field.
+- Keyboard focus shows a 2px green outline on every control tried. No
+  visible button in the main chat is smaller than 24px.
+- Body text and hints meet WCAG AA contrast (hints 5.0:1, your messages 11.4:1).
+
+### Findings
+
+| # | Where | Finding | Impact |
+| --- | --- | --- | --- |
+| 16 | Chat card | The test capture shows HCB's own overlay: the "needs your approval" banner and the green glow. `page.js` hides the glow and pointer for 800 ms before a real capture, and the test's slower stand-in capture probably missed that window. Check once in real Chrome; if the banner shows, hide it until the capture returns rather than for a fixed time. | To check |
+| 17 | App, approval | One browser step can be approved in three places at once: the chat's inline approval, the Browser sharing dialog and the panel. Their main buttons look different (black, dark green, dark grey). | High |
+| 18 | App, Browser sharing | While sharing, the dialog has its own message box and Send, stacked over the chat's composer. | Medium |
+| 19 | Chat card | The capture is drawn at full height, mostly blank, so **Show tab** sits below the fold under the composer. | Medium |
+| 20 | Panel and page | The highlighted field carries two labels ("Fill in" and "HCB"). Neither shows the value that will be typed, which only the panel shows. | Medium |
+| 21 | Task replies | Reply and React sit under your own message, labelled "Reply to this response". HCB's task answer below has none. | Medium |
+| 22 | Models | Tabs and labels use internal terms: "Orchestrator", "Specialists", "CLI agents", "Current orchestrator". Providers show ids such as `azure-openai`, and two rows read "Microsoft Azure". | Medium |
+| 23 | Composer, effort | Effort levels are described as "12 work steps · 8 code steps". The model picker's two left-rail icons have no visible labels. | Low |
+| 24 | Memory | The search has its own Search button, unlike Settings' search-as-you-type. Empty sections say only "Nothing here yet." and do not say how to add. "Local Markdown file" means nothing to a new user. | Low |
+| 25 | Workspace | The folder is a long temporary path cut off mid-word. "Work reads a snapshot of this folder" needs explaining. | Low |
+| 26 | Panel, paused | "Resume to allow fresh observations" is internal wording. | Low |
+| 27 | App, contrast | Activity durations and step statuses use #9b9a97 at 12px, which is 2.8:1 against white and fails WCAG AA. | Low |
+| 28 | Wording | "Disconnect chat and revoke access" in the app, "Disconnect" in the panel. "Review browser" and "Browser" for the same top-bar button. | Low |
+
 ## Connector logos
 
 Asana, ClickUp, Trello, Zoom, Calendly, Zendesk, HubSpot, Airtable, Box, Figma and Miro now show their logos in Connections. See [Connector logo assets](CONNECTOR-LOGOS.md) for the source, processing and checksums.
