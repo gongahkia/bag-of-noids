@@ -273,7 +273,8 @@ func (s Store) selectRetention(ctx context.Context, now time.Time, p Policy) (Pl
 			}
 		}
 		if changed {
-			selected = append(selected, "retrieval")
+			// Vector and full-text recall caches hold derived memory content.
+			selected = append(selected, "retrieval", "cache/memory-recall-v1.sqlite", "cache/memory-recall-v1.sqlite-wal", "cache/memory-recall-v1.sqlite-shm")
 		}
 	}
 	// Rebuildable chat indexes contain excerpts from retained history. Remove

@@ -2,7 +2,6 @@ package retrieval
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,22 +59,40 @@ func TestIndexIncrementalUpdateAndForget(t *testing.T) {
 	if err := DropID(state, "first"); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(state, "hot-cross-buns", "retrieval", indexName(embedder.ID(), "memory/global"))
-	data, err := os.ReadFile(path)
+	db, err := openVectors(context.Background(), filepath.Join(state, "hot-cross-buns", "retrieval"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var index indexFile
-	if err := json.Unmarshal(data, &index); err != nil {
-		t.Fatal(err)
+	var rows int
+	if err := db.QueryRow(`SELECT count(*) FROM entries WHERE doc = 'first'`).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("forgotten vector remains on disk: rows=%d err=%v", rows, err)
 	}
-	if _, exists := index.Entries["first#0"]; exists {
-		t.Fatal("forgotten vector remains on disk")
-	}
+	db.Close()
 	if hits := search(docs); len(hits) != 0 {
 		t.Fatalf("a stale caller reindexed a forgotten document: %#v", hits)
 	}
 	if hits := search(docs[1:]); len(hits) != 0 {
 		t.Fatalf("removed document remains searchable: %#v", hits)
+	}
+}
+
+func TestVectorStoreReplacesLegacyJSONIndexes(t *testing.T) {
+	state := t.TempDir()
+	root := filepath.Join(state, "hot-cross-buns", "retrieval")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(root, indexName("test/one", "memory/global")+".json")
+	if err := os.WriteFile(legacy, []byte(`{"version":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Search(context.Background(), state, "memory/global", "olive", []Document{{ID: "a", Text: "olive"}}, &countingEmbedder{}, 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("the replaced JSON index should be removed, stat err=%v", err)
+	}
+	if got := decodeVector(encodeVector([]float32{1.5, -2, 0}), nil); len(got) != 3 || got[0] != 1.5 || got[1] != -2 {
+		t.Fatalf("vector round trip: %v", got)
 	}
 }

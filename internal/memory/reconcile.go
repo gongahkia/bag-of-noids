@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
-
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
 )
 
 // Reconciliation chooses an inspected record as the surviving representation.
@@ -178,7 +176,7 @@ func (s Store) reconcileUnlocked(input Reconciliation) (Record, error) {
 		if err := os.Remove(s.path(id)); err != nil {
 			return Record{}, err
 		}
-		if err := retrieval.DropID(filepath.Dir(filepath.Dir(s.root)), id); err != nil {
+		if err := s.dropRecall(id); err != nil {
 			return Record{}, err
 		}
 	}

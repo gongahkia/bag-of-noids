@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -24,15 +23,10 @@ type Hit struct {
 	ID         string
 	Similarity float64
 }
-type indexEntry struct {
-	Hash   string    `json:"hash"`
-	Vector []float32 `json:"vector"`
-}
-type indexFile struct {
-	Version  int                   `json:"version"`
-	Embedder string                `json:"embedder"`
-	Entries  map[string]indexEntry `json:"entries"`
-}
+
+// maxDocuments bounds one scope's index. Vectors are scored as they are read
+// from SQLite, so memory use does not grow with the number of documents.
+const maxDocuments = 16384
 
 // Search incrementally updates one provider/scope index, then returns semantic
 // candidates. A caller can continue lexically when this returns an error.
@@ -40,7 +34,7 @@ func Search(ctx context.Context, stateDir, scope, query string, documents []Docu
 	if embedder == nil || strings.TrimSpace(query) == "" {
 		return nil, errors.New("semantic search is unavailable")
 	}
-	if len(documents) > 4096 {
+	if len(documents) > maxDocuments {
 		return nil, errors.New("semantic index is above its bounded size")
 	}
 	root, err := indexRoot(stateDir)
@@ -52,25 +46,32 @@ func Search(ctx context.Context, stateDir, scope, query string, documents []Docu
 		return nil, err
 	}
 	defer unlock()
+	db, err := openVectors(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
 	name := indexName(embedder.ID(), scope)
-	path := filepath.Join(root, name)
-	index := indexFile{Version: 1, Embedder: embedder.ID(), Entries: map[string]indexEntry{}}
-	if info, statErr := os.Stat(path); statErr == nil {
-		if info.Size() > 32<<20 {
-			return nil, errors.New("semantic index exceeds 32 MiB")
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
+	known := map[string]string{}
+	rows, err := db.QueryContext(ctx, `SELECT key, hash FROM entries WHERE idx = ?`, name)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var key, hash string
+		if err := rows.Scan(&key, &hash); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		if json.Unmarshal(data, &index) != nil || index.Version != 1 || index.Embedder != embedder.ID() || index.Entries == nil {
-			index = indexFile{Version: 1, Embedder: embedder.ID(), Entries: map[string]indexEntry{}}
-		}
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		return nil, statErr
+		known[key] = hash
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	current := map[string]bool{}
-	missingKeys, missingText := []string{}, []string{}
+	type pending struct{ key, doc, hash, text string }
+	var missing []pending
 	for _, document := range documents {
 		if document.ID == "" || len(document.ID) > 128 {
 			return nil, errors.New("invalid semantic document ID")
@@ -85,49 +86,52 @@ func Search(ctx context.Context, stateDir, scope, query string, documents []Docu
 			current[key] = true
 			digest := sha256.Sum256([]byte(chunk))
 			hash := hex.EncodeToString(digest[:])
-			if prior, ok := index.Entries[key]; ok && prior.Hash == hash && len(prior.Vector) > 0 {
+			if known[key] == hash {
 				continue
 			}
-			missingKeys = append(missingKeys, key)
-			missingText = append(missingText, chunk)
-			index.Entries[key] = indexEntry{Hash: hash}
+			missing = append(missing, pending{key, document.ID, hash, chunk})
 		}
 	}
-	removed := false
-	for key := range index.Entries {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	for key := range known {
 		if !current[key] {
-			delete(index.Entries, key)
-			removed = true
-		}
-	}
-	if len(missingKeys) > 0 {
-		for start := 0; start < len(missingKeys); start += 16 {
-			end := min(start+16, len(missingKeys))
-			vectors, err := embedder.Embed(ctx, missingText[start:end])
-			if err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM entries WHERE idx = ? AND key = ?`, name, key); err != nil {
 				return nil, err
 			}
-			if len(vectors) != end-start {
-				return nil, errors.New("semantic embedding count mismatch")
-			}
-			for i, vector := range vectors {
-				if err := validVector(vector); err != nil {
-					return nil, err
-				}
-				entry := index.Entries[missingKeys[start+i]]
-				entry.Vector = vector
-				index.Entries[missingKeys[start+i]] = entry
-			}
-		}
-		if err := saveIndex(path, index); err != nil {
-			return nil, err
-		}
-	} else if removed {
-		if err := saveIndex(path, index); err != nil {
-			return nil, err
 		}
 	}
-	if len(index.Entries) == 0 {
+	for start := 0; start < len(missing); start += 16 {
+		end := min(start+16, len(missing))
+		texts := make([]string, 0, end-start)
+		for _, item := range missing[start:end] {
+			texts = append(texts, item.text)
+		}
+		vectors, err := embedder.Embed(ctx, texts)
+		if err != nil {
+			return nil, err
+		}
+		if len(vectors) != end-start {
+			return nil, errors.New("semantic embedding count mismatch")
+		}
+		for i, vector := range vectors {
+			if err := validVector(vector); err != nil {
+				return nil, err
+			}
+			item := missing[start+i]
+			if _, err := tx.ExecContext(ctx, `INSERT INTO entries(idx, key, doc, hash, vector) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(idx, key) DO UPDATE SET doc = excluded.doc, hash = excluded.hash, vector = excluded.vector`, name, item.key, item.doc, item.hash, encodeVector(vector)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	if len(current) == 0 {
 		return nil, nil
 	}
 	vectors, err := searchEmbedding(ctx, embedder, query)
@@ -141,15 +145,32 @@ func Search(ctx context.Context, stateDir, scope, query string, documents []Docu
 		return nil, err
 	}
 	best := map[string]float64{}
-	for key, entry := range index.Entries {
-		id, _, _ := strings.Cut(key, "#")
-		if len(entry.Vector) != len(vectors[0]) {
+	rows, err = db.QueryContext(ctx, `SELECT key, doc, vector FROM entries WHERE idx = ?`, name)
+	if err != nil {
+		return nil, err
+	}
+	vector := make([]float32, 0, len(vectors[0]))
+	for rows.Next() {
+		var key, doc string
+		var blob []byte
+		if err := rows.Scan(&key, &doc, &blob); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if !current[key] {
 			continue
 		}
-		score := cosine(entry.Vector, vectors[0])
-		if score > best[id] {
-			best[id] = score
+		vector = decodeVector(blob, vector[:0])
+		if len(vector) != len(vectors[0]) {
+			continue
 		}
+		if score := cosine(vector, vectors[0]); score > best[doc] {
+			best[doc] = score
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	hits := make([]Hit, 0, len(best))
 	for id, score := range best {
@@ -249,37 +270,11 @@ func lockIndex(ctx context.Context, root string) (func(), error) {
 }
 func indexName(embedder, scope string) string {
 	hash := sha256.Sum256([]byte(embedder + "\x00" + scope))
-	return hex.EncodeToString(hash[:]) + ".json"
+	return hex.EncodeToString(hash[:])
 }
 func forgottenPath(root, id string) string {
 	hash := sha256.Sum256([]byte(id))
 	return filepath.Join(root, ".forgotten-"+hex.EncodeToString(hash[:]))
-}
-func saveIndex(path string, index indexFile) error {
-	data, err := json.Marshal(index)
-	if err != nil {
-		return err
-	}
-	if len(data) > 32<<20 {
-		return errors.New("semantic index exceeds 32 MiB")
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".index-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if err := temporary.Chmod(0600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if _, err := temporary.Write(data); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), path)
 }
 
 // DropID removes a forgotten record's vectors from every backend/scope index.
@@ -319,48 +314,13 @@ func clearID(stateDir, id string, forgotten bool) error {
 			}
 		}
 	}
-	files, err := os.ReadDir(root)
+	db, err := openVectors(context.Background(), root)
 	if err != nil {
 		return err
 	}
-	for _, file := range files {
-		if file.IsDir() || !strings.HasSuffix(file.Name(), ".json") {
-			continue
-		}
-		path := filepath.Join(root, file.Name())
-		info, err := os.Stat(path)
-		if err != nil {
-			return err
-		}
-		if info.Size() > 32<<20 {
-			if err := os.Remove(path); err != nil {
-				return err
-			}
-			continue
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		var index indexFile
-		if json.Unmarshal(data, &index) != nil {
-			if err := os.Remove(path); err != nil {
-				return err
-			}
-			continue
-		}
-		changed := false
-		for key := range index.Entries {
-			if strings.HasPrefix(key, id+"#") {
-				delete(index.Entries, key)
-				changed = true
-			}
-		}
-		if changed {
-			if err := saveIndex(path, index); err != nil {
-				return err
-			}
-		}
+	defer db.Close()
+	if _, err := db.Exec(`DELETE FROM entries WHERE doc = ?`, id); err != nil {
+		return err
 	}
 	if !forgotten {
 		if err := os.Remove(forgottenPath(root, id)); err != nil && !errors.Is(err, os.ErrNotExist) {

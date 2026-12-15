@@ -144,7 +144,7 @@ func (s Store) ApplySyncRecord(id, expected string, next *Record) error {
 				return err
 			}
 			s.notifyHistoryCache(id, current.GoalID, nil)
-			return retrieval.DropID(filepath.Dir(filepath.Dir(s.root)), id)
+			return s.dropRecall(id)
 		}
 		return s.forgetRecord(current)
 	}
@@ -270,7 +270,7 @@ func (s Store) ApplySyncMetadata(key string, expected, next json.RawMessage) err
 					return err
 				}
 				s.notifyHistoryCache(record.ID, record.GoalID, nil)
-				if err = retrieval.DropID(filepath.Dir(filepath.Dir(s.root)), record.ID); err != nil {
+				if err = s.dropRecall(record.ID); err != nil {
 					return err
 				}
 			}

@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
 )
 
 // ExpiredGrace is how long an expired memory stays in place before upkeep
@@ -89,7 +87,7 @@ func (s Store) Upkeep() (UpkeepReport, error) {
 			return report, err
 		}
 		s.notifyHistoryCache(id, byID[id].GoalID, nil)
-		if err := retrieval.DropID(filepath.Dir(filepath.Dir(s.root)), id); err != nil {
+		if err := s.dropRecall(id); err != nil {
 			return report, err
 		}
 	}

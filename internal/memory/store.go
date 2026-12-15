@@ -242,8 +242,9 @@ func (s Store) list(goalID string, includeExpired bool, load func(string) (Recor
 	return result, nil
 }
 
-// Search uses exact lexical terms and scope. It intentionally does not invent
-// semantic matches; no match is safer than an unrelated remembered fact.
+// Search uses lexical terms and scope: full-text search by word stem when the
+// recall index is usable (fts.go), else exact words. It intentionally does
+// not invent semantic matches; no match is safer than an unrelated fact.
 func (s Store) Search(query, goalID string, limit int) ([]Record, error) {
 	records, err := s.List(goalID, false)
 	if err != nil && ReadWarning(err) == "" {
@@ -252,6 +253,15 @@ func (s Store) Search(query, goalID string, limit int) ([]Record, error) {
 	terms := tokenize(query)
 	if len(terms) == 0 {
 		return nil, err
+	}
+	eligible := make([]Record, 0, len(records))
+	for _, record := range records {
+		if record.Applies(query) && record.Recallable() {
+			eligible = append(eligible, record)
+		}
+	}
+	if ranked, rankErr := s.rankedSearch(eligible, query, goalID, limit); rankErr == nil {
+		return ranked, err
 	}
 	type scored struct {
 		record Record
@@ -443,7 +453,7 @@ func (s Store) forgetRecord(record Record) error {
 			return err
 		}
 		s.notifyHistoryCache(id, record.GoalID, nil)
-		if err := retrieval.DropID(filepath.Dir(filepath.Dir(s.root)), id); err != nil {
+		if err := s.dropRecall(id); err != nil {
 			return err
 		}
 	}
