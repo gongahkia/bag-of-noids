@@ -165,9 +165,10 @@ Hot Cross Buns is as a daily personal assistant.
 
 ## Changes made, 15 December 2026
 
-All local commits; nothing was pushed. Item 13 was left out on purpose: the
-extension suite needs a full Chromium per test and would strain CI and an
-8 GB machine.
+All local commits; nothing was pushed. For item 13, the full extension suite
+stays local (a full Chromium per test would strain CI and an 8 GB machine);
+`.github/workflows/extension-smoke.yml` runs three core tests on one Linux
+runner, only when browser-sharing code changes.
 
 | # | What changed | Not covered |
 | --- | --- | --- |

@@ -1,0 +1,70 @@
+name: Browser extension smoke
+
+# Three core extension tests in a real Chromium, on one runner, only when
+# browser-sharing code changes. The full suite (33 tests, one browser each)
+# stays a local check; see docs/BROWSER.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "browser-extension/**"
+      - "web/browser-link.mjs"
+      - "web/tests/browser-extension*.mjs"
+      - ".github/workflows/extension-smoke.yml"
+  pull_request:
+    paths:
+      - "browser-extension/**"
+      - "web/browser-link.mjs"
+      - "web/tests/browser-extension*.mjs"
+      - ".github/workflows/extension-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.13"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            app-host/package-lock.json
+            web/package-lock.json
+      - name: Install strict process sandbox
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          bwrap --ro-bind / / true || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / true
+      - name: Build
+        run: |
+          set -euo pipefail
+          npm ci --prefix app-host
+          npm ci --prefix web
+          node scripts/build-runtime.mjs
+      - name: Install pinned Playwright Chromium
+        run: |
+          set -euo pipefail
+          runtime="$RUNNER_TEMP/hcb-browser-eval-runtime"
+          mkdir -p "$runtime"
+          npm install --prefix "$runtime" --no-save --no-audit --no-fund playwright@1.56.1
+          PLAYWRIGHT_BROWSERS_PATH="$runtime/browsers" "$runtime/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run core extension tests
+        working-directory: web
+        run: |
+          runtime="$RUNNER_TEMP/hcb-browser-eval-runtime"
+          HCB_BROWSER_EVAL_RUNTIME="$runtime" PLAYWRIGHT_BROWSERS_PATH="$runtime/browsers" \
+            node --test --test-concurrency=1 \
+            --test-name-pattern="shares only selected tabs|two changing sites, the side panel and HCB agree|disconnect after a real site effect" \
+            tests/browser-extension.test.mjs
