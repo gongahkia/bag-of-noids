@@ -1,0 +1,84 @@
+name: Release
+
+# Runs only for a version tag or by hand, never on ordinary pushes. It builds
+# ready-to-run bundles (no Go or npm needed on the user's computer, only Node)
+# and attaches them to a draft release that a maintainer reviews and publishes.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macos-arm64 }
+          - { os: ubuntu-24.04, name: linux-x64 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.13"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Build
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+          # Optional. A distributor's Google Desktop app client enables the
+          # one-step Google sign-in; without it users add their own client.
+          HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_ID }}
+          HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          make build
+          npm prune --omit=dev --prefix web
+          npm prune --omit=dev --prefix app-host
+          test -x runtime/hot-cross-buns-runtime
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="hot-cross-buns-${GITHUB_REF_NAME//\//-}-${{ matrix.name }}"
+          skip=(--exclude=.git --exclude='*/tests' --exclude='./scripts/*eval*')
+          if [ "$RUNNER_OS" = macOS ]; then
+            tar "${skip[@]}" -s "#^\.#$name#" -czf "$RUNNER_TEMP/$name.tar.gz" .
+          else
+            tar "${skip[@]}" --transform "s#^\.#$name#" -czf "$RUNNER_TEMP/$name.tar.gz" .
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/*.tar.gz
+          retention-days: 7
+
+  draft:
+    needs: bundle
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Hot Cross Buns $GITHUB_REF_NAME" \
+            --notes "Unpack, then run: node web/main.mjs (Node 24). To keep it running at sign-in: node web/service.mjs install. Checksums are in SHA256SUMS." \
+            *.tar.gz SHA256SUMS

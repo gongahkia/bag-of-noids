@@ -35,6 +35,46 @@ the host started with a stripped environment and an isolated profile served
 its page; a second start reported the running address. Linux and Windows
 service files are unit-tested only.
 
+## Updating, and keeping Node
+
+`make update` updates a source checkout: it refuses to run over local
+changes, fast-forwards to the upstream branch, rebuilds, and reinstalls the
+service if it is installed, which restarts it. Open pages notice the new page
+files when they reconnect and offer **Reload**. Chats, memory and settings live
+in the profile folder and are not touched. A copy unpacked from a release
+bundle has no git history; `make update` says to unpack the newer bundle in its
+place instead.
+
+The service file names a Node executable. Node's own path is often a
+versioned folder that an upgrade removes (Homebrew's `Cellar`, nvm, Volta), so
+installing prefers a stable link (`/opt/homebrew/bin/node`, `/usr/local/bin/node`
+and, on Linux, `/usr/bin/node` or Linuxbrew) when that link points at the same
+Node. With nvm there is no such link: after switching Node versions, run
+`make update` or `make service-install` again; `make service-status` reports
+an installed service that no longer matches.
+
+The app keeps the scheduled-task supervisor running itself (it restarts it
+after a crash and says in the status line when scheduled tasks may be late),
+and writes chat and scheduler errors to rotating logs beside `service.log`.
+**Settings → This device → Save diagnostics** collects those logs into one
+text file, with common token formats masked, for the person to read first.
+
+## Release bundles
+
+`.github/workflows/release.yml` runs only for a `v*` tag or by hand. For macOS
+(Apple silicon) and Linux x64 it builds the Go runtime and the notification
+helpers, installs production Node packages, and packages a folder that needs
+only Node 24 to run (`node web/main.mjs`). A tag run attaches the bundles and
+`SHA256SUMS` to a **draft** release for a maintainer to review and publish. If
+the repository has the `HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_ID` and `_SECRET`
+secrets (a Google Desktop app client), the bundles offer one-step Google
+sign-in; otherwise people add their own client as before.
+
+Not covered: a signed and notarized macOS app needs an Apple Developer ID
+certificate, and Windows and Intel Mac bundles need their own runners and
+native packages. Without a verified Google app, Google shows an "unverified
+app" warning and limits the number of users.
+
 ## Where to host HCB
 
 Keep the personal assistant on the computer where you use your files, model

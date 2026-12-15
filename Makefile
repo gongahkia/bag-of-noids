@@ -1,4 +1,4 @@
-.PHONY: build setup runtime run run-voice service-install service-remove service-status web-check harness-check check fmt test vet help
+.PHONY: build setup runtime run run-voice update service-install service-remove service-status web-check harness-check check fmt test vet help
 
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
@@ -25,6 +25,10 @@ runtime:
 
 run: build
 	node web/main.mjs
+
+# Fast-forward this checkout, rebuild, and restart the background service.
+update:
+	node scripts/update.mjs
 
 # Keep Hot Cross Buns running in the background while you are signed in.
 service-install: build

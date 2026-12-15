@@ -3,7 +3,7 @@
 // closes. The service runs only while this computer is on and the user is
 // signed in. It listens on 127.0.0.1 only, exactly like `make run`.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,21 @@ const CARRIED = ["PATH", "HOT_CROSS_BUNS_CONFIG_DIR", "HOT_CROSS_BUNS_WEB_USER_D
   "HOT_CROSS_BUNS_WEB_PORT", "XDG_CONFIG_HOME", "CODEX_HOME", "HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL",
   "HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT"];
 
-export function serviceSpec({ env = process.env, platform = process.platform, home = homedir(), node = process.execPath } = {}) {
+// Node's own path is often a versioned folder (Homebrew's Cellar, nvm, Volta)
+// that an upgrade deletes, which would stop the service for good. Prefer a
+// stable link that points at the same Node today and follows upgrades.
+const STABLE_NODES = { darwin: ["/opt/homebrew/bin/node", "/usr/local/bin/node"], linux: ["/home/linuxbrew/.linuxbrew/bin/node", "/usr/local/bin/node", "/usr/bin/node"] };
+export function stableNode(node, { platform = process.platform, real = realpathSync } = {}) {
+  let target;
+  try { target = real(node); } catch { return node; }
+  for (const candidate of STABLE_NODES[platform] || []) {
+    if (candidate === node) return node;
+    try { if (real(candidate) === target) return candidate; } catch {}
+  }
+  return node;
+}
+
+export function serviceSpec({ env = process.env, platform = process.platform, home = homedir(), node = stableNode(process.execPath) } = {}) {
   const main = fileURLToPath(new URL("./main.mjs", import.meta.url));
   const root = resolve(dirname(main), "..");
   const userData = env.HOT_CROSS_BUNS_WEB_USER_DATA ||
@@ -139,7 +153,7 @@ export async function status(spec, { fetcher = fetch } = {}) {
     running = response.ok;
   } catch {}
   const current = installed && readFileSync(spec.file, "utf8") === serviceFile(spec);
-  return { installed, current, running, url: spec.url, file: spec.file, log: spec.log };
+  return { installed, current, running, url: spec.url, file: spec.file, log: spec.log, node: spec.node };
 }
 
 async function main(argv) {

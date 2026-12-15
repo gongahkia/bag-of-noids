@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SERVICE_LABEL, SYSTEMD_UNIT, WINDOWS_TASK, install, remove, serviceFile, serviceSpec, status } from "../service.mjs";
+import { SERVICE_LABEL, SYSTEMD_UNIT, WINDOWS_TASK, install, remove, serviceFile, serviceSpec, stableNode, status } from "../service.mjs";
 
 const env = { PATH: "/opt/agents/bin:/usr/bin", CODEX_HOME: "/x/codex & co", SECRET_TOKEN: "never-copied" };
 
@@ -60,4 +60,13 @@ test("Settings can turn running in the background on and off", { timeout: 45000 
     assert.equal((await call({ action: "remove" }))[1].installed, false);
     assert.equal((await call({ action: "delete-everything" }))[0], 400);
   } finally { await app.close(); }
+});
+
+test("the service uses a stable Node link that follows upgrades when one points at the same Node", () => {
+  const links = { "/opt/homebrew/bin/node": "/opt/homebrew/Cellar/node/24.1.0/bin/node", "/opt/homebrew/Cellar/node/24.1.0/bin/node": "/opt/homebrew/Cellar/node/24.1.0/bin/node",
+    "/Users/u/.nvm/versions/node/v22.0.0/bin/node": "/Users/u/.nvm/versions/node/v22.0.0/bin/node" };
+  const real = path => { if (!(path in links)) throw new Error("missing"); return links[path]; };
+  assert.equal(stableNode("/opt/homebrew/Cellar/node/24.1.0/bin/node", { platform: "darwin", real }), "/opt/homebrew/bin/node");
+  assert.equal(stableNode("/Users/u/.nvm/versions/node/v22.0.0/bin/node", { platform: "darwin", real }), "/Users/u/.nvm/versions/node/v22.0.0/bin/node", "a different Node on the stable link is never substituted");
+  assert.equal(stableNode("C:\\node.exe", { platform: "win32", real }), "C:\\node.exe");
 });
