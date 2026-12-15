@@ -22,7 +22,40 @@ export class Sessions extends EventEmitter {
 	#dialogueSeen = new WeakMap();
 	#dialogueConfig = new WeakMap();
 	#dialogueScheduled = false;
-  constructor(spawn) { super(); this.#spawn = spawn; }
+  #idleSince = new WeakMap();
+  #sweeper;
+  // A background chat with nothing running or waiting closes its process
+  // after this long; opening the chat again starts a new one.
+  static idleAfter = 5 * 60_000;
+  constructor(spawn) {
+    super(); this.#spawn = spawn;
+    this.#sweeper = setInterval(() => this.sweepIdle(), 60_000);
+    this.#sweeper.unref?.();
+  }
+  #isIdle(worker) {
+    const state = worker.state;
+    return worker.closed || !state?.running && !state?.dialogue_busy && !state?.queued && !state?.external && !state?.pending_connection &&
+      !state?.pending_approval && !state?.receipt_busy && !state?.catalog_busy && !state?.goal_busy;
+  }
+  // Closes background chats idle for idleAfter. Returns how many it closed.
+  sweepIdle(now = Date.now()) {
+    // A chat switched away from may send no further update; start its clock here.
+    for (const worker of this.workers) if (worker !== this.current && this.#isIdle(worker) && !this.#idleSince.has(worker)) this.#idleSince.set(worker, now);
+    const stale = [...this.workers].filter(worker => worker !== this.current && this.#isIdle(worker) &&
+      this.#idleSince.has(worker) && now - this.#idleSince.get(worker) >= Sessions.idleAfter);
+    if (!stale.length || this.#stopping) return Promise.resolve(0);
+    const operation = this.#transition.then(async () => {
+      let closed = 0;
+      for (const worker of stale) {
+        if (worker === this.current || !this.workers.has(worker) || !this.#isIdle(worker)) continue;
+        this.#retiring.add(worker); await worker.stop(); this.workers.delete(worker); closed++;
+      }
+      if (closed) this.emit("change");
+      return closed;
+    });
+    this.#transition = operation.catch(() => {});
+    return operation;
+  }
   get busy() { return [...this.workers].some(worker => !worker.closed && (worker.state?.running || worker.state?.dialogue_busy || (worker.state?.receipt_busy || worker.state?.catalog_busy || worker.state?.goal_busy) || worker.state?.pending_connection || worker.state?.pending_approval || worker.state?.external)); }
   get pending() { return [...this.workers].some(worker => !worker.closed && worker.state?.queued); }
   get reconnecting() { return !!this.current && this.#reconnecting.has(this.current); }
@@ -73,6 +106,8 @@ export class Sessions extends EventEmitter {
     }
     if (this.#unread.size > 64) this.#unread.delete(this.#unread.keys().next().value);
     this.#previous.set(worker, state);
+    if (worker === this.current || !this.#isIdle(worker)) this.#idleSince.delete(worker);
+    else if (!this.#idleSince.has(worker)) this.#idleSince.set(worker, Date.now());
 	const dispatch = state?.dialogue_dispatch;
 	if (!this.#stopping && !worker.closed && dispatch && this.#dialogueSeen.get(worker) !== dispatch.sequence) {
 		this.#dialogueSeen.set(worker, dispatch.sequence);
@@ -202,7 +237,7 @@ export class Sessions extends EventEmitter {
 	}
   async #create(request) {
     if (this.workers.size >= 4) {
-      const idle = [...this.workers].find(worker => worker !== this.current && (worker.closed || !worker.state?.running && !worker.state?.dialogue_busy && !worker.state?.queued && !worker.state?.external && !worker.state?.pending_connection && !worker.state?.pending_approval && !worker.state?.receipt_busy && !worker.state?.catalog_busy && !worker.state?.goal_busy));
+      const idle = [...this.workers].find(worker => worker !== this.current && this.#isIdle(worker));
       if (!idle) throw new Error("Four chats are open. Finish a task or review a paused queue before opening another.");
       this.#retiring.add(idle); await idle.stop(); this.workers.delete(idle);
     }
@@ -303,6 +338,7 @@ export class Sessions extends EventEmitter {
   }
   async stop() {
     this.#stopping = true;
+    clearInterval(this.#sweeper);
     await this.#transition;
     await Promise.all([...this.workers].map(worker => worker.stop()));
   }

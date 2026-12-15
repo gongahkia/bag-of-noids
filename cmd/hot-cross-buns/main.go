@@ -27,6 +27,7 @@ This binary provides private application services, not a command-line interface.
 Use --version to inspect build information.`
 
 func main() {
+	applyMemoryLimit(os.Args[1:])
 	if err := runRuntime(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "Hot Cross Buns:", err)
 		os.Exit(1)

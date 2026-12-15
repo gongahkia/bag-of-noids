@@ -419,3 +419,25 @@ test('an opened retained task stays reachable without an activity badge or recen
     assert.equal(sessions.canOpen('unrelated'),false);
   } finally {await sessions.stop();}
 });
+
+test("background chats with nothing to do close after the idle period and reopen on demand", async () => {
+  const sessions = setup();
+  try {
+    await sessions.open({ conversation_id: "busy" });
+    const busy = sessions.current;
+    await sessions.open({ conversation_id: "quiet" });
+    await sessions.open({ conversation_id: "current" });
+    const quiet = [...sessions.workers].find(worker => worker.state.conversation_id === "quiet");
+    busy.change({ running: true });
+    const start = Date.now();
+    assert.equal(await sessions.sweepIdle(start), 0, "the first sweep only starts the clock");
+    assert.equal(await sessions.sweepIdle(start + Sessions.idleAfter - 1), 0);
+    assert.equal(await sessions.sweepIdle(start + Sessions.idleAfter), 1);
+    assert.equal(quiet.closed, true);
+    assert.equal(busy.closed, false, "a running chat stays open");
+    assert.equal(sessions.current.closed, false, "the chat on screen stays open");
+    await sessions.open({ conversation_id: "quiet" });
+    assert.equal(sessions.current.state.conversation_id, "quiet");
+    assert.equal(sessions.current.closed, false);
+  } finally { await sessions.stop(); }
+});
