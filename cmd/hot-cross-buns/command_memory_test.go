@@ -177,11 +177,12 @@ func TestMemoryCLIAndPromptProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	memoryID := strings.Fields(output.String())[0]
+	// "presented" matches "Present" by word stem.
 	request := workrun.Request{GoalID: goalID, Objective: "What day should the launch deck be presented?"}
 	if err := applyMemoryContext(state, &request); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(request.MemoryContext, memoryID) || !strings.Contains(request.MemoryContext, "Monday") || !strings.Contains(request.MemoryContext, "selected by lexical match: deck, launch (goal)") {
+	if !strings.Contains(request.MemoryContext, memoryID) || !strings.Contains(request.MemoryContext, "Monday") || !strings.Contains(request.MemoryContext, "selected by lexical match: deck, launch, presented (goal)") {
 		t.Fatalf("projection = %q", request.MemoryContext)
 	}
 	output.Reset()
