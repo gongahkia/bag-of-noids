@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -19,6 +20,7 @@ const CodexModelProvider = "codex-cli"
 
 // CodexModel uses an ephemeral App Server thread per HCB model turn. HCB
 // retains the history, tools, permissions and results across those turns.
+// The App Server process itself stays warm between turns (codex_pool.go).
 type CodexModel struct {
 	Config Config
 	Effort string
@@ -190,12 +192,26 @@ When you need approval, make the HCB tool call so the host can open its review. 
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(m.Config.TimeoutSeconds)*time.Second)
 	defer cancel()
 	started := time.Now()
-	wire, closeProcess, err := m.open(ctx, len(dynamic) > 0)
+	proc, fresh, err := m.acquire(ctx, len(dynamic) > 0)
 	if err != nil {
 		return agent.Turn{}, err
 	}
-	defer closeProcess()
-	turn, err := m.turn(ctx, wire, system, input, history, schema, dynamic)
+	turn, ref, err := m.turn(ctx, proc.wire, fresh, proc.threads, system, input, history, schema, dynamic)
+	if err != nil {
+		proc.close()
+	} else {
+		proc.threads[ref.thread] = true
+		if len(turn.ToolCalls) > 0 {
+			proc.stale = append(proc.stale, ref)
+		}
+		go func() {
+			if proc.release(context.Background()) {
+				sharedCodexPool.put(proc)
+			} else {
+				proc.close()
+			}
+		}()
+	}
 	if err != nil {
 		var public codexTurnError
 		if errors.As(err, &public) {
@@ -292,6 +308,30 @@ func codexModelArgs(codeMode bool) []string {
 	return append(args, "-c", "project_doc_max_bytes=0", "-c", `web_search="disabled"`, "-c", `cli_auth_credentials_store="file"`)
 }
 
+// acquire returns a warm App Server for this configuration, or starts one.
+// fresh reports a new process that still needs its handshake.
+func (m CodexModel) acquire(ctx context.Context, codeMode bool) (*codexProcess, bool, error) {
+	key := codexPoolKey(m.Config, codeMode)
+	if proc := sharedCodexPool.take(key); proc != nil {
+		return proc, false, nil
+	}
+	// The process outlives this step's deadline, so it gets its own context;
+	// close cancels it.
+	life, cancel := context.WithCancel(context.Background())
+	stopStart := context.AfterFunc(ctx, cancel)
+	wire, closeProcess, err := m.open(life, codeMode)
+	if !stopStart() || err != nil {
+		cancel()
+		if err == nil {
+			closeProcess()
+			err = ctx.Err()
+		}
+		return nil, false, err
+	}
+	var once sync.Once
+	return &codexProcess{key: key, wire: wire, started: time.Now(), threads: map[string]bool{}, close: func() { once.Do(func() { closeProcess(); cancel() }) }}, true, nil
+}
+
 // open starts an isolated App Server. codeMode enables Codex's JavaScript
 // host. Models whose tool mode is code-mode-only see client tools only as
 // nested calls inside exec, so a turn offering HCB tools needs that host.
@@ -366,10 +406,13 @@ func initializeCodexModel(ctx context.Context, wire *rpcWire) error {
 	return wire.Notify(ctx, "initialized", nil)
 }
 
-func (m CodexModel) turn(ctx context.Context, wire *rpcWire, system, input string, history []map[string]any, schema json.RawMessage, dynamic []map[string]any) (agent.Turn, error) {
+func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier map[string]bool, system, input string, history []map[string]any, schema json.RawMessage, dynamic []map[string]any) (agent.Turn, codexTurnRef, error) {
 	var result agent.Turn
-	if err := initializeCodexModel(ctx, wire); err != nil {
-		return result, err
+	var ref codexTurnRef
+	if fresh {
+		if err := initializeCodexModel(ctx, wire); err != nil {
+			return result, ref, err
+		}
 	}
 	start := map[string]any{
 		"ephemeral": true, "model": m.Config.Model, "baseInstructions": system, "approvalPolicy": "never", "sandbox": "read-only",
@@ -385,15 +428,15 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, system, input strin
 	}
 	raw, err := wire.Call(ctx, "thread/start", start)
 	if err != nil {
-		return result, err
+		return result, ref, err
 	}
 	var thread struct{ Thread struct{ ID string } }
 	if json.Unmarshal(raw, &thread) != nil || thread.Thread.ID == "" {
-		return result, errors.New("Codex App Server returned no thread")
+		return result, ref, errors.New("Codex App Server returned no thread")
 	}
 	if len(history) > 0 {
 		if _, err := wire.Call(ctx, "thread/inject_items", map[string]any{"threadId": thread.Thread.ID, "items": history}); err != nil {
-			return result, err
+			return result, ref, err
 		}
 	}
 	params := map[string]any{"threadId": thread.Thread.ID, "input": []any{map[string]any{"type": "text", "text": input}}}
@@ -405,13 +448,15 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, system, input strin
 	}
 	raw, err = wire.Call(ctx, "turn/start", params)
 	if err != nil {
-		return result, err
+		return result, ref, err
 	}
 	var turn struct{ Turn struct{ ID string } }
 	if json.Unmarshal(raw, &turn) != nil || turn.Turn.ID == "" {
-		return result, errors.New("Codex App Server returned no turn")
+		return result, ref, errors.New("Codex App Server returned no turn")
 	}
-	return readCodexModelTurn(ctx, wire, thread.Thread.ID, turn.Turn.ID, allowed)
+	ref = codexTurnRef{thread: thread.Thread.ID, turn: turn.Turn.ID}
+	result, err = readCodexModelTurnAfter(ctx, wire, thread.Thread.ID, turn.Turn.ID, allowed, earlier)
+	return result, ref, err
 }
 
 type codexTurnError string
@@ -440,9 +485,15 @@ var codexCallSettle = 400 * time.Millisecond
 
 // readCodexModelTurn ends at turn completion or, once Codex asks HCB to run a
 // registered tool, as soon as that response's calls have arrived. HCB runs
-// the calls in its own loop and replays the results into a fresh thread, so
-// the pending Codex requests are abandoned with the process.
+// the calls in its own loop and replays the results into a fresh thread; the
+// abandoned turn is interrupted before the process serves another step.
 func readCodexModelTurn(ctx context.Context, wire *rpcWire, thread, turn string, allowed map[string]bool) (agent.Turn, error) {
+	return readCodexModelTurnAfter(ctx, wire, thread, turn, allowed, nil)
+}
+
+// readCodexModelTurnAfter is readCodexModelTurn on a reused process. earlier
+// holds the threads this process ran for previous steps.
+func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn string, allowed, earlier map[string]bool) (agent.Turn, error) {
 	var result agent.Turn
 	var settle <-chan time.Time
 	// A failed turn exposes no partial text or calls, only the metered usage.
@@ -483,6 +534,12 @@ func readCodexModelTurn(ctx context.Context, wire *rpcWire, thread, turn string,
 			}
 			p := event.Params
 			if len(event.ID) != 0 {
+				// A request from an earlier step's abandoned thread on a reused
+				// process is left unanswered; HCB never runs it. Requests from
+				// any other thread still stop the turn.
+				if p.ThreadID != thread && earlier[p.ThreadID] {
+					continue
+				}
 				if event.Method != "item/tool/call" || p.ThreadID != thread || p.TurnID != turn {
 					return fail(codexTurnError("Codex requested a built-in action outside the HCB tool loop"))
 				}
