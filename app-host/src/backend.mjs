@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { validateFrame } from "./policy.mjs";
+import { appender, stamp } from "./logs.mjs";
 
 // Each instance owns one chat runtime. No HTTP listener, browser credential storage,
 // alternate agent loop, or renderer-side subprocess execution is involved.
@@ -14,17 +15,25 @@ export class Backend extends EventEmitter {
   #diagnostics = "";
   #updateNonce;
 
-  constructor(binary, cwd, env = process.env, args = ["ui-backend", "", ""]) {
+  constructor(binary, cwd, env = process.env, args = ["ui-backend", "", ""], { logDir } = {}) {
     super();
     this.#child = spawn(binary, args, { cwd, env: { ...env, HOT_CROSS_BUNS_UI_BACKEND: "1" }, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    // Error output also goes to a rotating log, so a crash leaves details.
+    const log = logDir ? appender(logDir, "chat") : undefined;
+    const pid = this.#child.pid;
     this.#child.stdout.setEncoding("utf8");
     this.#child.stdout.on("data", (chunk) => this.#consume(chunk));
-    this.#child.stderr.on("data", (chunk) => { this.#diagnostics = (this.#diagnostics + chunk.toString()).slice(-4000); });
+    this.#child.stderr.on("data", (chunk) => {
+      this.#diagnostics = (this.#diagnostics + chunk.toString()).slice(-4000);
+      log?.write(stamp(chunk.toString()).replace(/Z /g, `Z [${pid}] `));
+    });
     this.#child.stdin.on("error", () => {});
     this.#child.on("error", (error) => { this.failure = error.message; });
-    this.#child.on("close", (code) => {
+    this.#child.on("close", (code, signal) => {
+      if (code !== 0) log?.write(stamp(`chat process exited (${code ?? signal ?? "unknown"})`).replace(/Z /, `Z [${pid}] `));
+      log?.close();
       this.closed = true;
-      this.failure ||= this.#diagnostics.trim() || (code === 0 ? "Hot Cross Buns session closed." : `Hot Cross Buns exited (${code ?? "signal"}).`);
+      this.failure ||= this.#diagnostics.trim() || (code === 0 ? "Hot Cross Buns session closed." : `Hot Cross Buns exited (${code ?? "signal"}). Settings › Save diagnostics has the details.`);
       this.emit("closed", this.failure);
     });
   }

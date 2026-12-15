@@ -1032,6 +1032,13 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         throw new RequestError(403, "Use this app from its local browser page.");
       }
       if (!remote && req.url === '/api/browser-panel') return await linkRequest(req, res, false);
+      // Local only: the phone never receives this computer's logs.
+      if (!remote && req.method === "GET" && url.pathname === "/api/diagnostics") {
+        const text = await host.diagnostics();
+        const name = "hcb-diagnostics-" + new Date().toISOString().slice(0, 19).replaceAll(":", "-") + ".txt";
+        res.writeHead(200, { ...headers, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": "attachment; filename=" + name });
+        return res.end(text);
+      }
       if (req.method === "GET" && req.url === "/api/events") {
         if (streams.size >= 8) throw new RequestError(429, "Too many browser tabs are connected.");
         res.writeHead(200, { ...headers, "Content-Type": "text/event-stream", "Connection": "keep-alive" });

@@ -191,6 +191,12 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
   if (backgroundService || desktopNotifications || phoneNotifications) {
     const box = group('This device');
     if (backgroundService) box.append(backgroundToggle(backgroundService));
+    if (backgroundService) {
+      // A local text file of recent logs and app status, for the person to read first.
+      const save = element('a', undefined, 'view-link'); save.href = '/api/diagnostics'; save.download = '';
+      const text = element('span'); text.append(element('strong', 'Save diagnostics'), element('small', 'Recent logs and app status as a text file on this computer. Common token formats are masked; read it before sharing.'));
+      save.append(icon('download'), text); box.append(save);
+    }
     if (desktopNotifications) box.append(notificationToggle(desktopNotifications));
     if (phoneNotifications) box.append(phoneNotificationsPanel());
   }

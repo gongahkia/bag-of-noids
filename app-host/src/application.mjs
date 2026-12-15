@@ -23,6 +23,7 @@ import { codePreview } from "./code-preview.mjs";
 import { TerminalPreferences } from "./terminal-preferences.mjs";
 import { ReadingStore } from "./reading-state.mjs";
 import { SchedulerKeeper } from "./scheduler.mjs";
+import { diagnostics } from "./diagnostics.mjs";
 
 // Local application services. No renderer, IPC, HTTP server, or second agent.
 export class Application extends EventEmitter {
@@ -53,10 +54,11 @@ export class Application extends EventEmitter {
       HOT_CROSS_BUNS_UI_VIEW_ORIGIN: request.view ? request.origin_conversation_id || "" : "",
       HOT_CROSS_BUNS_UI_BOOT_MODE: request.new ? "new" : request.view ? "view" : "",
       HOT_CROSS_BUNS_UI_START_SOURCE: request.source || (request.new || request.view ? this.sessions.current?.state?.source || "" : ""),
-    }, ["ui-backend", request.goal ? "" : request.conversation_id || "", request.goal ? request.conversation_id : ""]));
+    }, ["ui-backend", request.goal ? "" : request.conversation_id || "", request.goal ? request.conversation_id : ""], { logDir: join(this.userData, "logs") }));
     this.sessions.on("change", () => this.emit("change", this.snapshot()));
   }
   get backend() { return this.sessions.current; }
+  diagnostics() { return diagnostics({ logDir: join(this.userData, "logs"), snapshot: this.snapshot() }); }
   get context() { return uploadContext(this.backend?.state); }
   snapshot() {
     return { state: this.backend?.state, error: this.backend?.closed ? this.backend.failure : undefined,

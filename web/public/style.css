@@ -504,6 +504,8 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .view-link small { font-size: .78rem; margin-top: .15rem; }
 .view-link:hover { background: var(--wash); }
 .view-link > .app-icon { color: var(--muted); }
+a.view-link { box-sizing: border-box; color: inherit; text-decoration: none; }
+a.view-link small { display: block; color: var(--muted); }
 .memory-layout { grid-template-columns: 11rem minmax(0, 1fr); gap: 1.3rem; }
 .memory-layout.single-section { grid-template-columns: 1fr; }
 .memory-topics button { align-items: center; justify-content: flex-start; font-size: .78rem; gap: .45rem; text-align: left; }
