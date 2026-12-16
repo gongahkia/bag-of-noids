@@ -835,6 +835,12 @@ test('Memory skills follow a different chat through an app restart and a fresh C
   await desktop.getByText('I saved the skill in Memory.', { exact: true }).first().waitFor();
   assert.deepEqual(model.results, ['saved']);
   const count = app.payloads.length;
+  // A slow draft load, as on a busy laptop: the note is typed and the skill
+  // added while the main chat's saved draft is still loading.
+  await desktop.route('**/api/action', async route => {
+    if (route.request().postDataJSON()?.op === 'draft') await new Promise(resolve => setTimeout(resolve, 2500));
+    await route.continue();
+  });
   await click(desktop, 'Back to main chat');
   await desktop.getByRole('button', { name: 'Back to main chat' }).waitFor({ state: 'hidden' });
   await until(async () => (await desktop.locator('#message').inputValue()) === '', 'a fresh main-chat draft');
@@ -850,6 +856,7 @@ test('Memory skills follow a different chat through an app restart and a fresh C
   await add.focus();
   await desktop.keyboard.down('Enter');
   await until(async () => (await desktop.locator('#message').inputValue()) === 'Keep my note.\n\n' + original, 'main draft appended');
+  await desktop.unroute('**/api/action');
   await desktop.keyboard.down('Enter');
   await desktop.keyboard.up('Enter');
   assert.equal(await desktop.locator('#message').inputValue(), 'Keep my note.\n\n' + original);

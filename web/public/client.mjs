@@ -72,7 +72,8 @@ let draftLoad = 0, saveTail = Promise.resolve(), detailGeneration = 0;
 // draftLoading: the chat whose draft is loading. A second request for the
 // same chat while it loads (a chat switch can arrive as two state frames)
 // waits for that load instead of clearing the box under someone typing.
-let draftLoading, composerRefocus = false;
+// draftReady settles when the draft load in progress has been shown.
+let draftLoading, draftReady = Promise.resolve(), composerRefocus = false;
 const history = promptHistory(input, {
   prompts: () => pastPrompts(snapshot.state || {}).map(text => parseQuotedRequest(text)?.text ?? text),
   enabled: () => !!draft && draft.context === snapshot.context && !pending && !busy && !draft.correction,
@@ -484,6 +485,8 @@ async function loadDraft() {
   showDraft(undefined);
   if (snapshot.connection !== "connected" || !context) return;
   draftLoading = context;
+  let loaded;
+  draftReady = new Promise(resolve => { loaded = resolve; });
   try {
     const value = await call({ op: "draft", context }).finally(() => { if (request === draftLoad) draftLoading = undefined; });
     if (request !== draftLoad || snapshot.context !== context) return;
@@ -502,6 +505,7 @@ async function loadDraft() {
     if (typeof unsaved === "string") value.text = unsaved;
     showDraft(value);
   } catch (error) { if (request === draftLoad) { issue = error.message; status(); } }
+  finally { loaded(); }
 }
 function acceptMessage(id) {
   if (pending?.id !== id) return;
@@ -804,7 +808,10 @@ async function navigate(route, memoryOptions) {
       ...memoryOptions,
       request: body => call({ op: "memory", context, ...body }),
       manage: route => void execute(() => backendRoute(route)),
-      useSkill(text) {
+      async useSkill(text) {
+        // Just after switching chats the box already takes typing while its
+        // saved draft loads: wait for that load instead of refusing.
+        if (draft?.context !== context && draftLoading === context) await draftReady;
         if (context !== snapshot.context || draft?.context !== context || !dialog.open || !pane.element.isConnected ||
             input.disabled || input.readOnly || pending || draft.correction) throw Error('Reopen Memory in a chat with an editable draft.');
         const addition = (input.value ? '\n\n' : '') + text;

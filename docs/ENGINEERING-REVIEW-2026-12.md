@@ -194,7 +194,7 @@ agreed after it. All are local commits; nothing was pushed.
 | --- | --- | --- |
 | A paired phone shows the last saved chats, read-only, while the laptop sleeps (`web/public/offline.mjs`, `sw.js`). | `phone-offline.test.mjs` (Chromium) | A real phone on Tailscale. |
 | `client.mjs` lost its backend panels, provider setup, source chips and focus keeping to their own modules; every page module needs a server route, which a test now checks. | `panels-page`, `transcript-focus`, `static-routes` tests | The rest of `client.mjs` (about 2,000 lines) is still one module. |
-| Typing while a chat's draft loads is kept. | `rich-composer` and memory skills page tests | The skills palette test can still fail about one run in six when it types and opens the palette in the same instant. |
+| Typing while a chat's draft loads is kept, and **Add to draft** from Memory waits for a draft that is still loading instead of refusing with "Reopen Memory…". | `rich-composer`; the memory skills extension test now always loads the draft 2.5 s late (it failed about one run in six before) | — |
 | The main page asks for changes: a full state on connect, then patches (`web/frame-diff.mjs`, `public/frame-patch.mjs`). On a 30-turn chat, updates fell from about 44 KB to about 2 KB each. | `frame-diff.test.mjs`; `frame-changes-page.test.mjs` compares a patched page with a fresh load | Go still sends Node the full state; only the Node-to-page step is patched. |
 | Three core browser-extension tests run in CI (`.github/workflows/extension-smoke.yml`). | — | Runs only when browser-sharing code changes. |
 | Phone notifications open the chat, review or update they are about. | `notification-open.test.mjs`, work-journeys | iOS shows no notification buttons. |
