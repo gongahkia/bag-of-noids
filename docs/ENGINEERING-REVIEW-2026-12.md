@@ -184,3 +184,20 @@ runner, only when browser-sharing code changes.
 | 10 | The page reconnects its event stream with growing pauses, gets the state every 20 s while idle, and offers Reload after an update. | — |
 | 11 | A field-fill review offers **Allow for this page**, covering other fills and option choices on that tab until a click, key press, navigation, upload or download, which always ask. | The review overstated one point: schedule and follow-up changes already offered "Always allow scheduling". Routine and memory changes still always ask, on purpose. |
 | 12 | Keyword recall uses SQLite full-text search with stemming and ranking; vectors moved to SQLite, and the limit rose from 4,096 to 16,384 memories. | Cloud embeddings when a key exists. |
+
+## Changes made, 16 December 2026
+
+These follow the review: an engineering batch, then the product features
+agreed after it. All are local commits; nothing was pushed.
+
+| What changed | Checked by | Not covered |
+| --- | --- | --- |
+| A paired phone shows the last saved chats, read-only, while the laptop sleeps (`web/public/offline.mjs`, `sw.js`). | `phone-offline.test.mjs` (Chromium) | A real phone on Tailscale. |
+| `client.mjs` lost its backend panels, provider setup, source chips and focus keeping to their own modules; every page module needs a server route, which a test now checks. | `panels-page`, `transcript-focus`, `static-routes` tests | The rest of `client.mjs` (about 2,000 lines) is still one module. |
+| Typing while a chat's draft loads is kept. | `rich-composer` and memory skills page tests | The skills palette test can still fail about one run in six when it types and opens the palette in the same instant. |
+| The main page asks for changes: a full state on connect, then patches (`web/frame-diff.mjs`, `public/frame-patch.mjs`). On a 30-turn chat, updates fell from about 44 KB to about 2 KB each. | `frame-diff.test.mjs`; `frame-changes-page.test.mjs` compares a patched page with a fresh load | Go still sends Node the full state; only the Node-to-page step is patched. |
+| Three core browser-extension tests run in CI (`.github/workflows/extension-smoke.yml`). | — | Runs only when browser-sharing code changes. |
+| Phone notifications open the chat, review or update they are about. | `notification-open.test.mjs`, work-journeys | iOS shows no notification buttons. |
+| Share into the app from other phone apps (Android). | `phone-capture-page.test.mjs` | iPhone Safari has no web share target. |
+| Camera button on touch screens; large or HEIC photos are shrunk to a JPEG under 4 MiB. | `phone-capture-page.test.mjs` (a 14 MB photo) | HEIC decoding depends on the phone's browser (Safari decodes it; Chrome on Android may not). |
+| Follow-ups in the main chat replace the planned Today screen. | `followups.test.mjs`, `followups-page.test.mjs` | Items come from the overview, so a new item can take up to ten minutes to appear. |

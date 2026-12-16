@@ -90,6 +90,46 @@ later).
 The app also has a web manifest and icons, so it can be added to the Home
 Screen and opens without browser chrome.
 
+**Tapping a notification** opens what it is about: a finished task opens
+its chat (even one that has left the open-chat list), a review opens its
+chat with the review in view, and a scheduled update opens that update.
+Each push carries the same `#hcb-notice=` address that laptop notifications
+use, with the laptop's profile ID. The page refuses an address from another
+profile. When the app is already open, the service worker brings it forward
+and passes the address on. Android also shows **Review** or **Open chat**
+buttons on the notification.
+
+## Sharing into the app and photos
+
+**From another app (Android).** Once Hot Cross Buns is on the Home Screen,
+it appears in the Share sheet. The manifest's `share_target` posts the
+shared title, text, link and files (up to 12 files and 24 MB) to `/share`.
+The service worker answers that post itself: it keeps the share in the
+phone's own browser storage (`hcb-share` in IndexedDB) and opens the app.
+The page then puts the text at the end of the current chat's draft and
+attaches the files (`web/public/share-inbox.mjs`). If the laptop is not
+reachable, the share waits until it is. A share is taken once and then
+deleted. iPhone Safari does not offer web apps in the Share sheet.
+
+**Camera and photos.** On a touch screen the composer has a camera button,
+which opens the camera. The attach button's picker already offers the photo
+library. Before upload, a photo over the 4 MiB image limit, or in a format
+uploads do not take (such as HEIC), is redrawn as a JPEG of at most 2,560
+pixels on its long side (`web/public/photo-resize.mjs`). Smaller PNG, JPEG
+and WebP images are sent unchanged.
+
+## Follow-ups in the main chat
+
+When a page connects, the host reads the local overview
+(`hot-cross-buns overview --json`, at most every ten minutes) and raises up to
+four items as a Hot Cross Buns message at the end of the main chat: what
+needs you, steps that are due, blocked work and late checks
+(`web/followups.mjs`, `web/public/followup-card.mjs`). No model is called.
+**Ask about this** starts a message about the item in the composer.
+**Not now** puts the shown items off for 20 hours; this is saved in
+`<web user data>/followups.json`. A new item is raised at once. Task chats
+never show follow-ups.
+
 ## While the laptop sleeps
 
 A paired phone keeps two things in its own browser storage: the last app
@@ -123,7 +163,11 @@ turned on notifications hears when a task finishes" covers subscription and
 delivery; "a paired phone hears scheduled-job updates the supervisor
 delivered" covers the outbox. `web/tests/phone-access.test.mjs` covers code expiry, lockout and single use,
 cookie checks, cross-site rejection, the laptop-only actions, removal and
-switching off. It runs against the fixture profile with `phonePort: 0`. A real
+switching off. It runs against the fixture profile with `phonePort: 0`.
+In Chromium, with `HCB_BROWSER_EVAL_RUNTIME` set, `notification-open.test.mjs`
+covers opening from a notification, `phone-capture-page.test.mjs` covers a
+share and a 14 MB camera photo, and `followups-page.test.mjs` covers the
+follow-up card. A real
 Tailscale run needs Tailscale installed and was not part of automated testing.
 
 Live check (2026-12-10, isolated profile): turning on phone access started the
