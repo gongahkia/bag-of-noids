@@ -1,4 +1,4 @@
-.PHONY: build setup runtime run run-voice update service-install service-remove service-status web-check harness-check check fmt test vet help
+.PHONY: build setup runtime extension run run-voice update service-install service-remove service-status web-check harness-check check fmt test vet help
 
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
@@ -7,7 +7,7 @@ GO_TEST_PARALLELISM ?= 2
 WEB_TEST_CONCURRENCY ?= 2
 export VERSION COMMIT BUILD_DATE
 
-build: setup runtime
+build: setup runtime extension
 	@node --check web/main.mjs
 
 setup: app-host/node_modules/.package-lock.json web/node_modules/.package-lock.json
@@ -22,6 +22,10 @@ web/node_modules/.package-lock.json: web/package.json web/package-lock.json
 
 runtime:
 	node scripts/build-runtime.mjs
+
+# The browser extension's own copy of the 3D bread.
+extension: setup
+	node web/build.mjs extension
 
 run: build
 	node web/main.mjs

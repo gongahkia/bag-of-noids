@@ -12,3 +12,4 @@ node_modules
 /scripts/project-followup-eval/results/*.artifacts/
 
 /web/.build/
+/browser-extension/vendor/

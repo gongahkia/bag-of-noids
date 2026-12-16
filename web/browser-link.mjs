@@ -67,7 +67,7 @@ function chatView(binding) {
 
 // One connection can see one conversation. No bearer tokens, page content,
 // form values or absolute paths go into activity history or the event stream.
-export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange }) {
+export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange, avatar, setAvatar }) {
   let offer, asking, peer, controller, polling, wake, picture, issue = '', version = 0;
   const history = [];
   const children = new Set();
@@ -131,6 +131,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       preview: picture && { session: picture.session, tab: picture.tab, at: picture.at }, focus: session && controller.focus,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
+      // The bread's look, the same on every screen (avatar-settings.mjs).
+      avatar: avatar?.(),
       ...(include ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope, skillQuestion: question,
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
         otherReview: !userReview && !question && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),
@@ -435,6 +437,8 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   }
 
   return {
+    // The bread's look changed: the side panel picks it up on its next poll.
+    avatarChanged() { changed(); },
     async desktop(body, port) {
       expire();
       if (body.op === 'status') return { ...status(), ...(bound(peer) && body.context === peer.context ? peer.skills.desktop() : {}) };
@@ -546,6 +550,12 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       }
       if (body.op === 'share') { await share(body, port); return status(); }
       if (body.op === 'send') return send(binding, body);
+      // A new look for the bread, chosen in the side panel.
+      if (body.op === 'avatar') {
+        if (peer !== binding || !bound(binding) || !setAvatar) denied();
+        await setAvatar(body.look);
+        return {};
+      }
       return control(body, binding);
     },
     async close() {

@@ -1552,3 +1552,41 @@ test('editable regions accept reviewed plain text and keep the previous body pri
   assert.deepEqual(plan.issues, []);
   assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /Initial-|Child-|Untouched-|Protected-602/);
 });
+
+test('the side panel shows the same bread as the app and can change it', options, async t => {
+  const link = await companion(t, scenario([]));
+  const { panel, desktop, worker, app } = link;
+  const bread = panel.locator('header .bread-avatar');
+  // Before pairing it sleeps; the 3D copy is the extension's own (vendor/bread.js).
+  await panel.locator('header .bread-avatar canvas').waitFor({ timeout: 30000 });
+  await until(async () => (await bread.getAttribute('data-mood')) === 'sleeping', 'asleep before pairing');
+  await worker.evaluate(port => chrome.storage.local.set({ hcbPort: port }), Number(new URL(app.url).port));
+  await click(panel, 'Connect to Hot Cross Buns');
+  const card = desktop.getByRole('alertdialog', { name: 'Connect browser panel' });
+  await card.waitFor();
+  await click(card, 'Allow');
+  await until(async () => (await link.status()).paired, 'paired after Allow');
+  await until(async () => (await bread.getAttribute('data-mood')) === 'idle', 'awake once paired');
+  assert.equal(await bread.getAttribute('aria-label'), 'Hot Cross Buns: Here. Change your bread');
+
+  await bread.click();
+  const dialog = panel.getByRole('dialog', { name: 'Your bread' });
+  await dialog.waitFor();
+  await dialog.getByRole('button', { name: 'Croissant', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Glasses', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  const look = { kind: 'croissant', color: '#d9a05b', texture: 'soft', accessory: 'glasses' };
+  await until(async () => {
+    try { return JSON.stringify(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look) === JSON.stringify(look); } catch { return false; }
+  }, 'look saved on the laptop');
+  // The app's own bread shows it too.
+  await desktop.locator('#bread-avatar.bread-avatar-ready').waitFor({ timeout: 30000 });
+  await desktop.locator('#bread-avatar').click();
+  const appDialog = desktop.getByRole('dialog', { name: 'Your bread' });
+  await appDialog.waitFor();
+  assert.equal(await appDialog.getByRole('button', { name: 'Croissant', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await appDialog.getByRole('button', { name: 'Glasses', exact: true }).getAttribute('aria-pressed'), 'true');
+  await shot(panel, 'side-panel-bread');
+  assert.deepEqual(link.errors, []);
+});

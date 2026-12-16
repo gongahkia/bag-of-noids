@@ -1,5 +1,6 @@
 import { conversation, earlierRequests } from './chat.mjs';
 import { activity, button, composer, el } from './activity.mjs';
+import { sidePanelBread } from './bread.mjs';
 
 const $ = id => document.getElementById(id);
 const port = chrome.runtime.connect({ name: 'hcb-panel' });
@@ -22,9 +23,11 @@ revoke.hidden = true;
 document.querySelector('header').append(revoke);
 document.body.append(editor.root);
 let view = {}, tabs;
+const bread = sidePanelBread({ slot: document.querySelector('header .bread'), send });
 
 function render(state) {
   view = state.view;
+  bread.update(view);
   $('error').textContent = state.trouble || '';
   $('badge').textContent = !view.paired ? 'Not connected' : !view.session ? 'Connected' : view.paused ? 'Paused' : 'Shared';
   $('badge').dataset.active = String(!!view.paired);
