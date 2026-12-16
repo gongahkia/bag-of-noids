@@ -1225,3 +1225,18 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 @media (max-width: 34rem) {
   .followup-card .followup-item { flex-direction: column; align-items: flex-start; gap: .35rem; }
 }
+
+/* The bread in the top bar (bread-avatar.mjs). */
+.bread-avatar { display: inline-grid; place-items: center; width: 2.35rem; height: 2.35rem; flex: 0 0 2.35rem; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line); background: radial-gradient(circle at 50% 35%, #fffaf0 0, #f4e8d6 75%); cursor: pointer; overflow: hidden;
+  transition: box-shadow 160ms ease-out, transform 160ms ease-out; }
+.bread-avatar:hover { box-shadow: 0 0 0 3px rgba(217, 160, 91, .25); }
+.bread-avatar:active { transform: scale(.94); }
+.bread-avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bread-avatar canvas { width: 100%; height: 100%; display: block; }
+.bread-avatar-fallback { font-size: 1.2rem; line-height: 1; }
+.bread-avatar[data-mood="waiting"] { box-shadow: 0 0 0 2px rgba(224, 122, 47, .55); }
+.bread-avatar[data-mood="sleeping"] { filter: saturate(.6); }
+/* The avatar now stands for the app; the wordmark keeps only the name. */
+.top-nav .bread-avatar + #back-to-chat + .wordmark .bread, .top-nav .bread-avatar ~ .wordmark .bread { display: none; }
+@media (prefers-reduced-motion: reduce) { .bread-avatar { transition: none; } }

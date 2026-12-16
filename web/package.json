@@ -17,7 +17,8 @@
     "lucide": "1.77.0",
     "marked": "18.2.1",
     "mathjax-full": "3.2.1",
-    "mermaid": "12.3.0"
+    "mermaid": "12.3.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "jsdom": "31.0.1"

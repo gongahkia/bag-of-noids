@@ -25,6 +25,7 @@ import { introduction } from './introduction.mjs';
 import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { followupCard, askText } from './followup-card.mjs';
+import { breadAvatar } from './bread-avatar.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
 import { skillAnswer, skillQuestion } from './browser-activity.mjs';
@@ -1115,6 +1116,13 @@ const chips = sourceChips({ call, current: () => snapshot.context, browser,
   openSources: (node, run) => { openDetail('Sources', node); detail.dataset.fileRun = run; },
   detailShows: node => dialog.open && detail.contains(node) });
 
+// The bread in the top bar (bread-avatar.mjs); its look is kept on the laptop.
+const avatar = breadAvatar({
+  button: $('bread-avatar'),
+  save: async look => (await call({ op: 'avatar', look })).look,
+  onError: error => { issue = error.message; status(); },
+});
+
 // Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs).
 let followupsKey;
 function renderFollowups() {
@@ -1416,6 +1424,7 @@ function applyFrame(next, fromSaved = false) {
   renderStreaming(state);
   renderWork(state);
   renderFollowups();
+  avatar.update(snapshot, { online });
   renderPanel(state.panel);
   if (online && previous.state?.conversation_id && state.conversation_id && previous.state.conversation_id !== state.conversation_id) chatMotion.reveal();
   controls();
