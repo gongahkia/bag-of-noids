@@ -200,4 +200,18 @@ agreed after it. All are local commits; nothing was pushed.
 | Phone notifications open the chat, review or update they are about. | `notification-open.test.mjs`, work-journeys | iOS shows no notification buttons. |
 | Share into the app from other phone apps (Android). | `phone-capture-page.test.mjs` | iPhone Safari has no web share target. |
 | Camera button on touch screens; large or HEIC photos are shrunk to a JPEG under 4 MiB. | `phone-capture-page.test.mjs` (a 14 MB photo) | HEIC decoding depends on the phone's browser (Safari decodes it; Chrome on Android may not). |
-| Follow-ups in the main chat replace the planned Today screen. | `followups.test.mjs`, `followups-page.test.mjs` | Items come from the overview, so a new item can take up to ten minutes to appear. |
+| Follow-ups in the main chat replace the planned Today screen. | `followups.test.mjs`, `followups-page.test.mjs` | Items come from the overview. Since the later commit below, a background check finds them within ten minutes even with no page open. |
+| A phone page notices a laptop that went quiet (no frame for 45 s) and its own network going offline or online, and reconnects. | `live-events.test.mjs` | — |
+| A paired phone can write while the laptop sleeps; messages wait on the phone (IndexedDB) and are sent, once each, when it wakes (`web/public/send-later.mjs`). | `send-later.test.mjs`, `send-later-page.test.mjs` (Chromium, offline simulated) | A real phone over Tailscale; messages wait on that one phone only. |
+| New follow-ups are found in the background every ten minutes and one push goes to paired phones per batch; the notification opens the follow-up card. | `followups.test.mjs`, `followups-push.test.mjs`, `followups-page.test.mjs` | Correcting an item from its card is still open. |
+| Chat search also finds what was said in each chat's dialogue, the main chat included; a match is checked against the saved chat before it is shown, and opening it starts Find on the words. | `catalog_history_test.go`, `search-chats-page.test.mjs` | Chats from before an upgrade become findable as the background indexer reaches them. |
+| **Do this regularly…** on a response asks the assistant to schedule its request, with an exact cron line, through the usual review. | `routine.test.mjs`, `routine-page.test.mjs` | Spotting routines from repeated requests without being asked. |
+| An iPhone Shortcut can add text, links or photos to the draft with a per-device share key (shown once, hash-only, revocable, good for nothing else). | `phone-share.test.mjs`, `phone-share-page.test.mjs` | A real Shortcut on an iPhone. |
+
+Full web suite after these commits (16 December 2026, at `100f1cadd`, from a
+detached worktree, one file at a time under a memory guard): 88 files, 451
+tests, all passing. One test failed on the first pass only because the
+worktree had a copied `web/.build`, so the build was skipped and the
+extension's own bread bundle (`browser-extension/vendor/bread.js`, git-ignored)
+was never made; with that file in place, `browser-extension.test.mjs` passed
+34 of 34. A worktree prepared this way needs that file copied too.
