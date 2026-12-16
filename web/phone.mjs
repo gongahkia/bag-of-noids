@@ -12,6 +12,7 @@ const CODE_LIFETIME = 10 * 60 * 1000;
 const CODE_ATTEMPTS = 5;
 const MAX_DEVICES = 16;
 
+const SHARE_PREFIX = 'hcbs_';
 const hash = token => createHash('sha256').update(token).digest('hex');
 
 function sameText(a, b) {
@@ -59,7 +60,7 @@ export function phoneAccess(userData, { now = () => Date.now() } = {}) {
     await rename(temporary, file);
   }
   const visible = value => ({ enabled: value.enabled, port: value.port,
-    devices: value.devices.map(({ id, name, created, seen, push }) => ({ id, name, created, seen, notifications: !!push })),
+    devices: value.devices.map(({ id, name, created, seen, push, share }) => ({ id, name, created, seen, notifications: !!push, sharing: !!share, ...(share?.used ? { shared: share.used } : {}) })),
     pairing: pairing && pairing.expires > now() ? { code: pairing.code, expires: pairing.expires } : undefined });
 
   return {
@@ -118,6 +119,41 @@ export function phoneAccess(userData, { now = () => Date.now() } = {}) {
       const today = new Date(now()).toISOString().slice(0, 10);
       if (!device.seen?.startsWith(today)) { device.seen = new Date(now()).toISOString(); await save(value); }
       return { id: device.id, name: device.name, origin: device.origin };
+    }),
+    // A share key lets an Apple Shortcut on a paired device add to the draft
+    // (POST /api/share with "Authorization: Bearer <key>"). One per device; a
+    // new key replaces the old. Only its hash is kept, and the key is returned
+    // this once. It works for sharing only, never for the app itself.
+    newShareKey: id => locked(async () => {
+      const value = await load();
+      if (!value.enabled) throw new Error('Turn on phone access first.');
+      const device = value.devices.find(item => item.id === id);
+      if (!device) throw new Error('This device is no longer paired.');
+      const key = SHARE_PREFIX + randomBytes(32).toString('base64url');
+      device.share = { token: hash(key), created: new Date(now()).toISOString() };
+      await save(value);
+      return key;
+    }),
+    stopSharing: id => locked(async () => {
+      const value = await load();
+      const device = value.devices.find(item => item.id === id);
+      if (!device) throw new Error('This device is no longer paired.');
+      delete device.share;
+      await save(value);
+      return visible(value);
+    }),
+    // The paired device whose share key this Authorization header carries.
+    authorizeShare: header => locked(async () => {
+      const key = /^Bearer (hcbs_[A-Za-z0-9_-]{43})$/.exec(String(header || ''))?.[1];
+      if (!key) return undefined;
+      const value = await load();
+      if (!value.enabled) return undefined;
+      const digest = hash(key);
+      const device = value.devices.find(item => item.share && sameText(item.share.token, digest));
+      if (!device) return undefined;
+      device.share.used = new Date(now()).toISOString();
+      await save(value);
+      return { id: device.id, name: device.name };
     }),
     // Web Push subscriptions, one per paired device.
     setPush: (id, subscription) => locked(async () => {

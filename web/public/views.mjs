@@ -101,8 +101,32 @@ export function phonePanel(request) {
       remove.addEventListener('click', () => { remove.disabled = true; act({ action: 'remove', id: device.id }); });
       const name = element('span', undefined, 'settings-text');
       name.append(element('strong', device.name), element('small', seen || 'Paired', 'hint'));
-      item.append(icon('smartphone'), name, remove);
+      // A share key for an Apple Shortcut on this device (docs/PHONE-ACCESS.md).
+      const share = element('button', device.sharing ? 'New share key' : 'Make a share key', 'settings-action');
+      share.type = 'button';
+      share.setAttribute('aria-label', (device.sharing ? 'New share key for ' : 'Make a share key for ') + device.name);
+      share.addEventListener('click', () => { share.disabled = true; act({ action: 'share-key', id: device.id }); });
+      const actions = element('span', undefined, 'phone-device-actions');
+      actions.append(share);
+      if (device.sharing) {
+        const stop = element('button', 'Stop sharing', 'settings-action');
+        stop.type = 'button';
+        stop.setAttribute('aria-label', 'Stop sharing from ' + device.name);
+        stop.addEventListener('click', () => { stop.disabled = true; act({ action: 'stop-sharing', id: device.id }); });
+        actions.append(stop);
+      }
+      actions.append(remove);
+      item.append(icon('smartphone'), name, actions);
       devices.append(item);
+      if (value.share_key && value.share_device === device.id) {
+        // Shown this once; only its hash is kept.
+        const key = element('code', value.share_key, 'phone-share-key');
+        const shown = element('li', undefined, 'phone-share');
+        const line = element('p');
+        line.append(key, ' ', copyTextButton('Copy the share key', () => key));
+        shown.append(line, element('p', `Paste it into the Hot Cross Buns Shortcut on ${device.name}. It is shown only now. It can add to your draft and nothing else; Stop sharing turns it off.`, 'hint'));
+        devices.append(shown);
+      }
     }
   }
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });

@@ -317,6 +317,14 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     const fromNow = body.action === 'on' && !(await phone.status()).enabled;
     if (body.action === 'on' || body.action === 'off') await phone.setEnabled(body.action === 'on');
     else if (body.action === 'pair') await phone.startPairing();
+    else if (body.action === 'share-key' || body.action === 'stop-sharing') {
+      if (typeof body.id !== 'string') throw new RequestError(400, 'Choose a device.');
+      try {
+        if (body.action === 'stop-sharing') await phone.stopSharing(body.id);
+        // The new key is returned this once, to show on the laptop.
+        else { const key = await phone.newShareKey(body.id); return { ...await syncPhoneListener(), share_key: key, share_device: body.id }; }
+      } catch (error) { throw new RequestError(409, error.message); }
+    }
     else if (body.action === 'remove') {
       if (typeof body.id !== 'string') throw new RequestError(400, 'Choose a device to remove.');
       await phone.remove(body.id);
@@ -373,6 +381,58 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (error.status) throw error;
       throw new RequestError(409, 'Browser operation interrupted. Check the current page before continuing.');
     }
+  }
+  // POST /api/share from an Apple Shortcut on a paired phone: text, a link
+  // or a file goes into the draft of the chat open on the laptop. JSON
+  // {text, url}, plain text, or a file's bytes with its own content type
+  // (name from ?name=). Nothing is sent; the draft waits to be reviewed.
+  async function shareRequest(req, res) {
+    const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    let text = '', file;
+    if (type === 'application/json' || type === 'text/plain') {
+      const raw = (await readBody(req, 64 * 1024)).toString('utf8');
+      if (type === 'text/plain') text = raw;
+      else {
+        let body;
+        try { body = JSON.parse(raw); } catch { throw new RequestError(400, 'Send text, a link, or a file.'); }
+        const value = typeof body?.text === 'string' ? body.text : '';
+        const link = typeof body?.url === 'string' ? body.url.trim() : '';
+        if (link && !/^https?:\/\/[^\s]+$/i.test(link)) throw new RequestError(400, 'Only web links can be shared.');
+        text = [value.trim(), link].filter(Boolean).join('\n');
+      }
+      text = text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+      if (!text) throw new RequestError(400, 'There was nothing to add.');
+    } else if (/^(image|audio|video|application|text)\/[a-z0-9.+-]+$/.test(type)) {
+      const extension = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/heic': '.heic', 'image/gif': '.gif', 'image/webp': '.webp', 'application/pdf': '.pdf' }[type] || '';
+      const given = new URL(req.url, 'http://phone.invalid').searchParams.get('name') || '';
+      const name = given.replace(/[\u0000-\u001f/\\]/g, '').trim().slice(0, 120) || 'Shared from phone ' + new Date().toISOString().slice(0, 10) + extension;
+      file = { name, bytes: await readBody(req, attachmentLimit(name)) };
+      if (!file.bytes.length) throw new RequestError(400, 'There was nothing to add.');
+    } else throw new RequestError(415, 'Send text, a link, or a file.');
+    const result = await serialized(async () => {
+      if (!(await host.drafts.request({ action: 'list' })).enabled) throw new RequestError(409, 'Turn on Keep unsent drafts on your laptop to share into it.');
+      const context = host.context;
+      requireContext(context);
+      const saved = await draft();
+      if (saved.correction) throw new RequestError(409, 'The laptop is correcting a message. Nothing was added.');
+      if (file) {
+        if (saved.uploads.length >= uploadLimits.count || saved.uploads.reduce((total, item) => total + item.size, file.bytes.length) > uploadLimits.total) {
+          throw new RequestError(413, 'The draft holds up to 12 files and 16 MiB in total.');
+        }
+        const imported = await host.importFileBytes(file.name, file.bytes, context);
+        await saveDraft({ ...saved, uploads: [...saved.uploads, imported] }, true);
+      } else {
+        const combined = saved.text.trim() ? saved.text.replace(/\s+$/, '') + '\n\n' + text : text;
+        if (Buffer.byteLength(combined) > 128 * 1024) throw new RequestError(413, 'The draft is full. Send or clear it first.');
+        await saveDraft({ ...saved, text: combined }, true);
+      }
+      return { context, title: saved.title };
+    });
+    // An open page keeps its own unsaved text, so shared text travels with
+    // the event and the page adds it to what it has.
+    const frame = 'event: capture\ndata: ' + JSON.stringify(file ? result.context : { context: result.context, text }) + '\n\n';
+    for (const stream of streams) if (stream.writableLength < 1024 * 1024) stream.write(frame);
+    return json(res, 200, { added: file ? 'file' : 'text', chat: result.title || 'Main chat' });
   }
   function requireContext(context) {
     if (!context || context !== host.context || host.sessions.switching) {
@@ -1038,9 +1098,16 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // on the laptop itself stays on the local listener.
   const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect']);
   async function phoneGate(req, res) {
+    const path = new URL(req.url, 'http://phone.invalid').pathname;
+    // Sharing from an Apple Shortcut uses the device's share key, never its
+    // cookie, and the key opens nothing else.
+    if (path === '/api/share') {
+      const device = req.method === 'POST' && await phone.authorizeShare(req.headers.authorization);
+      if (!device) throw new RequestError(401, 'Use the share key from Settings › Phones on your laptop.');
+      return { device, origin: 'http://phone.invalid', share: true };
+    }
     const device = await phone.authorize(req.headers.cookie);
     if (device) return { device, origin: device.origin };
-    const path = new URL(req.url, 'http://phone.invalid').pathname;
     if (req.method === 'GET' && ['/pair', '/pair.mjs', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.png', '/favicon.ico'].includes(path)) return { origin: '' };
     if (req.method === 'POST' && path === '/api/pair') {
       const from = req.headers.origin;
@@ -1069,6 +1136,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (remote) {
         const gate = await phoneGate(req, res);
         if (!gate) return;
+        if (gate.share) return await shareRequest(req, res);
         origin = gate.origin;
         if (!gate.device) {
           // Before pairing, the bundled icons only (the bread may be personal).

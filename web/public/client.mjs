@@ -1529,8 +1529,16 @@ const sharing = browserSharing({ context: () => snapshot.context, events, dialog
   open: root => { showHistory(false); openDetail('Browser sharing', root); },
 });
 events.addEventListener('capture', async ({ data }) => {
-  const context = JSON.parse(data);
+  const value = JSON.parse(data), context = typeof value === 'string' ? value : value?.context;
   if (draft?.context !== context || draft.correction || pending) return;
+  // Text shared from a phone (POST /api/share) is added to what is typed here.
+  if (typeof value?.text === 'string') {
+    const before = input.value.replace(/\s+$/, '');
+    if (before.endsWith(value.text)) return;
+    input.value = before ? before + '\n\n' + value.text : value.text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   const current = draft;
   try {
     const saved = await call({ op: 'draft', context });

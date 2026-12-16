@@ -111,6 +111,37 @@ attaches the files (`web/public/share-inbox.mjs`). If the laptop is not
 reachable, the share waits until it is. A share is taken once and then
 deleted. iPhone Safari does not offer web apps in the Share sheet.
 
+**From another app (iPhone), with a Shortcut.** Since iPhone web apps are not
+in the Share sheet, an Apple Shortcut posts to the phone listener instead.
+
+1. On the laptop, open **Settings › Phones** and choose **Make a share key**
+   next to the paired iPhone. The key (it starts `hcbs_`) is shown once; copy
+   it. Only its hash is kept in `phone-access.json`, and nothing logs it.
+2. On the iPhone, make a Shortcut and turn on **Show in Share Sheet**,
+   receiving Text, URLs and Images.
+3. Add **Get Contents of URL**: URL `https://<your Tailscale name>.ts.net/api/share`,
+   method POST, header `Authorization` = `Bearer <the key>`.
+   - For text and links, set Request Body to JSON with a `text` field (the
+     Shortcut Input) and, if wanted, a `url` field.
+   - For a photo, set Request Body to File (the Shortcut Input). Its own
+     content type is used; add `?name=Photo.jpg` to the URL to name it.
+4. Optionally add **Show Notification** with the result; the reply is
+   `{"added":"text"|"file","chat":"<chat title>"}`.
+
+The shared text goes at the end of the draft of the chat open on the laptop
+(after a blank line), or the file is attached to it, with the usual limits
+(12 files, 16 MiB; 128 KiB of draft text). Nothing is sent: the draft waits
+for you. An open page adds the text to whatever is typed there, even if not
+yet saved. **Keep unsent drafts** must be on, as for other captures. Only web
+links (`http`, `https`) are accepted in `url`.
+
+The key works for `POST /api/share` on the phone listener and nothing else:
+it does not open the app, the event stream or any action, and the laptop's
+own listener has no share endpoint. The phone's sign-in cookie does not work
+for sharing either. **New share key** replaces the old key; **Stop sharing**
+turns it off, as do removing the device and switching phone access off.
+Settings shows when the key was last used.
+
 **Camera and photos.** On a touch screen the composer has a camera button,
 which opens the camera. The attach button's picker already offers the photo
 library. Before upload, a photo over the 4 MiB image limit, or in a format
@@ -228,7 +259,12 @@ switching off. It runs against the fixture profile with `phonePort: 0`.
 In Chromium, with `HCB_BROWSER_EVAL_RUNTIME` set, `notification-open.test.mjs`
 covers opening from a notification, `phone-capture-page.test.mjs` covers a
 share and a 14 MB camera photo, and `followups-page.test.mjs` covers the
-follow-up card. A real
+follow-up card. `phone-share.test.mjs` covers share keys (hash-only storage,
+replacement, stopping, removal, phone access off) and the share endpoint
+(text, plain text, links, a photo, refused cookie, refused other paths);
+`phone-share-page.test.mjs` covers making a key in Settings and shared text
+joining unsaved typing in Chromium. A real Shortcut on an iPhone was not part
+of automated testing. A real
 Tailscale run needs Tailscale installed and was not part of automated testing.
 
 Live check (2026-12-10, isolated profile): turning on phone access started the
