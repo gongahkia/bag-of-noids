@@ -70,3 +70,46 @@ test('the overview is read through the app’s own command line', { skip: !exist
   assert.deepEqual(overview.sections.map(section => section.id), ['changed', 'needs', 'next', 'blocked', 'delayed']);
   assert.ok(Array.isArray(followupItems(overview)));
 });
+
+test('new follow-ups are announced once per check; the first check and restarts stay quiet', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-announce-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let clock = now, view = overview();
+  const calls = [];
+  const make = () => followups({ read: async () => view, file: join(dir, 'followups.json'), now: () => clock, announce: items => { calls.push(items.map(item => item.title)); } });
+  const raised = make();
+  await raised.refresh();
+  assert.deepEqual(calls, [], 'what was already pending at the first check is not announced');
+  view = overview([{ id: 'decision-c-2', kind: 'decision', title: 'Book the venue', detail: 'Waiting' }, { id: 'decision-d-3', kind: 'decision', title: 'Pay the plumber', detail: 'Waiting' }]);
+  clock += 11 * 60 * 1000;
+  await raised.refresh();
+  assert.deepEqual(calls, [['Book the venue', 'Pay the plumber']], 'one call for the whole batch');
+  clock += 11 * 60 * 1000;
+  await raised.refresh();
+  assert.equal(calls.length, 1, 'nothing new, nothing announced');
+  // A restart remembers what was announced.
+  const again = make();
+  await again.refresh(true);
+  assert.equal(calls.length, 1);
+  // An item that goes away and comes back is new again.
+  view = overview();
+  await again.refresh(true);
+  view = overview([{ id: 'decision-c-2', kind: 'decision', title: 'Book the venue', detail: 'Waiting' }]);
+  await again.refresh(true);
+  assert.deepEqual(calls.at(-1), ['Book the venue']);
+  // Dismissed items are not announced.
+  await again.dismiss(again.current().items.map(item => item.id));
+  view = overview([{ id: 'decision-e-4', kind: 'decision', title: 'Renew passport', detail: 'Waiting' }]);
+  await again.refresh(true);
+  assert.deepEqual(calls.at(-1), ['Renew passport']);
+  assert.equal(calls.length, 3);
+});
+
+test('a failing announcement does not stop follow-ups', async () => {
+  let view = { sections: [] };
+  const raised = followups({ read: async () => view, now: () => now, announce: async () => { throw new Error('push down'); } });
+  await raised.refresh(true);
+  view = overview();
+  await raised.refresh(true);
+  assert.equal(raised.current().items.length, 3);
+});

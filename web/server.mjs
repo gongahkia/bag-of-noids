@@ -192,6 +192,15 @@ function build() {
   return buildID = hash.digest("hex").slice(0, 16);
 }
 
+// One phone notification for the new follow-ups a check found. Tapping it
+// opens the main chat at the follow-ups card (client.mjs, #hcb-followups).
+export function followupNotice(items) {
+  const [first] = items;
+  return items.length === 1
+    ? { title: first.section, body: first.title, tag: 'followups', url: '/#hcb-followups' }
+    : { title: `${items.length} new follow-ups`, body: items.slice(0, 3).map(item => item.title).join(' · ') + (items.length > 3 ? ' …' : ''), tag: 'followups', url: '/#hcb-followups' };
+}
+
 function projection(host, corrections, raised, avatar) {
   const snapshot = host.snapshot();
   const state = snapshot.state;
@@ -264,9 +273,14 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const phone = phoneAccess(options.userData);
   // The bread's look, shared by every screen (avatar-settings.mjs).
   const avatar = avatarSettings(options.userData ? join(options.userData, 'avatar.json') : undefined);
-  // Follow-ups raised in the main chat when someone comes back (followups.mjs).
+  // Follow-ups raised in the main chat (followups.mjs): read when a page
+  // connects and every few minutes on their own, so a new one shows in an
+  // open page at once and a paired phone hears about it (one notification
+  // per check that finds something new).
   const raised = followups({ read: options.readOverview ?? (() => readOverview(host)),
-    file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast() });
+    file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
+    announce: items => notifyPhones(followupNotice(items)) });
+  const followupsReadable = () => !!(host.backendStateRoot || options.readOverview);
   let phoneServer, phoneOutbox;
   async function syncPhoneListener({ fromNow = false } = {}) {
     const value = await phone.status();
@@ -325,6 +339,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const corrections = correctionDrafts(host, reviewFor);
   const streams = new Set();
   let tail = Promise.resolve(), closing = false;
+  const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
+  followupTimer.unref?.();
   const admissions = new Map();
   const chatSelections = new Map();
   const transientDraftRefs = new WeakMap();
@@ -1152,7 +1168,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         res.write(fullFrame(value, version));
         if (url.search === '?changes=1') { res.changes = true; res.base = decompose(value); res.base.version = version; }
         // Coming back to the app is when follow-ups are worth raising.
-        if (host.backendStateRoot || options.readOverview) void raised.refresh();
+        if (followupsReadable()) void raised.refresh();
         streams.add(res);
         if (!remote) localStreams.add(res);
         res.on("close", () => streams.delete(res));
@@ -1292,7 +1308,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
-      clearInterval(ping); clearTimeout(frameTimer);
+      clearInterval(ping); clearInterval(followupTimer); clearTimeout(frameTimer);
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();

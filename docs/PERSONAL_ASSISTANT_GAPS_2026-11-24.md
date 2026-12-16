@@ -202,6 +202,16 @@ target success rate is an observed result yet.
    needed by real workflows. Preserve the successful Codex path and failed reports.
 2. Complete one recurring follow-up loop, including useful silence, delivery,
    correction, pause and recovery acceptance.
+   *16 December 2026 progress:* the laptop now checks the local overview every
+   ten minutes on its own and raises follow-ups in the main chat without a
+   reload; a paired phone gets one notification per check that finds new
+   items, which opens the main chat at them. Useful silence: nothing already
+   pending at the first check, nothing seen before (also across restarts) and
+   nothing put off with **Not now** (pause, 20 hours) is announced. Recovery:
+   what was announced and put off is saved in `followups.json`. Correction of
+   a follow-up itself (saying it is wrong or done from the card) is still
+   open, as is acceptance on a real phone. See
+   [PHONE-ACCESS.md](PHONE-ACCESS.md#follow-ups-in-the-main-chat).
 3. Decide calendar scope and activate only the accounts needed for a chosen
    personal-assistant responsibility, with the user's explicit authorization.
 4. Improve skill/routine discovery and reuse from successful workflows.

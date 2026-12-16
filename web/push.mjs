@@ -84,7 +84,7 @@ export function noticeURL(notice, profile) {
 export async function sendPush(subscription, message, keys, { fetcher = fetch } = {}) {
   if (!validSubscription(subscription)) return 'gone';
   const payload = JSON.stringify({ title: String(message.title).slice(0, 120), body: String(message.body).slice(0, 300), tag: message.tag,
-    url: typeof message.url === 'string' && message.url.startsWith('/#hcb-notice=') ? message.url : '/', ...(message.action ? { action: message.action } : {}) });
+    url: typeof message.url === 'string' && (message.url.startsWith('/#hcb-notice=') || message.url === '/#hcb-followups') ? message.url : '/', ...(message.action ? { action: message.action } : {}) });
   try {
     const response = await fetcher(subscription.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: {
       'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high',

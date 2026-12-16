@@ -41,3 +41,28 @@ test('the main chat raises what needs you, asks about it, and puts it off', opti
   assert.equal(await card.count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test('a new follow-up appears in an open page, and its notification opens the main chat at it', options, async t => {
+  let overview = { sections: [] };
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const app = await fixture({ introductionStatus: 'skipped', startInSide: true, readOverview: async () => overview, followupEvery: 400 });
+  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-followups-live-'));
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
+  t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const page = context.pages()[0], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // Tapping a follow-up notification while a task chat is open.
+  await page.goto(app.url);
+  await page.waitForFunction(() => document.body.dataset.connection === 'connected', null, { timeout: 30000 });
+  await page.locator('#back-to-chat').waitFor({ state: 'visible', timeout: 30000 });
+  await page.evaluate(() => { location.hash = 'hcb-followups'; });
+  await page.waitForFunction(() => location.hash === '', null, { timeout: 30000 });
+  await page.locator('#back-to-chat').waitFor({ state: 'hidden', timeout: 30000 });
+  // Nothing yet; then the laptop's own check finds one, with no reload.
+  const card = page.getByRole('article', { name: 'Follow-ups from Hot Cross Buns' });
+  assert.equal(await card.count(), 0);
+  overview = { sections: [{ id: 'needs', items: [{ id: 'decision-n-1', kind: 'decision', title: 'Approve the new hire', detail: 'Waiting for your approval' }] }] };
+  await card.waitFor({ timeout: 30000 });
+  assert.match(await card.innerText(), /Approve the new hire/);
+  assert.deepEqual(errors, []);
+});

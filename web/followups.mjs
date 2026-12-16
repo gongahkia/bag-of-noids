@@ -4,6 +4,13 @@
 // (`hot-cross-buns overview --json`; no model calls and no account reads).
 // "Not now" hides the items shown until the next day; a new item is raised
 // at once.
+//
+// The laptop also checks on its own every few minutes (server.mjs), so a new
+// item appears in an open page without a reload, and a paired phone gets one
+// notification per check that finds something new (`announce`). Items seen
+// before are remembered, so a restart or a returning item already announced
+// stays quiet, and the very first check announces nothing (it would only
+// repeat what was already pending).
 import { spawn } from 'node:child_process';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -44,14 +51,19 @@ export function followupItems(overview, now = Date.now()) {
   return items;
 }
 
-export function followups({ read, file, now = () => Date.now(), changed = () => {} }) {
-  let items = [], loadedAt = 0, loading, dismissed = new Map(), ready;
+export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce }) {
+  // announced: item ID → when it was first seen; undefined until the first
+  // successful check (nothing is announced then).
+  let items = [], loadedAt = 0, loading, dismissed = new Map(), announced, ready;
   const load = async () => {
     if (!file) return;
     try {
       const saved = JSON.parse(await readFile(file, 'utf8'));
       if (saved?.version === 1 && saved.dismissed && typeof saved.dismissed === 'object') {
         dismissed = new Map(Object.entries(saved.dismissed).filter(([, at]) => Number.isFinite(at)));
+      }
+      if (saved?.version === 1 && saved.announced && typeof saved.announced === 'object') {
+        announced = new Map(Object.entries(saved.announced).filter(([, at]) => Number.isFinite(at)));
       }
     } catch {}
   };
@@ -60,8 +72,23 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     const kept = Object.fromEntries([...dismissed].filter(([, at]) => now() - at < QUIET));
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     const temporary = file + '.' + process.pid + '.tmp';
-    await writeFile(temporary, JSON.stringify({ version: 1, dismissed: kept }), { mode: 0o600 });
+    await writeFile(temporary, JSON.stringify({ version: 1, dismissed: kept, ...(announced ? { announced: Object.fromEntries(announced) } : {}) }), { mode: 0o600 });
     await rename(temporary, file);
+  };
+  // New items since the last check: remembered, and announced together.
+  const notice = async () => {
+    const first = !announced;
+    announced ||= new Map();
+    const current = new Set(items.map(item => item.id));
+    const fresh = visible().filter(item => !announced.has(item.id));
+    for (const item of items) if (!announced.has(item.id)) announced.set(item.id, now());
+    // Forget items that are gone, so one that comes back is new again.
+    let pruned = false;
+    for (const id of announced.keys()) if (!current.has(id)) { announced.delete(id); pruned = true; }
+    if (first || fresh.length || pruned) await save().catch(() => {});
+    if (!first && fresh.length && announce) {
+      try { await announce(fresh); } catch {}
+    }
   };
   const visible = () => items.filter(item => !(now() - (dismissed.get(item.id) ?? -Infinity) < QUIET)).slice(0, LIMIT);
   return {
@@ -75,10 +102,12 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       if (!force && now() - loadedAt < REFRESH) return;
       loading = (async () => {
         try {
+          await ready;
           const before = JSON.stringify(visible());
           items = followupItems(await read(), now());
           loadedAt = now();
           if (JSON.stringify(visible()) !== before) changed();
+          await notice();
         } catch {
           loadedAt = now(); // a failing overview is retried later, not on every page load
         } finally { loading = undefined; }

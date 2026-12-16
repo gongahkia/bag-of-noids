@@ -85,7 +85,7 @@ self.addEventListener('message', event => {
 });
 
 // Only this app's own addresses are opened from a notification.
-const ownPath = value => typeof value === 'string' && /^\/(#hcb-notice=[\w.:%&=+-]{1,600})?$/.test(value) ? value : '/';
+const ownPath = value => typeof value === 'string' && /^\/(#hcb-notice=[\w.:%&=+-]{1,600}|#hcb-followups)?$/.test(value) ? value : '/';
 const buttons = { review: [{ action: 'review', title: 'Review' }], open: [{ action: 'open', title: 'Open chat' }] };
 
 self.addEventListener('push', event => {

@@ -948,6 +948,23 @@ function openNotice() {
   }).finally(() => { openedNotice = undefined; });
 }
 window.addEventListener('hashchange', openNotice);
+// A follow-up notification: the main chat, scrolled to its follow-ups.
+let followupsWanted = location.hash === '#hcb-followups';
+function openFollowups() {
+  followupsWanted = true;
+  if (location.hash === '#hcb-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search);
+  showFollowups();
+}
+function showFollowups() {
+  if (!followupsWanted || busy || !online || snapshot.connection !== 'connected' || snapshot.switching) return;
+  if (snapshot.state && snapshot.state.primary === false) { followupsWanted = true; $('back-to-chat').click(); return; }
+  if (!snapshot.state?.primary) return;
+  followupsWanted = false;
+  const slot = $('followups');
+  slot.scrollIntoView({ block: 'center' });
+  slot.querySelector('button')?.focus({ preventScroll: true });
+}
+window.addEventListener('hashchange', () => { if (location.hash === '#hcb-followups') openFollowups(); });
 // Something shared from another app on the phone waits in this browser's
 // storage (share-inbox.mjs) until a chat's draft can take it: its text goes
 // at the end of the draft and its files are attached.
@@ -982,7 +999,8 @@ window.addEventListener('hashchange', () => { if (location.hash === SHARE_HASH) 
 // A tapped phone notification while the app is open: the service worker
 // passes its #hcb-notice address, opened as if the page had loaded with it.
 navigator.serviceWorker?.addEventListener('message', ({ data }) => {
-  if (data?.type !== 'open' || typeof data.url !== 'string' || !data.url.startsWith('/#hcb-notice=')) return;
+  if (data?.type !== 'open' || typeof data.url !== 'string' || !(data.url.startsWith('/#hcb-notice=') || data.url === '/#hcb-followups')) return;
+  if (data.url === '/#hcb-followups') { location.hash === '#hcb-followups' ? openFollowups() : (location.hash = 'hcb-followups'); return; }
   if (location.hash === data.url.slice(1)) { openedNotice = undefined; openNotice(); }
   else location.hash = data.url.slice(1);
 });
@@ -1528,7 +1546,7 @@ function applyFrame(next, fromSaved = false) {
   // For styles and tests: whether the page has the laptop's live state.
   document.body.dataset.connection = fromSaved ? 'saved' : snapshot.connection || '';
   if (!fromSaved) { offlineAt = undefined; saved?.remember(snapshot); }
-  queueMicrotask(() => { renderWaiting(); void deliverWaiting(); });
+  queueMicrotask(() => { renderWaiting(); void deliverWaiting(); if (followupsWanted) { if (location.hash === '#hcb-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search); showFollowups(); } });
   if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
   if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.context);

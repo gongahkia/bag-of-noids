@@ -45,6 +45,11 @@ test('push payloads decrypt on the phone and carry a valid VAPID signature', asy
   assert.equal(await sendPush(subscription, { title: 'Task finished', body: 'Done' }, keys, { fetcher: async (url, init) => { sent = { url, init }; return { ok: true, status: 201 }; } }), 'sent');
   assert.equal(sent.init.headers['Content-Encoding'], 'aes128gcm');
   assert.equal(JSON.parse(decrypt(sent.init.body, ua, auth)).title, 'Task finished');
+  // Only the app's own notice addresses pass; anything else opens the app.
+  for (const [url, expected] of [['/#hcb-followups', '/#hcb-followups'], ['/#hcb-notice=chat&profile=p', '/#hcb-notice=chat&profile=p'], ['https://evil.example/', '/'], ['/#hcb-followups-x', '/']]) {
+    await sendPush(subscription, { title: 't', body: 'b', url }, keys, { fetcher: async (_, init) => { sent = { init }; return { ok: true, status: 201 }; } });
+    assert.equal(JSON.parse(decrypt(sent.init.body, ua, auth)).url, expected, url);
+  }
   assert.equal(await sendPush(subscription, { title: 'x', body: 'y' }, keys, { fetcher: async () => ({ ok: false, status: 410 }) }), 'gone');
 });
 
