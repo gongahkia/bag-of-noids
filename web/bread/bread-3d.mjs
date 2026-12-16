@@ -332,8 +332,9 @@ function props(own) {
 
 // ---------- the scene ----------
 
-export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage = false, motion = true } = {}) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: false });
+export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage = false, motion = true, still = false } = {}) {
+  // `still` keeps the drawn frame readable, for turning the bread into an icon.
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: still });
   renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1));
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new Scene(), camera = new PerspectiveCamera(stage ? 30 : 28, 1, 0.1, 40);
@@ -483,4 +484,39 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
       renderer.forceContextLoss?.();
     },
   };
+}
+
+// The bread as app icons: for Home Screen sizes a warm tile with the bread
+// inside the safe zone that phones keep when they crop icons into shapes;
+// for tab and toolbar sizes the bread alone on a clear background.
+// Returns a PNG Blob for each size.
+export async function breadIcons(look = DEFAULT_LOOK, sizes = [512, 192, 32]) {
+  const large = Math.max(...sizes), canvas = document.createElement('canvas');
+  canvas.width = canvas.height = large;
+  canvas.style.cssText = `position:fixed;left:-${large * 2}px;top:0;width:${large}px;height:${large}px;pointer-events:none`;
+  document.body.append(canvas);
+  const bread = mountBread(canvas, { look, motion: false, still: true, stage: true });
+  try {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = large;
+    const g = tile.getContext('2d');
+    const glow = g.createRadialGradient(large / 2, large * 0.38, large * 0.05, large / 2, large / 2, large * 0.72);
+    glow.addColorStop(0, '#fffaf0'); glow.addColorStop(0.7, '#f4e6d0'); glow.addColorStop(1, '#ead6b8');
+    g.fillStyle = glow; g.fillRect(0, 0, large, large);
+    // Phones crop to about the middle 80%; the framed bread stays inside it.
+    const inner = large * 1.3, offset = (large - inner) / 2;
+    g.drawImage(canvas, offset, offset + large * 0.02, inner, inner);
+    const blobs = {};
+    for (const size of sizes) {
+      const out = document.createElement('canvas');
+      out.width = out.height = size;
+      const o = out.getContext('2d');
+      o.imageSmoothingQuality = 'high';
+      // Tab and toolbar icons are tiny: the bread alone, nearly filling them.
+      if (size < 128) o.drawImage(canvas, -size * 0.375, -size * 0.34, size * 1.75, size * 1.75);
+      else o.drawImage(tile, 0, 0, size, size);
+      blobs[size] = await new Promise(resolve => out.toBlob(resolve, 'image/png'));
+    }
+    return blobs;
+  } finally { bread.dispose(); canvas.remove(); }
 }

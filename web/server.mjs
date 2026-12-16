@@ -211,6 +211,7 @@ function projection(host, corrections, raised, avatar) {
     scheduled: { entries: state?.checks || [], running: !!state?.supervisor_running, issue: state?.checks_issue },
     responses: responseReferences(state),
     avatar: avatar?.current(),
+    avatarIcon: avatar?.icon(),
     // Follow-ups Hot Cross Buns raises itself, shown in the main chat only.
     followups: state?.primary ? raised?.current() : undefined,
     state: state && {
@@ -1022,7 +1023,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     const device = await phone.authorize(req.headers.cookie);
     if (device) return { device, origin: device.origin };
     const path = new URL(req.url, 'http://phone.invalid').pathname;
-    if (req.method === 'GET' && ['/pair', '/pair.mjs', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'].includes(path)) return { origin: '' };
+    if (req.method === 'GET' && ['/pair', '/pair.mjs', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.png', '/favicon.ico'].includes(path)) return { origin: '' };
     if (req.method === 'POST' && path === '/api/pair') {
       const from = req.headers.origin;
       if (req.headers['content-type'] !== 'application/json' || req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin' || !pairableOrigin(from)) {
@@ -1052,7 +1053,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         if (!gate) return;
         origin = gate.origin;
         if (!gate.device) {
-          const asset = assets.get(new URL(req.url, 'http://phone.invalid').pathname);
+          // Before pairing, the bundled icons only (the bread may be personal).
+          const asset = assets.get(new URL(req.url, 'http://phone.invalid').pathname) ?? assets.get('/icon-192.png');
           const data = await readFile(new URL("./public/" + asset[0], import.meta.url));
           res.writeHead(200, { ...headers, "Content-Type": asset[1] });
           return res.end(data);
@@ -1106,6 +1108,21 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         const data = await readFile(new URL("./.build/" + req.url.slice(8), import.meta.url));
         res.writeHead(200, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
         return res.end(data);
+      }
+      // The bread as the app's icons once a page has drawn them
+      // (avatar-settings.mjs); the bundled icons until then.
+      if (req.method === "GET" && ["/icon-192.png", "/icon-512.png", "/favicon.png", "/favicon.ico"].includes(url.pathname)) {
+        const size = url.pathname === "/icon-512.png" ? 512 : url.pathname === "/icon-192.png" ? 192 : 32;
+        const data = await avatar.iconBytes(size) ?? await readFile(new URL("./public/" + (size === 512 ? "icon-512.png" : "icon-192.png"), import.meta.url));
+        res.writeHead(200, { ...headers, "Content-Type": "image/png", "Cache-Control": "no-cache" });
+        return res.end(data);
+      }
+      if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
+        const version = avatar.icon().version;
+        const manifest = JSON.parse(await readFile(new URL("./public/manifest.webmanifest", import.meta.url), "utf8"));
+        if (version) for (const entry of manifest.icons) entry.src += "?v=" + version;
+        res.writeHead(200, { ...headers, "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" });
+        return res.end(JSON.stringify(manifest));
       }
       const asset = assets.get(url.pathname);
       if (req.method === "GET" && asset) {
@@ -1193,6 +1210,15 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
             "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(result.name).replaceAll("'", "%27") });
           return res.end(result.bytes);
         }
+        return json(res, 200, result);
+      }
+      if (req.method === "POST" && url.pathname === "/api/avatar-icon") {
+        let body;
+        try { body = JSON.parse(await readBody(req, 2 * 1024 * 1024)); } catch { throw new RequestError(400, "The icon images were not valid."); }
+        let result;
+        try { result = await avatar.setIcons(body?.for, body?.icons); }
+        catch (error) { if (error.status) throw new RequestError(error.status, error.message); throw error; }
+        broadcast();
         return json(res, 200, result);
       }
       if (req.method === "POST" && url.pathname === "/api/attachment") {

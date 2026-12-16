@@ -87,6 +87,23 @@ async function removeGroup(saved) {
   if (ours.length) await chrome.tabs.ungroup(ours).catch(() => {});
   await chrome.storage.session.remove('cleanup');
 }
+// The toolbar icon is the person's bread once the side panel has drawn it
+// (bread.mjs keeps 16 and 32 pixel PNGs in local storage).
+async function showBreadIcon() {
+  const { breadIcon } = await chrome.storage.local.get('breadIcon');
+  if (!breadIcon?.[16] || !breadIcon?.[32]) return;
+  const imageData = {};
+  for (const size of [16, 32]) {
+    const bytes = Uint8Array.from(atob(breadIcon[size]), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(size, size), context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0, size, size);
+    imageData[size] = context.getImageData(0, 0, size, size);
+  }
+  await chrome.action.setIcon({ imageData });
+}
+void showBreadIcon().catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.breadIcon) void showBreadIcon().catch(() => {}); });
 let cleaning = chrome.storage.session.get('cleanup').then(({ cleanup }) => removeGroup(cleanup));
 
 async function check(item, current) {

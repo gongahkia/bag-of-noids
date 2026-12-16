@@ -12,6 +12,19 @@ export function sidePanelBread({ slot, send }) {
   slot.replaceWith(button);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let module, bread, look, mood = 'idle', paired = false, busy = false, finishedAt = 0, settle, lastView;
+  // The toolbar icon follows the bread (worker.mjs shows what is stored).
+  async function keepToolbarIcon(current) {
+    const key = JSON.stringify(current);
+    const { breadIcon } = await chrome.storage.local.get('breadIcon');
+    if (breadIcon?.key === key) return;
+    const blobs = await module.breadIcons(current, [32, 16]);
+    const encoded = { key };
+    for (const size of [16, 32]) {
+      const bytes = new Uint8Array(await blobs[size].arrayBuffer());
+      encoded[size] = btoa(String.fromCharCode(...bytes));
+    }
+    if (JSON.stringify(look) === key) await chrome.storage.local.set({ breadIcon: encoded });
+  }
 
   const label = () => {
     const words = module?.MOOD_LABELS?.[mood] || '';
@@ -45,7 +58,10 @@ export function sidePanelBread({ slot, send }) {
     paired = !!view.paired;
     if (!module) { label(); return; }
     const next = module.normalLook(view.avatar);
-    if (JSON.stringify(next) !== JSON.stringify(look)) { look = next; bread?.setLook(look); }
+    if (JSON.stringify(next) !== JSON.stringify(look)) {
+      look = next; bread?.setLook(look);
+      if (paired && view.avatar) void keepToolbarIcon(look).catch(() => {});
+    }
     const working = !!(view.chatBusy || view.running);
     if (working) busy = true;
     else if (busy) { busy = false; finishedAt = Date.now(); clearTimeout(settle); settle = setTimeout(() => update(lastView), 4100); }

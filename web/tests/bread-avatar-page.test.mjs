@@ -8,6 +8,11 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
+async function until(check, timeout = 30000) {
+  const end = Date.now() + timeout;
+  while (!(await check())) { if (Date.now() > end) throw new Error('Timed out'); await new Promise(resolve => setTimeout(resolve, 200)); }
+}
+
 const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
 const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 
@@ -53,7 +58,7 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await dialog.waitFor({ state: 'detached' });
 
   const look = { kind: 'toast', color: '#336699', texture: 'seeded', accessory: 'beret' };
-  assert.deepEqual(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')), { version: 1, look });
+  assert.deepEqual(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look, look);
   // Every screen gets the look with the app state.
   await page.reload();
   await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });
@@ -66,3 +71,34 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await dialog.waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
 });
+
+test('the app, tab and notification icons become the bread', options, async t => {
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
+  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-icon-'));
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
+  t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const page = context.pages()[0], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const bundled = await readFile(new URL('../public/icon-512.png', import.meta.url));
+  await page.goto(app.url);
+  // The page draws the default bun as icons without being asked.
+  await until(async () => { try { return JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).icon?.for === 'bun-d9a05b-soft-none'; } catch { return false; } });
+  const size = async path => page.evaluate(async path => {
+    const bitmap = await createImageBitmap(await (await fetch(path)).blob());
+    return [bitmap.width, bitmap.height];
+  }, path);
+  assert.deepEqual(await size('/icon-512.png'), [512, 512]);
+  assert.deepEqual(await size('/icon-192.png'), [192, 192]);
+  assert.deepEqual(await size('/favicon.png'), [32, 32]);
+  assert.notDeepEqual(Buffer.from(await page.evaluate(async () => [...new Uint8Array(await (await fetch('/icon-512.png')).arrayBuffer())])), bundled);
+  const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json());
+  assert.deepEqual(manifest.icons.map(icon => icon.src), ['/icon-192.png?v=1', '/icon-512.png?v=1']);
+  await page.waitForFunction(() => document.querySelector('link[rel="icon"]').getAttribute('href') === '/favicon.png?v=1');
+  // A new look is drawn again.
+  await page.evaluate(() => fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'avatar', look: { kind: 'croissant', color: '#9b7cc4' } }) }));
+  await until(async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).icon?.for === 'croissant-9b7cc4-soft-none');
+  await page.waitForFunction(() => document.querySelector('link[rel="icon"]').getAttribute('href') === '/favicon.png?v=2');
+  assert.deepEqual(errors, []);
+});
+

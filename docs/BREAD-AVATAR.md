@@ -25,6 +25,32 @@ saves a new look with the paired-only `avatar` operation. Anything that is not
 a known kind, texture or accessory, or not a `#rrggbb` colour, falls back to
 the default (`web/public/bread-look.mjs`).
 
+## The bread as the app's icon
+
+The bread is also the Home Screen icon, the browser tab icon, the phone
+notification icon and the extension's toolbar icon.
+
+- The laptop keeps icons for one look. Each state frame says which look
+  they were drawn for (`avatarIcon`). When that is not the current look, the
+  first page that can draw the bread does it: a 512 and a 192 pixel PNG on a
+  warm tile, with the bread inside the area phones keep when they crop icons
+  into shapes, and a 32 pixel PNG of the bread alone for the tab. It sends
+  them to `POST /api/avatar-icon`. This also happens on the first visit, so the
+  default bun replaces the old icons without anyone opening **Your bread**.
+- The laptop accepts only PNGs of exactly 512, 192 and 32 pixels, each at most
+  512 KB, and only for the current look. It keeps them as
+  `avatar-512.png`, `avatar-192.png` and `avatar-32.png` beside
+  `avatar.json`. It serves them at `/icon-512.png`, `/icon-192.png` and
+  `/favicon.png`, which are not cached. The manifest's icon addresses carry a
+  version so browsers fetch new ones. Until icons exist, the bundled ones are
+  served. A phone that is not paired always gets the bundled icons.
+- The side panel draws 16 and 32 pixel versions into the extension's local
+  storage, and the extension's worker shows them as the toolbar icon,
+  including after Chrome restarts.
+- A phone's Home Screen keeps the icon from when the app was added. iPhone
+  shows a new icon only after the app is removed and added again; Android
+  Chrome updates it on its own after a while.
+
 ## Moods
 
 | Mood | When | What it does |
