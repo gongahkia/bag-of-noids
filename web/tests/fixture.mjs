@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from 'node:crypto';
 import { startWeb } from "../server.mjs";
 
-export async function fixture({ respond, prepareWorkspace, settings = {}, queuedRequests = [], providerFaults = [], conversationFaults = [], taskTitle = "", inlineWork = false, modelWindows, contextWindow=262144, nativeStructured = false, startScheduler = false, introductionReplies = false, schedulingTask = false, introductionStatus = "", voiceOptions, memories = [], skills = [], chatCount = 0, dialogueCount = 0, runtimePath, draftsEnabled = true, designateMain = true, startInSide = false, conversationalReplies = false, planningQuestions = false, filesystemTask = false, desktopNotify, sendPush, readOverview, followupEvery } = {}) {
+export async function fixture({ respond, prepareWorkspace, settings = {}, queuedRequests = [], providerFaults = [], conversationFaults = [], taskTitle = "", inlineWork = false, modelWindows, contextWindow=262144, nativeStructured = false, startScheduler = false, introductionReplies = false, schedulingTask = false, introductionStatus = "", voiceOptions, memories = [], skills = [], chatCount = 0, dialogueCount = 0, runtimePath, draftsEnabled = true, designateMain = true, startInSide = false, conversationalReplies = false, planningQuestions = false, filesystemTask = false, desktopNotify, sendPush, readOverview, followupEvery, dialogueIn = 0 } = {}) {
   const root = await mkdtemp(join(tmpdir(), "hcb-web-"));
   const workspace = join(root, "workspace");
   const payloads = [];
@@ -102,7 +102,7 @@ export async function fixture({ respond, prepareWorkspace, settings = {}, queued
       }));
       await writeFile(join(directory,'requests.json'),JSON.stringify({version:1,generation:1,requests}),{mode:0o600});
     }
-    if (i === 0 && dialogueCount) {
+    if (i === dialogueIn && dialogueCount) {
       await mkdir(join(directory, 'dialogue'), { recursive: true, mode: 0o700 });
       for (let n = 1; n <= dialogueCount; n++) {
         const client = 'fixture-dialogue-' + n, turnID = createHash('sha256').update(client).digest('hex');

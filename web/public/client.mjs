@@ -1581,6 +1581,7 @@ function applyFrame(next, fromSaved = false) {
 export function paletteCommands() {
   const commands = [
     { label: 'Past work', action: () => document.dispatchEvent(new Event('open-past-work')) },
+    { label: 'Search all chats', action: () => document.dispatchEvent(new Event('open-past-work')) },
     { label: 'Find in this chat', action: find.open },
     { label: 'Jump to latest', action: reading.latest },
     { label: 'Task details', action: () => void execute(() => showTaskDetails()) },
@@ -1606,10 +1607,20 @@ export async function paletteChats(query, after = '') {
   const page = await call({ op: 'chats', context, query, after });
   if (context !== snapshot.context) throw new Error('The conversation changed. Reopen Past work to refresh.');
   return {
-    items: page.items.filter(item=>item.id!==snapshot.state?.primary_conversation_id).map(item => ({ label: item.title || 'Retained work', group: 'Past work', action: () => void execute(async () => {
-      await flush();
-      await call({ op: 'open-chat', context, selection: item.selection });
-    }) })),
+    // A search includes the main chat too; it is only left out of the plain list.
+    items: page.items.filter(item=>query || item.id!==snapshot.state?.primary_conversation_id).map(item => ({
+      label: item.title || (item.id === snapshot.state?.primary_conversation_id ? 'Main chat' : 'Retained work'),
+      group: item.match === 'messages' ? 'Said in this chat' : 'Past work',
+      snippet: query && item.match === 'messages' ? item.snippet : undefined,
+      action: () => void execute(async () => {
+        await flush();
+        await call({ op: 'open-chat', context, selection: item.selection });
+        // Found by what was said: open on it, with Find in this chat.
+        if (query && item.match === 'messages') {
+          const words = query.trim().slice(0, 200);
+          setTimeout(() => document.dispatchEvent(new CustomEvent('open-chat-find', { detail: { query: words } })), 300);
+        }
+      }) })),
     next: page.next,
     notice: page.incomplete || page.skipped ? 'Some past work could not be read. Reopen to retry.' : '',
   };

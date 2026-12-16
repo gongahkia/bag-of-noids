@@ -163,6 +163,8 @@ kbd { font: .7rem system-ui; color: var(--muted); margin-left: .3rem; }
 .palette-option > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-option small { white-space: nowrap; font-size: .7rem; color: var(--muted); }
 .palette-option[aria-selected="true"] { background: var(--wash); }
+.palette-option:has(.palette-snippet) { flex-wrap: wrap; row-gap: .2rem; }
+.palette-option .palette-snippet { flex-basis: 100%; white-space: normal; font-size: .75rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .palette-footer { border-top: 1px solid var(--line); padding: .5rem 1rem; font-size: .7rem; }
 .palette-empty { padding: .5rem 1rem; }
 .search-hit { background: var(--wash); outline: 4px solid var(--wash); transition: background .2s; }

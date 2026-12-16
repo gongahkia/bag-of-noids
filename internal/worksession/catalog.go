@@ -42,6 +42,9 @@ type ConversationPage struct {
 	Incomplete    bool               `json:"incomplete,omitempty"`
 	Skipped       int                `json:"skipped,omitempty"`
 	IndexFallback bool               `json:"index_fallback,omitempty"`
+	// Chats found only through indexed dialogue, with their best passages,
+	// checked against the saved chat before they are shown.
+	historyCandidates map[string][]HistoryMatch
 }
 type ConversationItem struct {
 	TaskEmoji string    `json:"task_emoji,omitempty"`

@@ -5,7 +5,7 @@ import { icon } from './icons.mjs';
 export function chatMenu({ request, open, rename, tasksOnly = false, inactiveOnly = false, onSearch = () => {} }) {
   const container = element('div', undefined, 'chat-menu');
   const search = element('input'); search.type = 'search'; search.placeholder = tasksOnly ? 'Search tasks…' : 'Search history…'; search.maxLength = 512; search.setAttribute('aria-label', tasksOnly ? 'Search task conversations' : 'Search retained work');
-  const searchHelp = element('p', 'Titles, folders, and indexed work messages. Other dialogue is not indexed.', 'hint chat-search-help'); searchHelp.hidden = true;
+  const searchHelp = element('p', 'Titles, folders, and what was said in each chat, including its work. Every word must appear.', 'hint chat-search-help'); searchHelp.hidden = true;
   const activitySummary = element('p', '', 'hint chat-activity-summary'); activitySummary.hidden = true; activitySummary.setAttribute('role', 'status');
   const root = element('div', undefined, 'chat-scroll');
   const list = element('nav'); list.id = 'chat-list'; list.setAttribute('aria-label', tasksOnly ? 'Task conversations' : 'Work history');

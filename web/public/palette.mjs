@@ -82,6 +82,8 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
       option.tabIndex = -1;
       option.setAttribute("role", "option");
       option.append(element("span", item.label), element("small", item.group || "Command"));
+      // A chat found by what was said in it shows the passage.
+      if (item.snippet) option.append(element("small", item.snippet, "palette-snippet hint"));
       option.addEventListener("click", () => run(index));
       option.addEventListener("pointermove", () => select(index));
       return option;
@@ -89,7 +91,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
     empty.hidden = !!items.length || mode === "find" && !input.value;
     select(Math.min(priorSelection, Math.max(0, items.length - 1)));
   }
-  function open(nextMode = "commands") {
+  function open(nextMode = "commands", initial = "") {
     if (pendingAction || document.querySelector('dialog[open]') && !dialog.open) return;
     if (!dialog.open) returnFocus = document.activeElement;
     if (mode === "find" && nextMode !== mode) find.close();
@@ -97,9 +99,9 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
     const title = mode === "find" ? "Find in this chat" : mode === "chats" ? "Past work" : "Commands";
     dialog.setAttribute("aria-label", title);
     label.textContent = title;
-    input.placeholder = mode === "find" ? "Find in this chat…" : mode === "chats" ? "Search past work…" : "Search commands…";
+    input.placeholder = mode === "find" ? "Find in this chat…" : mode === "chats" ? "Search all chats: titles and what was said…" : "Search commands…";
     footer.textContent = "↑ ↓ to move · Enter to open · Esc to close";
-    input.value = "";
+    input.value = typeof initial === 'string' ? initial.slice(0, 512) : "";
     render();
     dialog.inert = false;
     if (!dialog.open) dialog.showModal();
@@ -138,7 +140,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
   }, { capture: true });
   document.addEventListener('open-past-work', () => open('chats'));
   if (find) {
-    document.addEventListener('open-chat-find', () => open('find'));
+    document.addEventListener('open-chat-find', event => open('find', event.detail?.query));
     document.addEventListener('chat-find-context-changed', () => {
       if (mode === 'find' && dialog.open) dialog.close();
     });

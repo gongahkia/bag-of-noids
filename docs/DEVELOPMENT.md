@@ -263,8 +263,22 @@ opening the view does not ask a model to classify or rewrite the saved content.
 Goal context and guidance link to their existing management controls. The pane
 reads the canonical stores without calling a model or generating a new profile.
 
-Search retained chats from the app-name menu. Search covers titles, folders, and
-indexed work messages; conversation-only dialogue is not indexed. Hover or focus
+Search retained chats from the app-name menu, or with **Search all chats** (also
+**Past work**) in the command palette. Search covers titles, folders, work
+messages and, since 16 December 2026, what was said in each chat's dialogue,
+the main chat included. Dialogue comes from the history index that also serves
+recall (`history_fts`, `internal/worksession/history_index.go`), which lives in
+the same SQLite file as the catalog; a chat matches when one of its indexed
+passages has every word of the search (as word prefixes, so "invoice" finds
+"invoices"). Before a chat found only through its dialogue is shown, its
+passage is reread from the saved chat and checked (`ReadHistoryMatch`), so a
+deleted message is never shown even while the index still has it; a chat with
+no passage that still matches is left out. Old chats are indexed a few at a
+time in the background, so a chat from before an upgrade can take a short while
+to become findable. In the palette, such a chat is labelled **Said in this
+chat** with the passage under it, and opening it starts Find in this chat on the
+search words. Tests: `internal/worksession/catalog_history_test.go`,
+`web/tests/search-chats-page.test.mjs`. Hover or focus
 a row to reveal Rename (always visible on touch devices). Renames check the exact
 catalog version and preserve the current chat, running work, and unsent draft.
 

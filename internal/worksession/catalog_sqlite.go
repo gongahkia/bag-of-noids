@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
@@ -55,7 +56,7 @@ func (s Store) PageConversationsContext(parent context.Context, query Conversati
 	}
 	page, err := s.pageConversationIndex(ctx, q)
 	if err == nil {
-		return page, nil
+		return s.verifyHistoryMatches(ctx, page, strings.ToLower(q.Text)), nil
 	}
 	if parent.Err() != nil {
 		return ConversationPage{}, parent.Err()
@@ -320,23 +321,42 @@ func (s Store) pageConversationIndex(ctx context.Context, q ConversationQuery) (
 		args = append(args, after.Pinned, after.Pinned, after.At.Unix(), after.At.Unix(), after.At.Nanosecond(), after.At.Nanosecond(), after.ID)
 	}
 	term := strings.ToLower(q.Text)
+	// Content searches also look in the chats' own dialogue, which the history
+	// index keeps (history_index.go): a chat matches when one of its indexed
+	// passages has every word.
+	history := ""
+	if q.Content && term != "" {
+		history = catalogHistoryExpression(term)
+		if history != "" {
+			var present int
+			if db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE name IN ('history_fts','history_chunks')").Scan(&present); present != 2 {
+				history = ""
+			}
+		}
+	}
 	if term != "" {
+		var clause string
 		if utf8.RuneCountInString(term) >= 3 {
 			columns := "{title source} : "
 			if q.Content {
 				columns = ""
 			}
-			where = append(where, "rowid IN (SELECT rowid FROM conversation_text WHERE conversation_text MATCH ?)")
+			clause = "rowid IN (SELECT rowid FROM conversation_text WHERE conversation_text MATCH ?)"
 			args = append(args, columns+`"`+strings.ReplaceAll(term, `"`, `""`)+`"`)
 		} else {
-			clause := "(instr(title_fold,?)>0 OR instr(source_fold,?)>0"
+			clause = "(instr(title_fold,?)>0 OR instr(source_fold,?)>0"
 			args = append(args, term, term)
 			if q.Content {
 				clause += " OR instr(body_fold,?)>0"
 				args = append(args, term)
 			}
-			where = append(where, clause+")")
+			clause += ")"
 		}
+		if history != "" {
+			clause = "(" + clause + " OR id IN (SELECT c.chat FROM history_fts JOIN history_chunks c ON c.id=history_fts.id WHERE history_fts MATCH ?))"
+			args = append(args, history)
+		}
+		where = append(where, clause)
 	}
 	args = append(args, q.Limit+1)
 	bodyColumn := "''"
@@ -376,7 +396,91 @@ func (s Store) pageConversationIndex(ctx context.Context, q ConversationQuery) (
 		}
 		page.Items = append(page.Items, item)
 	}
-	return page, rows.Err()
+	if err = rows.Err(); err != nil {
+		return page, err
+	}
+	rows.Close()
+	// A chat found only through its dialogue: keep its best passages, which
+	// verifyHistoryMatches checks against the saved chat once this index is
+	// closed (the index can briefly hold a message that was since deleted).
+	if history != "" {
+		for _, item := range page.Items {
+			if item.Match != "messages" || item.Snippet != "" {
+				continue
+			}
+			var found []HistoryMatch
+			if err := collectHistoryMatches(ctx, db, &found, "SELECT c.id,c.chat,c.key,c.part,c.text,c.digest,bm25(history_fts) FROM history_fts JOIN history_chunks c ON c.id=history_fts.id WHERE history_fts MATCH ? AND c.chat=? ORDER BY bm25(history_fts),c.id LIMIT ?", []any{history, item.ID, 4}); err != nil {
+				return page, err
+			}
+			if page.historyCandidates == nil {
+				page.historyCandidates = map[string][]HistoryMatch{}
+			}
+			page.historyCandidates[item.ID] = found
+		}
+	}
+	return page, nil
+}
+
+// verifyHistoryMatches shows, for each chat found only through its dialogue,
+// the first passage that still matches the saved chat, and leaves out a chat
+// none of whose passages does.
+func (s Store) verifyHistoryMatches(ctx context.Context, page ConversationPage, term string) ConversationPage {
+	if len(page.historyCandidates) == 0 {
+		return page
+	}
+	kept := page.Items[:0]
+	for _, item := range page.Items {
+		candidates, found := page.historyCandidates[item.ID]
+		if !found {
+			kept = append(kept, item)
+			continue
+		}
+		for _, match := range candidates {
+			if turn, err := s.ReadHistoryMatch(ctx, match); err == nil {
+				item.Snippet = catalogHistorySnippet(turn.User, term)
+				kept = append(kept, item)
+				break
+			}
+		}
+	}
+	page.Items = kept
+	page.historyCandidates = nil
+	return page
+}
+
+// catalogHistoryExpression is an FTS5 expression for the history index:
+// every word of the search, each as a quoted prefix ("invoice"* also finds
+// invoices). Words are those of the index's own tokenizer; at most eight.
+func catalogHistoryExpression(term string) string {
+	words := strings.FieldsFunc(term, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+	var parts []string
+	for _, word := range words {
+		if len(parts) == 8 {
+			break
+		}
+		parts = append(parts, `"`+word+`"*`)
+	}
+	return strings.Join(parts, " AND ")
+}
+
+// catalogHistorySnippet centres the snippet on the whole search when the
+// passage has it, else on its first word that does.
+func catalogHistorySnippet(text, term string) string {
+	if snippet := catalogSnippet(text, term); snippet != "" {
+		return snippet
+	}
+	for _, word := range strings.FieldsFunc(term, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
+		if snippet := catalogSnippet(text, word); snippet != "" {
+			return snippet
+		}
+	}
+	// Matched by a longer form of a word ("invoice" in "invoices" is found
+	// above; this is the rest): the start of the passage.
+	runes := []rune(strings.Join(strings.Fields(text), " "))
+	if len(runes) > 200 {
+		return string(runes[:200]) + "…"
+	}
+	return string(runes)
 }
 
 func (s Store) syncCatalog(ctx context.Context, db *sql.DB, content bool, page *ConversationPage) error {

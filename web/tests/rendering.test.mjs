@@ -360,7 +360,7 @@ test("command and chat shortcuts stay scoped, switch modes, and reject stale sea
   for (const modifier of ['ctrlKey', 'metaKey']) {
     assert.equal(key('p', { [modifier]: true }).defaultPrevented, true); await tick();
     assert.equal(dialog.getAttribute('aria-label'), 'Past work');
-    assert.equal(input.placeholder, 'Search past work…');
+    assert.equal(input.placeholder, 'Search all chats: titles and what was said…');
     assert.match(document.getElementById('command-results').textContent, /Project notes/);
     assert.doesNotMatch(document.getElementById('command-results').textContent, /Models|sunshine/);
     input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
