@@ -11,6 +11,7 @@ import { pipeline } from "node:stream/promises";
 import { attachmentPreview } from "./attachment-preview.mjs";
 import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
+import { decompose, diff } from "./frame-diff.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
 import { localServers } from './local-servers.mjs';
 import { listLocalApps, localAppStatus } from './local-app-status.mjs';
@@ -46,6 +47,7 @@ const assets = new Map([
   ['/provider-setup.mjs', ['provider-setup.mjs', 'text/javascript; charset=utf-8']],
   ['/source-chips.mjs', ['source-chips.mjs', 'text/javascript; charset=utf-8']],
   ['/transcript-focus.mjs', ['transcript-focus.mjs', 'text/javascript; charset=utf-8']],
+  ['/frame-patch.mjs', ['frame-patch.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
@@ -952,16 +954,32 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   let frameTimer, lastMarker = '';
   const statusMarker = () => JSON.stringify([host.context, host.backend?.closed, host.backend?.state?.pending_approval?.id,
     (host.sessions?.activity?.() || []).map(row => row.id + ':' + row.status)]);
+  // Frames are numbered. A page that asked for changes gets a full frame on
+  // connect and then patches against the last frame it was sent; a patch that
+  // is not much smaller than the full state goes out as the full state.
+  let frameVersion = 0;
+  function fullFrame(value, version) { return "data: " + JSON.stringify({ ...value, frame_version: version }) + "\n\n"; }
   function sendFrame() {
     clearTimeout(frameTimer); frameTimer = undefined;
     lastFrame = Date.now();
     lastMarker = statusMarker();
     if (closing || !streams.size) return;
-    const frame = "data: " + JSON.stringify(projection(host, corrections)) + "\n\n";
+    const value = projection(host, corrections), version = ++frameVersion;
+    const frame = fullFrame(value, version), patches = new Map();
+    let parts;
     for (const stream of streams) {
       // A slow client reconnects to the latest snapshot rather than building a queue.
-      if (stream.writableLength > 1024 * 1024) stream.destroy();
-      else stream.write(frame);
+      if (stream.writableLength > 1024 * 1024) { stream.destroy(); continue; }
+      if (!stream.changes) { stream.write(frame); continue; }
+      if (!parts) { parts = decompose(value); parts.version = version; }
+      let text = stream.base && patches.get(stream.base);
+      if (!text) {
+        const patch = stream.base && JSON.stringify(diff(stream.base, parts, version));
+        text = patch && patch.length * 2 < frame.length ? "event: patch\ndata: " + patch + "\n\n" : frame;
+        if (stream.base) patches.set(stream.base, text);
+      }
+      stream.write(text);
+      stream.base = parts;
     }
   }
   host.on("change", broadcast);
@@ -1083,10 +1101,12 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         res.writeHead(200, { ...headers, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": "attachment; filename=" + name });
         return res.end(text);
       }
-      if (req.method === "GET" && req.url === "/api/events") {
+      if (req.method === "GET" && url.pathname === "/api/events" && (url.search === '' || url.search === '?changes=1')) {
         if (streams.size >= 8) throw new RequestError(429, "Too many browser tabs are connected.");
         res.writeHead(200, { ...headers, "Content-Type": "text/event-stream", "Connection": "keep-alive" });
-        res.write("data: " + JSON.stringify(projection(host, corrections)) + "\n\n");
+        const value = projection(host, corrections), version = ++frameVersion;
+        res.write(fullFrame(value, version));
+        if (url.search === '?changes=1') { res.changes = true; res.base = decompose(value); res.base.version = version; }
         streams.add(res);
         if (!remote) localStreams.add(res);
         res.on("close", () => streams.delete(res));

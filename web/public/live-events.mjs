@@ -30,5 +30,7 @@ export function liveEvents(url, names = [], { create = target => new EventSource
   open();
   Object.defineProperty(target, 'readyState', { get: () => source.readyState });
   target.close = () => { if (timer) cancel(timer); timer = undefined; source.close(); };
+  // Starts over with a fresh connection (and so a full state frame).
+  target.reconnect = () => { if (timer) cancel(timer); timer = undefined; source.close(); attempt = 0; open(); };
   return target;
 }

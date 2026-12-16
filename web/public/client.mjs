@@ -4,6 +4,7 @@ import { sourceChips } from './source-chips.mjs';
 import { focusPath, restoreFocus } from './transcript-focus.mjs';
 import { providerSetup } from './provider-setup.mjs';
 import { offlineStore, laptopState, savedAt } from './offline.mjs';
+import { applyPatch } from './frame-patch.mjs';
 import { technicalActivity } from './technical-activity.mjs';
 import { taskHandoff } from './task-handoff.mjs';
 import { voiceInput } from './voice.mjs';
@@ -1254,7 +1255,8 @@ function renderStreaming(state) {
   if (text) streamed.update(text, identity, { active }); else streamed.clear();
   reading.after();
 }
-const events = liveEvents("/api/events", ['capture', 'browser-link']);
+// Asks for changes: a full frame on connect, then patches (frame-patch.mjs).
+const events = liveEvents("/api/events?changes=1", ['capture', 'browser-link', 'patch']);
 // Tells an open page that the app was updated underneath it.
 let build;
 function updateNotice() {
@@ -1299,12 +1301,19 @@ if (onPhone && navigator.serviceWorker) {
     if (!last || online) return;
     offlineAt = last.at;
     // Never connected: nothing here may look live or send.
-    events.onmessage({ data: JSON.stringify({ ...last.snapshot, connection: 'saved', switching: false }) }, true);
+    applyFrame({ ...last.snapshot, connection: 'saved', switching: false }, true);
   }, 4000);
 }
-events.onmessage = ({ data }, fromSaved = false) => {
+events.onmessage = ({ data }) => applyFrame(JSON.parse(data));
+events.addEventListener('patch', ({ data }) => {
+  const next = applyPatch(snapshot, JSON.parse(data));
+  // A patch made for another frame: start over with a full one.
+  if (!next) { events.reconnect(); return; }
+  applyFrame(next);
+});
+function applyFrame(next, fromSaved = false) {
   const previous = snapshot;
-  snapshot = JSON.parse(data);
+  snapshot = next;
   if (!fromSaved) { offlineAt = undefined; saved?.remember(snapshot); }
   if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
@@ -1332,7 +1341,7 @@ events.onmessage = ({ data }, fromSaved = false) => {
   status();
   if (previous.context !== snapshot.context || previous.connection !== "connected" && snapshot.connection === "connected" || previous.switching && !snapshot.switching && draft?.context !== snapshot.context) void loadDraft();
   openNotice();
-};
+}
 
 export function paletteCommands() {
   const commands = [
