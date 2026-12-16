@@ -33,7 +33,9 @@ export function pairableOrigin(origin) {
   try {
     const url = new URL(origin);
     if (url.origin !== origin) return false;
-    return url.protocol === 'https:' || url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+    // Plain HTTP only for loopback names; browsers resolve *.localhost to
+    // loopback too (RFC 6761), which lets tests pose as a phone.
+    return url.protocol === 'https:' || url.protocol === 'http:' && (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.localhost'));
   } catch { return false; }
 }
 

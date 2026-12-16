@@ -4,6 +4,7 @@ import { sourceChips } from './source-chips.mjs';
 import { focusPath, restoreFocus } from './transcript-focus.mjs';
 import { providerSetup } from './provider-setup.mjs';
 import { offlineStore, laptopState, savedAt } from './offline.mjs';
+import { sendLater, alreadySent, readyToSend, newItem, contextConversation, OUTBOX_LIMIT } from './send-later.mjs';
 import { applyPatch } from './frame-patch.mjs';
 import { preparePhoto } from './photo-resize.mjs';
 import { shareInbox, SHARE_HASH } from './share-inbox.mjs';
@@ -66,6 +67,10 @@ dialog.addEventListener('beforetoggle', event => {
   if (event.target === dialog && event.newState === 'closed') detailMotion.cancel();
 });
 const storage = "hot-cross-buns.web.v1";
+// A paired phone, not the laptop's own page (which uses loopback).
+const onPhone = !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+const later = sendLater({ idb: onPhone ? globalThis.indexedDB : undefined });
+let waitingItems = [], delivering = false, waitingKey, lastDeliveryKey = '';
 let snapshot = {}, draft, pending, revision = 0, saveTimer, busy = false, online = false, issue = "";
 let transcriptKey = "", streamingText = "", panelKey = "", workKey = "", panelMode = false;
 let draftLoad = 0, saveTail = Promise.resolve(), detailGeneration = 0;
@@ -270,7 +275,7 @@ function remember(key, value) {
   catch { issue = "This browser could not save the draft for reload."; }
 }
 function status() {
-  $("status").textContent = issue || (!online && offlineAt ? `Your laptop is asleep or offline. Showing what was saved at ${savedAt(offlineAt)}; you can read but not send.` :
+  $("status").textContent = issue || (!online && offlineAt ? `Your laptop is asleep or offline. Showing what was saved at ${savedAt(offlineAt)}. Messages you write wait here and send when it wakes.` :
     !online ? "Connecting to local host…" :
     snapshot.connection === "reconnecting" ? "Reconnecting to your work…" :
     snapshot.connection === "disconnected" ? "The local host disconnected." : snapshot.issue || "");
@@ -291,8 +296,9 @@ function controls() {
   // While this chat's draft loads the box stays editable: typing then is kept
   // and saved when the draft arrives (see loadDraft).
   const loadingHere = !draft && !!snapshot.context && draftLoading === snapshot.context;
-  const writing = enabled && (draft?.context === snapshot.context || loadingHere) && !state?.panel && !state?.external;
-  const waiting = pending?.context === snapshot.context;
+  const writing = enabled && (draft?.context === snapshot.context || loadingHere) && !state?.panel && !state?.external || queueing();
+  // Before the first state arrives both are undefined: nothing is pending.
+  const waiting = !!pending && pending.context === snapshot.context;
   voice.update({ ...state, tasks: snapshot.tasks, context: snapshot.context, connected: online && snapshot.connection === 'connected' && !snapshot.switching }, writing && !waiting);
   // A box disabled while it has focus drops it, so keystrokes go nowhere.
   // Focus returns when it is enabled again, unless it has moved elsewhere.
@@ -304,7 +310,7 @@ function controls() {
     composerRefocus = false;
     if (!document.activeElement || document.activeElement === document.body) input.focus();
   }
-  $("attach").disabled = !writing || waiting || !!draft?.correction;
+  $("attach").disabled = !writing || waiting || !!draft?.correction || queueing();
   $("camera").disabled = $("attach").disabled;
   const correction = snapshot.correction?.id === draft?.correction?.id ? snapshot.correction : draft?.correction;
   const action = composerAction(snapshot, { text: input.value, files: draft?.uploads || [], pending: waiting, correction: !!correction });
@@ -312,6 +318,17 @@ function controls() {
   setIcon($("send"), action.icon);
   $("send").disabled = !writing || action.disabled || action.action === 'send' && !waiting && (!!correction?.issue || !input.value.trim() && !draft?.uploads.length);
   $("send").setAttribute("aria-label", action.label);
+  // Waiting phone messages go as soon as the chat is ready (for example once
+  // its draft has loaded after reconnecting).
+  const deliveryKey = waitingItems.length && !queueing() ? JSON.stringify([snapshot.context, draft?.context, !!draft?.text, !!pending, online, snapshot.connection, snapshot.switching, busy, waitingItems.map(item => item.state)]) : '';
+  if (deliveryKey && deliveryKey !== lastDeliveryKey && !delivering) queueMicrotask(() => void deliverWaiting());
+  lastDeliveryKey = deliveryKey;
+  if (queueing()) {
+    $("send").dataset.action = 'send';
+    setIcon($("send"), 'send');
+    $("send").disabled = !input.value.trim();
+    $("send").setAttribute("aria-label", 'Send when your laptop wakes');
+  }
   $("send").title = action.label;
   const model = state?.composer?.models?.find(row => row.provider === state.provider && row.model === state.model);
   const modelLabel = model?.label || state?.model || "Choose model";
@@ -465,6 +482,8 @@ input.addEventListener("input", () => {
   // Counted even while a draft loads, so the loaded draft never replaces
   // what was typed in the meantime.
   revision++;
+  // Text for a waiting message stays on the phone until it is queued.
+  if (queueing()) { controls(); return; }
   if (!draft) return;
   draft.text = input.value;
   if (draft.response_quote) draft.response_quote.position = composer.citationPosition() ?? 0;
@@ -532,6 +551,7 @@ $("composer").addEventListener("submit", event => {
   } else void execute(submitMessage);
 });
 async function submitMessage() {
+    if (queueing()) return queueMessage();
     if (!draft || draft.context !== snapshot.context) return;
     const review = snapshot.state?.approval;
     if (review?.skill && !pending && !draft.correction && !draft.response_quote && !draft.uploads.length &&
@@ -1132,6 +1152,103 @@ const avatar = breadAvatar({
 
 // Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs).
 let followupsKey;
+// Messages written on a phone while the laptop sleeps (send-later.mjs). They
+// wait in this browser and go out in order once the laptop answers, each with
+// the ID it was given when written. One that was being sent when the page
+// closed is never sent again on its own: the laptop may already have it.
+if (onPhone) void later.list().then(items => {
+  waitingItems = items.map(item => item.state === 'sending' ? { ...item, state: 'failed', issue: 'This may have been sent before the page closed. Check the chat before sending it again.' } : item);
+  renderWaiting(); controls(); void deliverWaiting();
+});
+function queueing() {
+  return onPhone && !!snapshot.context && (!online || snapshot.connection === 'saved') && !snapshot.state?.panel && !snapshot.state?.external;
+}
+async function queueMessage() {
+  const text = input.value;
+  if (!text.trim()) return;
+  if (new TextEncoder().encode(text).length > 128 * 1024) throw new Error("Shorten the message to 128 KiB before sending.");
+  if (waitingItems.length >= OUTBOX_LIMIT) throw new Error(`Up to ${OUTBOX_LIMIT} messages can wait for your laptop. Remove one first.`);
+  const state = snapshot.state;
+  const item = newItem({ text, context: snapshot.context, title: state?.title || state?.conversation_title || (state?.primary === false ? 'Another chat' : 'Main chat'), order: waitingItems.length });
+  try { await later.put(item); }
+  catch { throw new Error('This browser could not keep the message. It is still in the box.'); }
+  waitingItems = [...waitingItems, item];
+  input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+  renderWaiting(); controls();
+}
+async function dropWaiting(id) {
+  await later.remove(id).catch(() => {});
+  waitingItems = waitingItems.filter(item => item.id !== id);
+  renderWaiting(); controls();
+}
+async function setWaiting(id, change) {
+  waitingItems = waitingItems.map(item => item.id === id ? { ...item, ...change } : item);
+  const item = waitingItems.find(entry => entry.id === id);
+  if (item) await later.put(item).catch(() => {});
+  renderWaiting();
+}
+async function deliverWaiting() {
+  if (delivering || !waitingItems.length) return;
+  delivering = true;
+  try {
+    for (;;) {
+      const state = snapshot.state || {};
+      const ready = online && snapshot.connection === 'connected' && !snapshot.switching && !busy;
+      const item = waitingItems.find(entry => entry.context === snapshot.context && entry.state === 'waiting');
+      if (!item) return;
+      if (alreadySent(item, state)) { await dropWaiting(item.id); continue; }
+      if (!readyToSend(item, { connected: ready, context: snapshot.context, draft: draft?.context === snapshot.context ? draft : undefined, pending })) return;
+      if (draft.text?.trim() || input.value.trim()) { await setWaiting(item.id, { state: 'failed', issue: 'The box already has text. Send or clear it, then send this.' }); return; }
+      await setWaiting(item.id, { state: 'sending' });
+      const next = { id: item.id, context: snapshot.context, text: item.text, files: [], preferSteering: true };
+      pending = next;
+      remember(':pending', pending);
+      try {
+        await call({ op: 'send', ...next });
+        acceptMessage(next.id);
+        await dropWaiting(item.id);
+        reading.latest();
+      } catch (error) {
+        if (pending?.id === next.id) { pending = undefined; remember(':pending', null); }
+        await setWaiting(item.id, { state: 'failed', issue: String(error.message || 'The message was not sent.').slice(0, 300) });
+        return;
+      }
+    }
+  } finally { delivering = false; controls(); }
+}
+function renderWaiting() {
+  const slot = $('send-later');
+  const current = snapshot.context, connected = online && snapshot.connection === 'connected' && !snapshot.switching;
+  const key = JSON.stringify([waitingItems, current, connected]);
+  if (key === waitingKey) return;
+  waitingKey = key;
+  slot.hidden = !waitingItems.length;
+  if (!waitingItems.length) { slot.replaceChildren(); return; }
+  const list = element('ol', undefined, 'send-later-list');
+  for (const item of waitingItems) {
+    const row = element('li', undefined, 'send-later-item');
+    row.dataset.state = item.state;
+    const elsewhere = item.context !== current;
+    const label = item.state === 'sending' ? 'Sending…' :
+      item.state === 'failed' ? 'Not sent' :
+      elsewhere ? `Waiting for ${item.title}` : connected ? 'Sending soon' : 'Waiting to send';
+    row.append(element('span', label, 'send-later-state'), element('p', item.text.length > 280 ? item.text.slice(0, 280) + '…' : item.text, 'send-later-text'));
+    if (item.issue) row.append(element('p', item.issue, 'send-later-issue'));
+    const actions = element('div', undefined, 'send-later-actions');
+    if (item.state === 'failed') actions.append(button('Send again', () => void setWaiting(item.id, { state: 'waiting', issue: undefined }).then(deliverWaiting)));
+    if (elsewhere && connected && item.state !== 'sending' && contextConversation(item.context)) actions.append(button('Open that chat', () => void execute(async () => {
+      await flush();
+      const response = await fetch('/api/notification-profile');
+      const { profile } = response.ok ? await response.json() : {};
+      await call({ op: 'notification-open', kind: 'chat', conversation: contextConversation(item.context), profile });
+    })));
+    if (item.state !== 'sending') actions.append(button('Remove', () => void dropWaiting(item.id)));
+    row.append(actions);
+    list.append(row);
+  }
+  slot.replaceChildren(element('h2', waitingItems.length === 1 ? 'Waiting for your laptop' : `${waitingItems.length} waiting for your laptop`, 'send-later-title'), list);
+}
+
 function renderFollowups() {
   const slot = $('followups'), writable = online && snapshot.connection === 'connected' && !snapshot.switching;
   const key = JSON.stringify([snapshot.followups, writable]);
@@ -1375,12 +1492,11 @@ events.addEventListener('capture', async ({ data }) => {
     }
   } catch (error) { issue = error.message; status(); }
 });
-events.onopen = () => { online = true; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); };
-events.onerror = () => { online = false; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); };
+events.onopen = () => { online = true; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); renderWaiting(); };
+events.onerror = () => { online = false; if (document.body.dataset.connection === 'connected') document.body.dataset.connection = 'lost'; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); renderWaiting(); };
 // A paired phone keeps the last state it saw and shows it, read-only, while
 // the laptop sleeps. The laptop's own page reaches it over loopback and keeps
 // nothing.
-const onPhone = !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const saved = onPhone ? offlineStore() : undefined;
 let offlineAt;
 if (onPhone && navigator.serviceWorker) {
@@ -1390,7 +1506,7 @@ if (onPhone && navigator.serviceWorker) {
   setTimeout(async () => {
     if (online) return;
     const reach = await laptopState();
-    if (reach === 'unpaired') { await saved.forget(); navigator.serviceWorker.controller?.postMessage({ type: 'forget' }); return; }
+    if (reach === 'unpaired') { await saved.forget(); await later.forget(); waitingItems = []; renderWaiting(); navigator.serviceWorker.controller?.postMessage({ type: 'forget' }); return; }
     if (reach !== 'unreachable' || online) return;
     const last = await saved.load();
     if (!last || online) return;
@@ -1409,7 +1525,10 @@ events.addEventListener('patch', ({ data }) => {
 function applyFrame(next, fromSaved = false) {
   const previous = snapshot;
   snapshot = next;
+  // For styles and tests: whether the page has the laptop's live state.
+  document.body.dataset.connection = fromSaved ? 'saved' : snapshot.connection || '';
   if (!fromSaved) { offlineAt = undefined; saved?.remember(snapshot); }
+  queueMicrotask(() => { renderWaiting(); void deliverWaiting(); });
   if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
   if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.context);

@@ -137,12 +137,55 @@ state it received (IndexedDB, written at most every three seconds, capped at
 4 MB) and a copy of the page's own files (the service worker's cache, never
 `/api/` data). If the laptop does not answer within a few seconds, the phone
 opens from that copy and shows the saved chats read-only, with the time they
-were saved; it can't send until the laptop answers again. When the laptop
-answers that the phone is no longer paired, the phone deletes both. The
-laptop's own page, on the loopback address, keeps neither.
+were saved. When the laptop answers that the phone is no longer paired, the
+phone deletes both. The laptop's own page, on the loopback address, keeps
+neither.
 
-`web/tests/phone-offline.test.mjs` checks this in Chromium when
-`HCB_BROWSER_EVAL_RUNTIME` is set.
+### Writing while the laptop sleeps
+
+The message box stays open on a phone while the laptop is unreachable (or the
+saved copy is showing); the send button reads **Send when your laptop
+wakes**. Messages written then wait in the phone's own browser storage
+(IndexedDB `hcb-send-later`, at most 20, text only) and appear above the box
+as **Waiting to send**. Nothing reaches the laptop until it answers.
+
+- **When they go out.** Once the page is connected again, waiting messages
+  for the chat on screen are sent one by one, in the order written, through
+  the ordinary send path. This needs the page to be open: iPhone browsers
+  have no background sending, so opening (or reopening) Hot Cross Buns after
+  the laptop wakes is what sends them.
+- **Never twice.** Each message keeps the ID it was given when written. While
+  it runs, the laptop takes a repeat of a recent ID (the last 64) as the same
+  message and does not send it again, and a message is removed from the phone
+  as soon as the laptop confirms it. If the
+  page closed while a message was being sent, it shows **Not sent** with a
+  note that it may already be in the chat and waits for **Send again** or
+  **Remove**; it is never resent on its own.
+- **Not stepping on other work.** A message waits (**Sending soon**) while
+  another message is unconfirmed, and is not sent into a draft that holds
+  attachments, a quote, a correction or a task reply. If the box already has
+  text, it is marked **Not sent** and asks you to send or clear that text
+  first.
+- **Another chat.** A message written in a chat that is not the one open on
+  the laptop shows **Waiting for <chat>** and an **Open that chat** button;
+  the laptop's open chat is not switched by itself.
+- **Noticing the laptop has gone.** A laptop that sleeps mid-connection often
+  leaves the stream open and silent. The laptop sends something at least
+  every 25 seconds, so a stream silent for 45 seconds counts as lost
+  (`web/public/live-events.mjs`). Losing the phone's network drops the stream
+  at once, and getting it back reconnects at once.
+
+Unpairing deletes waiting messages along with the saved state.
+
+`web/tests/phone-offline.test.mjs` checks the saved state and page copy in
+Chromium when `HCB_BROWSER_EVAL_RUNTIME` is set.
+`web/tests/send-later-page.test.mjs` pairs Chromium as a phone (at
+`phone.localhost`, which browsers resolve to loopback; pairing accepts
+`http://*.localhost` for that reason) and checks that two messages written
+while the laptop's API is refused go out once each, in order, after it
+answers, and survive a reload; and that a message caught mid-send is not
+resent. `web/tests/send-later.test.mjs` and `web/tests/live-events.test.mjs`
+cover the rules and the stream's reconnects.
 
 ## Relation to `companion/`
 

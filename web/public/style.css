@@ -1240,3 +1240,18 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 /* The avatar now stands for the app; the wordmark keeps only the name. */
 .top-nav .bread-avatar + #back-to-chat + .wordmark .bread, .top-nav .bread-avatar ~ .wordmark .bread { display: none; }
 @media (prefers-reduced-motion: reduce) { .bread-avatar { transition: none; } }
+
+/* Messages written on a phone while the laptop sleeps (send-later.mjs). */
+.send-later { margin: .5rem 0; padding: .7rem .8rem; border: 1px dashed var(--line); border-radius: .7rem; }
+.send-later[hidden] { display: none; }
+.send-later-title { font-size: .85rem; font-weight: 600; margin: 0 0 .45rem; }
+.send-later-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.send-later-item { display: grid; gap: .2rem; padding: .5rem .65rem; border-radius: .55rem; background: var(--wash); border: 1px solid var(--line); }
+.send-later-state { font-size: .72rem; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.send-later-item[data-state="sending"] .send-later-state::after { content: ''; display: inline-block; width: .45rem; height: .45rem; margin-left: .35rem; border-radius: 50%; background: currentColor; animation: send-later-pulse 1s ease-in-out infinite; }
+.send-later-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.send-later-issue { margin: 0; font-size: .85rem; color: var(--muted); }
+.send-later-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.send-later-actions:empty { display: none; }
+@keyframes send-later-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .send-later-item[data-state="sending"] .send-later-state::after { animation: none; } }
