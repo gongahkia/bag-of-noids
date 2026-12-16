@@ -7,8 +7,46 @@ const SHELL = 'hcb-shell-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
+// Sharing from another app (the manifest's share_target) posts here. The
+// share is kept in this browser's own storage, never sent anywhere, and the
+// app opens at #hcb-share, where the page adds it to the chat's draft
+// (public/share-inbox.mjs reads the same store).
+const SHARE_LIMIT = { files: 12, bytes: 24 * 1024 * 1024 };
+function keepShare(value) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('hcb-share', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('pending');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('pending', 'readwrite');
+      tx.objectStore('pending').put(value, 'share');
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+async function receiveShare(request) {
+  try {
+    const form = await request.formData();
+    const text = name => String(form.get(name) || '').slice(0, 16 * 1024);
+    let bytes = 0;
+    const files = [];
+    for (const file of form.getAll('files')) {
+      if (!(file instanceof File) || files.length >= SHARE_LIMIT.files || bytes + file.size > SHARE_LIMIT.bytes) continue;
+      bytes += file.size;
+      files.push({ name: file.name, type: file.type, blob: file });
+    }
+    await keepShare({ at: Date.now(), title: text('title'), text: text('text'), url: text('url'), files });
+  } catch {}
+  return Response.redirect('/#hcb-share', 303);
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share') {
+    event.respondWith(receiveShare(request));
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') ||
       url.pathname.startsWith('/events/') || url.pathname === '/sw.js' || url.pathname.startsWith('/pair')) return;
   event.respondWith((async () => {

@@ -1,4 +1,5 @@
-// Photos from the phone camera, in a real Chromium. Skipped unless HCB_BROWSER_EVAL_RUNTIME names
+// Sharing into Hot Cross Buns from another app, and photos from the phone
+// camera, in a real Chromium. Skipped unless HCB_BROWSER_EVAL_RUNTIME names
 // the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -25,6 +26,41 @@ async function open(t, contextOptions = {}) {
   return { app, page, errors };
 }
 const uploads = page => page.evaluate(() => document.querySelector('#attachments')?.innerText || '');
+
+test('a share from another app lands in the chat draft with its files', options, async t => {
+  const { app, page, errors } = await open(t);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+  // What the phone's share sheet sends to the share_target.
+  const status = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 30 });
+    canvas.getContext('2d').fillRect(0, 0, 20, 20);
+    const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const form = new FormData();
+    form.set('title', 'Recipe'); form.set('text', 'Look at this'); form.set('url', 'https://example.invalid/recipe');
+    form.append('files', new File([image], 'note.png', { type: 'image/png' }));
+    // The worker keeps it and answers with a redirect into the app (a
+    // response address never includes its #fragment).
+    const response = await fetch('/share', { method: 'POST', body: form });
+    return [response.status, new URL(response.url).pathname];
+  });
+  assert.deepEqual(status, [200, '/']);
+  await page.goto(app.url + '/#hcb-share');
+  await page.waitForFunction(() => document.querySelector('#message').value.includes('https://example.invalid/recipe'), null, { timeout: 30000 });
+  assert.equal(await page.locator('#message').inputValue(), 'Recipe\nLook at this\nhttps://example.invalid/recipe');
+  await page.waitForFunction(() => /note\.png/.test(document.querySelector('#attachments')?.innerText || ''), null, { timeout: 30000 });
+  assert.equal(await page.evaluate(() => location.hash), '');
+  // Taken once: a reload does not add it again.
+  await page.reload();
+  await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
+  await page.waitForTimeout(1000);
+  assert.equal((await page.locator('#message').inputValue()).match(/Recipe/g)?.length, 1);
+  assert.deepEqual(errors, []);
+});
 
 test('the camera button shows on touch screens and large photos are shrunk to fit', options, async t => {
   const { page, errors } = await open(t, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });

@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Hot Cross Buns",
   "short_name": "Buns",
   "start_url": "/",
@@ -9,5 +10,18 @@
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
-  ]
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        { "name": "files", "accept": ["image/*", "application/pdf", "text/*", ".md", ".csv", ".json", ".docx", ".xlsx", ".pptx"] }
+      ]
+    }
+  }
 }

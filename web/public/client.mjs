@@ -6,6 +6,7 @@ import { providerSetup } from './provider-setup.mjs';
 import { offlineStore, laptopState, savedAt } from './offline.mjs';
 import { applyPatch } from './frame-patch.mjs';
 import { preparePhoto } from './photo-resize.mjs';
+import { shareInbox, SHARE_HASH } from './share-inbox.mjs';
 import { technicalActivity } from './technical-activity.mjs';
 import { taskHandoff } from './task-handoff.mjs';
 import { voiceInput } from './voice.mjs';
@@ -918,6 +919,37 @@ function openNotice() {
   }).finally(() => { openedNotice = undefined; });
 }
 window.addEventListener('hashchange', openNotice);
+// Something shared from another app on the phone waits in this browser's
+// storage (share-inbox.mjs) until a chat's draft can take it: its text goes
+// at the end of the draft and its files are attached.
+const shares = shareInbox();
+let shareWaiting = location.hash === SHARE_HASH, shareBusy = false;
+async function takeShare() {
+  if (!shareWaiting || shareBusy) return;
+  if (location.hash === SHARE_HASH) window.history.replaceState(window.history.state, '', location.pathname + location.search);
+  const ready = online && snapshot.connection === 'connected' && !snapshot.switching && draft?.context === snapshot.context &&
+    !input.disabled && !input.readOnly && !pending && !busy && !draft.correction;
+  if (!ready) {
+    if (!online || snapshot.connection === 'saved') { issue = 'Your shared item will be added to the chat when your laptop is reachable.'; status(); }
+    return;
+  }
+  shareBusy = true;
+  try {
+    const shared = await shares.peek();
+    if (!shared) { shareWaiting = false; return; }
+    if (shared.text) {
+      const addition = (input.value.trim() ? '\n\n' : '') + shared.text;
+      input.setRangeText(addition, input.value.length, input.value.length, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await shares.clear();
+    shareWaiting = false;
+    if (issue.startsWith('Your shared item')) issue = '';
+    await execute(() => attachFiles(shared.files));
+    input.focus();
+  } finally { shareBusy = false; }
+}
+window.addEventListener('hashchange', () => { if (location.hash === SHARE_HASH) { shareWaiting = true; void takeShare(); } });
 // A tapped phone notification while the app is open: the service worker
 // passes its #hcb-notice address, opened as if the page had loaded with it.
 navigator.serviceWorker?.addEventListener('message', ({ data }) => {
@@ -1365,6 +1397,7 @@ function applyFrame(next, fromSaved = false) {
   status();
   if (previous.context !== snapshot.context || previous.connection !== "connected" && snapshot.connection === "connected" || previous.switching && !snapshot.switching && draft?.context !== snapshot.context) void loadDraft();
   openNotice();
+  void takeShare();
 }
 
 export function paletteCommands() {
