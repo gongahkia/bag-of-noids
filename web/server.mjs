@@ -12,6 +12,7 @@ import { attachmentPreview } from "./attachment-preview.mjs";
 import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
+import { followups, readOverview } from "./followups.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
 import { localServers } from './local-servers.mjs';
 import { listLocalApps, localAppStatus } from './local-app-status.mjs';
@@ -50,6 +51,7 @@ const assets = new Map([
   ['/frame-patch.mjs', ['frame-patch.mjs', 'text/javascript; charset=utf-8']],
   ['/photo-resize.mjs', ['photo-resize.mjs', 'text/javascript; charset=utf-8']],
   ['/share-inbox.mjs', ['share-inbox.mjs', 'text/javascript; charset=utf-8']],
+  ['/followup-card.mjs', ['followup-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
@@ -186,7 +188,7 @@ function build() {
   return buildID = hash.digest("hex").slice(0, 16);
 }
 
-function projection(host, corrections) {
+function projection(host, corrections, raised) {
   const snapshot = host.snapshot();
   const state = snapshot.state;
   const control = activeRunControl(host);
@@ -205,6 +207,8 @@ function projection(host, corrections) {
     agents: agentSummaries(host),
     scheduled: { entries: state?.checks || [], running: !!state?.supervisor_running, issue: state?.checks_issue },
     responses: responseReferences(state),
+    // Follow-ups Hot Cross Buns raises itself, shown in the main chat only.
+    followups: state?.primary ? raised?.current() : undefined,
     state: state && {
       conversation_id: state.conversation_id, title: state.title, recent: state.recent_conversations,
       primary: state.primary, primary_conversation_id: state.primary_conversation_id, task_thread: !!state.dialogue_task?.parent_id, task_emoji: state.dialogue_task?.task_emoji,
@@ -252,6 +256,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return { installed: value.installed, current: value.current, service: runningAsService, supported: ["darwin", "linux", "win32"].includes(spec.platform) };
   }
   const phone = phoneAccess(options.userData);
+  // Follow-ups raised in the main chat when someone comes back (followups.mjs).
+  const raised = followups({ read: options.readOverview ?? (() => readOverview(host)),
+    file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast() });
   let phoneServer, phoneOutbox;
   async function syncPhoneListener({ fromNow = false } = {}) {
     const value = await phone.status();
@@ -504,6 +511,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
     requireContext(context);
     switch (op) {
+      case 'followups-dismiss':
+        if (!Array.isArray(body.ids) || body.ids.length > 20 || body.ids.some(id => typeof id !== 'string' || id.length > 300)) throw new RequestError(400, 'Choose follow-ups to put off.');
+        await raised.dismiss(body.ids);
+        return {};
       case 'notification-open':
         host.mutable();
         return openNotification(host, body, profile, reviewFor);
@@ -967,7 +978,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     lastFrame = Date.now();
     lastMarker = statusMarker();
     if (closing || !streams.size) return;
-    const value = projection(host, corrections), version = ++frameVersion;
+    const value = projection(host, corrections, raised), version = ++frameVersion;
     const frame = fullFrame(value, version), patches = new Map();
     let parts;
     for (const stream of streams) {
@@ -1107,9 +1118,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (req.method === "GET" && url.pathname === "/api/events" && (url.search === '' || url.search === '?changes=1')) {
         if (streams.size >= 8) throw new RequestError(429, "Too many browser tabs are connected.");
         res.writeHead(200, { ...headers, "Content-Type": "text/event-stream", "Connection": "keep-alive" });
-        const value = projection(host, corrections), version = ++frameVersion;
+        const value = projection(host, corrections, raised), version = ++frameVersion;
         res.write(fullFrame(value, version));
         if (url.search === '?changes=1') { res.changes = true; res.base = decompose(value); res.base.version = version; }
+        // Coming back to the app is when follow-ups are worth raising.
+        if (host.backendStateRoot || options.readOverview) void raised.refresh();
         streams.add(res);
         if (!remote) localStreams.add(res);
         res.on("close", () => streams.delete(res));

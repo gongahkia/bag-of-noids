@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from 'node:crypto';
 import { startWeb } from "../server.mjs";
 
-export async function fixture({ respond, prepareWorkspace, settings = {}, queuedRequests = [], providerFaults = [], conversationFaults = [], taskTitle = "", inlineWork = false, modelWindows, contextWindow=262144, nativeStructured = false, startScheduler = false, introductionReplies = false, schedulingTask = false, introductionStatus = "", voiceOptions, memories = [], skills = [], chatCount = 0, dialogueCount = 0, runtimePath, draftsEnabled = true, designateMain = true, startInSide = false, conversationalReplies = false, planningQuestions = false, filesystemTask = false, desktopNotify, sendPush } = {}) {
+export async function fixture({ respond, prepareWorkspace, settings = {}, queuedRequests = [], providerFaults = [], conversationFaults = [], taskTitle = "", inlineWork = false, modelWindows, contextWindow=262144, nativeStructured = false, startScheduler = false, introductionReplies = false, schedulingTask = false, introductionStatus = "", voiceOptions, memories = [], skills = [], chatCount = 0, dialogueCount = 0, runtimePath, draftsEnabled = true, designateMain = true, startInSide = false, conversationalReplies = false, planningQuestions = false, filesystemTask = false, desktopNotify, sendPush, readOverview } = {}) {
   const root = await mkdtemp(join(tmpdir(), "hcb-web-"));
   const workspace = join(root, "workspace");
   const payloads = [];
@@ -122,7 +122,7 @@ export async function fixture({ respond, prepareWorkspace, settings = {}, queued
   const serviceState={installed:false};
   const backgroundService={spec:()=>({platform:'darwin'}),status:async()=>({installed:serviceState.installed,current:serviceState.installed}),
     install:async()=>{serviceState.installed=true;},remove:async()=>{serviceState.installed=false;}};
-  const appOptions={binary,workspace,userData:join(root,'app'),env,startScheduler,backgroundService,desktopNotify,sendPush,phonePort:0,phoneOutboxInterval:200};
+  const appOptions={binary,workspace,userData:join(root,'app'),env,startScheduler,backgroundService,desktopNotify,sendPush,readOverview:readOverview??(async()=>({sections:[]})),phonePort:0,phoneOutboxInterval:200};
   try {
     app = await startWeb(appOptions, 0, voiceOptions);
     if (startInSide) {

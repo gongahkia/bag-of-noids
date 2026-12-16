@@ -24,6 +24,7 @@ import { reviewQueue } from './review-queue.mjs';
 import { introduction } from './introduction.mjs';
 import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
+import { followupCard, askText } from './followup-card.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
 import { skillAnswer, skillQuestion } from './browser-activity.mjs';
@@ -1114,6 +1115,29 @@ const chips = sourceChips({ call, current: () => snapshot.context, browser,
   openSources: (node, run) => { openDetail('Sources', node); detail.dataset.fileRun = run; },
   detailShows: node => dialog.open && detail.contains(node) });
 
+// Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs).
+let followupsKey;
+function renderFollowups() {
+  const slot = $('followups'), writable = online && snapshot.connection === 'connected' && !snapshot.switching;
+  const key = JSON.stringify([snapshot.followups, writable]);
+  if (key === followupsKey) return;
+  followupsKey = key;
+  const card = followupCard(snapshot.followups, {
+    disabled: !writable,
+    ask: item => {
+      const text = askText(item);
+      if (!input.value.includes(text)) {
+        input.setRangeText((input.value.trim() ? '\n\n' : '') + text, input.value.length, input.value.length, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      input.focus();
+    },
+    dismiss: ids => void execute(() => call({ op: 'followups-dismiss', ids, context: snapshot.context })),
+    overview: () => void execute(() => backendRoute('/overview')),
+  });
+  slot.replaceChildren(...(card ? [card] : []));
+}
+
 function renderTranscript(state) {
   const context = snapshot.context;
   chips.reset(context);
@@ -1391,6 +1415,7 @@ function applyFrame(next, fromSaved = false) {
   renderLiveActivity(state);
   renderStreaming(state);
   renderWork(state);
+  renderFollowups();
   renderPanel(state.panel);
   if (online && previous.state?.conversation_id && state.conversation_id && previous.state.conversation_id !== state.conversation_id) chatMotion.reveal();
   controls();
