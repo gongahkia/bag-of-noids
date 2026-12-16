@@ -867,13 +867,15 @@ function openNotice() {
   const hash = location.hash;
   const values = new URLSearchParams(hash.slice(1));
   const kind = values.get('hcb-notice');
-  if (!['update', 'review'].includes(kind) || hash === openedNotice || busy || pending || !online || snapshot.connection !== 'connected' || snapshot.switching) return;
+  if (!['update', 'review', 'chat'].includes(kind) || hash === openedNotice || busy || pending || !online || snapshot.connection !== 'connected' || snapshot.switching) return;
   openedNotice = hash;
   const target = { kind, id: values.get('id'), profile: values.get('profile'), conversation: values.get('chat') };
   window.history.replaceState(window.history.state, '', location.pathname + location.search);
   void execute(async () => {
     await flush();
     const result = await call({ op: 'notification-open', ...target });
+    // A finished task: its chat is now open.
+    if (result.chat) { showHistory(false); return; }
     if (result.review) {
       noticeReview = { context: result.context, id: result.review.id };
       revealNoticeReview();
@@ -901,6 +903,13 @@ function openNotice() {
   }).finally(() => { openedNotice = undefined; });
 }
 window.addEventListener('hashchange', openNotice);
+// A tapped phone notification while the app is open: the service worker
+// passes its #hcb-notice address, opened as if the page had loaded with it.
+navigator.serviceWorker?.addEventListener('message', ({ data }) => {
+  if (data?.type !== 'open' || typeof data.url !== 'string' || !data.url.startsWith('/#hcb-notice=')) return;
+  if (location.hash === data.url.slice(1)) { openedNotice = undefined; openNotice(); }
+  else location.hash = data.url.slice(1);
+});
 // Evidence for an inline update is the check's own run, where the ordinary
 // Sources view lists the retained source snapshots.
 async function openUpdateEvidence(id) {

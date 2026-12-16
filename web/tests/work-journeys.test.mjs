@@ -941,7 +941,9 @@ test('a paired phone hears scheduled-job updates the supervisor delivered', {tim
     }
     await publishUpdate();
     await waitForPushes(1);
-    assert.deepEqual(pushed, [{title:'Morning brief', body:'Three new emails need replies.', tag:'update:job-update-1'}]);
+    // Tapping it opens that update: the address names it in the laptop's notice format.
+    assert.deepEqual(pushed.map(({url, ...rest}) => rest), [{title:'Morning brief', body:'Three new emails need replies.', tag:'update:job-update-1', notice:{kind:'update', id:'job-update-1'}}]);
+    assert.match(pushed[0].url, /^\/#hcb-notice=update&profile=[0-9a-f]+&id=job-update-1$/);
     const savedSequence = async () => JSON.parse(await readFile(join(app.userData, 'phone-outbox-cursor.json'), 'utf8')).seq;
     const other = await app.startAlongside({phonePort: Number(new URL(phone).port)});
     try {

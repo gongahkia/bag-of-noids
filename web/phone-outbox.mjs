@@ -49,7 +49,7 @@ export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000,
       for (const item of items) {
         if (stopped) return;
         if (item.seq <= cursor.seq) continue;
-        await notify({ title: String(item.title || 'Scheduled update').slice(0, 120), body: String(item.body || 'Open Hot Cross Buns to see the update.').slice(0, 240), tag: 'update:' + item.id });
+        await notify({ title: String(item.title || 'Scheduled update').slice(0, 120), body: String(item.body || 'Open Hot Cross Buns to see the update.').slice(0, 240), tag: 'update:' + item.id, notice: { kind: 'update', id: item.id } });
         await save(item);
       }
     } catch (error) {

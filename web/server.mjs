@@ -33,7 +33,7 @@ import * as backgroundService from './service.mjs';
 import { helper } from '../app-host/src/native.mjs';
 import { MAX_AUDIO_BYTES } from "../app-host/src/voice.mjs";
 import { phoneAccess, pairableOrigin } from './phone.mjs';
-import { sendPush, validSubscription, vapidKeys } from './push.mjs';
+import { noticeURL, sendPush, validSubscription, vapidKeys } from './push.mjs';
 import { watchPhoneOutbox } from './phone-outbox.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
 
@@ -909,6 +909,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const pushKeys = () => (pushKeyPromise ??= vapidKeys(options.userData));
   function notifyPhones(message) {
     const send = options.sendPush ?? sendPush;
+    if (message.notice) message = { ...message, url: noticeURL(message.notice, profile) };
     return phone.pushTargets().then(async targets => {
       if (!targets.length) return;
       const keys = await pushKeys();
@@ -929,12 +930,12 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         // A task that ends while no window is open would otherwise go unnoticed.
         if (wasRunning && !running) {
           if (!streams.size && options.desktopNotify) options.desktopNotify(owner.state.title || 'Task finished', 'Your task finished. Open Hot Cross Buns to see the result.');
-          notifyPhones({ title: owner.state.title || 'Task finished', body: 'Your task finished. Open Hot Cross Buns to see the result.', tag: 'finished:' + conversation });
+          notifyPhones({ title: owner.state.title || 'Task finished', body: 'Your task finished. Open Hot Cross Buns to see the result.', tag: 'finished:' + conversation, notice: { kind: 'chat', chat: conversation }, action: 'open' });
         }
         const review = reviewFor(owner.state, 'conversation:' + conversation);
         if (!review || announcedReviews.get(owner) === review.id) continue;
         announcedReviews.set(owner, review.id);
-        notifyPhones({ title: 'Action needs review', body: (review.result?.title || 'Review the proposed action') + '.', tag: 'review:' + conversation });
+        notifyPhones({ title: 'Action needs review', body: (review.result?.title || 'Review the proposed action') + '.', tag: 'review:' + conversation, notice: { kind: 'review', id: review.id, chat: conversation }, action: 'review' });
         if (notificationRegistration) announceReview(options.notifications.executable, notificationRegistration, conversation, review.id);
         else if (options.desktopNotify) options.desktopNotify('Action needs review', 'Open Hot Cross Buns to review the proposed action.');
       }

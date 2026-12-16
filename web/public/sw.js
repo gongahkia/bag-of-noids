@@ -46,6 +46,10 @@ self.addEventListener('message', event => {
   })());
 });
 
+// Only this app's own addresses are opened from a notification.
+const ownPath = value => typeof value === 'string' && /^\/(#hcb-notice=[\w.:%&=+-]{1,600})?$/.test(value) ? value : '/';
+const buttons = { review: [{ action: 'review', title: 'Review' }], open: [{ action: 'open', title: 'Open chat' }] };
+
 self.addEventListener('push', event => {
   let message = {};
   try { message = event.data ? event.data.json() : {}; } catch {}
@@ -53,16 +57,27 @@ self.addEventListener('push', event => {
     const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (windows.some(client => client.visibilityState === 'visible' && client.focused)) return;
     await self.registration.showNotification(message.title || 'Hot Cross Buns', {
-      body: message.body || 'Open Hot Cross Buns to see what changed.', tag: message.tag, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: '/' },
+      body: message.body || 'Open Hot Cross Buns to see what changed.', tag: message.tag, icon: '/icon-192.png', badge: '/icon-192.png',
+      data: { url: ownPath(message.url) },
+      // Shown where the phone supports notification buttons (Android Chrome).
+      ...(buttons[message.action] ? { actions: buttons[message.action] } : {}),
     });
   })());
 });
+// A tap, or its button, opens the chat (and review) the notification is
+// about: an open window is brought forward and told where to go.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
+  const url = ownPath(event.notification.data?.url);
   event.waitUntil((async () => {
     const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = windows.find(client => new URL(client.url).origin === self.location.origin);
-    if (open) return open.focus();
-    return clients.openWindow('/');
+    if (open) {
+      await open.focus();
+      // The page opens #hcb-notice addresses itself (see openNotice).
+      open.postMessage({ type: 'open', url });
+      return;
+    }
+    return clients.openWindow(url);
   })());
 });

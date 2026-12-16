@@ -59,6 +59,14 @@ export async function openNotification(host, body, profile, reviewFor) {
     if (current?.id !== body.id) throw new Error('This exact action review is no longer pending.');
     return { context: host.context, review: current };
   }
+  // A finished task: its chat, which may have left the open-chat list.
+  if (body.kind === 'chat' && typeof body.conversation === 'string' && conversationID.test(body.conversation)) {
+    if (host.backend.state?.conversation_id !== body.conversation) {
+      try { await host.sessions.open({ conversation_id: body.conversation }); }
+      catch { throw new Error('This notification’s chat is no longer available.'); }
+    }
+    return { context: host.context, chat: body.conversation };
+  }
   if (body.kind !== 'update' || typeof body.id !== 'string' || !updateID.test(body.id)) throw new Error('Invalid Hot Cross Buns notification.');
   const update = await retainedUpdate(host, body.id);
   const origin = body.view === 'run' ? update.conversation_id : update.origin_conversation_id || update.conversation_id;
