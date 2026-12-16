@@ -62,6 +62,10 @@ const storage = "hot-cross-buns.web.v1";
 let snapshot = {}, draft, pending, revision = 0, saveTimer, busy = false, online = false, issue = "";
 let transcriptKey = "", streamingText = "", panelKey = "", workKey = "", panelMode = false;
 let draftLoad = 0, saveTail = Promise.resolve(), detailGeneration = 0;
+// draftLoading: the chat whose draft is loading. A second request for the
+// same chat while it loads (a chat switch can arrive as two state frames)
+// waits for that load instead of clearing the box under someone typing.
+let draftLoading, composerRefocus = false;
 const history = promptHistory(input, {
   prompts: () => pastPrompts(snapshot.state || {}).map(text => parseQuotedRequest(text)?.text ?? text),
   enabled: () => !!draft && draft.context === snapshot.context && !pending && !busy && !draft.correction,
@@ -276,12 +280,22 @@ function controls() {
   approvalReview.setEnabled(enabled);
   $('back-to-chat').hidden = !state?.conversation_id || !!state.primary;
   $('back-to-chat').disabled = !enabled;
-  const writing = enabled && draft?.context === snapshot.context && !state?.panel && !state?.external;
+  // While this chat's draft loads the box stays editable: typing then is kept
+  // and saved when the draft arrives (see loadDraft).
+  const loadingHere = !draft && !!snapshot.context && draftLoading === snapshot.context;
+  const writing = enabled && (draft?.context === snapshot.context || loadingHere) && !state?.panel && !state?.external;
   const waiting = pending?.context === snapshot.context;
   voice.update({ ...state, tasks: snapshot.tasks, context: snapshot.context, connected: online && snapshot.connection === 'connected' && !snapshot.switching }, writing && !waiting);
+  // A box disabled while it has focus drops it, so keystrokes go nowhere.
+  // Focus returns when it is enabled again, unless it has moved elsewhere.
+  if (!writing && !input.disabled && document.querySelector('.rich-composer')?.contains(document.activeElement)) composerRefocus = true;
   input.disabled = !writing;
   input.readOnly = waiting;
   composer.update();
+  if (writing && composerRefocus) {
+    composerRefocus = false;
+    if (!document.activeElement || document.activeElement === document.body) input.focus();
+  }
   $("attach").disabled = !writing || waiting || !!draft?.correction;
   const correction = snapshot.correction?.id === draft?.correction?.id ? snapshot.correction : draft?.correction;
   const action = composerAction(snapshot, { text: input.value, files: draft?.uploads || [], pending: waiting, correction: !!correction });
@@ -366,7 +380,8 @@ function showDraft(value) {
     taskReplyBar.append(icon('reply'), element('span', 'Replying about this update'), close);
   } else if(value?.reply_to_task_id){const close=button('',()=>void execute(async()=>{if(pending)throw Error('Wait for this message to be confirmed.');await flush();const next=await call({op:'clear-task-reply',context:value.context});if(next.context===snapshot.context)showDraft(next)}),'quiet icon-button');close.append(icon('x'));close.setAttribute('aria-label','Clear task reply');taskReplyBar.append(icon('reply'),button('Replying about this task',()=>void execute(()=>showTaskDetails(value.reply_to_task_id))),close)}
   if (value?.correction) remember(':correction:' + value.context, { ...value.correction, text: value.text });
-  input.value = value?.text || "";
+  // Rewriting the same text would move the caret to the start mid-typing.
+  if (input.value !== (value?.text || "")) input.value = value?.text || "";
   if (contextChanged) composer.reset();
   showCitation(value);
   const files = value?.uploads || [];
@@ -438,8 +453,10 @@ function flush() {
   return save();
 }
 input.addEventListener("input", () => {
-  if (!draft) return;
+  // Counted even while a draft loads, so the loaded draft never replaces
+  // what was typed in the meantime.
   revision++;
+  if (!draft) return;
   draft.text = input.value;
   if (draft.response_quote) draft.response_quote.position = composer.citationPosition() ?? 0;
   remember(draftTextKey(draft), draft.text);
@@ -453,12 +470,21 @@ input.addEventListener("input", () => {
 });
 
 async function loadDraft() {
-  const context = snapshot.context, version = revision, request = ++draftLoad;
+  const context = snapshot.context;
+  if (!draft && context && draftLoading === context) return;
+  const version = revision, request = ++draftLoad;
   showDraft(undefined);
   if (snapshot.connection !== "connected" || !context) return;
+  draftLoading = context;
   try {
-    const value = await call({ op: "draft", context });
-    if (request !== draftLoad || snapshot.context !== context || version !== revision) return;
+    const value = await call({ op: "draft", context }).finally(() => { if (request === draftLoad) draftLoading = undefined; });
+    if (request !== draftLoad || snapshot.context !== context) return;
+    if (version !== revision) {
+      // Typed while the draft loaded: the typing wins and is saved.
+      if (draft || value.correction) return;
+      value.text = input.value; showDraft(value); void save().catch(error => { issue = error.message; status(); });
+      return;
+    }
     const savedCorrection = restore(':correction:' + context);
     if (!value.correction && savedCorrection?.id) {
       value.correction = { ...savedCorrection, recovered: true, issue: 'This host no longer owns the saved correction target. Your text is kept; cancel this draft and inspect the current proposal before requesting a fresh correction.' };
