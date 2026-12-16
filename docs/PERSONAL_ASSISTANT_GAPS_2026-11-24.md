@@ -215,6 +215,10 @@ target success rate is an observed result yet.
 3. Decide calendar scope and activate only the accounts needed for a chosen
    personal-assistant responsibility, with the user's explicit authorization.
 4. Improve skill/routine discovery and reuse from successful workflows.
+   *16 December 2026 progress:* any response now offers **Do this
+   regularly…**, which turns its request into a reviewed scheduled check with
+   an exact schedule (see [DEVELOPMENT.md](DEVELOPMENT.md)). Discovering
+   routines from repeated requests without being asked is still open.
 5. Add current-web voice integration if observed usage makes it worthwhile.
 6. Expand tool breadth and desktop control from evidence about unmet tasks.
 

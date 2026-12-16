@@ -1257,3 +1257,14 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .send-later-actions:empty { display: none; }
 @keyframes send-later-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .send-later-item[data-state="sending"] .send-later-state::after { animation: none; } }
+
+/* "Do this regularly…" (routine.mjs). */
+.routine-dialog { width: min(26rem, calc(100vw - 2rem)); padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: .9rem; }
+.routine-dialog h2 { margin: 0 0 .6rem; font-size: 1.05rem; }
+.routine-dialog form { display: grid; gap: .6rem; }
+.routine-request { margin: 0 0 .8rem; padding: .45rem .7rem; border-left: 3px solid var(--line); background: var(--wash); border-radius: .3rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
+.routine-field { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: .6rem; }
+.routine-field[hidden] { display: none; }
+.routine-summary, .routine-dialog .hint { margin: 0; }
+.routine-issue:empty { display: none; }
+.routine-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .3rem; }
