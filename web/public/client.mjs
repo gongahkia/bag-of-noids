@@ -5,6 +5,7 @@ import { focusPath, restoreFocus } from './transcript-focus.mjs';
 import { providerSetup } from './provider-setup.mjs';
 import { offlineStore, laptopState, savedAt } from './offline.mjs';
 import { applyPatch } from './frame-patch.mjs';
+import { preparePhoto } from './photo-resize.mjs';
 import { technicalActivity } from './technical-activity.mjs';
 import { taskHandoff } from './task-handoff.mjs';
 import { voiceInput } from './voice.mjs';
@@ -300,6 +301,7 @@ function controls() {
     if (!document.activeElement || document.activeElement === document.body) input.focus();
   }
   $("attach").disabled = !writing || waiting || !!draft?.correction;
+  $("camera").disabled = $("attach").disabled;
   const correction = snapshot.correction?.id === draft?.correction?.id ? snapshot.correction : draft?.correction;
   const action = composerAction(snapshot, { text: input.value, files: draft?.uploads || [], pending: waiting, correction: !!correction });
   $("send").dataset.action = action.action;
@@ -682,11 +684,24 @@ input.addEventListener("keydown", event => {
 });
 
 $("attach").addEventListener("click", () => $("files").click());
+// On a touch screen a camera button opens the camera straight away; the
+// attach button's picker already offers the photo library. Photos are
+// shrunk to fit before upload (photo-resize.mjs).
+$("camera").hidden = !matchMedia('(pointer: coarse)').matches;
+$("camera").replaceChildren(icon("camera"));
+$("camera").addEventListener("click", () => $("camera-input").click());
+$("camera-input").addEventListener("change", () => {
+  const files = [...$("camera-input").files];
+  $("camera-input").value = "";
+  void execute(() => attachFiles(files));
+});
 async function attachFiles(files) {
   if (!files.length || !draft || input.readOnly) return;
   await flush();
   const context = draft.context;
-  for (const file of files) {
+  for (const original of files) {
+    // Phone photos are redrawn to fit the image limit (photo-resize.mjs).
+    const file = await preparePhoto(original);
     const query = new URLSearchParams({ context, name: file.name });
     const response = await fetch("/api/attachment?" + query, {
       method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file,

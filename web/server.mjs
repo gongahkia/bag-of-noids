@@ -48,6 +48,7 @@ const assets = new Map([
   ['/source-chips.mjs', ['source-chips.mjs', 'text/javascript; charset=utf-8']],
   ['/transcript-focus.mjs', ['transcript-focus.mjs', 'text/javascript; charset=utf-8']],
   ['/frame-patch.mjs', ['frame-patch.mjs', 'text/javascript; charset=utf-8']],
+  ['/photo-resize.mjs', ['photo-resize.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
