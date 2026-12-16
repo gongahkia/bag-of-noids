@@ -1,5 +1,7 @@
 import { taskBread } from './task-identity.mjs';
 import { panelNodes } from './panel-view.mjs';
+import { sourceChips } from './source-chips.mjs';
+import { focusPath, restoreFocus } from './transcript-focus.mjs';
 import { providerSetup } from './provider-setup.mjs';
 import { offlineStore, laptopState, savedAt } from './offline.mjs';
 import { technicalActivity } from './technical-activity.mjs';
@@ -10,7 +12,7 @@ import { chatControl } from './chat-controls.mjs';
 import { brandIcon, setBrandIcon, providerBrand } from './brands.mjs';
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 import { displayCanvasRevision, element, prose, turn } from "./text.mjs";
-import { answerContextRun, answerContextView, sourceChip } from './answer-context.mjs';
+import { answerContextRun } from './answer-context.mjs';
 import { activityView } from "./activity.mjs";
 import { memoryPane } from "./memory.mjs";
 import { taskConversations, composerProgress, composerTask } from "./task-inspector.mjs";
@@ -1051,53 +1053,13 @@ function fileButton(label, ref, context) {
   const node = button(label, () => openSelectedFile(label, ref, context, node));
   node.setAttribute('aria-label', 'Preview ' + label); return node;
 }
-let sourceChipContext = '';
-const sourceChips = new Map();
-function resetSourceChips(context) {
-  if (sourceChipContext === context) return;
-  for (const chip of sourceChips.values()) chip.dispose();
-  sourceChips.clear(); sourceChipContext = context;
-}
-function contextSources(run, context) {
-  if (!sourceChips.has(run)) {
-    const chip = sourceChip({ request: () => call({ op: 'answer-context', context, run, previews: false }),
-      current: () => snapshot.context === context,
-      open: () => {
-        const view = answerContextView({ request: () => call({ op: 'answer-context', context, run }),
-          openFile: reference => browser.openFile({ key: JSON.stringify([context, run, 'evidence', reference.id]), name: reference.label,
-            load: async () => {
-              if (!reference.preview) throw new Error(reference.error || 'A retained preview is unavailable for this source.');
-              return { kind: 'text', text: reference.preview.text, truncated: reference.preview.truncated, note: 'Retained source excerpt' };
-            },
-          }),
-          current: () => snapshot.context === context && dialog.open && detail.contains(view.element) });
-        openDetail('Sources', view.element); detail.dataset.fileRun = run; void view.load();
-      },
-    });
-    chip.element.dataset.contextRun = run; sourceChips.set(run, chip);
-    if (sourceChips.size > 128) { const oldest = sourceChips.keys().next().value; sourceChips.get(oldest).dispose(); sourceChips.delete(oldest); }
-  }
-  return sourceChips.get(run).element;
-}
+const chips = sourceChips({ call, current: () => snapshot.context, browser,
+  openSources: (node, run) => { openDetail('Sources', node); detail.dataset.fileRun = run; },
+  detailShows: node => dialog.open && detail.contains(node) });
 
-function focusPath(node, root) {
-  const message = node.closest('[data-message-id]');
-  if (!message || !root.contains(message)) return;
-  const controls = [...message.querySelectorAll('button, a[href], [tabindex], input, textarea, select, summary')];
-  return { id: message.dataset.messageId, index: controls.indexOf(node), label: node.getAttribute('aria-label') || node.textContent };
-}
-function restoreFocus(root, { id, index, label }) {
-  const message = [...root.querySelectorAll('[data-message-id]')].find(node => node.dataset.messageId === id);
-  if (!message) return;
-  const controls = [...message.querySelectorAll('button, a[href], [tabindex], input, textarea, select, summary')];
-  const same = controls[index];
-  const target = same && (same.getAttribute('aria-label') || same.textContent) === label ? same
-    : controls.find(node => (node.getAttribute('aria-label') || node.textContent) === label);
-  target?.focus({ preventScroll: true });
-}
 function renderTranscript(state) {
   const context = snapshot.context;
-  resetSourceChips(context);
+  chips.reset(context);
   filePreviews.reset(context);
   const messages = state.messages || [], talks = state.dialogue || [], updates = state.updates || [], quiet = state.quiet || [];
   const key = JSON.stringify([context, messages, talks, updates, quiet, state.peers, state.dialogueMore]);
@@ -1175,7 +1137,7 @@ function renderTranscript(state) {
     for (const file of value.bundle?.Artifacts || []) if (file.Valid) meta.append(fileButton(file.Path, { kind: "output", bundle: value.bundle.Path, path: file.Path }, context));
     for (const id of value.input_ids || []) meta.append(fileButton(id.split("/").at(-1), { kind: "upload", id }, context));
     const contextRun = answerContextRun(value);
-    if (contextRun && value.role !== 'You') meta.append(contextSources(contextRun, context));
+    if (contextRun && value.role !== 'You') meta.append(chips.element(contextRun, context));
     if (value.activity) {
       const key = context + ":" + (value.run_id || value.created_at || value.activity.started_at);
       if (value.activity.started_at && liveTraceKey === context + ":" + value.activity.started_at) {
