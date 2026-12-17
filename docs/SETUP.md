@@ -79,3 +79,19 @@ through `security -i` on standard input so it never appears in a process
 list, a log or a file, and never shown again. `ELEVENLABS_API_KEY` in the
 environment still works. Tests use a private folder
 (`HCB_TEST_SECRETS_DIR`), never the Keychain. Laptop only (op `voice-key`).
+
+## The setup checklist
+
+There is no setup walkthrough or health page. Each time follow-ups are
+checked, the checklist (`web/setup-checklist.mjs`) looks at what is actually
+true and raises only the next missing step as a follow-up with a button that
+does it:
+
+1. No coding subscription signed in → "Sign in…" opens Models → Coding agents.
+2. No subscription Gmail and Calendar connections → "Connect" adds them.
+3. Gmail or Calendar failing the real read → the fix, and "Check again".
+
+A step that becomes true disappears. Dismiss leaves a step alone for as long
+as it stays the same (`followups.mjs`), so you are asked once. The Gmail and
+Calendar read runs at most every six hours, or at once after a setup change.
+`hot-cross-buns setup check --json` reports what the checklist sees.

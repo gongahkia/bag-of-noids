@@ -15,7 +15,7 @@ export function followupCorrection(item, correction) {
   return `The follow-up “${item.title}”${item.detail ? ` (${item.detail})` : ''} is wrong: ${correction.trim()}\nPlease fix what it is based on, and keep this in mind for next time.`;
 }
 
-export function followupCard(followups, { ask, dismiss, drop, correct, overview, disabled = false } = {}) {
+export function followupCard(followups, { ask, act, dismiss, drop, correct, overview, disabled = false } = {}) {
   const items = followups?.items || [];
   if (!items.length) return;
   const card = element('article', undefined, 'turn assistant followup-card');
@@ -28,10 +28,12 @@ export function followupCard(followups, { ask, dismiss, drop, correct, overview,
     const text = element('div', undefined, 'followup-text');
     text.append(element('span', item.section, 'followup-section'), element('strong', item.title));
     if (item.detail) text.append(element('span', item.detail, 'hint'));
-    const askButton = element('button', 'Ask about this', 'secondary');
+    // A setup step (setup-checklist.mjs) has a button that does the step.
+    const step = item.action?.label;
+    const askButton = element('button', step || 'Ask about this', 'secondary');
     askButton.type = 'button'; askButton.disabled = disabled;
-    askButton.setAttribute('aria-label', 'Ask about ' + item.title);
-    askButton.addEventListener('click', () => ask?.(item));
+    askButton.setAttribute('aria-label', step ? step.replace(/…$/, '') + ': ' + item.title : 'Ask about ' + item.title);
+    askButton.addEventListener('click', () => step ? act?.(item) : ask?.(item));
     const actions = element('div', undefined, 'followup-actions');
     const dropButton = element('button', 'Dismiss', 'quiet');
     dropButton.type = 'button'; dropButton.disabled = disabled;
@@ -60,7 +62,8 @@ export function followupCard(followups, { ask, dismiss, drop, correct, overview,
       if (!field.value.trim()) return;
       correct?.(item, field.value);
     });
-    actions.append(askButton, dropButton, wrongButton);
+    actions.append(askButton, dropButton);
+    if (!step) actions.append(wrongButton);
     row.append(text, actions, form);
     list.append(row);
   }

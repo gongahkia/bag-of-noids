@@ -56,7 +56,7 @@ export function followupItems(overview, now = Date.now()) {
 // What an item says; a dropped item returns when this changes.
 const mark = item => item.title + '\n' + item.detail;
 
-export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce }) {
+export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup }) {
   // announced: item ID → when it was first seen; undefined until the first
   // successful check (nothing is announced then).
   let items = [], loadedAt = 0, loading, dismissed = new Map(), dropped = new Map(), announced, ready;
@@ -113,7 +113,9 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
         try {
           await ready;
           const before = JSON.stringify(visible());
-          items = followupItems(await read(), now());
+          // Setup steps (setup-checklist.mjs) come first, one at a time.
+          const steps = setup ? await setup().catch(() => []) : [];
+          items = [...steps, ...followupItems(await read(), now())];
           loadedAt = now();
           if (JSON.stringify(visible()) !== before) changed();
           await notice();

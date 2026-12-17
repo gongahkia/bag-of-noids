@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setupChecklist } from '../setup-checklist.mjs';
+import { followups } from '../followups.mjs';
+
+test('the checklist raises only the next missing step, from what is actually true', async () => {
+  let signed = false, clock = 0;
+  const state = { subscription_google: false, daily_brief: false, google: [{ service: 'Gmail', ok: false, detail: 'Connect Gmail in Codex.' }, { service: 'Google Calendar', ok: true, detail: 'ok' }] };
+  const reads = [];
+  const checklist = setupChecklist({
+    now: () => clock,
+    clis: { list: async () => [{ kind: 'codex', name: 'Codex', installed: true, signed_in: signed }] },
+    read: async args => { reads.push(args.join(' ')); return { subscription_google: state.subscription_google, daily_brief: state.daily_brief, ...(args.includes('--google') ? { google: state.google } : {}) }; },
+  });
+  const step = async () => (await checklist.items())[0];
+
+  assert.equal((await step()).id, 'setup:coding');
+  assert.match((await step()).detail, /Codex is installed but not signed in/);
+  assert.deepEqual(reads, [], 'nothing else is read before a subscription is signed in');
+
+  signed = true;
+  const google = await step();
+  assert.equal(google.id, 'setup:google');
+  assert.equal(google.action.kind, 'use-subscription-google');
+
+  state.subscription_google = true;
+  assert.equal((await step()).id, 'setup:google-check');
+  assert.equal(reads.filter(value => value.includes('--google')).length, 1, 'the Gmail and Calendar read is reused for six hours');
+  checklist.changed();
+  const broken = await step();
+  assert.equal(broken.id, 'setup:google-check');
+  assert.equal(broken.title, 'Gmail isn’t answering yet');
+  assert.equal(broken.detail, 'Connect Gmail in Codex.');
+
+  state.google[0].ok = true;
+  clock += 6 * 60 * 60 * 1000;
+  assert.equal(await step(), undefined, 'a finished setup raises nothing');
+  assert.equal(reads.filter(value => value.includes('--google')).length, 3);
+});
+
+test('a dismissed setup step stays away while it is unchanged, and comes first otherwise', async () => {
+  const setupItem = { id: 'setup:brief', section: 'Setup', kind: 'setup', title: 'Want a short brief each morning?', detail: 'x', action: { kind: 'ask', label: 'Yes, set it up', text: 'Set up a brief.' } };
+  const raised = followups({ read: async () => ({ sections: [{ id: 'needs', items: [{ id: 'a', title: 'Approve the invoice' }] }] }), setup: async () => [setupItem] });
+  await raised.refresh(true);
+  assert.deepEqual(raised.current().items.map(item => item.id), ['setup:brief', 'needs:a']);
+  assert.equal(raised.current().items[0].action.label, 'Yes, set it up');
+  await raised.drop('setup:brief');
+  await raised.refresh(true);
+  assert.deepEqual(raised.current().items.map(item => item.id), ['needs:a']);
+});

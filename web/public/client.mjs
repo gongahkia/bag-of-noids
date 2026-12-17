@@ -1354,6 +1354,20 @@ function renderFollowups() {
       }
       input.focus();
     },
+    // Setup steps do the step: open Coding agents to sign in, connect Gmail
+    // and Calendar through the subscription, check again, or put the brief
+    // request in the box for you to send.
+    act: item => {
+      const step = item.action || {};
+      if (step.kind === 'models-cli') return void execute(() => showModels('cli'));
+      if (step.kind === 'use-subscription-google') return void execute(() => call({ op: 'setup', action: 'use-subscription-google', context: snapshot.context }));
+      if (step.kind === 'recheck-google') return void execute(() => call({ op: 'setup', action: 'recheck', context: snapshot.context }));
+      if (step.kind === 'ask' && typeof step.text === 'string' && !input.value.includes(step.text)) {
+        input.setRangeText((input.value.trim() ? '\n\n' : '') + step.text, input.value.length, input.value.length, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      input.focus();
+    },
     dismiss: ids => void execute(() => call({ op: 'followups-dismiss', ids, context: snapshot.context })),
     drop: item => void execute(() => call({ op: 'followups-drop', id: item.id, context: snapshot.context })),
     // A correction goes to the chat so the assistant can fix what the item

@@ -1,0 +1,61 @@
+// The setup checklist observes setup instead of walking through it: each
+// time follow-ups are checked it looks at what is actually true (a coding
+// subscription signed in, Gmail and Calendar answering a real read through
+// it, a daily brief scheduled) and raises only the next missing step, as a
+// follow-up with a button that does it. A step that becomes true disappears;
+// "Dismiss" leaves a step alone for as long as it stays the same
+// (followups.mjs). The Gmail and Calendar read runs at most every six hours,
+// or at once after a change in setup.
+import { spawn } from 'node:child_process';
+
+const GOOGLE_EVERY = 6 * 60 * 60 * 1000;
+
+// Runs `hot-cross-buns setup …` and parses its JSON.
+export function runSetup(host, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(host.binary, ['setup', ...args], { cwd: host.workspace,
+      env: { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let output = '', errors = '', failed = false;
+    const timer = setTimeout(() => { failed = true; child.kill(); }, 240000); timer.unref?.();
+    child.stdout.on('data', chunk => { output += chunk; if (output.length > 256 * 1024) { failed = true; child.kill(); } });
+    child.stderr.on('data', chunk => { errors = (errors + chunk).slice(-400); });
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code !== 0 || failed) return reject(new Error(errors.trim().split('\n').pop() || 'Setup could not be checked.'));
+      try { resolve(JSON.parse(output)); } catch { reject(new Error('Setup could not be checked.')); }
+    });
+  });
+}
+
+export function setupChecklist({ clis, read, now = () => Date.now() }) {
+  let google, googleAt = -Infinity;
+  return {
+    // After a setup change, read Gmail and Calendar again on the next check.
+    changed() { googleAt = -Infinity; },
+    async items() {
+      const tools = await clis.list().catch(() => []);
+      if (!tools.some(tool => tool.signed_in)) {
+        const installed = tools.filter(tool => tool.installed).map(tool => tool.name);
+        return [{ id: 'setup:coding', section: 'Setup', kind: 'setup', title: 'Sign in to your coding subscription',
+          detail: installed.length ? `Hot Cross Buns works through your plan. ${installed.join(' or ')} is installed but not signed in.` : 'Hot Cross Buns works through your Codex or Claude plan. Install Codex or Claude Code, then sign in.',
+          action: { kind: 'models-cli', label: 'Sign in…' } }];
+      }
+      const fresh = now() - googleAt >= GOOGLE_EVERY;
+      const status = await read(fresh ? ['check', '--google', '--json'] : ['check', '--json']).catch(() => undefined);
+      if (!status) return [];
+      if (fresh && Array.isArray(status.google)) { google = status.google; googleAt = now(); }
+      if (!status.subscription_google) {
+        return [{ id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Use Gmail and Calendar through your subscription',
+          detail: 'Briefs and checks can read your mail and calendar through your Codex plan’s own connectors. No Google Cloud project or key is needed.',
+          action: { kind: 'use-subscription-google', label: 'Connect' } }];
+      }
+      const broken = (google || []).filter(check => !check.ok);
+      if (broken.length) {
+        return [{ id: 'setup:google-check', section: 'Setup', kind: 'setup', title: broken.map(check => check.service).join(' and ') + (broken.length > 1 ? ' aren’t' : ' isn’t') + ' answering yet',
+          detail: broken[0].detail.slice(0, 240), action: { kind: 'recheck-google', label: 'Check again' } }];
+      }
+      return [];
+    },
+  };
+}
