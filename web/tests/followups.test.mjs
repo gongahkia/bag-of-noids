@@ -26,6 +26,16 @@ test('follow-ups take what needs you, is due, or is blocked, most pressing first
   assert.deepEqual(followupItems({ sections: [{ id: 'needs', items: [{ id: 3 }, null] }] }, now), []);
 });
 
+test('saved preferences mute or lift follow-ups, and raised clashes are follow-ups', () => {
+  const steered = overview([
+    { id: 'clash-1', kind: 'clash', title: 'Calendar clash: Design review overlaps Lantern sync', detail: 'Both at 14:00', at: '2026-12-16T14:00:00Z' },
+    { id: 'news', kind: 'decision', title: 'Weekly newsletter', detail: 'Read it?', steered: 'muted' },
+  ]);
+  steered.sections[3].items[0].steered = 'raised';
+  assert.deepEqual(followupItems(steered, now).map(item => item.id), [
+    'blocked:interrupted-b', 'needs:decision-a-1', 'needs:clash-1', 'next:check-due']);
+});
+
 test('Not now hides shown items until the next day, a new one is raised at once, and it is remembered', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

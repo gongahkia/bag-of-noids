@@ -12,9 +12,11 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/gongahkia/hot-cross-buns/internal/clashes"
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
 	"github.com/gongahkia/hot-cross-buns/internal/inbox"
+	"github.com/gongahkia/hot-cross-buns/internal/steering"
 	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
 	"github.com/gongahkia/hot-cross-buns/internal/usage"
 	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
@@ -31,6 +33,10 @@ type OverviewItem struct {
 	Title      string    `json:"title"`
 	Detail     string    `json:"detail"`
 	At         time.Time `json:"at,omitempty"`
+	// Steered is "muted" or "raised" when the person's saved preferences
+	// (internal/steering) plainly cover this item. Lists without a model,
+	// such as the follow-up card, hide muted items and show raised ones first.
+	Steered string `json:"steered,omitempty"`
 }
 type OverviewSection struct {
 	ID      string         `json:"id"`
@@ -286,6 +292,17 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		// points to mappings and recovery guidance for historical-only sources too.
 		add(2, OverviewItem{ID: "restored", Kind: "data", Title: "Review this restored profile", Detail: "Set up providers, map missing sources, and review paused checks before enabling them."})
 	}
+	// Clashes the assistant raised wait for the person until the meeting starts.
+	if store, err := clashes.Open(stateDir); err == nil {
+		upcoming, readErr := store.Upcoming(now)
+		if readErr != nil {
+			issue("calendar clashes", readErr)
+		}
+		for _, clash := range upcoming {
+			add(1, OverviewItem{ID: clash.ID, Kind: "clash", Title: "Calendar clash: " + clash.Title, Detail: clash.Detail, At: clash.Starts})
+		}
+	}
+	steerOverview(&view, stateDir)
 	for i := range view.Sections {
 		section := &view.Sections[i]
 		sort.SliceStable(section.Items, func(a, b int) bool {
@@ -315,6 +332,39 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		}
 	}
 	return view, ctx.Err()
+}
+
+// unsteerableKinds are problems (a failed read, a missing model or
+// source, usage limits): a preference about topics must not hide those.
+var unsteerableKinds = map[string]bool{"refresh": true, "model": true, "source": true, "usage": true, "recovery": true, "data": true}
+
+func steerOverview(view *Overview, stateDir string) {
+	store, err := steering.Open(stateDir)
+	if err != nil {
+		return
+	}
+	entries, err := store.List()
+	if err != nil || len(entries) == 0 {
+		return
+	}
+	for i := range view.Sections {
+		for j := range view.Sections[i].Items {
+			item := &view.Sections[i].Items[j]
+			if unsteerableKinds[item.Kind] {
+				continue
+			}
+			text := item.Title + " " + item.Detail
+			if item.Kind == "clash" {
+				text += " calendar clash conflict overlap"
+			}
+			switch steering.Judge(entries, text) {
+			case steering.Muted:
+				item.Steered = "muted"
+			case steering.Raised:
+				item.Steered = "raised"
+			}
+		}
+	}
 }
 
 func MarkOverviewSeen(stateDir string, at time.Time) error {

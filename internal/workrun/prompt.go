@@ -143,7 +143,7 @@ Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules
 
 // ClashGuidance is judgment, not a fixed check: calendar clashes are worth
 // raising whenever the calendar is read anyway.
-const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes.`
+const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes. For each clash you point out, also record it with hot_cross_buns_app_update {"setting":"clash","value":{"action":"add","title":"<event> overlaps <event>","detail":"<when, one line>","starts":"<earlier event start, RFC3339 with offset>"}} so it waits in the follow-ups until the meeting starts. If the person says "less of this" about clashes, save that with the steering setting.`
 
 // SteeringGuidance saves and follows the person's own words about what to
 // raise more or less of (internal/steering).

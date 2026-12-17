@@ -37,20 +37,23 @@ export function readOverview(host) {
 const SECTIONS = { needs: 'Needs you', next: 'Due now', blocked: 'Blocked', delayed: 'Delayed check' };
 const QUIET = 20 * 60 * 60 * 1000, REFRESH = 10 * 60 * 1000, LIMIT = 4;
 
-// The items to raise from an overview, most pressing first.
+// The items to raise from an overview, most pressing first. Items the
+// person's saved preferences mute ("less about newsletters") are left out;
+// ones they asked for ("always tell me about invoices") come first.
 export function followupItems(overview, now = Date.now()) {
-  const items = [];
+  const items = [], raised = [];
   for (const id of ['needs', 'next', 'blocked', 'delayed']) {
     const section = (overview?.sections || []).find(value => value?.id === id);
     for (const item of section?.items || []) {
       if (typeof item?.id !== 'string' || typeof item.title !== 'string') continue;
       // "What happens next" counts only once it is due.
       if (id === 'next' && (!item.at || Date.parse(item.at) > now)) continue;
-      items.push({ id: id + ':' + item.id, section: SECTIONS[id], kind: String(item.kind || ''),
+      if (item.steered === 'muted') continue;
+      (item.steered === 'raised' ? raised : items).push({ id: id + ':' + item.id, section: SECTIONS[id], kind: String(item.kind || ''),
         title: item.title.slice(0, 200), detail: String(item.detail || '').slice(0, 240) });
     }
   }
-  return items;
+  return [...raised, ...items];
 }
 
 // What an item says; a dropped item returns when this changes.
