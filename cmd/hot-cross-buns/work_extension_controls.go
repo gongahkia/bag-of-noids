@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
@@ -85,6 +86,28 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			}
 			notice = "Rolled back. The version you replaced is kept, so rolling back again restores it."
 			args[1] = previous.Hash
+		case "set-secret", "remove-secret":
+			if len(args) < 3 || !slices.Contains(current.Manifest.Permissions.Secrets, args[2]) {
+				return workapp.ControlScreen{}, errors.New("this extension does not declare that key")
+			}
+			if extension.Secrets == nil {
+				return workapp.ControlScreen{}, errors.New("saving extension keys needs the macOS Keychain")
+			}
+			name := extension.SecretName(id, args[2])
+			if action == "remove-secret" {
+				if err := extension.Secrets.Delete(name); err != nil {
+					return workapp.ControlScreen{}, err
+				}
+				notice = args[2] + " removed from the Keychain."
+				break
+			}
+			if len(args) != 4 || strings.TrimSpace(args[3]) == "" {
+				return workapp.ControlScreen{}, errors.New("paste the key as one line")
+			}
+			if err := extension.Secrets.Set(name, strings.TrimSpace(args[3])); err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			notice = args[2] + " saved in the Keychain. Its tools receive it when they run."
 		case "clear-failures":
 			if err := access.ClearFailures(id); err != nil {
 				return workapp.ControlScreen{}, err
@@ -268,7 +291,21 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 					Description: "Delete everything this extension saved in its data folder. Its files and settings stay."})
 			}
 		}
-		blocks = append(blocks, uisnapshot.Block{Title: "Access", Lines: []string{network, storage, "Changing access means sending a new version for review."}})
+		accessLines := []string{network, storage}
+		for _, name := range permissions.Secrets {
+			state := "not saved yet; its tools fail until you paste it"
+			label := "Paste key " + name
+			if extension.SecretSaved(id, name) {
+				state, label = "saved in the Keychain", "Replace key "+name
+				actions = append(actions, workapp.ControlAction{Label: "Remove key " + name, Action: "remove-secret", Args: append(append([]string{}, pin...), name), Review: true,
+					Description: "Delete " + name + " from the Keychain. Tools that need it fail until you paste it again."})
+			}
+			accessLines = append(accessLines, "Key "+name+": "+state)
+			actions = append(actions, workapp.ControlAction{Label: label, Action: "set-secret", Args: append(append([]string{}, pin...), name),
+				Description: "Kept in the macOS Keychain and given to this extension's tools as " + name + " when they run. It is never shown to the model or saved in chats, and is removed from anything a tool prints.",
+				Fields:      []workapp.ControlField{{Label: name, Secret: true, Help: "Paste the key as one line."}}})
+		}
+		blocks = append(blocks, uisnapshot.Block{Title: "Access", Lines: append(accessLines, "Changing access means sending a new version for review.")})
 	}
 	blocks = append(blocks, uisnapshot.Block{Title: "Version", Lines: version})
 	if instructions, err := extensionInstructions(item); err == nil && instructions != "" {

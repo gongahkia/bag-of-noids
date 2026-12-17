@@ -337,6 +337,11 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 		policy.WritableRoots = append(policy.WritableRoots, dataDir)
 		policy.Values = append(policy.Values, "HCB_EXTENSION_DATA="+dataDir)
 	}
+	secretEnv, secretValues, err := secretEnvironment(t.installed.Manifest.ID, permissions.Secrets)
+	if err != nil {
+		return agent.ToolResult{}, err
+	}
+	policy.Values = append(policy.Values, secretEnv...)
 	if err := policy.Validate(); err != nil {
 		return agent.ToolResult{}, fmt.Errorf("validate extension sandbox policy: %w", err)
 	}
@@ -357,8 +362,8 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	command.Stdout = output
 	command.Stderr = diagnostics
 	failure := func(kind, detail string) *ToolFailure {
-		value := &ToolFailure{Extension: t.installed.Manifest.ID, Tool: t.specification.Name, Kind: kind, Detail: detail,
-			Stderr: tailLines(withoutShimNoise(diagnostics.String()), 20, 2000), Stdout: headText(output.String(), 600), Timeout: timeout,
+		value := &ToolFailure{Extension: t.installed.Manifest.ID, Tool: t.specification.Name, Kind: kind, Detail: redactSecrets(detail, secretValues),
+			Stderr: tailLines(withoutShimNoise(redactSecrets(diagnostics.String(), secretValues)), 20, 2000), Stdout: headText(redactSecrets(output.String(), secretValues), 600), Timeout: timeout,
 			Network: permissions.Network, Storage: storage}
 		if proxy != nil {
 			value.Blocked = proxy.Blocked()
@@ -385,7 +390,7 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	if output.truncated {
 		return agent.ToolResult{}, failure("too_large", fmt.Sprintf("stdout exceeds %d bytes", maxToolOutputBytes))
 	}
-	content, err := t.response([]byte(output.String()))
+	content, err := t.response([]byte(redactSecrets(output.String(), secretValues)))
 	if err != nil {
 		problem := failure("bad_response", err.Error())
 		if t.specification.contract.output != nil {

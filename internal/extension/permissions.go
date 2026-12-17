@@ -23,6 +23,26 @@ type Permissions struct {
 	// Storage gives the extension one private folder that persists between
 	// calls, passed as HCB_EXTENSION_DATA. Nothing else is writable.
 	Storage bool `json:"storage,omitempty"`
+	// Secrets names the keys a tool needs, such as "WEATHER_API_KEY". The
+	// person pastes each in Settings → Extensions; it is kept in the
+	// Keychain and passed to the tool as that environment variable at call
+	// time. The model never sees it, and tool output has it removed.
+	Secrets []string `json:"secrets,omitempty"`
+}
+
+const maximumSecrets = 8
+
+var secretNamePattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,63}$`)
+
+// reservedSecretNames are variables the sandbox or HCB sets itself.
+func reservedSecretName(name string) bool {
+	switch name {
+	case "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "USER", "SHELL", "LANG", "TERM", "PWD",
+		"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "NODE_USE_ENV_PROXY", "NODE_OPTIONS", "NODE_EXTRA_CA_CERTS",
+		"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "PYTHONPATH", "PYTHONHOME", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES":
+		return true
+	}
+	return strings.HasPrefix(name, "HCB_") || strings.HasPrefix(name, "HOT_CROSS_BUNS_") || strings.HasPrefix(name, "DYLD_") || strings.HasPrefix(name, "LD_")
 }
 
 // MaximumStorageBytes caps an extension's data folder. A call that leaves the
@@ -46,6 +66,19 @@ func validatePermissions(permissions Permissions) error {
 			return fmt.Errorf("network host %q is declared more than once", entry)
 		}
 		seen[entry] = struct{}{}
+	}
+	if len(permissions.Secrets) > maximumSecrets {
+		return fmt.Errorf("an extension may declare at most %d secrets", maximumSecrets)
+	}
+	names := map[string]bool{}
+	for _, name := range permissions.Secrets {
+		if !secretNamePattern.MatchString(name) || reservedSecretName(name) {
+			return fmt.Errorf("secret %q must be an uppercase name such as WEATHER_API_KEY that the sandbox does not set itself", name)
+		}
+		if names[name] {
+			return fmt.Errorf("secret %q is declared more than once", name)
+		}
+		names[name] = true
 	}
 	return nil
 }
@@ -147,5 +180,9 @@ func (p Permissions) Describe() string {
 	if p.Storage {
 		storage = "a private data folder kept between calls"
 	}
-	return "Tools run sandboxed with " + network + " and " + storage + "; they cannot change your files."
+	keys := ""
+	if len(p.Secrets) > 0 {
+		keys = " They receive the keys " + strings.Join(p.Secrets, ", ") + " from the Keychain when they run; the model never sees them."
+	}
+	return "Tools run sandboxed with " + network + " and " + storage + "; they cannot change your files." + keys
 }

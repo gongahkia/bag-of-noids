@@ -63,6 +63,9 @@ type chatExtensionChange struct {
 	// private folder kept between calls. Both are shown on the review card.
 	Network []string `json:"network,omitempty"`
 	Storage bool     `json:"storage,omitempty"`
+	// Secrets names keys the tools need ("WEATHER_API_KEY"). The person
+	// pastes each in Settings → Extensions; never ask for one in the chat.
+	Secrets []string `json:"secrets,omitempty"`
 }
 
 // ExtensionSetupReview is the exact bundle a user approves.
@@ -80,6 +83,7 @@ type ExtensionSetupReview struct {
 	Checks      []ExtensionCheck    `json:"checks,omitempty"`
 	Network     []string            `json:"network,omitempty"`
 	Storage     bool                `json:"storage,omitempty"`
+	Secrets     []string            `json:"secrets,omitempty"`
 	FromAccess  string              `json:"from_access,omitempty"`
 	Effect      string              `json:"effect"`
 }
@@ -357,12 +361,26 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 			return workrun.AppMutation{}, err
 		}
 	}
-	permissions := extension.Permissions{Network: value.Network, Storage: value.Storage}
-	if len(permissions.Network) > 0 || permissions.Storage {
+	permissions := extension.Permissions{Network: value.Network, Storage: value.Storage, Secrets: value.Secrets}
+	if len(permissions.Network) > 0 || permissions.Storage || len(permissions.Secrets) > 0 {
 		if len(tools) == 0 {
-			return workrun.AppMutation{}, errors.New("network and storage apply to tools; this extension has none")
+			return workrun.AppMutation{}, errors.New("network, storage and keys apply to tools; this extension has none")
 		}
 		manifest["permissions"] = permissions
+	}
+	// Examples need the keys; a key can be pasted only once the extension is
+	// installed, so until then its examples are not run.
+	var unsaved []string
+	for _, name := range permissions.Secrets {
+		if !extension.SecretSaved(value.ID, name) {
+			unsaved = append(unsaved, name)
+		}
+	}
+	if len(unsaved) > 0 {
+		if trial {
+			return workrun.AppMutation{}, fmt.Errorf("a trial needs %s; install the extension, paste the key in Settings → Extensions, then try it", strings.Join(unsaved, ", "))
+		}
+		checks = nil
 	}
 	encoded, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -390,8 +408,8 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	}
 	// Show the manifest first, then instructions and tools in written order.
 	files = append(files[len(files)-1:], files[:len(files)-1]...)
-	review := ExtensionSetupReview{Setting: "extension_setup", Action: "create", ID: prepared.ID, Name: prepared.Name, Description: prepared.Description, Hash: prepared.Hash, Replaces: prepared.AlreadyInstalled, Tools: toolNames, Files: files, Checks: checks, Network: permissions.Network, Storage: permissions.Storage,
-		Effect: "Install these exact files and enable the extension for future chats. Its instructions join the assistant's guidance. Each tool call asks for review. " + permissions.Describe()}
+	review := ExtensionSetupReview{Setting: "extension_setup", Action: "create", ID: prepared.ID, Name: prepared.Name, Description: prepared.Description, Hash: prepared.Hash, Replaces: prepared.AlreadyInstalled, Tools: toolNames, Files: files, Checks: checks, Network: permissions.Network, Storage: permissions.Storage, Secrets: permissions.Secrets,
+		Effect: "Install these exact files and enable the extension for future chats. Its instructions join the assistant's guidance. Each tool call asks for review. " + permissions.Describe() + keysNote(unsaved)}
 	if prepared.AlreadyInstalled {
 		current, err := installedExtension(store, value.ID)
 		if err != nil {
@@ -779,4 +797,12 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 		}
 	}
 	return nil
+}
+
+// keysNote tells the reviewer which keys to paste after installing.
+func keysNote(unsaved []string) string {
+	if len(unsaved) == 0 {
+		return ""
+	}
+	return " After installing, paste " + strings.Join(unsaved, " and ") + " in Settings → Extensions; its examples run only once the key is saved."
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
+	"github.com/gongahkia/hot-cross-buns/internal/extension"
 	"github.com/gongahkia/hot-cross-buns/internal/keychain"
 	"io"
 	"os"
@@ -32,6 +33,7 @@ func main() {
 	applyMemoryLimit(os.Args[1:])
 	// Connector secrets live in the Keychain (a private folder under tests).
 	auth.ConnectorSecrets = keychain.ForProcess()
+	extension.Secrets = auth.ConnectorSecrets
 	if err := runRuntime(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "Hot Cross Buns:", err)
 		os.Exit(1)
