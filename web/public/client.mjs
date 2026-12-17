@@ -159,7 +159,7 @@ const models = modelPicker({select: async (action, state) => {
   if (pending || snapshot.context !== state.context) throw new Error('Resolve the current message before changing models or effort.');
   await flush();
   await frame({type:'composer',composer:{id:state.composer.id,request_id:crypto.randomUUID(),...action}}, state.context);
-}, providers: () => void execute(showProviderSetup)});
+}, providers: () => void execute(showProviderSetup), review: () => void execute(() => showModels('orchestrator'))});
 document.body.append(models.element);
 $("attach").replaceChildren(icon("plus"));
 $("send").replaceChildren(icon("send"));
@@ -714,7 +714,7 @@ async function applyChatControl(control, context) {
         settings.effort = control.value;
         reply = 'Set work effort to ' + control.value + ' for new messages in this chat.';
       } else {
-        const available = prefs.models.filter(row => !row.unavailable);
+        const available = prefs.models.filter(row => !row.unavailable && !row.review);
         let choice;
         if (control.local) {
           // Local chat models were removed on 17 December 2026.

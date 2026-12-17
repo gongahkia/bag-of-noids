@@ -500,6 +500,13 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       const id = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$/.test(value);
       if (!Array.isArray(list) || list.length > 3 || !list.every(item => item && id(item.provider) && id(item.model))) throw new RequestError(400, "Choose up to three backup models.");
       action.fallbacks = list.map(({ provider, model }) => ({ provider, model }));
+    } else if (body.action === "agent_models") {
+      // Approved and rejected models found on this computer (Pi, agent CLIs).
+      const id = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$/.test(value);
+      const valid = list => Array.isArray(list) && list.length <= 256 && list.every(item => item && ["pi", "acp"].includes(item.provider) && id(item.model));
+      if (!valid(body.approved) || !valid(body.rejected)) throw new RequestError(400, "Choose models found on this computer from the list.");
+      action.agent_models = body.approved.map(({ provider, model }) => ({ provider, model }));
+      action.rejected_agent_models = body.rejected.map(({ provider, model }) => ({ provider, model }));
     } else if (["specialist_review","specialist_save"].includes(body.action)) {
       if(body.action==="specialist_review"){if(typeof body.role!=="string"||body.role.length>64||typeof body.provider!=="string"||body.provider.length>128||typeof body.model!=="string"||body.model.length>512||!Number.isInteger(body.max_steps)||body.max_steps<1||body.max_steps>32||typeof body.inherit!=="boolean")throw new RequestError(400,"Choose a specialist, model and step limit.");Object.assign(action,{role:body.role,provider:body.provider,model_id:body.model,max_steps:body.max_steps,inherit:body.inherit});}
       else {if(typeof body.reviewId!=="string"||!/^[a-f0-9]{48}$/.test(body.reviewId))throw new RequestError(400,"Review the exact specialist assignment first.");action.review_id=body.reviewId;}

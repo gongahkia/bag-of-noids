@@ -98,6 +98,26 @@ test('the detailed Models view separates orchestrator choices from native and CL
   assert.equal(view.element.querySelector('script'),null);view.element.remove();
 });
 
+test('models found from existing sign-ins wait for one-click approval or rejection in Models', async () => {
+  const state={provider:'codex-cli',model:'gpt-5.5',composer:{models:[{provider:'codex-cli',model:'gpt-5.5',label:'gpt-5.5'},{provider:'acp',model:'opencode',label:'OpenCode',review:'pending'},{provider:'pi',model:'openai-codex/gpt-5.6-luna',label:'openai-codex/gpt-5.6-luna',review:'pending'},{provider:'acp',model:'gemini',label:'Gemini CLI',review:'rejected'},{provider:'acp',model:'copilot',label:'GitHub Copilot CLI'}],budget:{work_steps:24,code_steps:16},readiness:{processing:{description:'Configured provider'}}}};
+  const calls=[];
+  const view=modelsView({state:()=>state,request:async()=>({inventory:{agents:[],providers:[],fallbacks:[],agent_models:[{provider:'acp',model:'copilot'}],rejected_agent_models:[{provider:'acp',model:'gemini'}]}}),assign:async body=>{calls.push(body);return {confirmed:true}},choose(){},providers(){}});
+  document.body.append(view.element);await view.load();
+  assert.match(view.element.textContent,/Found on this computer/);
+  const configured=[...view.element.querySelectorAll('.model-catalog-select')].map(node=>node.getAttribute('aria-label'));
+  assert.ok(configured.some(label=>label.includes('GitHub Copilot CLI'))&&!configured.some(label=>label.includes('OpenCode')||label.includes('Gemini')),'only approved found models are configured');
+  view.element.querySelector('[aria-label="Approve OpenCode · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(calls.at(-1),{action:'agent_models',approved:[{provider:'acp',model:'copilot'},{provider:'acp',model:'opencode'}],rejected:[{provider:'acp',model:'gemini'}]});
+  view.element.querySelector('[aria-label^="Reject openai-codex/gpt-5.6-luna"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(calls.at(-1).rejected,[{provider:'acp',model:'gemini'},{provider:'pi',model:'openai-codex/gpt-5.6-luna'}]);
+  // A rejected model can be approved again; an approved one can be rejected.
+  view.element.querySelector('[aria-label="Approve Gemini CLI · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(calls.at(-1).rejected,[{provider:'pi',model:'openai-codex/gpt-5.6-luna'}]);
+  view.element.querySelector('[aria-label="Reject GitHub Copilot CLI · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(calls.at(-1).approved.some(item=>item.model==='copilot'),false);
+  view.element.remove();
+});
+
 test('orchestrator catalog opens exact cloud setup without making implicit requests or offering local models', async () => {
   const state = {provider:'openai',model:'manager',composer:{models:[
     {provider:'openai',model:'manager'}, {provider:'openai',model:'saved-alternative'},
@@ -192,6 +212,19 @@ test('model picker searches configured models, filters providers and sends suppo
   const high=[...pane.element.querySelectorAll('.model-menu-effort button')].find(node=>node.textContent.startsWith('High'));high.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(choices[1].action.effort,'high');
   pane.update({...state,composer:{...state.composer,disabled:'Work is running'}},true);assert.ok([...pane.element.querySelectorAll('.model-menu-choice')].every(node=>node.disabled));
   assert.match(pane.element.textContent,/Work is running/);pane.element.remove();
+});
+
+test('model picker leaves out models waiting for approval and points to Models to review them',()=>{
+  let reviewed=0;const pane=modelPicker({select:async()=>{},providers(){},review(){reviewed++}});document.body.append(pane.element);pane.element.removeAttribute('popover');pane.element.hidePopover=()=>{};
+  const models=[{provider:'codex-cli',model:'gpt-5.5',label:'gpt-5.5'},{provider:'acp',model:'opencode',label:'OpenCode',review:'pending'},{provider:'acp',model:'gemini',label:'Gemini CLI',review:'rejected'},{provider:'pi',model:'openai-codex/gpt-5.6-luna',label:'luna',review:'pending'}];
+  pane.update({context:'conversation:one',provider:'codex-cli',model:'gpt-5.5',composer:{id:'one',effort:'standard',models}},true);
+  assert.deepEqual([...pane.element.querySelectorAll('.model-menu-list button')].map(node=>node.textContent.includes('gpt-5.5')),[true]);
+  assert.equal(pane.element.querySelectorAll('[aria-label="Model providers"] button').length,2);
+  assert.match(pane.element.querySelector('.model-menu-found').textContent,/2 models found on this computer/);
+  pane.element.querySelector('.model-menu-found button').click();assert.equal(reviewed,1);
+  pane.update({context:'conversation:one',provider:'codex-cli',model:'gpt-5.5',composer:{id:'two',effort:'standard',models:models.slice(0,1)}},true);
+  assert.equal(pane.element.querySelector('.model-menu-found'),null);
+  pane.element.remove();
 });
 
 test('model picker lists only ready models and hides providers with nothing set up',()=>{

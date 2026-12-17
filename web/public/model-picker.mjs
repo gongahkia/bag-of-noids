@@ -4,7 +4,7 @@ import { brandIcon, providerBrand, providerFallbackIcon, providerLabel } from '.
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 
 const efforts = [['low','Low','Quick questions · up to 12 steps'],['standard','Standard','Most tasks · up to 24 steps'],['high','High','Long, careful tasks · up to 48 steps']];
-export function modelPicker({ select, providers }) {
+export function modelPicker({ select, providers, review }) {
   const root = element('div', undefined, 'model-menu'); root.id = 'model-menu'; root.setAttribute('popover', 'auto'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Model and effort');
   const layout = element('div', undefined, 'model-menu-layout'), rail = element('nav', undefined, 'model-provider-rail'); rail.setAttribute('aria-label', 'Model providers');
   const center = element('section', undefined, 'model-menu-models');
@@ -15,6 +15,8 @@ export function modelPicker({ select, providers }) {
   const footer = element('div', undefined, 'model-menu-footer'), feedback = element('p', '', 'hint model-menu-feedback'); feedback.setAttribute('role', 'status'); feedback.hidden = true;
   function button(text, action, className = 'quiet') { const node = element('button', text, className); node.type = 'button'; node.addEventListener('click', action); return node; }
   footer.append(button('Set up a provider', () => { root.hidePopover(); providers(); }));
+  // Models found from existing sign-ins wait for one-click approval in Models.
+  const reviewFound = element('p', undefined, 'hint model-menu-found'); reviewFound.append(document.createTextNode(''), button('Review', () => { root.hidePopover(); review?.(); }, 'quiet'));
   center.append(label, search, list); layout.append(rail, center, reasoning); root.append(layout, feedback, footer); animateSurfaceHeight(root);
   const motion = viewTransition(list);
   let state, available = false, provider = '', busy = false, signature, returnFocus;
@@ -28,10 +30,13 @@ export function modelPicker({ select, providers }) {
   function paint() {
     if (!state) return;
     const disabled = busy || !available || !state.composer || !!state.composer.disabled;
-    // The picker offers only models that are ready to use. Setting up a
-    // provider or agent belongs in Models; the current choice stays listed
-    // (disabled, with its reason) so the picker explains what needs fixing.
-    const values = (state.composer?.models || []).filter(item => !item.unavailable || (state.provider === item.provider && state.model === item.model));
+    // The picker offers only models that are ready to use and, for models
+    // found on this computer (Pi, agent CLIs), approved in Models. Setup and
+    // approval belong in Models; the current choice stays listed (disabled,
+    // with its reason) so the picker explains what needs fixing.
+    const all = state.composer?.models || [];
+    const values = all.filter(item => (!item.unavailable && !item.review) || (state.provider === item.provider && state.model === item.model));
+    const found = all.filter(item => item.review === 'pending' && !item.unavailable).length;
     const names = [...new Set(values.map(item => item.provider))];
     if (provider && !names.includes(provider)) provider = '';
     const filter = (value, text, mark) => { const node = button('', () => { provider = value; paint(); rail.querySelector('[aria-pressed="true"]')?.focus(); motion.reveal(); }); node.title = text; node.setAttribute('aria-label', text); node.setAttribute('aria-pressed', String(provider === value)); node.append(mark); return node; };
@@ -51,6 +56,9 @@ export function modelPicker({ select, providers }) {
       const node = button('', () => void apply({action:'effort',effort:value}), 'quiet model-menu-choice'); node.disabled = disabled; node.setAttribute('aria-pressed', String(state.composer?.effort === value));
       const text = element('span'); text.append(element('span', title), element('small', description, 'hint')); node.append(text); if (state.composer?.effort === value) node.append(icon('check')); return node;
     }));
+    if (review && found) footer.prepend(reviewFound);
+    else reviewFound.remove();
+    reviewFound.firstChild.textContent = found + (found === 1 ? ' model' : ' models') + ' found on this computer. ';
     footer.querySelectorAll('button').forEach(node => { node.disabled = busy || !available; });
     if (state.composer?.disabled && !busy) { feedback.textContent = state.composer.disabled; feedback.hidden = false; }
   }

@@ -74,3 +74,21 @@ test('specialist model assignment traverses the native bridge with an exact sing
   assert.equal((await action({action:'specialist_save',reviewId:review.value.review.id})).status,409);assert.equal(app.payloads.length,0);
  }finally{abort.abort();await app.close()}
 });
+
+test('approving and rejecting models found on this computer traverses the native bridge',{timeout:30000},async()=>{
+ const app=await fixture();const abort=new AbortController();
+ try {
+  const response=await fetch(app.url+'/api/events',{signal:abort.signal}),reader=response.body.pipeThrough(new TextDecoderStream()).getReader();let buffer='';
+  while(!buffer.includes('\n\n'))buffer+=(await reader.read()).value;
+  const {context}=JSON.parse(buffer.slice(6,buffer.indexOf('\n\n')));
+  const action=async body=>{const r=await fetch(app.url+'/api/action',{method:'POST',headers:{Origin:app.url,'Content-Type':'application/json'},body:JSON.stringify({op:'providers',context,...body})});return {status:r.status,value:await r.json()}};
+  const before=await action({action:'inventory'});assert.deepEqual(before.value.inventory.agent_models,[]);assert.deepEqual(before.value.inventory.rejected_agent_models,[]);
+  const saved=await action({action:'agent_models',approved:[{provider:'acp',model:'opencode'}],rejected:[{provider:'pi',model:'openai-codex/gpt-5.6-luna'}]});assert.equal(saved.status,200,JSON.stringify(saved.value));assert.equal(saved.value.confirmed,true);
+  const after=await action({action:'inventory'});
+  assert.deepEqual(after.value.inventory.agent_models,[{provider:'acp',model:'opencode'}]);
+  assert.deepEqual(after.value.inventory.rejected_agent_models,[{provider:'pi',model:'openai-codex/gpt-5.6-luna'}]);
+  assert.equal((await action({action:'agent_models',approved:[{provider:'openai',model:'gpt-6-luna'}],rejected:[]})).status,400);
+  assert.equal((await action({action:'agent_models',approved:[{provider:'acp',model:'gemini'}],rejected:[{provider:'acp',model:'gemini'}]})).status,409);
+  assert.equal(app.payloads.length,0);
+ }finally{abort.abort();await app.close()}
+});
