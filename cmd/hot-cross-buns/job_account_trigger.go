@@ -138,7 +138,9 @@ func prepareAccountEvent(ctx context.Context, store jobs.Store, d *jobs.Definiti
 	if err := verifyGoalOAuthPins(ctx, *d, registry, credentials); err != nil {
 		return false, err
 	}
-	runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials, CredentialPins: d.CredentialPins, OAuthRefreshPins: d.OAuthRefreshPins, OAuthAccountPins: d.OAuthAccountPins}
+	bridge, closeBridge := heldSubscriptionBridge()
+	defer closeBridge()
+	runtime := connector.Runtime{Subscription: bridge, Registry: registry, Credentials: credentials, CredentialPins: d.CredentialPins, OAuthRefreshPins: d.OAuthRefreshPins, OAuthAccountPins: d.OAuthAccountPins}
 	policy := jobNotificationPolicyHash(*d)
 	history, err := store.History(d.ID, 0)
 	if err != nil {
@@ -152,7 +154,7 @@ func prepareAccountEvent(ctx context.Context, store jobs.Store, d *jobs.Definiti
 			break
 		}
 	}
-	// A subscription read starts the coding CLI for each call, which takes
+	// A subscription read starts the coding CLI once per check, which takes
 	// longer than a direct API request.
 	timeout := 20 * time.Second
 	if t.Tool != "" {

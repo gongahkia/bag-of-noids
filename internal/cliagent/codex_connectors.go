@@ -166,24 +166,65 @@ func parseConnectorStatus(raw json.RawMessage) ([]ConnectorTool, string, error) 
 // CallConnectorTool runs one connected-app tool through Codex. The caller
 // decides beforehand whether the call needs review.
 func (m CodexModel) CallConnectorTool(ctx context.Context, tool string, arguments json.RawMessage) (json.RawMessage, error) {
+	session, err := m.OpenConnectorSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer session.Close()
+	return session.Call(ctx, tool, arguments)
+}
+
+// ConnectorSession keeps one App Server open for several connector calls,
+// so a check that reads a few pages starts Codex once.
+type ConnectorSession struct {
+	mu     sync.Mutex
+	wire   *rpcWire
+	close  func()
+	thread string
+}
+
+// OpenConnectorSession starts the App Server and an ephemeral read-only
+// thread. The process stops when ctx ends or Close is called.
+func (m CodexModel) OpenConnectorSession(ctx context.Context) (*ConnectorSession, error) {
 	wire, closeSession, err := m.connectorSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer closeSession()
 	raw, err := wire.Call(ctx, "thread/start", map[string]any{"ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only"})
 	if err != nil {
+		closeSession()
 		return nil, err
 	}
 	var thread struct{ Thread struct{ ID string } }
 	if json.Unmarshal(raw, &thread) != nil || thread.Thread.ID == "" {
+		closeSession()
 		return nil, errors.New("Codex App Server returned no thread")
 	}
-	raw, err = wire.Call(ctx, "mcpServer/tool/call", map[string]any{"server": codexAppsServer, "threadId": thread.Thread.ID, "tool": tool, "arguments": arguments})
+	return &ConnectorSession{wire: wire, close: closeSession, thread: thread.Thread.ID}, nil
+}
+
+// Call runs one tool in the session. Calls are serialized.
+func (s *ConnectorSession) Call(ctx context.Context, tool string, arguments json.RawMessage) (json.RawMessage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.wire == nil {
+		return nil, errors.New("the Codex connector session is closed")
+	}
+	raw, err := s.wire.Call(ctx, "mcpServer/tool/call", map[string]any{"server": codexAppsServer, "threadId": s.thread, "tool": tool, "arguments": arguments})
 	if err != nil {
 		return nil, err
 	}
 	return connectorCallResult(raw)
+}
+
+// Close stops the App Server. It is safe to call more than once.
+func (s *ConnectorSession) Close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.wire != nil {
+		s.close()
+		s.wire, s.close = nil, nil
+	}
 }
 
 func connectorCallResult(raw json.RawMessage) (json.RawMessage, error) {

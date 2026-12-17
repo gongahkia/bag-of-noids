@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
 	"github.com/gongahkia/hot-cross-buns/internal/connector"
 )
 
@@ -43,6 +45,55 @@ func (codexSubscription) CallSubscriptionTool(ctx context.Context, brain, tool s
 		return nil, err
 	}
 	return engine.CallConnectorTool(ctx, tool, arguments)
+}
+
+// heldCodexSubscription reuses one Codex App Server for every call it
+// makes until Close, for checks that read several pages in a row. Tool
+// lists still come from the shared short-lived cache.
+type heldCodexSubscription struct {
+	codexSubscription
+	mu      sync.Mutex
+	session *cliagent.ConnectorSession
+}
+
+func (h *heldCodexSubscription) CallSubscriptionTool(ctx context.Context, brain, tool string, arguments json.RawMessage) (json.RawMessage, error) {
+	if brain != "codex" {
+		return nil, fmt.Errorf("subscription %q has no connector bridge", brain)
+	}
+	h.mu.Lock()
+	if h.session == nil {
+		engine, err := codexEngine("")
+		if err != nil {
+			h.mu.Unlock()
+			return nil, err
+		}
+		if h.session, err = engine.OpenConnectorSession(ctx); err != nil {
+			h.mu.Unlock()
+			return nil, err
+		}
+	}
+	session := h.session
+	h.mu.Unlock()
+	return session.Call(ctx, tool, arguments)
+}
+
+func (h *heldCodexSubscription) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.session != nil {
+		h.session.Close()
+		h.session = nil
+	}
+}
+
+// heldSubscriptionBridge returns a bridge that reuses one session until the
+// returned stop is called. A test's synthetic bridge is used as it is.
+func heldSubscriptionBridge() (connector.SubscriptionBridge, func()) {
+	if _, live := subscriptionBridge.(codexSubscription); !live {
+		return subscriptionBridge, func() {}
+	}
+	held := &heldCodexSubscription{}
+	return held, held.Close
 }
 
 // subscriptionBridge is replaced in tests with a synthetic bridge.
