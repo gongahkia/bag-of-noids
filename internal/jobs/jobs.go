@@ -154,6 +154,7 @@ type Attempt struct {
 	Revision                 string         `json:"revision_id,omitempty"`
 	BundlePath               string         `json:"bundle_path,omitempty"`
 	Summary                  string         `json:"summary,omitempty"`
+	Image                    string         `json:"image,omitempty"`
 	ResultSHA256             string         `json:"result_sha256,omitempty"`
 	InputSHA256              string         `json:"input_sha256,omitempty"`
 	WatchAttention           bool           `json:"watch_attention,omitempty"`

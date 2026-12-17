@@ -45,6 +45,7 @@ type jobResult struct {
 	ManifestPath   string              `json:"manifest_path"`
 	Status         string              `json:"status"`
 	Summary        string              `json:"summary,omitempty"`
+	Image          string              `json:"image,omitempty"`
 	ResultSHA256   string              `json:"result_sha256,omitempty"`
 	WatchAttention bool                `json:"watch_attention,omitempty"`
 	WatchDecision  *jobs.WatchDecision `json:"watch_decision,omitempty"`
@@ -670,6 +671,7 @@ func executeJobAttempt(ctx context.Context, definition jobs.Definition, attempt 
 	attempt.Conversation = result.ConversationID
 	attempt.Revision = result.RevisionID
 	attempt.Summary = result.Summary
+	attempt.Image = result.Image
 	attempt.ResultSHA256 = result.ResultSHA256
 	attempt.WatchAttention = result.WatchAttention
 	attempt.WatchDecision = result.WatchDecision
@@ -799,6 +801,7 @@ func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workru
 	// A scheduled run has no app tools, so it writes each clash as a line HCB
 	// records after the run (recordScheduledClashes).
 	request.System += "\n" + workrun.ClashGuidance + " " + scheduledClashFormat
+	request.System += "\n" + workrun.FollowupImageGuidance
 	// Briefs notice what they never raised, and ask once (catching misses).
 	if definition.AttentionDigest || strings.Contains(strings.ToLower(definition.Name), "brief") {
 		request.System += "\n" + missGuidance(stateDir, time.Now())
@@ -906,7 +909,10 @@ func runJobProcessWith(ctx context.Context, definition jobs.Definition, stateDir
 	outcome, err := execute(ctx, definition.Provider, definition.Model, stateDir, request)
 	result := jobResult{ConversationID: outcome.ConversationID, RevisionID: outcome.RevisionID, ManifestPath: outcome.Work.ManifestPath, Status: string(outcome.Manifest.Status)}
 	if err == nil && result.Status == "completed" {
-		result.Summary = summarizeJobResult(outcome.Result.FinalText, outcome.Manifest.Artifacts)
+		// An "Image:" line is the picture for the update's card, not its text.
+		var text string
+		result.Image, text = inbox.TakeImage(outcome.Result.FinalText)
+		result.Summary = summarizeJobResult(text, outcome.Manifest.Artifacts)
 		result.ResultSHA256 = digestJobResult(outcome.Result.FinalText, outcome.Manifest.Artifacts)
 		if definition.GoalWatch || definition.AlertWhen != "" {
 			var plan goal.Plan
@@ -1288,6 +1294,9 @@ func recordJobInbox(stateDir string, definition jobs.Definition, attempt jobs.At
 		kind = "attention_digest"
 	}
 	entry := inbox.Entry{ID: inbox.JobUpdateID(definition.ID, attempt.ID), Kind: kind, Title: definition.Name, Summary: boundedJobError(summary), JobID: definition.ID, GoalID: definition.GoalID, OriginConversationID: definition.OriginConversationID, AttemptID: attempt.ID, ConversationID: attempt.Conversation, RevisionID: attempt.Revision, Status: attempt.Status, Urgent: attempt.Urgent || attempt.Status != "completed"}
+	if attempt.Status == "completed" {
+		entry.Image = inbox.ImageRef(attempt.Image)
+	}
 	if decision := attempt.WatchDecision; decision != nil {
 		entry.NextStep = boundedUpdateReference(decision.NextStep, 1024)
 		for _, reference := range decision.Evidence {

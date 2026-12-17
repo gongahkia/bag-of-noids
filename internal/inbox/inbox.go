@@ -40,19 +40,21 @@ type Entry struct {
 	Kind                 string           `json:"kind"`
 	Title                string           `json:"title"`
 	Summary              string           `json:"summary"`
-	JobID                string           `json:"job_id,omitempty"`
-	GoalID               string           `json:"goal_id,omitempty"`
-	ConversationID       string           `json:"conversation_id,omitempty"`
-	RevisionID           string           `json:"revision_id,omitempty"`
-	Status               string           `json:"status"`
-	Urgent               bool             `json:"urgent,omitempty"`
-	CreatedAt            time.Time        `json:"created_at"`
-	ReadAt               time.Time        `json:"read_at,omitempty"`
-	Rating               string           `json:"rating,omitempty"`
-	RatedAt              time.Time        `json:"rated_at,omitempty"`
-	RatingVersion        uint64           `json:"rating_version,omitempty"`
-	DesktopNotifiedAt    time.Time        `json:"desktop_notified_at,omitempty"`
-	PhoneNotifiedAt      time.Time        `json:"phone_notified_at,omitzero"`
+	// Image is an optional picture for the follow-up card (ImageRef).
+	Image             string    `json:"image,omitempty"`
+	JobID             string    `json:"job_id,omitempty"`
+	GoalID            string    `json:"goal_id,omitempty"`
+	ConversationID    string    `json:"conversation_id,omitempty"`
+	RevisionID        string    `json:"revision_id,omitempty"`
+	Status            string    `json:"status"`
+	Urgent            bool      `json:"urgent,omitempty"`
+	CreatedAt         time.Time `json:"created_at"`
+	ReadAt            time.Time `json:"read_at,omitempty"`
+	Rating            string    `json:"rating,omitempty"`
+	RatedAt           time.Time `json:"rated_at,omitempty"`
+	RatingVersion     uint64    `json:"rating_version,omitempty"`
+	DesktopNotifiedAt time.Time `json:"desktop_notified_at,omitempty"`
+	PhoneNotifiedAt   time.Time `json:"phone_notified_at,omitzero"`
 }
 
 type RatingSummary struct {
@@ -376,6 +378,9 @@ func validateEntry(entry Entry) error {
 			return errors.New("desktop handoff timestamp does not match delivery state")
 		}
 	}
+	if entry.Image != "" && ImageRef(entry.Image) != entry.Image {
+		return errors.New("invalid update image")
+	}
 	if len(entry.NextStep) > 1024 || len(entry.Evidence) > 8 {
 		return errors.New("update evidence is too large")
 	}
@@ -412,7 +417,7 @@ func eventDigest(text string) string {
 }
 
 func sameEvent(a, b Entry) bool {
-	return a.Kind == b.Kind && a.Title == b.Title && a.Summary == b.Summary && a.NextStep == b.NextStep && slices.Equal(a.Evidence, b.Evidence) && a.JobID == b.JobID && a.GoalID == b.GoalID && a.OriginConversationID == b.OriginConversationID && a.AttemptID == b.AttemptID && a.ConversationID == b.ConversationID && a.RevisionID == b.RevisionID && a.Status == b.Status && a.Urgent == b.Urgent
+	return a.Kind == b.Kind && a.Title == b.Title && a.Summary == b.Summary && a.NextStep == b.NextStep && a.Image == b.Image && slices.Equal(a.Evidence, b.Evidence) && a.JobID == b.JobID && a.GoalID == b.GoalID && a.OriginConversationID == b.OriginConversationID && a.AttemptID == b.AttemptID && a.ConversationID == b.ConversationID && a.RevisionID == b.RevisionID && a.Status == b.Status && a.Urgent == b.Urgent
 }
 
 var inboxMu sync.Mutex
