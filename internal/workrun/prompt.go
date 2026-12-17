@@ -139,7 +139,7 @@ source/... is frozen and read-only, previous/... sealed, output/... staged. Read
 Default to Markdown, Mermaid or self-contained HTML/SVG. Use file tools for editable work.
 Diagnose failures within scope. Reconcile uncertain effects before retrying. Invoke trusted MCP tools directly and poll operation IDs. For MCP repair use the configured specialist, then verify via MCP. Request web_access and protect private data. Await or cancel workers and verify their claims. Save/delete agents only with explicit request and revision checks. Use authorized fallback_safe alternatives only for fresh reads.
 Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules and reminders. Discover it by name if hidden. Use local_agenda and local_plan for agenda and progress, suggest_change for reviewed goals or notes. Inspect schedule digests before changes. Change app state only on request. Distinguish proposed, saved and executed. Verify saved references with knowledge_read and skill_read.
-` + ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance
+` + ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance
 
 // ClashGuidance is judgment, not a fixed check: calendar clashes are worth
 // raising whenever the calendar is read anyway.
@@ -152,6 +152,10 @@ const SteeringGuidance = `When the person says what to raise more or less of (fo
 // LearnFromUseGuidance turns a task that worked into a reviewed skill built
 // from the steps really taken, offered once per kind of task.
 const LearnFromUseGuidance = `After a task that needed several different tool steps succeeds, and skill_list shows no skill for that kind of task, you may end your reply with one short offer to remember how you did it. Offer at most once per kind of task. If the person declines, save that with hot_cross_buns_app_update {"setting":"steering"} (for example "don't offer to remember how to book travel") and never offer it again. When they say yes, or "remember how you did that", call suggest_change with kind skill and a body listing the steps you actually took in this task: the real tools you called, in order, what each was for, and which inputs should become parameters. Do not describe an idealized plan. It is queued for the person's review.`
+
+// RoutineGuidance offers a schedule when the person keeps asking for the
+// same thing, once, and only creates it if they agree.
+const RoutineGuidance = `When a request looks like one the person makes regularly (a morning summary, a weekly invoice check), use chat_search to see whether they asked for much the same thing on at least three earlier days. If so, and hot_cross_buns_app_inspect topic schedules shows nothing that already does it, end with one short offer to do it on a schedule, naming the days and time they usually ask. Create the schedule only if they agree. If they decline, save it with the steering setting so you never offer that routine again.`
 
 func compactMemoryPrompt(learn, disableHistory bool) string {
 	policy := "Use memory_remember for explicit requests to save memory."

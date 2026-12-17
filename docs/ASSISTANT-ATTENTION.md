@@ -46,7 +46,16 @@ and which inputs become parameters, through `suggest_change`, so you review
 it before it is saved. A no is saved as a steering preference and the offer
 is not repeated.
 
+## Suggesting routines from repeated requests
+
+When a request looks like one you make regularly, the assistant checks your
+chats (`chat_search`) for much the same request on at least three earlier
+days. If it finds them and no schedule already does it, it offers once to do
+it on a schedule at the days and time you usually ask, and creates the
+schedule only if you agree. A no is saved as a steering preference.
+
 Tests: `TestWorkGuidanceRaisesCalendarClashes`,
-`TestWorkGuidanceSavesSteeringAndLearnsFromUse` (internal/workrun),
+`TestWorkGuidanceSavesSteeringAndLearnsFromUse`,
+`TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests` (internal/workrun),
 `TestSteeringAddListRemove` (internal/steering) and
 `TestSteeringIsSavedListedUndoneAndReadByChecks` (cmd/hot-cross-buns).

@@ -827,3 +827,8 @@ func TestWorkGuidanceSavesSteeringAndLearnsFromUse(t *testing.T) {
 	}
 }
 
+func TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests(t *testing.T) {
+	if !strings.Contains(compactWorkGuidance, "at least three earlier days") {
+		t.Error("work guidance misses routine suggestions")
+	}
+}
