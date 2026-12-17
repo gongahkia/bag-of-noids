@@ -188,10 +188,27 @@ test('model picker searches configured models, filters providers and sends suppo
   search.value='';search.dispatchEvent(new window.Event('input'));
   const providerFilter=pane.element.querySelector('[aria-label="Model providers"] button:last-child');providerFilter.focus();providerFilter.click();assert.equal(document.activeElement,pane.element.querySelector('[aria-label="Model providers"] [aria-pressed="true"]'));
   pane.element.querySelector('[aria-label="All models"]').click();
-  const unavailable=[...pane.element.querySelectorAll('.model-menu-list button')].find(node=>node.textContent.includes('Unavailable'));assert.equal(unavailable.disabled,true);
+  assert.equal([...pane.element.querySelectorAll('.model-menu-list button')].some(node=>node.textContent.includes('Unavailable')),false,'models that need setup stay out of the picker');
   const high=[...pane.element.querySelectorAll('.model-menu-effort button')].find(node=>node.textContent.startsWith('High'));high.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(choices[1].action.effort,'high');
   pane.update({...state,composer:{...state.composer,disabled:'Work is running'}},true);assert.ok([...pane.element.querySelectorAll('.model-menu-choice')].every(node=>node.disabled));
   assert.match(pane.element.textContent,/Work is running/);pane.element.remove();
+});
+
+test('model picker lists only ready models and hides providers with nothing set up',()=>{
+  const pane=modelPicker({select:async()=>{},providers(){}});document.body.append(pane.element);pane.element.removeAttribute('popover');
+  const models=[{provider:'codex-cli',model:'gpt-5.5',label:'gpt-5.5'},{provider:'acp',model:'gemini',label:'Gemini CLI',unavailable:'Sign in to Gemini CLI'},{provider:'pi',model:'openai-codex/gpt-5.6-luna',label:'openai-codex/gpt-5.6-luna',unavailable:'Pi has no login for this model'}];
+  pane.update({context:'conversation:one',provider:'codex-cli',model:'gpt-5.5',composer:{id:'one',effort:'standard',models}},true);
+  const listed=()=>[...pane.element.querySelectorAll('.model-menu-list button')].map(node=>node.textContent);
+  assert.equal(listed().length,1);assert.match(listed()[0],/gpt-5\.5/);
+  assert.equal(pane.element.querySelectorAll('[aria-label="Model providers"] button').length,2,'only the ready provider gets a tab');
+  // The current choice stays visible, disabled, so the picker explains why.
+  pane.update({context:'conversation:one',provider:'acp',model:'gemini',composer:{id:'two',effort:'standard',models}},true);
+  const current=[...pane.element.querySelectorAll('.model-menu-list button')].find(node=>node.textContent.includes('Gemini CLI'));assert.equal(current.disabled,true);assert.match(current.textContent,/Sign in to Gemini CLI/);
+  assert.equal(listed().some(text=>text.includes('gpt-5.6-luna')),false);
+  pane.update({context:'conversation:one',provider:'',model:'',composer:{id:'three',effort:'standard',models:models.slice(1)}},true);
+  assert.equal(pane.element.querySelectorAll('.model-menu-list button').length,0);assert.match(pane.element.querySelector('.model-menu-list').textContent,/Set up a provider in Models/);
+  assert.equal(pane.element.querySelectorAll('[aria-label="Model providers"] button').length,1);
+  pane.element.remove();
 });
 
 test('plan questions require each answer and support both choices and custom text without approving work',()=>{

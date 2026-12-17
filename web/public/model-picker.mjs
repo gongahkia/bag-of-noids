@@ -28,7 +28,10 @@ export function modelPicker({ select, providers }) {
   function paint() {
     if (!state) return;
     const disabled = busy || !available || !state.composer || !!state.composer.disabled;
-    const values = state.composer?.models || [];
+    // The picker offers only models that are ready to use. Setting up a
+    // provider or agent belongs in Models; the current choice stays listed
+    // (disabled, with its reason) so the picker explains what needs fixing.
+    const values = (state.composer?.models || []).filter(item => !item.unavailable || (state.provider === item.provider && state.model === item.model));
     const names = [...new Set(values.map(item => item.provider))];
     if (provider && !names.includes(provider)) provider = '';
     const filter = (value, text, mark) => { const node = button('', () => { provider = value; paint(); rail.querySelector('[aria-pressed="true"]')?.focus(); motion.reveal(); }); node.title = text; node.setAttribute('aria-label', text); node.setAttribute('aria-pressed', String(provider === value)); node.append(mark); return node; };
@@ -43,7 +46,7 @@ export function modelPicker({ select, providers }) {
       const text = element('span'); text.append(element('span', item.label || item.model), element('small', item.unavailable || providerLabel(item.provider), 'hint'));
       node.append(brandIcon(providerBrand(item.provider), providerFallbackIcon(item.provider)), text); if (chosen) node.append(icon('check')); return node;
     }));
-    if (!matches.length) list.append(element('p', values.length ? 'No matching models.' : state.composer?.readiness?.issue || 'No configured models. Set up a provider to begin.', 'hint'));
+    if (!matches.length) list.append(element('p', values.length ? 'No matching models.' : state.composer?.readiness?.issue || 'No models are set up yet. Set up a provider in Models.', 'hint'));
     reasoning.replaceChildren(element('h2', 'Work effort'), ...efforts.map(([value, title, description]) => {
       const node = button('', () => void apply({action:'effort',effort:value}), 'quiet model-menu-choice'); node.disabled = disabled; node.setAttribute('aria-pressed', String(state.composer?.effort === value));
       const text = element('span'); text.append(element('span', title), element('small', description, 'hint')); node.append(text); if (state.composer?.effort === value) node.append(icon('check')); return node;
