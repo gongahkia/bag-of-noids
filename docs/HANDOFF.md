@@ -22,25 +22,22 @@ and [ENGINEERING-REVIEW-2026-12.md](ENGINEERING-REVIEW-2026-12.md)
 
 Run on the 16 GB machine one package or file at a time, at low priority.
 
-- **Go `internal/...`:** all pass except two `internal/workrun` tests,
-  `TestWorkManagerCanChooseDirectWorkOrDelegate/compact_handoff` and
-  `TestCompactInspectionReadsCapturedTextWithRoomForEvidence`. Both fail on
-  `origin/main` too: small context windows leave no room for
-  `delegate_agents` and the captured-source reader. Shortening today's added
-  guidance fixed the `small_direct` case.
-- **Go `cmd/hot-cross-buns`:** 495 pass. All 21 earlier failures were the
-  retired own-Google route and predated today. Those tests were deleted
-  (`61aa7ecf9`); the failed-read attention test was ported to a JSON
-  source.
-- **Web:** 88 of 91 files pass, including every test written today
-  (`draft-sync-page` ran in Chromium). Three tests fail on `origin/main`
-  too:
-  - `browser-extension`: "two shared tabs can be shown side by side…"
-    (line 370 expects a function to be undefined).
-  - `harness-recovery`: "plain chat recovers after unavailable…" (2 calls,
-    expected 3).
-  - `work-journeys`: "natural availability checks… 16384 context profile",
-    the same small-window pressure as the workrun tests.
+- **Everything passes** after the fixes below: every `internal` package,
+  all 495 `cmd/hot-cross-buns` tests, and all 91 web files (459 tests; 3
+  opt-in live tests skip without their environment).
+- Five tests that failed on `origin/main` too are fixed:
+  - Two `workrun` small-window tests: guidance for app chats (clashes,
+    steering, remembering skills, routines) went into every run's compact
+    prompt. Only app chats get it now, at every window size.
+  - `work-journeys` 16384: the tool the router picked for a turn now gets
+    the same headroom as other required tools.
+  - `browser-extension` "two shared tabs": the test hides the built-in
+    split-view API itself, so it no longer depends on the Chromium version.
+  - `harness-recovery`: a connection that drops before any response
+    (EOF, reset, broken pipe) is now retried for every provider, within
+    the usual bounded attempts (`agent.InterruptedTransport`).
+- The 21 `cmd` failures were all tests of the retired own-Google route;
+  they were deleted (`61aa7ecf9`).
 - **Not run:** the scripted day (`node scripts/scripted-day.mjs`, spends
   subscription usage), the opt-in live tests, and the manual checks in
   section 2.
