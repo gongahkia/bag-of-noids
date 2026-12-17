@@ -164,43 +164,6 @@ func (r Runtime) Invoke(ctx context.Context, mode action.Mode, connectorID, oper
 	}
 }
 
-// GmailWatchProfile reads only the mailbox history cursor. The caller must
-// enforce the same selected Gmail read permission as its watched query.
-func (r Runtime) GmailWatchProfile(ctx context.Context, connectorID string) (Result, error) {
-	descriptor, found := r.Registry.Get(connectorID)
-	if !found || descriptor.Kind != KindGoogle {
-		return Result{}, errors.New("Google connector is required for Gmail watch profile")
-	}
-	return r.requestJSON(ctx, descriptor, "gmail_watch_profile", http.MethodGet, serviceBase(descriptor, "gmail_profile")+"/gmail/v1/users/me/profile", nil, false)
-}
-
-// GmailWatchHistory reads a bounded page of mailbox changes after a retained
-// cursor. It is an internal watch primitive, not a model-visible operation.
-func (r Runtime) GmailWatchHistory(ctx context.Context, connectorID, historyID, pageToken string) (Result, error) {
-	descriptor, found := r.Registry.Get(connectorID)
-	if !found || descriptor.Kind != KindGoogle || !validGmailHistoryID(historyID) || len(pageToken) > 2048 || strings.ContainsAny(pageToken, "\x00\r\n") {
-		return Result{}, errors.New("invalid Gmail watch history request")
-	}
-	query := url.Values{"startHistoryId": {historyID}, "maxResults": {"100"}}
-	if pageToken != "" {
-		query.Set("pageToken", pageToken)
-	}
-	endpoint := serviceBase(descriptor, "gmail_history") + "/gmail/v1/users/me/history?" + query.Encode()
-	return r.requestJSON(ctx, descriptor, "gmail_watch_history", http.MethodGet, endpoint, nil, false)
-}
-
-func validGmailHistoryID(value string) bool {
-	if len(value) == 0 || len(value) > 32 {
-		return false
-	}
-	for _, digit := range value {
-		if digit < '0' || digit > '9' {
-			return false
-		}
-	}
-	return true
-}
-
 // PrepareAction validates and pins a high-risk connector payload without
 // performing network I/O. The returned proposal contains the exact compact
 // JSON body as its human-reviewable preview and binds it by SHA-256.

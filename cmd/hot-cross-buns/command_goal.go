@@ -259,14 +259,8 @@ func goalCommand(args []string, out io.Writer) error {
 				case connector.KindHTTPJSON:
 					watchSources = append(watchSources, jobs.WatchSource{ConnectorID: id, Operation: "fetch"})
 				case connector.KindGoogle:
-					hasGoogle = true
-					if *gmailQuery == "" {
-						return errors.New("Google goal watch requires --gmail-query")
-					}
-					if *gmailQuery != "" {
-						watchSources = append(watchSources, jobs.WatchSource{ConnectorID: id, Operation: "gmail_list", Query: *gmailQuery})
-					}
-
+					// The own-Google route is retired; nothing on it can be watched.
+					return errors.New(connector.GoogleRouteRemovedNotice)
 				default:
 					return fmt.Errorf("connector %q has no bounded goal watch reader", id)
 				}

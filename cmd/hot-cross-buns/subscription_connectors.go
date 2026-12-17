@@ -51,7 +51,6 @@ func (codexSubscription) CallSubscriptionTool(ctx context.Context, brain, tool s
 // makes until Close, for checks that read several pages in a row. Tool
 // lists still come from the shared short-lived cache.
 type heldCodexSubscription struct {
-	codexSubscription
 	mu      sync.Mutex
 	session *cliagent.ConnectorSession
 }
@@ -211,8 +210,6 @@ func subscriptionDescriptors(brain string) []connector.Descriptor {
 	}
 	return out
 }
-
-var errNoSubscriptionConnectors = errors.New("Gmail and Google Calendar come through your coding subscription's own connectors. Sign in to Codex (codex login), connect Gmail and Google Calendar there (/plugins), then choose Use your subscription's Gmail and Calendar in Connections")
 
 // errGoogleRouteRemoved answers any attempt to set up or sign in to a Google
 // connection made with your own Google Cloud project.

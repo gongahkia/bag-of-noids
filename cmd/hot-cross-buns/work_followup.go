@@ -214,17 +214,8 @@ func followupSources(draft followup.Draft) ([]jobs.WatchSource, map[string]strin
 		case connector.KindHTTPJSON:
 			sources = append(sources, jobs.WatchSource{ConnectorID: id, Operation: "fetch"})
 		case connector.KindGoogle:
-			hasGoogle = true
-			if draft.GmailQuery == "" && draft.CalendarDays == 0 {
-				return nil, nil, "", errors.New("select a mail query or explicit Calendar window for Google")
-			}
-			if draft.GmailQuery != "" {
-				sources = append(sources, jobs.WatchSource{ConnectorID: id, Operation: "gmail_list", Query: draft.GmailQuery})
-			}
-
-			if draft.CalendarDays > 0 {
-				sources = append(sources, jobs.WatchSource{ConnectorID: id, Operation: "calendar_events", CalendarID: draft.CalendarID, Days: draft.CalendarDays})
-			}
+			// The own-Google route is retired; nothing on it can be watched.
+			return nil, nil, "", errors.New(connector.GoogleRouteRemovedNotice)
 		default:
 			return nil, nil, "", fmt.Errorf("%s has no bounded follow-up reader", id)
 		}
