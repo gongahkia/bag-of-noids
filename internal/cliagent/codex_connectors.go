@@ -72,7 +72,7 @@ func (m CodexModel) ConnectorTools(ctx context.Context, namespace string) ([]Con
 	}
 	var tools []ConnectorTool
 	for _, tool := range all {
-		if strings.HasPrefix(tool.Name, namespace+".") {
+		if namespace == "" || strings.HasPrefix(tool.Name, namespace+".") { // "" lists every app
 			tools = append(tools, tool)
 		}
 	}

@@ -116,6 +116,9 @@ func (s Store) Read(provider string) (Credential, bool, error) {
 		return Credential{}, false, err
 	}
 	credential, ok := credentials[provider]
+	if ok && sealedCredential(credential) {
+		return Credential{}, false, nil // its Keychain secret is unavailable
+	}
 	return cloneCredential(credential), ok, nil
 }
 
@@ -245,6 +248,7 @@ func (s Store) readAll() (map[string]Credential, error) {
 	if err := json.Unmarshal(contents, &credentials); err != nil {
 		return nil, fmt.Errorf("decode credential file: %w", err)
 	}
+	credentials, _ = openConnectorSecrets(credentials)
 	for provider, credential := range credentials {
 		if _, err := validProvider(provider); err != nil {
 			return nil, fmt.Errorf("invalid credential provider %q", provider)
@@ -257,6 +261,11 @@ func (s Store) readAll() (map[string]Credential, error) {
 }
 
 func (s Store) writeAll(credentials map[string]Credential) error {
+	previous, _ := os.ReadFile(s.path)
+	credentials, err := sealConnectorSecrets(credentials, sealedOnDisk(previous))
+	if err != nil {
+		return err
+	}
 	payload, err := json.MarshalIndent(credentials, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode credential file: %w", err)

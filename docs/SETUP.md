@@ -103,3 +103,31 @@ checklist's last step offers one: "Want a short brief each morning?". "Yes,
 set it up" puts the request in the box ("Set up a daily brief each weekday at
 8am…") for you to send; the assistant then proposes the schedule for review.
 Dismiss means it is not offered again while nothing changes.
+
+## Connecting other services from the chat
+
+Ask in the chat ("connect Linear"). The assistant:
+
+1. Looks first (inspection topic `connector_sources`): saved connections, the
+   subscription's own apps (Codex's connected apps), and remote servers in
+   the official MCP registry (`registry.modelcontextprotocol.io`; only the
+   service name is sent). It uses one that fits and says what it found.
+2. Builds only if nothing fits: update setting `connector`, action `add`, a
+   remote MCP server (HTTPS only) with `none`, `bearer` or `oauth` sign-in
+   and the tool it reads or searches with. You review it before it is saved.
+3. Keys never go through the chat. You paste a key in Connections → the
+   connection, or press Sign in for OAuth (in your browser). Connector
+   secrets (`connector-…` credentials) are kept in the macOS Keychain under
+   the service `hot-cross-buns-connector` (`internal/keychain`); the private
+   credential file holds only a placeholder. Provider API keys stay in that
+   file as before. An existing connector credential moves to the Keychain
+   the next time the file is written. If the Keychain cannot be read, the
+   connection reads as signed out; the placeholder is never written over the
+   real secret. Tests use a private folder (`HCB_TEST_SECRETS_DIR`).
+4. Proves it works (action `prove`): the tool list, then one real read or
+   search with real arguments. The assistant says it works only when
+   `verified` is true. Actions through the connection still wait for your
+   exact approval.
+
+Tests: `TestConnectorSecretsLeaveTheFileAndComeBack` (internal/auth) and
+`TestConnectorSourcesLookBeforeBuilding` (cmd/hot-cross-buns).

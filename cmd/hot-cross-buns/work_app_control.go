@@ -56,6 +56,8 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 		return c.inspectLookingAfter(ctx, query)
 	case "steering":
 		return c.inspectSteering()
+	case "connector_sources":
+		return c.inspectConnectorSources(ctx, query.Query)
 	case "setup":
 		// The setup self-test: a real read through the subscription, no account data returned.
 		return readSetupStatus(ctx, subscriptionBridge, true)
@@ -181,6 +183,9 @@ func (c hotCrossBunsAppController) Prepare(ctx context.Context, change workrun.A
 	}
 	if change.Setting == "steering" {
 		return c.prepareSteering(change)
+	}
+	if change.Setting == "connector" {
+		return c.prepareConnectorBuild(change)
 	}
 	if change.Setting == "schedule" {
 		return c.prepareSchedule(ctx, change)
