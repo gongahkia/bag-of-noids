@@ -215,3 +215,40 @@ worktree had a copied `web/.build`, so the build was skipped and the
 extension's own bread bundle (`browser-extension/vendor/bread.js`, git-ignored)
 was never made; with that file in place, `browser-extension.test.mjs` passed
 34 of 34. A worktree prepared this way needs that file copied too.
+
+## Changes made, 17 December 2026
+
+The 13 items the owner signed off (see
+[NEXT-WORK-2026-12-16.md](NEXT-WORK-2026-12-16.md) for the commit of each).
+All are local commits; nothing was pushed; no README changed.
+
+**Testing is not finished.** The owner asked to keep memory free for other
+work, so the full web suite and the full `cmd/hot-cross-buns` Go package
+were not run after the last items. The memory guard stopped the full `cmd`
+package twice before that. What was run is below; everything else is
+written but unrun.
+
+| What changed | Checked by | Not covered |
+| --- | --- | --- |
+| "Do this regularly…" removed from the response menu. | rendering tests | — |
+| Dismiss or correct one follow-up from its card. | `followups.test.mjs`, `followups-page.test.mjs` | — |
+| Draft kept in step between laptop and a paired phone (`web/public/draft-merge.mjs`; drafts go only to `?changes=1` streams). | `draft-merge` 5/0, `draft-sync-page` 2/0 (about 150–290 ms), `phone-share-page`, `rich-composer`, `send-later-page`, `main-chat` | A real phone over Tailscale. |
+| Local chat and embedding models removed; local Whisper kept; old settings read without rewriting. | targeted `cmd` tests, `workrun`, `workapp`, `config`, `retrieval`, `modelcatalog`; web `static-routes`, `rendering`, `models-server`, `server` | The full `cmd` package. The fixture's prebuilt runtime binary is stale. |
+| "What are you looking after for me?" (topic `looking_after`). | targeted `cmd` test | — |
+| Calendar clashes judged whenever the calendar is read, in chats and scheduled checks. | `workrun` guidance test | Live calendars. |
+| Steering by talking (`internal/steering`) and learning from use. | `steering` package, targeted `cmd` tests | — |
+| Routines offered from repeated requests. | `workrun` guidance test | — |
+| Gmail and Calendar through the coding subscription (connector kind `subscription`, Codex app-server); the own-Google route retired with a notice; `setup check`. | targeted `cmd` tests (Subscription, ConnectorCheck); `go vet` | Old `cmd` tests of the Google route may now fail. Claude Code has no bridge. Calendar is not connected on the owner's Codex. |
+| Signed-in coding subscriptions in Models, with Sign in. | `coding-clis` 2/0 | — |
+| Voice without a key; optional ElevenLabs key in the Keychain. | `secrets.test.mjs` (written) | Unrun. |
+| Next setup step raised as a follow-up; daily brief offered once setup works. | `setup-checklist` + `followups` 9/0 | — |
+| Connectors from the chat: look first (saved, subscription apps, MCP registry), add after review, connector secrets in the Keychain, prove with a real read. | `go vet` | `TestConnectorSecretsLeaveTheFileAndComeBack`, `TestConnectorSourcesLookBeforeBuilding` written, unrun. |
+| Scorecard from real use and catching misses in briefs. | `followups` 10/0 (incl. the new scorecard test) | `TestScorecardCountsWhatHappenedToEachItem` written, unrun. |
+| One scripted day for every subscription (`scripts/scripted-day.mjs`). | grading test 1/0 | Not run against any brain yet. |
+| Voice on a paired phone checked and documented. | — | A real phone. |
+
+To finish: run the web suite one file at a time and the `cmd` package from a
+compiled test binary in slices, both under the memory guard, from a
+detached worktree with `browser-extension/vendor/bread.js` copied in; fix
+the old Google-route tests; then run the scripted day once.
+
