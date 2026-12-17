@@ -18,53 +18,50 @@ and [ENGINEERING-REVIEW-2026-12.md](ENGINEERING-REVIEW-2026-12.md)
 - On a small machine: run tests one file at a time at low priority, never
   two Chromiums at once.
 
-## 1. Finish testing (nothing below has had a full run)
+## 1. Test results, 17 December 2026
 
-The full web suite and the full `cmd/hot-cross-buns` Go package were not run
-after the 13 items (the owner asked to keep memory free), nor after the
-17 December items in section 2. Every change since then has been
-compile-checked only (`go vet`, `node --check`). Do this first:
+Run on the 16 GB machine one package or file at a time, at low priority.
 
-- Web: each `web/tests/*.test.mjs` on its own (`node --test <file>`), from
-  a detached worktree with `browser-extension/vendor/bread.js` copied in.
-  The web fixture now sets `HCB_TEST_SECRETS_DIR`.
-- Go: `go test ./internal/...` per package; for `cmd/hot-cross-buns`
-  compile once (`go test -c -o /tmp/cmd.test ./cmd/hot-cross-buns/`) and
-  run it in slices with `-test.run` (the whole package at once ran out of
-  memory on 8 GB).
-- Rebuild the runtime binary first: the prebuilt
-  `runtime/hot-cross-buns-runtime` the web fixture uses is stale (it
-  predates the local-model removal). Point tests at a fresh build with
-  `HOT_CROSS_BUNS_WEB_BINARY`.
-- Old `cmd` tests of the retired own-Google route may still fail. The Gmail
-  watch ones were deleted (section 2, item 12). Others still build
-  KindGoogle connections: `TestGoogleGoalWatchFollowsSameAccountAndStopsBeforeReadingDifferentAccount`,
-  `TestGoalAccessChecksSelectedReadsWithoutChangingWatchHistory`,
-  `TestScheduledNotificationConditionsCannotHideFailedAccountReads`,
-  `TestWorkGmailReconcileChecksSentWithoutRetryingOrChangingSealedAction`,
-  `TestCalendarWatchStableWithinLocalDayAndDetectsChangedEvents`,
-  `TestCalendarPermissionModePreservesOtherServicesAndRejectsInvalidMode`,
-  and the catalog and sign-in tests. Delete or update each one that fails.
-- Written but never run:
-  - Earlier: `TestConnectorSecretsLeaveTheFileAndComeBack` (internal/auth),
-    `TestConnectorSourcesLookBeforeBuilding`,
-    `TestScorecardCountsWhatHappenedToEachItem` (cmd),
-    `web/tests/secrets.test.mjs`, and the web suites touched by voice,
-    Models and the setup checklist.
-  - 17 December, Go: `job_account_trigger_subscription_test.go`,
-    `TestSubscriptionTriggerToolMustMatchTheKind` (internal/jobs),
-    `codex_native_executable_test.go`, `subscription_preflight_test.go`,
-    `job_clashes_test.go`, `claude_connectors_test.go`,
-    `TestRetiredGmailWatchFailsBeforeAnyNetworkAccess` (cmd),
-    `internal/steering/judge_test.go`, `internal/clashes/clashes_test.go`,
-    `internal/workhome/overview_clash_test.go`,
-    `internal/extension/secrets_test.go` and
-    `internal/tools/skill_recorded_test.go`.
-  - 17 December, web: additions to `web/tests/followups.test.mjs` and
-    `web/tests/setup-checklist.test.mjs`, and the new
-    `web/tests/draft-sync-page.test.mjs` case (Chromium).
-- Then run the scripted day once (`node scripts/scripted-day.mjs`; spends
-  subscription usage) and paste its table into ASSISTANT-ATTENTION.md.
+- **Go `internal/...`:** all pass except two `internal/workrun` tests,
+  `TestWorkManagerCanChooseDirectWorkOrDelegate/compact_handoff` and
+  `TestCompactInspectionReadsCapturedTextWithRoomForEvidence`. Both fail on
+  `origin/main` too: small context windows leave no room for
+  `delegate_agents` and the captured-source reader. Shortening today's added
+  guidance fixed the `small_direct` case.
+- **Go `cmd/hot-cross-buns`:** 495 pass. All 21 earlier failures were the
+  retired own-Google route and predated today. Those tests were deleted
+  (`61aa7ecf9`); the failed-read attention test was ported to a JSON
+  source.
+- **Web:** 88 of 91 files pass, including every test written today
+  (`draft-sync-page` ran in Chromium). Three tests fail on `origin/main`
+  too:
+  - `browser-extension`: "two shared tabs can be shown side by side…"
+    (line 370 expects a function to be undefined).
+  - `harness-recovery`: "plain chat recovers after unavailable…" (2 calls,
+    expected 3).
+  - `work-journeys`: "natural availability checks… 16384 context profile",
+    the same small-window pressure as the workrun tests.
+- **Not run:** the scripted day (`node scripts/scripted-day.mjs`, spends
+  subscription usage), the opt-in live tests, and the manual checks in
+  section 2.
+
+How to run them on this machine:
+
+- Use **Node 22.12 or newer**. fnm's default here is 20.19.5, which fails
+  most page tests (`node:sqlite`, undici in jsdom). Run with
+  `fnm exec --using=26.7.0 node --test tests/<file>.test.mjs`.
+- Install packages first: `npm ci --prefix web` and
+  `npm ci --prefix app-host` (the web fixture imports
+  `app-host/tests/pdf-fixture.mjs`). Then `node web/build.mjs` and
+  `node web/build.mjs extension` for `browser-extension/vendor/bread.js`.
+- Build the runtime with `node scripts/build-runtime.mjs`, then set
+  `HOT_CROSS_BUNS_WEB_BINARY` to `runtime/hot-cross-buns-runtime`.
+- Browser tests need `HCB_BROWSER_EVAL_RUNTIME`, a folder with
+  `node_modules/playwright`. Here that is
+  `~/.npm/_npx/31e32ef8478fbf80`; without it they skip.
+- Set `HCB_TEST_SECRETS_DIR` to a temporary folder.
+- For `cmd`, compile once with `go test -c`, then run in slices of 30
+  with `-test.run`.
 
 ## 2. Built 17 December 2026, waiting for tests and manual checks
 
