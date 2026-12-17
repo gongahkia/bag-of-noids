@@ -145,7 +145,7 @@ Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules
 // chat_search, suggest_change), so only app chats get it; scheduled checks
 // add ClashGuidance themselves. Keeping it out of other runs leaves small
 // context windows room for their tools.
-const appChatGuidance = ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance
+const appChatGuidance = ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance + "\n" + FollowupNamingGuidance
 
 // ClashGuidance is judgment, not a fixed check: calendar clashes are worth
 // raising whenever the calendar is read anyway.

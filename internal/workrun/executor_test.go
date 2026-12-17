@@ -833,6 +833,12 @@ func TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests(t *testing.T) {
 	}
 }
 
+func TestWorkGuidanceNamesBrandsSoFollowupsGetALogo(t *testing.T) {
+	if !strings.Contains(appChatGuidance, "spell it the usual way in the title") {
+		t.Error("work guidance misses follow-up naming")
+	}
+}
+
 func TestAppChatGuidanceOnlyInAppChats(t *testing.T) {
 	for _, compact := range []bool{true, false} {
 		if !strings.Contains(systemPrompt(Request{ForegroundApp: true, Mode: action.Inspect}, compact), "Calendar clashes are very helpful") {
