@@ -261,7 +261,8 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 				fit.Messages = initial[len(initial)-1:]
 			}
 			budget := startupLimit
-			if slices.Contains(required, name) || name == "read_file" && request.hasSourceFiles {
+			// The routed tool hint is the tool this turn was chosen for.
+			if slices.Contains(required, name) || name == hint || name == "read_file" && request.hasSourceFiles {
 				budget = max(startupLimit, limit-limit/8)
 			}
 			if policy.RequestTokens(fit) > budget {

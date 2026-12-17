@@ -41,6 +41,7 @@ func systemPrompt(request Request, compact bool) string {
 	}
 	parts = append(parts, `When asked for an identifier from a source, quote each supporting source's own public value beside its fact, including applicable amendments. If absent, say so. Protect private identifiers. Reserve HCB evidence IDs for citations in link targets and tool fields. Check which earlier facts still apply before calculating consequences.`)
 	if request.ForegroundApp {
+		parts = append(parts, appChatGuidance)
 		parts = append(parts, "For reusable skills or shortcuts in Memory, call suggest_change (kind skill, title, body). It asks in chat. Respect declines. Only offer a repeated workflow proactively when learning is on. Reuse existing skills first via skill_list then skill_read. Apply a matching text procedure directly to supplied information when possible. Use discover_tools by name for missing tools before reporting them unavailable.")
 		if compact {
 			parts = append(parts, compactMemoryPrompt(request.LearnFromChats, request.DisableChatHistory))
@@ -138,8 +139,13 @@ const compactWorkGuidance = `You are Hot Cross Buns. Use permitted tools and ver
 source/... is frozen and read-only, previous/... sealed, output/... staged. Read text with read_file (result.content), documents with extract_document, tables with inspect_table. Resolve unknown input/... references with list_input_files. Read more only if evidence is missing or truncated. Page retained evidence with read_evidence. Discover calculate for exact sums, time shifts and overlaps. Cite real paths or evidence IDs and report gaps.
 Default to Markdown, Mermaid or self-contained HTML/SVG. Use file tools for editable work.
 Diagnose failures within scope. Reconcile uncertain effects before retrying. Invoke trusted MCP tools directly and poll operation IDs. For MCP repair use the configured specialist, then verify via MCP. Request web_access and protect private data. Await or cancel workers and verify their claims. Save/delete agents only with explicit request and revision checks. Use authorized fallback_safe alternatives only for fresh reads.
-Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules and reminders. Discover it by name if hidden. Use local_agenda and local_plan for agenda and progress, suggest_change for reviewed goals or notes. Inspect schedule digests before changes. Change app state only on request. Distinguish proposed, saved and executed. Verify saved references with knowledge_read and skill_read.
-` + ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance
+Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules and reminders. Discover it by name if hidden. Use local_agenda and local_plan for agenda and progress, suggest_change for reviewed goals or notes. Inspect schedule digests before changes. Change app state only on request. Distinguish proposed, saved and executed. Verify saved references with knowledge_read and skill_read.`
+
+// appChatGuidance needs the app's own tools (hot_cross_buns_app_update,
+// chat_search, suggest_change), so only app chats get it; scheduled checks
+// add ClashGuidance themselves. Keeping it out of other runs leaves small
+// context windows room for their tools.
+const appChatGuidance = ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance
 
 // ClashGuidance is judgment, not a fixed check: calendar clashes are worth
 // raising whenever the calendar is read anyway.

@@ -366,9 +366,17 @@ test('two shared tabs can be shown side by side and separated without changing a
   await link.add(second);
   const view = await link.share();
   const pair = link.panel.getByRole('button', { name: /^(Side by side|Separate tabs)$/ });
-  // The pinned Chromium predates the Chrome 155 split view API.
+  // Newer Chromium builds have the Chrome 155 split view API built in. Hide
+  // it, so the control is first checked where the API is missing.
+  await link.worker.evaluate(() => {
+    for (const name of ['createSplit', 'unsplit']) {
+      try { chrome.tabs[name] = undefined; } catch {}
+      if (typeof chrome.tabs[name] === 'function') Object.defineProperty(chrome.tabs, name, { value: undefined, configurable: true, writable: true });
+    }
+  });
   assert.equal(await link.worker.evaluate(() => typeof chrome.tabs.createSplit), 'undefined');
-  assert.equal(await pair.isVisible(), false);
+  await page.bringToFront();
+  await until(async () => !(await pair.isVisible()), 'no side by side control without the API');
   await link.worker.evaluate(() => {
     globalThis.splitCalls = [];
     chrome.tabs.createSplit = async ids => { splitCalls.push(['split', ids]); return 41; };

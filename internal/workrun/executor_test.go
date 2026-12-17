@@ -814,21 +814,32 @@ func TestExecutorConnectedRequestNeedsNoInventedOutputFile(t *testing.T) {
 }
 
 func TestWorkGuidanceRaisesCalendarClashes(t *testing.T) {
-	if !strings.Contains(compactWorkGuidance, "Calendar clashes are very helpful") {
+	if !strings.Contains(appChatGuidance, "Calendar clashes are very helpful") {
 		t.Error("work guidance misses calendar clashes")
 	}
 }
 
 func TestWorkGuidanceSavesSteeringAndLearnsFromUse(t *testing.T) {
 	for _, want := range []string{`"setting":"steering"`, "remember how you did that", "steps you actually took"} {
-		if !strings.Contains(compactWorkGuidance, want) {
+		if !strings.Contains(appChatGuidance, want) {
 			t.Errorf("work guidance misses %q", want)
 		}
 	}
 }
 
 func TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests(t *testing.T) {
-	if !strings.Contains(compactWorkGuidance, "at least three earlier days") {
+	if !strings.Contains(appChatGuidance, "at least three earlier days") {
 		t.Error("work guidance misses routine suggestions")
+	}
+}
+
+func TestAppChatGuidanceOnlyInAppChats(t *testing.T) {
+	for _, compact := range []bool{true, false} {
+		if !strings.Contains(systemPrompt(Request{ForegroundApp: true, Mode: action.Inspect}, compact), "Calendar clashes are very helpful") {
+			t.Errorf("compact=%t: app chat misses its guidance", compact)
+		}
+		if strings.Contains(systemPrompt(Request{Mode: action.Inspect}, compact), "Calendar clashes are very helpful") {
+			t.Errorf("compact=%t: a run without app tools got app chat guidance", compact)
+		}
 	}
 }
