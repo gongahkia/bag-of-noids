@@ -179,6 +179,27 @@ no page open, and `web/tests/followups-page.test.mjs` checks that a new item
 appears without a reload and that the notification's address opens the main
 chat at the card.
 
+## The same draft on the laptop and the phone
+
+When the laptop page and the phone page are open on the same chat, what is
+typed in either box appears in the other within moments (measured 17
+December 2026 in the two-device test: about 150 ms after the last
+keystroke), together with attachments, a quoted response and a reply to a
+task. Both can type at once: each page sends its typing in short batches
+with the version of the draft it started from, and the laptop merges a save
+made from an older version with what arrived meanwhile, so neither side's
+typing is lost (edits at the same place keep both, the sender's first). The
+caret and selection stay where they were when the other device changes text
+before them. A phone that lost the laptop keeps typing; when it is back, it
+catches up and the two drafts are merged. Sending from one device clears the
+other's box, keeping only what was typed there after the sent text.
+Corrections to a proposal stay on the page that started them.
+
+The merge is in `web/public/draft-merge.mjs` (shared by the server and the
+pages); `tests/draft-merge.test.mjs` covers it and
+`tests/draft-sync-page.test.mjs` runs a laptop page and a phone page as two
+contexts of one Chromium.
+
 ## Voice on the phone
 
 Checked 17 December 2026: the phone page already has the same microphone

@@ -26,6 +26,7 @@ import { introduction } from './introduction.mjs';
 import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { followupCard, askText, followupCorrection } from './followup-card.mjs';
+import { merge3, changed } from './draft-merge.mjs';
 import { breadAvatar } from './bread-avatar.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
@@ -462,12 +463,98 @@ function showCitation(value) {
   composer.setCitation(citation, quote.position ?? 0);
 }
 
+// Live draft sync with other open pages (laptop and phone). `synced` is the
+// server's latest version of this chat's draft that this page has merged;
+// typing since then is unsent. One save is in flight at a time; changes that
+// arrive meanwhile wait for its answer (public/draft-merge.mjs).
+const pageId = crypto.randomUUID();
+let synced, saving = false, arrived = [];
+function syncedFor(context) { return synced?.context === context ? synced : undefined; }
+// Replaces the box's text with `next`, changing only what differs so the
+// caret and selection keep their place, without counting as local typing.
+function applyText(next) {
+  if (!draft || next === input.value) return;
+  const region = changed(input.value, next);
+  input.setRangeText(region.insert, region.start, region.end, 'preserve');
+  draft.text = input.value;
+  controls();
+}
+function scheduleSave(delay = 120) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = undefined;
+    void save().catch(error => { issue = error.message; status(); });
+  }, delay);
+}
+// The server's answer to a save of `sent`: it may hold another page's
+// typing too. Merges it with anything typed here since.
+function reconcile(sent, result) {
+  if (!draft || draft.correction || result?.context !== draft.context || !Number.isInteger(result.version)) return;
+  const known = syncedFor(result.context);
+  if (known && result.version < known.version) return;
+  synced = { context: result.context, version: result.version, text: result.text };
+  const next = merge3(sent, input.value, result.text);
+  applyText(next);
+  if (next !== result.text) scheduleSave();
+  else remember(draftTextKey(draft), null);
+}
+function remoteDraft(value) {
+  if (!draft || draft.context !== value?.context || draft.correction || (value.origin && value.origin === pageId)) return;
+  if (saving) { arrived.push(value); return; }
+  const fields = ['uploads', 'response_quote', 'reply_to_task_id', 'reply_to_update_id'];
+  const other = Object.fromEntries(fields.map(name => [name, value[name] ?? (name === 'uploads' ? [] : undefined)]));
+  if (value.sent === undefined && fields.some(name => JSON.stringify(draft[name] ?? (name === 'uploads' ? [] : undefined)) !== JSON.stringify(other[name]))) {
+    showDraft({ ...draft, ...other, text: input.value });
+  }
+  const known = syncedFor(value.context);
+  if (!Number.isInteger(value.version) || (known && value.version <= known.version)) return;
+  const base = known ? known.text : value.text;
+  let next;
+  if (value.sent !== undefined) {
+    // Sent from another page: clear it here, keeping only what was typed
+    // here since.
+    const mine = changed(base, input.value);
+    next = mine ? mine.insert : '';
+    if (draft.uploads?.length || draft.response_quote || draft.reply_to_task_id || draft.reply_to_update_id) showDraft({ ...draft, uploads: [], response_quote: undefined, reply_to_task_id: undefined, reply_to_update_id: undefined, text: input.value });
+  } else if (typeof value.shared === 'string') {
+    // Shared from a phone: add it to what this page holds, as before sync.
+    // The saved version also has it, so the next save merges only the rest.
+    const before = input.value.replace(/\s+$/, '');
+    next = before.endsWith(value.shared) ? input.value : before ? before + '\n\n' + value.shared : value.shared;
+  } else next = merge3(base, input.value, value.text);
+  synced = { context: value.context, version: value.version, text: value.text };
+  applyText(next);
+  if (next !== value.text) scheduleSave();
+  else remember(draftTextKey(draft), null);
+}
+// After a reconnect (or the phone coming back online) the page catches up
+// with the server's draft, merging it with what was typed meanwhile.
+async function resyncDraft() {
+  if (!draft || draft.correction || pending || snapshot.connection !== 'connected' || draft.context !== snapshot.context) return;
+  try { remoteDraft({ ...await call({ op: 'draft', context: draft.context }), origin: null }); } catch {}
+}
+
 function save(value = draft) {
   if (!value) return Promise.resolve();
   if (value.correction?.recovered) return Promise.resolve();
-  const record = { context: value.context, text: value.text, ...(value.correction ? { correction: value.correction.id } : {}),
+  const live = !value.correction;
+  const record = { context: value.context, ...(value.correction ? { correction: value.correction.id } : {}),
     ...(value.response_quote?.position !== undefined ? { quotePosition: value.response_quote.position } : {}) };
-  const operation = saveTail.then(() => call({ op: "save", ...record }));
+  const operation = saveTail.then(async () => {
+    // The text and base are read when the save goes out, not when queued.
+    record.text = value === draft ? input.value : value.text;
+    const base = live ? syncedFor(record.context)?.version : undefined;
+    saving = live;
+    try {
+      const result = await call({ op: "save", ...record, ...(live ? { origin: pageId } : {}), ...(Number.isInteger(base) ? { base } : {}) });
+      if (live) reconcile(record.text, result);
+      return result;
+    } finally {
+      saving = false;
+      const waiting = arrived; arrived = [];
+      for (const value of waiting) remoteDraft(value);
+    }
+  });
   saveTail = operation.catch(() => {});
   return operation.then(() => {
     if (!value.correction && restore(draftTextKey(value)) === record.text) remember(draftTextKey(value), null);
@@ -489,11 +576,8 @@ input.addEventListener("input", () => {
   if (draft.response_quote) draft.response_quote.position = composer.citationPosition() ?? 0;
   remember(draftTextKey(draft), draft.text);
   if (draft.correction) remember(':correction:' + draft.context, { ...draft.correction, text: draft.text });
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = undefined;
-    void save().catch(error => { issue = error.message; status(); });
-  }, 220);
+  // Short batches, so another open page sees the typing within moments.
+  scheduleSave(draft.correction ? 220 : 120);
   controls();
 });
 
@@ -509,6 +593,7 @@ async function loadDraft() {
   try {
     const value = await call({ op: "draft", context }).finally(() => { if (request === draftLoad) draftLoading = undefined; });
     if (request !== draftLoad || snapshot.context !== context) return;
+    if (Number.isInteger(value.version) && !value.correction) synced = { context, version: value.version, text: value.text };
     if (version !== revision) {
       // Typed while the draft loaded: the typing wins and is saved.
       if (draft || value.correction) return;
@@ -532,6 +617,8 @@ function acceptMessage(id) {
   const correction = pending.correction;
   pending = undefined;
   remember(":pending", null);
+  // The server cleared the draft; the next save starts it afresh.
+  if (synced?.context === context) synced = undefined;
   remember(draftTextKey({ context, ...(correction ? { correction: { id: correction } } : {}) }), null);
   if (correction) { remember(':correction:' + context, null); void loadDraft(); }
   else if (draft?.context === context) showDraft({ ...draft, text: "", uploads: [], response_quote: undefined, reply_to_task_id: undefined, reply_to_update_id: undefined });
@@ -591,7 +678,7 @@ async function submitMessage() {
     pending = next;
     remember(":pending", pending);
     try {
-      await call({ op: "send", ...next });
+      await call({ op: "send", ...next, origin: pageId });
       acceptMessage(next.id);
       // Sending is a request to see the reply, even from an earlier reading position.
       reading.latest();
@@ -1222,7 +1309,7 @@ async function deliverWaiting() {
       pending = next;
       remember(':pending', pending);
       try {
-        await call({ op: 'send', ...next });
+        await call({ op: 'send', ...next, origin: pageId });
         acceptMessage(next.id);
         await dropWaiting(item.id);
         reading.latest();
@@ -1497,7 +1584,8 @@ function renderStreaming(state) {
   reading.after();
 }
 // Asks for changes: a full frame on connect, then patches (frame-patch.mjs).
-const events = liveEvents("/api/events?changes=1", ['capture', 'browser-link', 'patch']);
+const events = liveEvents("/api/events?changes=1", ['capture', 'browser-link', 'patch', 'draft']);
+events.addEventListener('draft', ({ data }) => { try { remoteDraft(JSON.parse(data)); } catch {} });
 // Tells an open page that the app was updated underneath it.
 let build;
 function updateNotice() {
@@ -1529,7 +1617,7 @@ events.addEventListener('capture', async ({ data }) => {
     }
   } catch (error) { issue = error.message; status(); }
 });
-events.onopen = () => { online = true; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); renderWaiting(); };
+events.onopen = () => { online = true; void resyncDraft(); renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); renderWaiting(); };
 events.onerror = () => { online = false; if (document.body.dataset.connection === 'connected') document.body.dataset.connection = 'lost'; renderLiveActivity(snapshot.state || {}); renderStreaming(snapshot.state || {}); renderProgress(); controls(); status(); renderWaiting(); };
 // A paired phone keeps the last state it saw and shows it, read-only, while
 // the laptop sleeps. The laptop's own page reaches it over loopback and keeps

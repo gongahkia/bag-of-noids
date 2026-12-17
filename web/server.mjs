@@ -37,6 +37,7 @@ import { MAX_AUDIO_BYTES } from "../app-host/src/voice.mjs";
 import { phoneAccess, pairableOrigin } from './phone.mjs';
 import { noticeURL, sendPush, validSubscription, vapidKeys } from './push.mjs';
 import { watchPhoneOutbox } from './phone-outbox.mjs';
+import { draftVersions } from './public/draft-merge.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
 
 import brandCatalog from "../internal/branding/catalog.json" with { type: "json" };
@@ -53,6 +54,7 @@ const assets = new Map([
   ['/photo-resize.mjs', ['photo-resize.mjs', 'text/javascript; charset=utf-8']],
   ['/share-inbox.mjs', ['share-inbox.mjs', 'text/javascript; charset=utf-8']],
   ['/followup-card.mjs', ['followup-card.mjs', 'text/javascript; charset=utf-8']],
+  ['/draft-merge.mjs', ['draft-merge.mjs', 'text/javascript; charset=utf-8']],
   ['/bread-look.mjs', ['bread-look.mjs', 'text/javascript; charset=utf-8']],
   ['/bread-avatar.mjs', ['bread-avatar.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
@@ -346,6 +348,17 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   let checkingLocalApps;
   const corrections = correctionDrafts(host, reviewFor);
   const streams = new Set();
+  // Live draft sync (public/draft-merge.mjs): every change to a chat's draft
+  // gets a version and goes to every open page, laptop and phone; a save
+  // typed from an older version is merged, so typing on both is kept.
+  const versions = draftVersions();
+  function sendDraft(value, origin, extra = {}) {
+    const frame = 'event: draft\ndata: ' + JSON.stringify({ context: value.context, version: value.version, text: value.text,
+      uploads: value.uploads || [], response_quote: value.response_quote || null, reply_to_task_id: value.reply_to_task_id || null,
+      reply_to_update_id: value.reply_to_update_id || null, origin: typeof origin === 'string' ? origin.slice(0, 64) : null, ...extra }) + '\n\n';
+    // Only pages that take named frames (the ?changes=1 stream) get drafts.
+    for (const stream of streams) if (stream.changes && stream.writableLength < 1024 * 1024) stream.write(frame);
+  }
   let tail = Promise.resolve(), closing = false;
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
@@ -423,7 +436,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       } else {
         const combined = saved.text.trim() ? saved.text.replace(/\s+$/, '') + '\n\n' + text : text;
         if (Buffer.byteLength(combined) > 128 * 1024) throw new RequestError(413, 'The draft is full. Send or clear it first.');
-        await saveDraft({ ...saved, text: combined }, true);
+        // Pages add shared text to what they hold, as the capture event does.
+        await saveDraft({ ...saved, text: combined }, true, undefined, { shared: text });
       }
       return { context, title: saved.title };
     });
@@ -447,15 +461,18 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     const replyToTask = enabled ? saved?.reply_to_task_id : transient?.context === context ? transient.task : undefined;
     const replyToUpdate = enabled ? saved?.reply_to_update_id : transient?.context === context ? transient.update : undefined;
     const { title = "", source = "" } = host.backend.state;
-    return corrections.overlay({ context, title, source, text: saved?.text ?? "", uploads: saved?.uploads ?? [], ...(quote ? { response_quote: quote } : {}), ...(replyToTask ? {reply_to_task_id:replyToTask}:{}), ...(replyToUpdate ? { reply_to_update_id: replyToUpdate } : {}) });
+    return corrections.overlay({ context, title, source, version: versions.current(context, saved?.text ?? ""), text: saved?.text ?? "", uploads: saved?.uploads ?? [], ...(quote ? { response_quote: quote } : {}), ...(replyToTask ? {reply_to_task_id:replyToTask}:{}), ...(replyToUpdate ? { reply_to_update_id: replyToUpdate } : {}) });
   }
-  async function saveDraft(value, requireRetention = false) {
+  async function saveDraft(value, requireRetention = false, origin, extra) {
     const owner = host.backend;
-    const { enabled } = await host.drafts.request({ action: "save", draft: value });
+    const { version: _version, ...stored } = value;
+    const { enabled } = await host.drafts.request({ action: "save", draft: stored });
     if (!enabled && requireRetention) throw new RequestError(409, 'Enable unsent draft retention before capturing from another app.');
     // Keep selected reply context usable when unsent drafts are not retained.
     if (!enabled && (value.response_quote || value.reply_to_task_id || value.reply_to_update_id)) transientDraftRefs.set(owner, {context:value.context,quote:value.response_quote,task:value.reply_to_task_id,update:value.reply_to_update_id});
     else transientDraftRefs.delete(owner);
+    value = { ...value, version: versions.stored(value.context, value.text ?? '') };
+    if (!value.correction) sendDraft(value, origin, extra);
     return value;
   }
   async function providers(body) {
@@ -576,7 +593,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (saved.correction) { corrections.complete(body.correction); broadcast(); return {}; }
       if (admissions.size > 64) admissions.delete(admissions.keys().next().value);
       // Work was admitted even if draft cleanup fails. Keep the receipt.
-      try { await host.drafts.request({ action: "remove", context }); }
+      try {
+        await host.drafts.request({ action: "remove", context });
+        // Other pages clear what was sent and keep only what they typed since.
+        sendDraft({ context, version: versions.stored(context, ''), text: '' }, body.origin, { sent: body.text });
+      }
       catch (error) { console.error("Could not clear an admitted draft:", error.message); }
       return {};
     }
@@ -860,13 +881,13 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
           if (op !== 'save' || saved.correction?.id !== body.correction) throw new RequestError(409, 'This correction draft changed.');
           corrections.edit(body.correction, body.text); return draft();
         }
-        saved.text = body.text;
+        saved.text = op === 'save' && Number.isInteger(body.base) ? versions.merge(saved.context, body.base, body.text, saved.text) : body.text;
         if (op === "save" && saved.response_quote && body.quotePosition !== undefined) {
-          if (!Number.isInteger(body.quotePosition) || body.quotePosition < 0 || body.quotePosition > saved.text.length) throw new RequestError(400,'Invalid citation position.');
-          saved.response_quote.position = body.quotePosition;
+          if (!Number.isInteger(body.quotePosition) || body.quotePosition < 0 || body.quotePosition > body.text.length) throw new RequestError(400,'Invalid citation position.');
+          saved.response_quote.position = Math.min(body.quotePosition, saved.text.length);
         }
         if (op === "remove-file") saved.uploads = saved.uploads.filter(file => file.id !== body.id);
-        return saveDraft(saved);
+        return saveDraft(saved, false, body.origin);
       }
       case "navigate":
         if (!routes.has(body.route)) throw new RequestError(400, "This page is unavailable.");
