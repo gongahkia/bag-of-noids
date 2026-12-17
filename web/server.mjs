@@ -2,7 +2,7 @@ import { responseReferences, selectedResponse, quoteResponse, checkQuote } from 
 import { chatControl } from './public/chat-controls.mjs';
 import { validResponseQuote, quotedRequest } from "../app-host/src/response-reference.mjs";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { appendFile, readFile, readdir } from "node:fs/promises";
 import { statSync } from "node:fs";
 import { dirname, join, isAbsolute } from 'node:path';
 import { createServer } from "node:http";
@@ -285,7 +285,14 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // The setup checklist raises the next missing setup step as a follow-up.
   // Tests that supply their own overview get it only by passing `setup`.
   const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args) }));
-  const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()),
+  // Follow-up outcomes go to the state folder's scorecard.jsonl, which the
+  // Go scorecard topic reads ("how have you been doing this week?").
+  const recordScore = event => {
+    let root; try { root = host.backendStateRoot; } catch { return; }
+    if (!root) return;
+    void appendFile(join(root, 'scorecard.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 }).catch(() => {});
+  };
+  const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()), record: recordScore,
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
     announce: items => notifyPhones(followupNotice(items)) });
   const followupsReadable = () => !!(host.backendStateRoot || options.readOverview);
@@ -615,7 +622,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         return {};
       case 'followups-drop':
         if (typeof body.id !== 'string' || body.id.length > 300) throw new RequestError(400, 'Choose a follow-up to dismiss.');
-        await raised.drop(body.id);
+        await raised.drop(body.id, body.corrected === true);
+        return {};
+      case 'followups-acted':
+        if (typeof body.id === 'string' && body.id.length <= 300) raised.acted(body.id);
         return {};
       case 'notification-open':
         host.mutable();

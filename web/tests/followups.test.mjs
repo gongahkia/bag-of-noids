@@ -133,3 +133,16 @@ test('Dismiss drops one item while it stays the same, and it returns if it chang
   await again.refresh(true);
   assert.deepEqual(again.current().items.map(item => item.detail), ['Now overdue'], 'a changed item is raised again');
 });
+
+test('what happens to each follow-up is recorded for the scorecard', async () => {
+  const events = [];
+  let sections = [{ id: 'needs', items: [{ id: 'a', title: 'Approve the invoice' }] }];
+  const raised = followups({ read: async () => ({ sections }), record: event => events.push(event.outcome + ':' + event.id) });
+  await raised.refresh(true);
+  sections = [{ id: 'needs', items: [{ id: 'a', title: 'Approve the invoice' }, { id: 'b', title: 'Reply to Sam' }, { id: 'c', title: 'Call the plumber' }] }];
+  await raised.refresh(true);
+  raised.acted('needs:a');
+  await raised.drop('needs:b', true);
+  await raised.dismiss(['needs:c']);
+  assert.deepEqual(events, ['raised:needs:b', 'raised:needs:c', 'acted:needs:a', 'corrected:needs:b', 'not_now:needs:c']);
+});

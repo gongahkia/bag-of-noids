@@ -790,6 +790,10 @@ func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workru
 	}
 	// Clash-spotting is judgment applied when the calendar is read anyway.
 	request.System += "\n" + workrun.ClashGuidance
+	// Briefs notice what they never raised, and ask once (catching misses).
+	if definition.AttentionDigest || strings.Contains(strings.ToLower(definition.Name), "brief") {
+		request.System += "\n" + missGuidance(stateDir, time.Now())
+	}
 	// The person's own words about what to raise steer every check.
 	if guidance := steeringGuidance(stateDir); guidance != "" {
 		request.System += "\n" + guidance

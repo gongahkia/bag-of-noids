@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
@@ -56,6 +57,8 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 		return c.inspectLookingAfter(ctx, query)
 	case "steering":
 		return c.inspectSteering()
+	case "scorecard":
+		return readScorecard(c.stateDir, time.Now())
 	case "connector_sources":
 		return c.inspectConnectorSources(ctx, query.Query)
 	case "setup":

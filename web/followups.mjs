@@ -56,7 +56,10 @@ export function followupItems(overview, now = Date.now()) {
 // What an item says; a dropped item returns when this changes.
 const mark = item => item.title + '\n' + item.detail;
 
-export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup }) {
+export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {} }) {
+  // record(event): what happened to each item, for the scorecard (Go topic
+  // scorecard): raised, acted, corrected, dismissed or not_now.
+  const score = (outcome, item) => { try { record({ at: new Date(now()).toISOString(), outcome, id: item.id, section: item.section, title: item.title }); } catch {} };
   // announced: item ID → when it was first seen; undefined until the first
   // successful check (nothing is announced then).
   let items = [], loadedAt = 0, loading, dismissed = new Map(), dropped = new Map(), announced, ready;
@@ -89,7 +92,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     announced ||= new Map();
     const current = new Set(items.map(item => item.id));
     const fresh = visible().filter(item => !announced.has(item.id));
-    for (const item of items) if (!announced.has(item.id)) announced.set(item.id, now());
+    for (const item of items) if (!announced.has(item.id)) { announced.set(item.id, now()); if (!first) score('raised', item); }
     // Forget items that are gone, so one that comes back is new again.
     let pruned = false;
     for (const id of announced.keys()) if (!current.has(id)) { announced.delete(id); pruned = true; }
@@ -126,20 +129,22 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       return loading;
     },
     // Drops one shown item while it stays as it is.
-    async drop(id) {
+    async drop(id, corrected = false) {
       ready ||= load();
       await ready;
       const item = visible().find(value => value.id === id);
       if (!item) return;
       dropped.set(id, mark(item));
+      score(corrected ? 'corrected' : 'dismissed', item);
       await save();
       changed();
     },
+    // The person took an item up (asked about it, or did a setup step).
+    acted(id) { const item = visible().find(value => value.id === id); if (item) score('acted', item); },
     async dismiss(ids) {
       ready ||= load();
       await ready;
-      const shown = new Set(visible().map(item => item.id));
-      for (const id of Array.isArray(ids) ? ids : []) if (shown.has(id)) dismissed.set(id, now());
+      for (const item of visible()) if (Array.isArray(ids) && ids.includes(item.id)) { dismissed.set(item.id, now()); score('not_now', item); }
       await save();
       changed();
     },

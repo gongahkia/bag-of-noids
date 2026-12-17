@@ -59,3 +59,33 @@ Tests: `TestWorkGuidanceRaisesCalendarClashes`,
 `TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests` (internal/workrun),
 `TestSteeringAddListRemove` (internal/steering) and
 `TestSteeringIsSavedListedUndoneAndReadByChecks` (cmd/hot-cross-buns).
+
+## Proving whole jobs get done
+
+### Score from real use
+
+The web app records what happens to every follow-up it raises, in
+`scorecard.jsonl` in the state folder: raised, acted (asked about it or did
+the setup step), corrected ("That's wrong…"), dismissed, or not now
+(`followups.mjs`, `record`). Nothing else is recorded: titles and sections,
+no message text. "How have you been doing this week?" reads the inspection
+topic `scorecard` (`cmd/hot-cross-buns/work_app_scorecard.go`): scheduled
+check runs by outcome (completed, unchanged, failed, limited, interrupted),
+follow-ups by outcome, items left unanswered for two days (ignored), the
+corrected and ignored titles, and "less of this" preferences saved that
+week. The assistant is told to answer honestly and count corrections,
+failed or limited checks and ignored items as misses.
+
+### Catching misses
+
+A scheduled brief (an attention digest, or a schedule named "brief") is
+given what follow-ups raised in the last three days and asked: if you
+replied to an email or accepted, moved or declined an event that nothing
+raised and that looks like something you would have wanted raised, ask once
+at the end, lightly ("I didn't mention X. Should I have?"), about at most
+one item and never the same one twice. Your answer is saved as a steering
+preference.
+
+Tests: `TestScorecardCountsWhatHappenedToEachItem` (cmd/hot-cross-buns) and
+"what happens to each follow-up is recorded for the scorecard"
+(`web/tests/followups.test.mjs`).

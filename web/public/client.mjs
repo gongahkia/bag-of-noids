@@ -1347,6 +1347,7 @@ function renderFollowups() {
   const card = followupCard(snapshot.followups, {
     disabled: !writable,
     ask: item => {
+      void call({ op: 'followups-acted', id: item.id, context: snapshot.context }).catch(() => {});
       const text = askText(item);
       if (!input.value.includes(text)) {
         input.setRangeText((input.value.trim() ? '\n\n' : '') + text, input.value.length, input.value.length, 'end');
@@ -1358,6 +1359,7 @@ function renderFollowups() {
     // and Calendar through the subscription, check again, or put the brief
     // request in the box for you to send.
     act: item => {
+      void call({ op: 'followups-acted', id: item.id, context: snapshot.context }).catch(() => {});
       const step = item.action || {};
       if (step.kind === 'models-cli') return void execute(() => showModels('cli'));
       if (step.kind === 'use-subscription-google') return void execute(() => call({ op: 'setup', action: 'use-subscription-google', context: snapshot.context }));
@@ -1378,7 +1380,7 @@ function renderFollowups() {
       input.setRangeText((empty ? '' : '\n\n') + text, input.value.length, input.value.length, 'end');
       input.dispatchEvent(new Event('input', { bubbles: true }));
       if (empty) await submitMessage(); else input.focus();
-      await call({ op: 'followups-drop', id: item.id, context: snapshot.context });
+      await call({ op: 'followups-drop', id: item.id, corrected: true, context: snapshot.context });
     }),
     overview: () => void execute(() => backendRoute('/overview')),
   });
