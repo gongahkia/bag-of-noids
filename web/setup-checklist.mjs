@@ -55,6 +55,11 @@ export function setupChecklist({ clis, read, now = () => Date.now() }) {
         return [{ id: 'setup:google-check', section: 'Setup', kind: 'setup', title: broken.map(check => check.service).join(' and ') + (broken.length > 1 ? ' aren’t' : ' isn’t') + ' answering yet',
           detail: broken[0].detail.slice(0, 240), action: { kind: 'recheck-google', label: 'Check again' } }];
       }
+      if (google?.length && !status.daily_brief) {
+        return [{ id: 'setup:brief', section: 'Setup', kind: 'setup', title: 'Want a short brief each morning?',
+          detail: 'Each weekday I can read your mail and calendar and tell you what needs you, including any clashes.',
+          action: { kind: 'ask', label: 'Yes, set it up', text: 'Set up a daily brief each weekday at 8am: what needs me in my mail and calendar today, and any calendar clashes.' } }];
+      }
       return [];
     },
   };

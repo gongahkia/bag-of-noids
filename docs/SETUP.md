@@ -95,3 +95,11 @@ A step that becomes true disappears. Dismiss leaves a step alone for as long
 as it stays the same (`followups.mjs`), so you are asked once. The Gmail and
 Calendar read runs at most every six hours, or at once after a setup change.
 `hot-cross-buns setup check --json` reports what the checklist sees.
+
+## Offering the daily brief
+
+Once Gmail and Calendar pass the real read and no brief is scheduled, the
+checklist's last step offers one: "Want a short brief each morning?". "Yes,
+set it up" puts the request in the box ("Set up a daily brief each weekday at
+8am…") for you to send; the assistant then proposes the schedule for review.
+Dismiss means it is not offered again while nothing changes.

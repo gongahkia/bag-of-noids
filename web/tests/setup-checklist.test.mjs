@@ -34,6 +34,11 @@ test('the checklist raises only the next missing step, from what is actually tru
 
   state.google[0].ok = true;
   clock += 6 * 60 * 60 * 1000;
+  const brief = await step();
+  assert.equal(brief.id, 'setup:brief');
+  assert.match(brief.action.text, /daily brief each weekday/);
+
+  state.daily_brief = true;
   assert.equal(await step(), undefined, 'a finished setup raises nothing');
   assert.equal(reads.filter(value => value.includes('--google')).length, 3);
 });
