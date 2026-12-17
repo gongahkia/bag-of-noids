@@ -16,7 +16,13 @@ import (
 type SkillOffer struct {
 	Review      func(context.Context, any) (bool, error)
 	UserMessage string
-	asked       atomic.Bool
+	// Recorded returns the tool calls the task being remembered actually made
+	// (the chat's previous turns, from their activity records). When it has
+	// steps, the skill is checked against them and they are appended.
+	Recorded func() []RecordedStep
+	// KnownTool reports whether a name is one of this run's tools.
+	KnownTool func(string) bool
+	asked     atomic.Bool
 }
 
 var privateSkillText = regexp.MustCompile(`(?i)\b(?:\d{1,5}-[\w-]{43}(?:[^\w-]|$)|(?:sk-|gh[pousr]_|github_pat_|eyJ)[\w.-]{10,}|(?:password|passcode|passphrase|authorization|api[-_ ]?key|(?:access|refresh|auth|id|session)[-_ ]?token|secret|token|cookie|otp)["']?\s*[:=]|bearer\s+\S+)|-----BEGIN [A-Z ]*PRIVATE KEY-----`)
@@ -27,6 +33,17 @@ func (o *SkillOffer) ask(ctx context.Context, store knowledge.Store, name, body 
 	deny, _ := memorySuitability(o.UserMessage, body)
 	if o.Review == nil || negativeRemember.MatchString(o.UserMessage) || deny != "" || privateSkillText.MatchString(o.UserMessage) {
 		return agent.ToolResult{}, errors.New("do not offer or save a skill for this request")
+	}
+	if o.Recorded != nil {
+		known := o.KnownTool
+		if known == nil {
+			known = func(string) bool { return false }
+		}
+		grounded, err := checkRecordedSkill(body, o.Recorded(), known)
+		if err != nil {
+			return agent.ToolResult{}, err
+		}
+		body = grounded
 	}
 	if err := knowledge.ValidateTextSkill(name, body); err != nil {
 		return agent.ToolResult{}, err

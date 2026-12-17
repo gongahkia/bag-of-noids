@@ -642,7 +642,16 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	}
 	var offer *tools.SkillOffer
 	if request.ForegroundApp && request.ScheduledJobID == "" && request.ApproveAppChange != nil {
-		offer = &tools.SkillOffer{Review: request.ApproveAppChange, UserMessage: request.Objective}
+		offer = &tools.SkillOffer{Review: request.ApproveAppChange, UserMessage: request.Objective,
+			Recorded: func() []tools.RecordedStep { return recordedSteps(sessions, conversation.ID, parent) },
+			KnownTool: func(name string) bool {
+				for _, tool := range surface {
+					if tool.Definition().Name == name {
+						return true
+					}
+				}
+				return false
+			}}
 	}
 	surface = append(surface, tools.SuggestChange{SkillOffer: offer, Plans: plans, Notes: &knowledgeStore, DisableNotes: request.DisableNoteProposals, ExcludedIDs: request.ExcludedKnowledgeIDs, Store: suggestions, GoalID: request.GoalID, ConversationID: conversation.ID, WorkID: request.RunID, SourcePath: request.SourcePath})
 	for i, tool := range surface {
