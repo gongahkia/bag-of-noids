@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
+import { DEFAULT_LOOK, lookKey } from '../public/bread-look.mjs';
 
 async function until(check, timeout = 30000) {
   const end = Date.now() + timeout;
@@ -38,7 +39,19 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await avatar.click();
   const dialog = page.getByRole('dialog', { name: 'Your bread' });
   await dialog.waitFor();
-  assert.equal(await dialog.getByRole('button', { name: 'Hot cross bun', exact: true }).getAttribute('aria-pressed'), 'true');
+  const pressed = name => dialog.getByRole('button', { name, exact: true }).getAttribute('aria-pressed');
+  assert.equal(await pressed('Loaf'), 'true');
+  // Described in words: what was understood is said, and the choices follow.
+  await dialog.getByLabel('Describe your bread').fill('a sleepy croissant in a beret, holding coffee');
+  await dialog.getByLabel('Describe your bread').press('Enter');
+  assert.match(await dialog.locator('.bread-understood').textContent(), /Bread: Croissant.*Hat: Beret.*Holding: Coffee/);
+  for (const name of ['Croissant', 'Beret', 'Coffee', 'Sleepy']) assert.equal(await pressed(name), 'true', name);
+  // Presets are sorted by those words, and replace the whole look.
+  await dialog.getByLabel('Describe your bread').fill('pirate');
+  assert.equal(await dialog.locator('.bread-presets button').first().textContent(), 'Pirate');
+  await dialog.getByRole('button', { name: 'Pirate', exact: true }).click();
+  for (const name of ['Eye patch', 'Bandana', 'Flag']) assert.equal(await pressed(name), 'true', name);
+  assert.equal(await pressed('Beret'), 'false');
   await dialog.getByRole('button', { name: 'Croissant', exact: true }).click();
   await dialog.getByRole('button', { name: 'Ube', exact: true }).click();
   await dialog.getByRole('button', { name: 'Glazed', exact: true }).click();
@@ -49,15 +62,17 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await dialog.waitFor({ state: 'detached' });
   await avatar.click();
-  assert.equal(await dialog.getByRole('button', { name: 'Hot cross bun', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await pressed('Loaf'), 'true');
   await dialog.getByRole('button', { name: 'Toast', exact: true }).click();
   await dialog.getByLabel('Any colour').fill('#336699');
   await dialog.getByRole('button', { name: 'Seeded', exact: true }).click();
   await dialog.getByRole('button', { name: 'Beret', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Sneakers', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Blueberry', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
 
-  const look = { kind: 'toast', color: '#336699', texture: 'seeded', accessory: 'beret' };
+  const look = { ...DEFAULT_LOOK, kind: 'toast', color: '#336699', texture: 'seeded', hat: 'beret', feet: 'sneakers', limbs: '#3f6fb5' };
   assert.deepEqual(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look, look);
   // Every screen gets the look with the app state.
   await page.reload();
@@ -66,6 +81,7 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await dialog.waitFor();
   assert.equal(await dialog.getByRole('button', { name: 'Toast', exact: true }).getAttribute('aria-pressed'), 'true');
   assert.equal(await dialog.getByRole('button', { name: 'Beret', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await dialog.getByRole('button', { name: 'Sneakers', exact: true }).getAttribute('aria-pressed'), 'true');
   assert.equal(await dialog.getByLabel('Any colour').inputValue(), '#336699');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
@@ -83,7 +99,7 @@ test('the app, tab and notification icons become the bread', options, async t =>
   const bundled = await readFile(new URL('../public/icon-512.png', import.meta.url));
   await page.goto(app.url);
   // The page draws the default bun as icons without being asked.
-  await until(async () => { try { return JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).icon?.for === 'bun-d9a05b-soft-none'; } catch { return false; } });
+  await until(async () => { try { return JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).icon?.for === lookKey(DEFAULT_LOOK); } catch { return false; } });
   const size = async path => page.evaluate(async path => {
     const bitmap = await createImageBitmap(await (await fetch(path)).blob());
     return [bitmap.width, bitmap.height];
@@ -97,7 +113,7 @@ test('the app, tab and notification icons become the bread', options, async t =>
   await page.waitForFunction(() => document.querySelector('link[rel="icon"]').getAttribute('href') === '/favicon.png?v=1');
   // A new look is drawn again.
   await page.evaluate(() => fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'avatar', look: { kind: 'croissant', color: '#9b7cc4' } }) }));
-  await until(async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).icon?.for === 'croissant-9b7cc4-soft-none');
+  await until(async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).icon?.for === lookKey({ kind: 'croissant', color: '#9b7cc4' }));
   await page.waitForFunction(() => document.querySelector('link[rel="icon"]').getAttribute('href') === '/favicon.png?v=2');
   assert.deepEqual(errors, []);
 });
@@ -117,7 +133,7 @@ test('the bread keeps its face in the middle and looks at the pointer', options,
   await page.evaluate(async () => {
     const module = await import('/vendor/bread-entry.mjs');
     window.testBreads = {};
-    for (const kind of ['bun', 'loaf', 'toast', 'croissant']) {
+    for (const kind of ['loaf', 'bun', 'toast', 'croissant', 'baguette', 'brioche']) {
       for (const stage of [false, true]) {
         const canvas = document.createElement('canvas');
         canvas.style.cssText = `position:fixed;left:450px;top:300px;width:${stage ? 180 : 40}px;height:${stage ? 180 : 40}px`;
@@ -127,21 +143,23 @@ test('the bread keeps its face in the middle and looks at the pointer', options,
     }
   });
   for (const [name, face] of Object.entries(await page.evaluate(() => Object.fromEntries(Object.entries(window.testBreads).map(([name, bread]) => [name, bread.face]))))) {
-    assert.ok(Math.abs(face.x - 0.5) < 0.03 && Math.abs(face.y - 0.5) < 0.03, `${name}: face at ${JSON.stringify(face)}`);
+    // The circle centres the face; the preview shows the whole character, face in the middle across.
+    const centred = Math.abs(face.x - 0.5) < 0.03 && (name.endsWith('-preview') ? face.y > 0.15 && face.y < 0.6 : Math.abs(face.y - 0.5) < 0.03);
+    assert.ok(centred, `${name}: face at ${JSON.stringify(face)}`);
   }
-  const gaze = () => page.evaluate(() => window.testBreads.bun.gaze);
+  const gaze = () => page.evaluate(() => window.testBreads.loaf.gaze);
   // Pointer to the right and below: it turns that way, within its limits.
   await page.mouse.move(950, 650);
-  await page.waitForFunction(() => window.testBreads.bun.gaze.x > 0.6);
+  await page.waitForFunction(() => window.testBreads.loaf.gaze.x > 0.6);
   let seen = await gaze();
   assert.ok(seen.x <= 1 && seen.y > 0.4 && seen.y <= 1, JSON.stringify(seen));
   await page.mouse.move(20, 20);
-  await page.waitForFunction(() => window.testBreads.bun.gaze.x < -0.6 && window.testBreads.bun.gaze.y < -0.4);
+  await page.waitForFunction(() => window.testBreads.loaf.gaze.x < -0.6 && window.testBreads.loaf.gaze.y < -0.4);
   // Pointer leaves the window: back to facing forward.
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: null })));
-  await page.waitForFunction(() => Math.hypot(window.testBreads.bun.gaze.x, window.testBreads.bun.gaze.y) < 0.01);
+  await page.waitForFunction(() => Math.hypot(window.testBreads.loaf.gaze.x, window.testBreads.loaf.gaze.y) < 0.01);
   // Asleep, it does not follow.
-  await page.evaluate(() => window.testBreads.bun.setMood('sleeping'));
+  await page.evaluate(() => window.testBreads.loaf.setMood('sleeping'));
   await page.mouse.move(950, 650);
   await page.waitForTimeout(600);
   seen = await gaze();

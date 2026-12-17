@@ -1,9 +1,11 @@
 // The bread that stands for Hot Cross Buns: a small 3D character drawn with
 // three.js, in the app's top bar, on the phone and in the browser
-// extension's side panel. Everything is made in code (no model files): six
-// kinds of bread, five surface textures, any crust colour, a few
-// accessories, a face, and an animation for each mood (thinking, working at
-// a laptop, browsing, waiting for you, happy, sleeping, upset).
+// extension's side panel. It looks like the 🍞 emoji come to life: a bread
+// with a face of dots and a smile, and plain stick arms and legs.
+// Everything is made in code (no model files): six kinds of bread, five
+// surface textures, any crust colour, extras to wear and hold
+// (extras.mjs), and an animation for each mood (thinking, working at a
+// laptop, browsing, waiting for you, happy, sleeping, upset).
 //
 // It is kept light for small machines: no shadows, at most 30 frames a
 // second (8 while idle), nothing drawn while the page is hidden, and every
@@ -17,7 +19,8 @@ import {
 } from 'three';
 
 import { MOODS, DEFAULT_LOOK, normalLook } from '../public/bread-look.mjs';
-export { KINDS, TEXTURES, COLORS, ACCESSORIES, MOODS, MOOD_LABELS, DEFAULT_LOOK, normalLook, moodFor } from '../public/bread-look.mjs';
+import { buildExtra } from './extras.mjs';
+export { KINDS, TEXTURES, COLORS, EXTRAS, EXTRA_SLOTS, LIMB_COLORS, PRESETS, MOODS, MOOD_LABELS, DEFAULT_LOOK, normalLook, lookKey, lookFromWords, rankPresets, moodFor } from '../public/bread-look.mjs';
 
 // ---------- surface textures, drawn on a small canvas ----------
 
@@ -86,7 +89,23 @@ function crustMaterial(look, maps) {
     clearcoat: glazed ? 0.9 : 0, clearcoatRoughness: 0.25, sheen: glazed ? 0 : 0.4, sheenColor: new Color('#fff1d6'), sheenRoughness: 0.8,
   });
 }
-const crumbColor = color => new Color(color).lerp(new Color('#fbf1dc'), 0.78);
+const crumbColor = color => new Color(color).lerp(new Color('#fff6e2'), 0.8);
+// The cut face of a loaf or slice: pale crumb with small pores, lit a little
+// from within so it reads as cream like the emoji's.
+function crumbMaterial(look, maps) {
+  const size = 128, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d'), random = seeded(3), base = crumbColor(look.color);
+  g.fillStyle = '#' + base.getHexString(); g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 420; i++) {
+    g.fillStyle = `rgba(150,105,55,${0.08 + random() * 0.12})`;
+    g.beginPath(); g.ellipse(random() * size, random() * size, 0.5 + random() * 1.2, 0.4 + random(), random() * 3, 0, Math.PI * 2); g.fill();
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace; map.wrapS = map.wrapT = RepeatWrapping;
+  maps.push(map);
+  return new MeshStandardMaterial({ map, roughness: 0.9, emissive: base.clone().multiplyScalar(0.42), emissiveMap: map });
+}
 
 // ---------- bread bodies ----------
 
@@ -101,40 +120,44 @@ function flattenBottom(geometry, floor) {
   return geometry;
 }
 
-function body(look, crust, own) {
+// The cut end of a loaf: nearly square with a low crown; a slice of toast
+// has the classic rounded shoulders.
+function loafShape(toast) {
+  const s = new Shape();
+  if (toast) {
+    const w = 0.72, h = 0.62;
+    s.moveTo(-w, -h); s.lineTo(w, -h); s.lineTo(w, h * 0.55);
+    s.bezierCurveTo(w + 0.22, h + 0.25, 0.15, h + 0.38, 0, h + 0.18);
+    s.bezierCurveTo(-0.15, h + 0.38, -w - 0.22, h + 0.25, -w, h * 0.55);
+    s.lineTo(-w, -h);
+    return s;
+  }
+  const w = 0.74, top = 0.62, bottom = -0.8, c = 0.12;
+  s.moveTo(-w + c, bottom); s.lineTo(w - c, bottom);
+  s.quadraticCurveTo(w, bottom, w, bottom + c);
+  s.lineTo(w + 0.02, top - 0.1);
+  s.bezierCurveTo(w + 0.04, top + 0.08, w - 0.12, top + 0.14, 0, top + 0.14);
+  s.bezierCurveTo(-w + 0.12, top + 0.14, -w - 0.04, top + 0.08, -w - 0.02, top - 0.1);
+  s.lineTo(-w, bottom + c);
+  s.quadraticCurveTo(-w, bottom, -w + c, bottom);
+  return s;
+}
+
+function body(look, crust, crumb, own) {
   const group = new Group(), add = (geometry, material = crust) => {
     own.push(geometry); const mesh = new Mesh(geometry, material); group.add(mesh); return mesh;
   };
   const icing = new MeshPhysicalMaterial({ color: '#fbf7ef', roughness: 0.45, clearcoat: 0.4 });
   own.push(icing);
   switch (look.kind) {
-    case 'loaf': {
-      const geometry = new BoxGeometry(1.7, 1.05, 1.15, 24, 16, 16), p = geometry.attributes.position;
-      // Round the box's corners, then dome its top.
-      for (let i = 0; i < p.count; i++) {
-        const v = new Vector3(p.getX(i), p.getY(i), p.getZ(i)), half = new Vector3(0.85, 0.525, 0.575), r = 0.22;
-        const inner = new Vector3(MathUtils.clamp(v.x, -half.x + r, half.x - r), MathUtils.clamp(v.y, -half.y + r, half.y - r), MathUtils.clamp(v.z, -half.z + r, half.z - r));
-        const out = v.clone().sub(inner); if (out.lengthSq() > 0) out.setLength(r);
-        const rounded = inner.add(out);
-        if (rounded.y > 0) rounded.y += 0.32 * (1 - (rounded.x / 0.85) ** 2) * (rounded.y / 0.525);
-        p.setXYZ(i, rounded.x, rounded.y - 0.05, rounded.z);
-      }
-      geometry.computeVertexNormals();
-      add(geometry);
-      break;
-    }
-    case 'toast': {
-      const shape = new Shape(), w = 0.72, h = 0.62;
-      shape.moveTo(-w, -h); shape.lineTo(w, -h); shape.lineTo(w, h * 0.55);
-      shape.bezierCurveTo(w + 0.22, h + 0.25, 0.15, h + 0.38, 0, h + 0.18);
-      shape.bezierCurveTo(-0.15, h + 0.38, -w - 0.22, h + 0.25, -w, h * 0.55);
-      shape.lineTo(-w, -h);
-      const geometry = new ExtrudeGeometry(shape, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 4, curveSegments: 24 });
-      geometry.translate(0, 0, -0.13);
+    case 'loaf': case 'toast': {
+      // The 🍞 emoji: the cut end facing you, crumb in a rim of crust. Toast
+      // is one slice of the same loaf.
+      const toast = look.kind === 'toast', depth = toast ? 0.26 : 1.3;
+      const geometry = new ExtrudeGeometry(loafShape(toast), { depth, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 5, curveSegments: 24 });
+      geometry.translate(0, 0, -depth / 2);
       const uv = geometry.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5, uv.getY(i) * 0.5);
-      const crumb = new MeshStandardMaterial({ color: crumbColor(look.color), roughness: 0.95, map: crust.map });
-      own.push(crumb);
       const mesh = new Mesh(geometry, [crumb, crust]); own.push(geometry); group.add(mesh);
       break;
     }
@@ -188,90 +211,94 @@ function body(look, crust, own) {
   return group;
 }
 
-// ---------- face, accessories and props ----------
+// ---------- face, limbs and extras ----------
 
+function hitFrom(target, origin, direction) {
+  const hit = new Raycaster(origin, direction).intersectObject(target, true)[0];
+  return hit ? { point: hit.point, normal: hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : direction.clone().negate() } : undefined;
+}
 function surfacePoint(target, x, y, fromAbove = false) {
-  const ray = new Raycaster(fromAbove ? new Vector3(x, 5, y) : new Vector3(x, y, 5), fromAbove ? new Vector3(0, -1, 0) : new Vector3(0, 0, -1));
-  const hit = ray.intersectObject(target, true)[0];
-  return hit ? { point: hit.point, normal: hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new Vector3(0, 0, 1) } : undefined;
+  return fromAbove ? hitFrom(target, new Vector3(x, 5, y), new Vector3(0, -1, 0)) : hitFrom(target, new Vector3(x, y, 5), new Vector3(0, 0, -1));
 }
 
-function face(bread, own, kind) {
-  const group = new Group();
-  const ink = new MeshBasicMaterial({ color: '#2b2420' }), cheek = new MeshBasicMaterial({ color: '#ff8f8f', transparent: true, opacity: 0.42, depthWrite: false });
-  const shine = new MeshBasicMaterial({ color: '#ffffff' });
-  own.push(ink, cheek, shine);
-  const eyeY = { toast: 0.12, croissant: 0.05, baguette: 0.05, brioche: 0.05, loaf: 0.12 }[kind] ?? 0.12;
-  const spread = { baguette: 0.2, croissant: 0.2 }[kind] ?? 0.24;
+// Where the eyes sit on each kind (height, half the gap between them).
+const FACE = { loaf: [0.1, 0.21], toast: [0.12, 0.2], bun: [0.14, 0.22], croissant: [0.05, 0.18], baguette: [0.05, 0.18], brioche: [0.05, 0.21] };
+
+// Gives the bread its face, stick arms and legs, and whatever it wears.
+// Everything is placed on the bread at its own size, before it is fitted.
+function dress(bread, look, own) {
   bread.updateMatrixWorld(true);
-  const place = (mesh, x, y, lift = 0.012) => {
-    const hit = surfacePoint(bread, x, y);
-    if (!hit) { mesh.visible = false; return mesh; }
-    mesh.position.copy(hit.point).addScaledVector(hit.normal, lift);
-    mesh.lookAt(hit.point.clone().addScaledVector(hit.normal, 2));
-    group.add(mesh); return mesh;
+  const ink = new MeshBasicMaterial({ color: '#2a1d14' });
+  own.push(ink);
+  const material = (color, options = {}) => { const made = new MeshStandardMaterial({ color, roughness: 0.6, ...options }); own.push(made); return made; };
+  const box = new Box3().setFromObject(bread), size = box.getSize(new Vector3()), mid = box.getCenter(new Vector3());
+  const [eyeY, eyeSpread] = FACE[look.kind] ?? FACE.loaf, mouthY = eyeY - 0.14;
+  const top = surfacePoint(bread, 0, mid.z, true)?.point.y ?? box.max.y;
+  // `head` moves with the face; `limbs` holds the arms and legs.
+  const head = new Group(), face = new Group(), limbs = new Group();
+  head.add(face);
+
+  // Stick arms and legs, each turning at its root, with a group at its end
+  // for what the hand holds or the foot wears.
+  const height = MathUtils.clamp(size.y, 1.05, 1.7);
+  const stickMaterial = material(look.limbs, { roughness: 0.7 });
+  const stick = length => { const geometry = new CapsuleGeometry(0.032, length, 4, 8); geometry.translate(0, -length / 2, 0); own.push(geometry); return new Mesh(geometry, stickMaterial); };
+  const limb = (root, length) => {
+    const group = new Group(), end = new Group();
+    group.position.copy(root); group.add(stick(length));
+    end.position.y = -length; group.add(end);
+    limbs.add(group);
+    return [group, end];
   };
-  const eyeGeometry = new SphereGeometry(0.075, 20, 14), shineGeometry = new SphereGeometry(0.022, 10, 8);
-  const cheekGeometry = new CylinderGeometry(0.085, 0.085, 0.005, 24);
-  cheekGeometry.rotateX(Math.PI / 2);
-  own.push(eyeGeometry, shineGeometry, cheekGeometry);
-  const eyes = [-spread, spread].map(x => {
-    const eye = place(new Mesh(eyeGeometry, ink), x, eyeY);
-    eye.scale.set(1, 1.25, 0.45);
-    const glint = new Mesh(shineGeometry, shine); glint.position.set(0.025, 0.03, 0.06); eye.add(glint);
+  const shoulderY = box.min.y + size.y * 0.42;
+  const shoulder = sign => {
+    const hit = hitFrom(bread, new Vector3(sign * 5, shoulderY, mid.z), new Vector3(-sign, 0, 0));
+    return new Vector3((hit ? hit.point.x : sign * box.max.x) - sign * 0.04, shoulderY, mid.z);
+  };
+  const hip = sign => {
+    const x = sign * Math.min(0.3, size.x * 0.2), hit = hitFrom(bread, new Vector3(x, -5, mid.z), new Vector3(0, 1, 0));
+    return new Vector3(x, (hit ? hit.point.y : box.min.y) + 0.05, mid.z);
+  };
+  const [armL, handL] = limb(shoulder(-1), height * 0.53), [armR, handR] = limb(shoulder(1), height * 0.53);
+  const [legL, footL] = limb(hip(-1), height * 0.47), [legR, footR] = limb(hip(1), height * 0.47);
+  // Feet stand on the ground with +Z forward.
+  for (const foot of [footL, footR]) foot.position.y -= 0.03;
+  if (look.feet === 'none') for (const foot of [footL, footR]) { const toe = stick(0.13); toe.rotation.x = -Math.PI / 2; toe.position.y = 0.03; foot.add(toe); }
+
+  const ctx = {
+    own, material, ink, body: head, face, top, box, kind: look.kind, color: look.color,
+    surface: (x, y, fromAbove) => surfacePoint(bread, x, y, fromAbove),
+    hands: [handL, handR], feet: [footL, footR], eyeY, eyeSpread, mouthY,
+  };
+  // Puts a face part flat on the bread at (x, y), `lift` above it.
+  const onSurface = (part, x, y, lift = 0.012) => {
+    const hit = surfacePoint(bread, x, y);
+    if (!hit) { part.visible = false; return part; }
+    const turn = part.quaternion.clone();
+    part.position.copy(hit.point).addScaledVector(hit.normal, lift);
+    part.lookAt(hit.point.clone().addScaledVector(hit.normal, 2));
+    part.quaternion.multiply(turn);
+    return part;
+  };
+  const eyes = [-1, 1].map(side => {
+    const eye = buildExtra('eyes', look.eyes, { ...ctx, side }) ?? buildExtra('eyes', 'dots', { ...ctx, side });
+    face.add(onSurface(eye, side * eyeSpread, eyeY));
     return eye;
   });
-  for (const x of [-spread - 0.14, spread + 0.14]) place(new Mesh(cheekGeometry, cheek), x, eyeY - 0.13, 0.006);
-  const smile = new TorusGeometry(0.075, 0.018, 8, 20, Math.PI);
-  own.push(smile);
-  const mouth = place(new Mesh(smile, ink), 0, eyeY - 0.13);
-  mouth.rotateZ(Math.PI);
-  const o = new TorusGeometry(0.045, 0.018, 8, 20);
+  const mouth = buildExtra('mouth', look.mouth, ctx) ?? buildExtra('mouth', 'smile', ctx);
+  face.add(onSurface(mouth, 0, mouthY));
+  const o = new TorusGeometry(0.045, 0.016, 8, 20);
   own.push(o);
-  const surprised = new Mesh(o, ink); surprised.visible = false;
-  if (mouth.parent) { surprised.position.copy(mouth.position); surprised.quaternion.copy(mouth.quaternion); group.add(surprised); }
-  return { group, eyes, mouth, surprised, eyeY };
-}
-
-function accessory(kind, bread, own, eyes) {
-  const group = new Group();
-  if (kind === 'none') return group;
-  const top = surfacePoint(bread, 0, 0.1, true)?.point.y ?? 0.8;
-  const material = color => { const m = new MeshStandardMaterial({ color, roughness: 0.55 }); own.push(m); return m; };
-  const mesh = (geometry, mat) => { own.push(geometry); const m = new Mesh(geometry, mat); group.add(m); return m; };
-  if (kind === 'glasses') {
-    const frame = material('#2d2a2a');
-    for (const eye of eyes) {
-      const ring = mesh(new TorusGeometry(0.115, 0.018, 8, 28), frame);
-      ring.position.copy(eye.position).add(new Vector3(0, 0, 0.05));
-    }
-    const bridge = mesh(new CylinderGeometry(0.012, 0.012, Math.abs(eyes[1].position.x - eyes[0].position.x) - 0.23, 8), frame);
-    bridge.rotation.z = Math.PI / 2;
-    bridge.position.copy(eyes[0].position).lerp(eyes[1].position, 0.5).add(new Vector3(0, 0.02, 0.05));
-  } else if (kind === 'beret') {
-    const felt = material('#c2413b');
-    const cap = mesh(new SphereGeometry(0.5, 32, 16), felt);
-    cap.scale.set(1, 0.32, 1); cap.position.set(0.1, top + 0.06, -0.05); cap.rotation.z = -0.25;
-    const stalk = mesh(new CylinderGeometry(0.025, 0.035, 0.1, 8), felt);
-    stalk.position.set(0.06, top + 0.24, -0.05); stalk.rotation.z = -0.25;
-  } else if (kind === 'chef') {
-    const cloth = material('#ffffff');
-    const band = mesh(new CylinderGeometry(0.3, 0.3, 0.22, 28), cloth);
-    band.position.set(0, top + 0.08, -0.05);
-    for (const [x, y, z, r] of [[0, 0.36, 0, 0.24], [-0.17, 0.3, 0, 0.18], [0.17, 0.3, 0, 0.18], [0, 0.3, -0.15, 0.18], [0, 0.3, 0.13, 0.17]]) {
-      mesh(new SphereGeometry(r, 20, 14), cloth).position.set(x, top + y, z - 0.05);
-    }
-  } else if (kind === 'bow') {
-    const ribbon = material('#3f6fb5');
-    const front = surfacePoint(bread, 0, -0.32);
-    const at = front ? front.point.clone().add(new Vector3(0, 0, 0.06)) : new Vector3(0, -0.3, 0.9);
-    for (const side of [-1, 1]) {
-      const wing = mesh(new ConeGeometry(0.11, 0.2, 16), ribbon);
-      wing.rotation.z = side * Math.PI / 2; wing.position.copy(at).add(new Vector3(side * 0.1, 0, 0));
-    }
-    mesh(new SphereGeometry(0.05, 12, 10), ribbon).position.copy(at);
-  }
-  return group;
+  const surprised = onSurface(new Mesh(o, ink), 0, mouthY);
+  surprised.visible = false; face.add(surprised);
+  // Cheeks are laid on the bread wherever the builder put them.
+  const before = face.children.length;
+  buildExtra('cheeks', look.cheeks, ctx);
+  for (const part of face.children.slice(before)) onSurface(part, part.position.x, part.position.y, part.position.z || 0.008);
+  for (const slot of ['marks', 'hat', 'eyewear', 'neck', 'held', 'feet']) buildExtra(slot, look[slot], ctx);
+  // Where the laptop goes: under the hands as they reach forward to type.
+  const reach = height * 0.53, lap = new Vector3(0, shoulderY - reach * 0.62, mid.z + reach * 0.78 + 0.25);
+  return { head, limbs, eyes, mouth, surprised, arms: [armL, armR], legs: [legL, legR], lap };
 }
 
 function sprite(text, color, own, size = 64) {
@@ -396,39 +423,41 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     own = []; maps = [];
     lean.clear();
     currentLook = normalLook(next);
-    const crust = crustMaterial(currentLook, maps);
-    own.push(crust);
-    // Built apart from the scene, so the face and accessories are placed on
+    const crust = crustMaterial(currentLook, maps), crumb = crumbMaterial(currentLook, maps);
+    own.push(crust, crumb);
+    // Built apart from the scene, so the face, limbs and extras are placed on
     // the bread at its own size, whatever the scene's scale and pose.
-    const holder = new Group(), bread = body(currentLook, crust, own);
-    holder.add(bread);
-    const faces = face(bread, own, currentLook.kind);
-    holder.add(faces.group);
-    holder.add(accessory(currentLook.accessory, bread, own, faces.eyes));
-    // Fit the bread (with its hat) to the frame whatever its shape.
-    const box = new Box3().setFromObject(holder), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3());
-    if (still) {
-      // Icons keep the whole bread centred.
-      const fit = 0.8 / Math.max(size.x / 2, size.y / 2 * 1.15);
-      holder.scale.setScalar(fit);
-      holder.position.set(-center.x * fit, -center.y * fit + 0.08, -center.z * fit);
-    } else {
-      // On screen the face is the middle of the frame, as a character
-      // looking at you: the bread is fitted around its face, not its middle.
-      const marks = [...faces.eyes, faces.mouth].filter(mark => mark.parent);
-      const middle = marks.reduce((sum, mark) => sum.add(mark.position), new Vector3()).divideScalar(marks.length || 1);
-      if (!marks.length) middle.copy(center);
-      const across = Math.max(box.max.x - middle.x, middle.x - box.min.x), up = Math.max(box.max.y - middle.y, middle.y - box.min.y);
-      // In the small circle, long breads may reach its edge so they read at a glance.
-      const fit = (stage ? 0.86 : 0.94) / Math.max(across * (stage ? 1 : 0.88), up * 1.15);
-      holder.scale.setScalar(fit);
-      // Put the face on the camera's line of sight.
-      const z = (middle.z - center.z) * fit, toward = new Vector3(0, view.at - view.y, -view.distance).normalize();
-      const y = view.y + toward.y * (z - view.distance) / toward.z;
-      holder.position.set(-middle.x * fit, y - middle.y * fit, -center.z * fit);
-    }
+    const holder = new Group(), figure = new Group(), bread = body(currentLook, crust, crumb, own);
+    figure.add(bread);
+    const dressed = dress(bread, currentLook, own);
+    figure.add(dressed.head, dressed.limbs);
+    // The laptop sits at its hands, whatever the bread's size.
+    signs.laptop.position.copy(dressed.lap); signs.laptop.scale.setScalar(0.7); figure.add(signs.laptop);
+    // Turned a little, like the emoji, so the crust shows down one side.
+    figure.rotation.y = -0.35;
+    holder.add(figure);
+    holder.updateMatrixWorld(true);
+    // The circle and the icons show the bread from the knees up, with the
+    // face in the middle of the frame, as a character looking at you; the
+    // bread is fitted around it. The preview shows all of it.
+    const box = new Box3().setFromObject(bread).union(new Box3().setFromObject(dressed.head));
+    if (stage && !still) box.union(new Box3().setFromObject(dressed.limbs));
+    const marks = [...dressed.eyes, dressed.mouth];
+    const middle = marks.reduce((sum, mark) => sum.add(mark.getWorldPosition(new Vector3())), new Vector3()).divideScalar(marks.length);
+    const center = box.getCenter(new Vector3());
+    // The preview shows the whole character, so it is centred top to bottom
+    // (the face still in the middle across); the circle centres the face.
+    if (stage && !still) middle.y = center.y;
+    const across = Math.max(box.max.x - middle.x, middle.x - box.min.x), up = Math.max(box.max.y - middle.y, middle.y - box.min.y);
+    // In the small circle, long breads may reach its edge so they read at a glance.
+    const fit = (stage ? 0.92 : 0.94) / Math.max(across * (stage ? 1 : 0.88), up * (stage ? 1.05 : 1.15));
+    holder.scale.setScalar(fit);
+    // Put the face on the camera's line of sight.
+    const z = (middle.z - center.z) * fit, toward = new Vector3(0, view.at - view.y, -view.distance).normalize();
+    const y = view.y + toward.y * (z - view.distance) / toward.z;
+    holder.position.set(-middle.x * fit, y - middle.y * fit, -center.z * fit);
     lean.add(holder);
-    parts = { bread, ...faces };
+    parts = { bread, ...dressed };
     draw();
   }
 
@@ -463,7 +492,8 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
 
   function animate(now) {
     const t = now / 1000, since = (now - changedAt) / 1000, mood = currentMood;
-    const ease = (from, to, rate = 0.12) => from + (to - from) * rate;
+    // Still breads (reduced motion, icons) go straight to the pose.
+    const ease = (from, to, rate = 0.12) => motion ? from + (to - from) * rate : to;
     let y = 0, tilt = 0, turn = 0, squash = 1, forward = 0;
     const breathe = Math.sin(t * 2.1);
     // Turn toward the pointer, easing at the same speed whatever the frame rate.
@@ -493,14 +523,30 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     const closed = mood === 'sleeping' || t < blinkUntil;
     const look = mood === 'thinking' ? [0.02, 0.035] : mood === 'working' ? [0, -0.035] : mood === 'browsing' ? [Math.sin(t * 2.8) * 0.03, 0] : [0, 0];
     for (const eye of parts.eyes) {
-      eye.scale.y = ease(eye.scale.y, closed ? 0.12 : mood === 'waiting' ? 1.45 : 1.25, 0.5);
+      eye.userData.height ??= eye.scale.y;
+      eye.scale.y = ease(eye.scale.y, eye.userData.height * (closed ? 0.12 : mood === 'waiting' ? 1.2 : 1), 0.5);
       eye.userData.base ??= eye.position.clone();
       eye.position.set(eye.userData.base.x + look[0] + gaze.x * 0.03, eye.userData.base.y + look[1] - gaze.y * 0.025, eye.userData.base.z);
     }
-    if (parts.mouth.parent) {
-      parts.mouth.visible = !['waiting', 'upset'].includes(mood);
-      parts.surprised.visible = !parts.mouth.visible;
-      parts.mouth.scale.setScalar(mood === 'happy' ? 1.4 : mood === 'sleeping' ? 0.6 : 1);
+    parts.mouth.visible = !['waiting', 'upset'].includes(mood);
+    parts.surprised.visible = !parts.mouth.visible;
+    parts.mouth.scale.setScalar(mood === 'happy' ? 1.3 : mood === 'sleeping' ? 0.7 : 1);
+
+    // Arms and legs: [turn forward, turn out] for each, left then right.
+    const swing = Math.sin(t * 2.1) * 0.05;
+    let arms = [[0, -0.5 + swing], [0, 0.5 - swing]], legs = [[0, -0.06], [0, 0.06]];
+    if (mood === 'thinking') arms = [[0, -0.35], [-1.55, -0.55]];
+    if (mood === 'working') { const tap = Math.sin(t * 14) * 0.15; arms = [[-1.05 + tap, -0.12], [-1.05 - tap, 0.12]]; }
+    if (mood === 'browsing') arms = [[0, -0.45], [-0.5, 1.3]];
+    if (mood === 'waiting') arms = [[0, -0.5], [0, 2.75 + Math.sin(t * 5) * 0.12]];
+    if (mood === 'happy') {
+      const wave = Math.sin(t * 10) * 0.25, kick = Math.abs(Math.sin(t * 6)) * 0.25;
+      arms = [[0, -2.5 - wave], [0, 2.5 + wave]]; legs = [[0, -0.06 - kick], [0, 0.06 + kick]];
+    }
+    if (mood === 'sleeping') arms = [[0.1, -0.12], [0.1, 0.12]];
+    if (mood === 'upset') { const shake = Math.sin(t * 14) * 0.06 * Math.max(0, 1 - since / 1.2); arms = [[-0.25, -0.18 + shake], [-0.25, 0.18 - shake]]; }
+    for (const [limbs, targets] of [[parts.arms, arms], [parts.legs, legs]]) {
+      limbs.forEach((limb, i) => { limb.rotation.x = ease(limb.rotation.x, targets[i][0], 0.3); limb.rotation.z = ease(limb.rotation.z, targets[i][1], 0.3); });
     }
 
     // Props.

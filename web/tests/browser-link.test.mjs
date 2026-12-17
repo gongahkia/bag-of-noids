@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { browserLink } from '../browser-link.mjs';
+import { DEFAULT_LOOK } from '../public/bread-look.mjs';
 import { fixture } from './fixture.mjs';
 
 const origin = 'chrome-extension://' + 'a'.repeat(32);
@@ -543,9 +544,9 @@ test('the side panel shows the saved bread and can change it once paired', async
   await extension({ op: 'avatar', look: { kind: 'toast' } }, 403);
   await pair();
   const before = await extension({ op: 'next' });
-  assert.deepEqual(before.view.avatar, { kind: 'bun', color: '#d9a05b', texture: 'soft', accessory: 'none' });
-  await extension({ op: 'avatar', look: { kind: 'baguette', color: '#E8A0A8', texture: 'floured', accessory: 'chef', extra: 1 } });
-  const look = { kind: 'baguette', color: '#e8a0a8', texture: 'floured', accessory: 'chef' };
+  assert.deepEqual(before.view.avatar, DEFAULT_LOOK);
+  await extension({ op: 'avatar', look: { kind: 'baguette', color: '#E8A0A8', texture: 'floured', hat: 'chef', held: 'whisk', limbs: '#C2413B', extra: 1 } });
+  const look = { ...DEFAULT_LOOK, kind: 'baguette', color: '#e8a0a8', texture: 'floured', hat: 'chef', held: 'whisk', limbs: '#c2413b' };
   const after = await extension({ op: 'next', version: before.view.version });
   assert.deepEqual(after.view.avatar, look);
   // The app's own pages get the same look with their state.
@@ -555,5 +556,5 @@ test('the side panel shows the saved bread and can change it once paired', async
     body: JSON.stringify({ op: 'avatar', look: { kind: 'brioche' } }) });
   assert.equal(response.status, 200);
   const latest = await extension({ op: 'next', version: after.view.version });
-  assert.deepEqual(latest.view.avatar, { kind: 'brioche', color: '#d9a05b', texture: 'soft', accessory: 'none' });
+  assert.deepEqual(latest.view.avatar, { ...DEFAULT_LOOK, kind: 'brioche' });
 });

@@ -3,14 +3,58 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { DEFAULT_LOOK, moodFor, normalLook } from '../public/bread-look.mjs';
+import { writeFile, mkdir } from 'node:fs/promises';
+import { DEFAULT_LOOK, EXTRAS, EXTRA_SLOTS, PRESETS, KINDS, TEXTURES, lookFromWords, moodFor, normalLook, rankPresets } from '../public/bread-look.mjs';
 import { avatarSettings, ICON_SIZES, lookKey, validIcon } from '../avatar-settings.mjs';
 
-test('a look keeps only known kinds, textures, accessories and plain colours', () => {
-  assert.deepEqual(normalLook({ kind: 'toast', color: '#ABCDEF', texture: 'seeded', accessory: 'beret' }), { kind: 'toast', color: '#abcdef', texture: 'seeded', accessory: 'beret' });
-  assert.deepEqual(normalLook({ kind: 'pizza', color: 'red; background:url(x)', texture: 1, accessory: '<b>' }), DEFAULT_LOOK);
+test('a look keeps only known kinds, textures, extras and plain colours', () => {
+  assert.deepEqual(normalLook({ kind: 'toast', color: '#ABCDEF', texture: 'seeded', hat: 'crown', feet: 'boots', limbs: '#C2413B' }),
+    { ...DEFAULT_LOOK, kind: 'toast', color: '#abcdef', texture: 'seeded', hat: 'crown', feet: 'boots', limbs: '#c2413b' });
+  assert.deepEqual(normalLook({ kind: 'pizza', color: 'red; background:url(x)', texture: 1, hat: '<b>', eyes: 'lasers', limbs: 'blue' }), DEFAULT_LOOK);
   assert.deepEqual(normalLook(null), DEFAULT_LOOK);
   assert.deepEqual(normalLook('bun'), DEFAULT_LOOK);
+  // A look saved with the old single accessory keeps it.
+  assert.equal(normalLook({ kind: 'bun', accessory: 'glasses' }).eyewear, 'glasses');
+  assert.equal(normalLook({ kind: 'bun', accessory: 'beret' }).hat, 'beret');
+  assert.equal(normalLook({ kind: 'bun', accessory: 'bow' }).neck, 'bow-tie');
+});
+
+test('every choice has a label and presets only use known choices', () => {
+  for (const [slot] of EXTRA_SLOTS) {
+    assert.ok(EXTRAS[slot].length > 4, slot);
+    assert.equal(EXTRAS[slot][0][0], DEFAULT_LOOK[slot], slot);
+    for (const [id, label, words] of EXTRAS[slot]) assert.ok(/^[a-z-]+$/.test(id) && label && Array.isArray(words), `${slot}.${id}`);
+  }
+  for (const [id, , , look] of PRESETS) {
+    for (const [field, value] of Object.entries(look)) assert.equal(normalLook({ ...DEFAULT_LOOK, ...look })[field], value, `${id}.${field}`);
+  }
+});
+
+test('a bread can be described in words', () => {
+  const { look, understood } = lookFromWords('a sleepy croissant in a beret, holding coffee');
+  assert.deepEqual([look.kind, look.hat, look.held, look.eyes], ['croissant', 'beret', 'coffee', 'sleepy']);
+  assert.ok(understood.includes('Bread: Croissant'));
+  // Colours: a crust colour, a colour for the arms and legs, and colours
+  // inside another phrase ("gold medal") left alone.
+  const colours = lookFromWords('pink toast with blue arms and a gold medal').look;
+  assert.deepEqual([colours.kind, colours.color, colours.neck, colours.limbs], ['toast', '#e8a0a8', 'medal', '#4f7fc4']);
+  assert.equal(lookFromWords('#336699 baguette').look.color, '#336699');
+  // Changes are made to the current look; "no hat" takes it off.
+  const before = { ...DEFAULT_LOOK, kind: 'bun', hat: 'crown', eyewear: 'monocle' };
+  const after = lookFromWords('no hat, sunglasses', before).look;
+  assert.deepEqual([after.kind, after.hat, after.eyewear], ['bun', 'none', 'sunglasses']);
+  // Nothing understood changes nothing.
+  assert.deepEqual(lookFromWords('quantum flux', before), { look: normalLook(before), understood: [] });
+});
+
+test('presets are sorted by the words typed', () => {
+  assert.equal(rankPresets('pirate')[0].id, 'pirate');
+  assert.equal(rankPresets('a cowboy loaf')[0].id, 'cowpoke');
+  assert.equal(rankPresets('')[0].id, 'classic');
+  assert.equal(rankPresets('').length, PRESETS.length);
+  for (const { look } of rankPresets('')) {
+    assert.ok(KINDS.some(([id]) => id === look.kind) && TEXTURES.some(([id]) => id === look.texture));
+  }
 });
 
 test('the bread’s mood follows what the app is doing', () => {
@@ -37,12 +81,27 @@ test('the look is saved on the laptop and survives a restart', async t => {
   const first = avatarSettings(file);
   await first.ready();
   assert.deepEqual(first.current(), DEFAULT_LOOK);
-  assert.deepEqual(await first.set({ kind: 'croissant', color: '#9B7CC4', texture: 'glazed', accessory: 'glasses', extra: 'dropped' }),
-    { kind: 'croissant', color: '#9b7cc4', texture: 'glazed', accessory: 'glasses' });
-  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { version: 1, look: { kind: 'croissant', color: '#9b7cc4', texture: 'glazed', accessory: 'glasses' }, icon: { for: '', version: 0 } });
+  const look = { ...DEFAULT_LOOK, kind: 'croissant', color: '#9b7cc4', texture: 'glazed', eyewear: 'glasses' };
+  assert.deepEqual(await first.set({ kind: 'croissant', color: '#9B7CC4', texture: 'glazed', eyewear: 'glasses', extra: 'dropped' }), look);
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { version: 2, look, icon: { for: '', version: 0 } });
   const again = avatarSettings(file);
   await again.ready();
   assert.equal(again.current().kind, 'croissant');
+});
+
+test('a look saved before the redesign is kept, unless it was the old default', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'hcb-avatar-old-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const saved = async look => {
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'avatar.json'), JSON.stringify({ version: 1, look, icon: { for: '', version: 0 } }));
+    const settings = avatarSettings(join(dir, 'avatar.json'));
+    await settings.ready();
+    return settings.current();
+  };
+  assert.deepEqual(await saved({ kind: 'bun', color: '#d9a05b', texture: 'soft', accessory: 'none' }), DEFAULT_LOOK);
+  assert.deepEqual(await saved({ kind: 'toast', color: '#336699', texture: 'seeded', accessory: 'beret' }),
+    { ...DEFAULT_LOOK, kind: 'toast', color: '#336699', texture: 'seeded', hat: 'beret' });
 });
 
 // A minimal valid PNG header of the given size (enough for the checks).
@@ -60,16 +119,19 @@ test('icons are kept for the current look and versioned for browsers', async t =
   t.after(() => rm(dir, { recursive: true, force: true }));
   const settings = avatarSettings(join(dir, 'avatar.json'));
   await settings.ready();
-  assert.deepEqual(settings.icon(), { current: false, want: 'bun-d9a05b-soft-none', version: 0 });
+  assert.deepEqual(settings.icon(), { current: false, want: lookKey(DEFAULT_LOOK), version: 0 });
+  assert.match(lookKey(DEFAULT_LOOK), /^loaf-e39a48-soft-[0-9a-z]+$/);
   assert.equal(await settings.iconBytes(192), undefined);
   const images = Object.fromEntries(ICON_SIZES.map(size => [size, png(size).toString('base64')]));
-  await assert.rejects(settings.setIcons('toast-d9a05b-soft-none', images), /changed/);
+  await assert.rejects(settings.setIcons(lookKey({ kind: 'toast' }), images), /changed/);
   await assert.rejects(settings.setIcons(lookKey(DEFAULT_LOOK), { ...images, 192: png(32).toString('base64') }), /not valid/);
-  assert.deepEqual(await settings.setIcons(lookKey(DEFAULT_LOOK), images), { current: true, want: 'bun-d9a05b-soft-none', version: 1 });
+  assert.deepEqual(await settings.setIcons(lookKey(DEFAULT_LOOK), images), { current: true, want: lookKey(DEFAULT_LOOK), version: 1 });
   assert.deepEqual(await settings.iconBytes(512), png(512));
   // A new look keeps the old icons until new ones are drawn.
   await settings.set({ kind: 'toast' });
-  assert.deepEqual(settings.icon(), { current: false, want: 'toast-d9a05b-soft-none', version: 1 });
+  assert.deepEqual(settings.icon(), { current: false, want: lookKey({ kind: 'toast' }), version: 1 });
+  // Any change of extra is a new look for the icons.
+  assert.notEqual(lookKey({ kind: 'toast' }), lookKey({ kind: 'toast', hat: 'crown' }));
   assert.deepEqual(await settings.iconBytes(32), png(32));
   const again = avatarSettings(join(dir, 'avatar.json'));
   await again.ready();

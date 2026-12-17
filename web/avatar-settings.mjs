@@ -1,4 +1,4 @@
-// The bread's look (kind, colour, texture, accessory), saved once on the
+// The bread's look (kind, colour, texture and extras), saved once on the
 // laptop so the desktop page, a paired phone and the browser extension all
 // show the same bread. Stored in <web user data>/avatar.json.
 //
@@ -8,10 +8,13 @@
 // served.
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { DEFAULT_LOOK, normalLook } from './public/bread-look.mjs';
+import { DEFAULT_LOOK, lookKey, normalLook } from './public/bread-look.mjs';
 
+export { lookKey };
 export const ICON_SIZES = Object.freeze([512, 192, 32]);
-export const lookKey = look => { const value = normalLook(look); return [value.kind, value.color.slice(1), value.texture, value.accessory].join('-'); };
+// The look every bread had before the redesign; someone who never changed it
+// gets the new default (the 🍞 loaf) instead of keeping the old bun.
+const OLD_DEFAULT = JSON.stringify({ kind: 'bun', color: '#d9a05b', texture: 'soft', accessory: 'none' });
 
 // A PNG of exactly size × size pixels, at most 512 KB.
 export function validIcon(bytes, size) {
@@ -31,12 +34,13 @@ async function writeAtomic(file, data, mode = 0o600) {
 export function avatarSettings(file) {
   let look = { ...DEFAULT_LOOK }, icon = { for: '', version: 0 }, ready;
   const iconFile = size => join(dirname(file), `avatar-${size}.png`);
-  const persist = () => file ? writeAtomic(file, JSON.stringify({ version: 1, look, icon })) : Promise.resolve();
+  const persist = () => file ? writeAtomic(file, JSON.stringify({ version: 2, look, icon })) : Promise.resolve();
   const load = async () => {
     if (!file) return;
     try {
       const saved = JSON.parse(await readFile(file, 'utf8'));
-      if (saved?.version === 1) look = normalLook(saved.look);
+      if (saved?.version === 1) look = normalLook(JSON.stringify(saved.look) === OLD_DEFAULT ? DEFAULT_LOOK : saved.look);
+      if (saved?.version === 2) look = normalLook(saved.look);
       if (typeof saved?.icon?.for === 'string' && Number.isSafeInteger(saved.icon.version)) icon = { for: saved.icon.for.slice(0, 80), version: saved.icon.version };
     } catch {}
   };

@@ -2,28 +2,49 @@
 
 Hot Cross Buns is shown as a small 3D bread in a circle at the top left of
 the app: on the desktop page, on a paired phone, and in the browser
-extension's side panel. It acts out what the app is doing. Clicking it opens
+extension's side panel. It looks like the 🍞 emoji come to life: a square
+loaf turned a little so its crust shows, a face of two dots and a thin smile
+on the cut end, and plain stick arms and legs. It acts out what the app is
+doing. Clicking it opens
 **Your bread**, where you can change how it looks. The idea follows the
 customizable characters in OpenAI's Dots and Meta's Muse: a friendly mascot
 that is yours to change.
 
 ## What can be changed
 
-- **Bread:** hot cross bun, tin loaf, toast, croissant, baguette, brioche.
+- **Bread:** loaf (the 🍞, and the default), hot cross bun, toast,
+  croissant, baguette, brioche. Every kind has the same dot face and stick
+  limbs.
 - **Crust colour:** eight presets (golden, pale, toasted, rye, matcha, ube,
   strawberry, charcoal) or any colour.
 - **Texture:** soft, crusty, seeded, glazed (shiny), floured.
-- **Accessory:** none, glasses, beret, chef's hat, bow tie.
+- **Extras**, one of each: a hat, eyewear, something round the neck,
+  something held in the right hand, something on the feet, the style of
+  eyes, mouth and cheeks, and something on the bread itself (a bite,
+  sprinkles, butter…).
+- **Arms and legs:** five colours or any colour.
+
+**Describe it** takes words, such as "a sleepy croissant in a beret, holding
+coffee" or "pink toast with blue arms", and changes what they name, saying
+what it understood. A colour before "arms", "legs" or "sticks" colours the
+limbs; "no hat" takes the hat off. Every choice has its own list of words
+(`web/public/bread-look.mjs`), and nothing is sent anywhere to read them.
+**Presets** are twenty named looks (Baker, Parisian, Pirate…). Typing sorts
+them by the words, best matches first; choosing one replaces the whole look.
+**Surprise me** picks a random look with a few extras.
 
 **Try a mood** in the same window plays each animation without saving
 anything. **Save** keeps the look; **Cancel** or Escape discards it.
 
-The look is kept on the laptop in `<web user data>/avatar.json`, so every
-screen shows the same bread. Pages get it with the app state (`avatar` in
-each frame). The side panel gets it in its view from the browser link and
-saves a new look with the paired-only `avatar` operation. Anything that is not
-a known kind, texture or accessory, or not a `#rrggbb` colour, falls back to
-the default (`web/public/bread-look.mjs`).
+The look is kept on the laptop in `<web user data>/avatar.json` (version 2),
+so every screen shows the same bread. Pages get it with the app state
+(`avatar` in each frame). The side panel gets it in its view from the
+browser link and saves a new look with the paired-only `avatar` operation.
+Anything that is not a known choice, or not a `#rrggbb` colour, falls back
+to the default (`normalLook()` in `web/public/bread-look.mjs`). A look saved
+before the redesign keeps its kind, colour and texture, and its one
+accessory becomes the matching extra; the old default bun becomes the new
+default loaf.
 
 ## The bread as the app's icon
 
@@ -31,7 +52,8 @@ The bread is also the Home Screen icon, the browser tab icon, the phone
 notification icon and the extension's toolbar icon.
 
 - The laptop keeps icons for one look. Each state frame says which look
-  they were drawn for (`avatarIcon`). When that is not the current look, the
+  they were drawn for (`avatarIcon`, named by `lookKey()`: kind, colour,
+  texture and a short hash of the rest). When that is not the current look, the
   first page that can draw the bread does it: a 512 and a 192 pixel PNG on a
   warm tile, with the bread inside the area phones keep when they crop icons
   into shapes, and a 32 pixel PNG of the bread alone for the tab. It sends
@@ -56,13 +78,13 @@ notification icon and the extension's toolbar icon.
 | Mood | When | What it does |
 | --- | --- | --- |
 | Here | Nothing is running | Breathes, looks around, blinks |
-| Thinking | A reply is being worked out | Tilts its head, eyes up, three pulsing dots |
-| Working on the laptop | A tool is running or a reply is being written | Types at a small laptop whose screen flickers |
-| Looking around the web | A browser or web tool is running, or the extension acts on a shared tab | Turns side to side with a magnifying glass |
-| Waiting for you | An approval or question is waiting | Hops, with a "!" above, and the circle gets an orange ring |
-| Done | For four seconds after work ends | Spins and bounces among sparkles |
-| Asleep | The laptop is not reachable (the phone while it sleeps, or the side panel before pairing) | Eyes closed, slow breathing, rising "z" |
-| Something went wrong | The status reports a failure | Droops and shakes, with a drop of sweat |
+| Thinking | A reply is being worked out | Tilts its head, hand to its chin, eyes up, three pulsing dots |
+| Working on the laptop | A tool is running or a reply is being written | Types with both hands at a small laptop whose screen flickers |
+| Looking around the web | A browser or web tool is running, or the extension acts on a shared tab | Turns side to side, arm out to a magnifying glass |
+| Waiting for you | An approval or question is waiting | Hops with a hand up, a "!" above, and the circle gets an orange ring |
+| Done | For four seconds after work ends | Spins and bounces with both arms up and a kick, among sparkles |
+| Asleep | The laptop is not reachable (the phone while it sleeps, or the side panel before pairing) | Eyes closed, arms limp, slow breathing, rising "z" |
+| Something went wrong | The status reports a failure | Droops and shakes, arms hanging, with a drop of sweat |
 
 `moodFor()` in `web/public/bread-look.mjs` decides the mood for both the page
 and the side panel. The avatar's label reads the mood out, for example
@@ -71,14 +93,24 @@ and the side panel. The avatar's label reads the mood out, for example
 ## How it is drawn
 
 `web/bread/bread-3d.mjs` builds everything in code with three.js 0.187.0, so
-there are no model files. Each kind is made from simple shapes: a flattened
-sphere with a piped cross for the bun, a rounded and domed box for the loaf,
-an extruded slice with crumb faces for toast, five lobes on a crescent for the
-croissant, a capsule with score marks for the baguette, and two spheres for
-the brioche. Textures are painted on a small canvas (crust mottling, cracks,
-sesame seeds, glaze, flour). The face and accessories are placed on the
-bread's surface by casting rays at it. Each bread is fitted to the circle
-whatever its shape.
+there are no model files. Each kind is made from simple shapes: the loaf
+and toast are the emoji's cut end (pale crumb in a rim of crust) extruded
+into a loaf or a slice, the bun a flattened sphere with a piped cross, the
+croissant five lobes on a crescent, the baguette a capsule with score marks,
+and the brioche two spheres. Crust textures are painted on a small canvas
+(mottling, cracks, sesame seeds, glaze, flour). The bread is turned a little,
+like the emoji, so the crust shows down one side.
+
+The face is laid onto the bread by casting rays at it, so it sits on any
+shape. The arms start at the bread's sides and the legs under it, as thin
+capsules that turn at the root; their length follows the bread's height.
+The extras are drawn by `web/bread/extras.mjs`, which is given the bread,
+its face, the ends of the hands and feet, and a list to keep what it makes
+so it can be freed. A choice with no drawing draws nothing.
+
+The circle and the icons show the bread from the knees up, with the face in
+the middle. The **Your bread** preview shows all of it, centred, with the
+face in the middle across.
 
 `web/bread/customizer.mjs` is the **Your bread** window. It brings its own
 styles and becomes a bottom sheet on narrow screens. Both modules are bundled:
@@ -94,9 +126,7 @@ Until the bundle loads, or without WebGL, the circle shows 🍞.
 
 ## Looking at you
 
-On screen the bread is framed around its face: the face sits at the middle
-of the circle and of the **Your bread** preview, for every kind, and the
-bread is fitted around it. (Icons still centre the whole bread.)
+The face is the middle of the circle for every kind (see above).
 
 The bread turns toward the mouse wherever it is in the window, like a
 character watching the pointer: up to about 24° across and 14° up or down,
@@ -122,12 +152,14 @@ change of look or mood instead of animating.
 
 ## Tests
 
-- `web/tests/bread-avatar.test.mjs`: look validation, mood rules, and saving
-  across a restart.
+- `web/tests/bread-avatar.test.mjs`: look validation and old looks, every
+  choice and preset, describing in words, sorting presets, mood rules, and
+  saving across a restart.
 - `web/tests/browser-link.test.mjs` ("the side panel shows the saved bread…"):
   the look in the extension's view, saving only once paired, and changes
   from the app reaching the panel.
 - With `HCB_BROWSER_EVAL_RUNTIME` set: `bread-avatar-page.test.mjs` (draws,
-  customizes, cancels, saves, reloads; turns toward the pointer and back;
-  faces forward with reduced motion), and in `browser-extension.test.mjs`
+  describes in words, picks a preset, customizes, cancels, saves, reloads;
+  the face's place for every kind; turns toward the pointer and back; faces
+  forward with reduced motion), and in `browser-extension.test.mjs`
   "the side panel shows the same bread as the app and can change it".
