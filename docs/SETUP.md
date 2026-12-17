@@ -68,3 +68,14 @@ never tokens: `codex login status`, `claude auth status`, and whether Pi's
 sign-in: Codex opens the browser; Claude Code and Pi open a Terminal window.
 HCB never sees a password. The page re-checks every few seconds while a
 sign-in is under way. Laptop only (op `coding-clis`).
+
+## Voice without keys
+
+Live voice needs no key: a voice conversation uses local Whisper for what you
+say and this computer's own voices for replies. ElevenLabs is optional. Add a
+key (and, optionally, a voice ID) in Settings → Voice; it is stored in the
+macOS Keychain under the service `hot-cross-buns` (`web/secrets.mjs`), written
+through `security -i` on standard input so it never appears in a process
+list, a log or a file, and never shown again. `ELEVENLABS_API_KEY` in the
+environment still works. Tests use a private folder
+(`HCB_TEST_SECRETS_DIR`), never the Keychain. Laptop only (op `voice-key`).

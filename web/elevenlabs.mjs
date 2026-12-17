@@ -2,11 +2,13 @@ const api = 'https://api.elevenlabs.io/v1/';
 const sessionSeconds = 300;
 const voiceID = /^[a-zA-Z0-9]{1,64}$/;
 export const elevenSpeechLimit = 5000;
+// A stock ElevenLabs voice, used when a key is saved without a voice choice.
+export const defaultElevenVoice = '21m00Tcm4TlvDq8ikWAM';
 
 export function elevenLabs(env, fetch = globalThis.fetch) {
   const key = env?.ELEVENLABS_API_KEY?.trim();
   const voice = env?.ELEVENLABS_VOICE_ID?.trim();
-  const issue = !key ? 'Set ELEVENLABS_API_KEY in the HCB environment.' : !voiceID.test(voice || '') ? 'Set ELEVENLABS_VOICE_ID to the ElevenLabs voice you want to use.' : '';
+  const issue = !key ? 'Add an ElevenLabs key in Settings → Voice to use ElevenLabs. Live voice works without it.' : !voiceID.test(voice || '') ? 'Set ELEVENLABS_VOICE_ID to the ElevenLabs voice you want to use.' : '';
   async function request(path, signal, payload) {
     if (issue) throw new Error(issue);
     const headers = { 'xi-api-key': key };

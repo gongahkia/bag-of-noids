@@ -219,6 +219,7 @@ document.body.append(scheduled.element);
 const intro=introduction({request:body=>call({op:'introduction',...body})});
 document.querySelector('.paper').insertBefore(intro.element,$('transcript'));
 const voice = voiceInput({
+  voiceKey: body => call({ op: 'voice-key', ...body, context: snapshot.context }),
   closeSettings: () => dialog.close(),
   previewDraft: text => composer.preview(text),
   focusDraft: () => input.focus(),

@@ -16,7 +16,7 @@ const cloudProviders = [
   ['gemini', 'Google Gemini', 'Configured Gemini default'],
 ];
 
-export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDraft, submit, closeSettings = () => {}, capture = captureSpeech, environment = globalThis }) {
+export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDraft, submit, closeSettings = () => {}, capture = captureSpeech, environment = globalThis, voiceKey }) {
   const trigger = element('button', undefined, 'quiet icon-button'); trigger.type = 'button'; trigger.append(icon('mic'));
   const settings = element('section', undefined, 'voice-settings');
   const enabled = element('input'); enabled.type = 'checkbox'; enabled.id = 'voice-enabled';
@@ -24,6 +24,23 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const elevenToggle = element('input'); elevenToggle.type = 'checkbox'; elevenToggle.id = 'voice-elevenlabs';
   const elevenLabel = element('label', undefined, 'voice-toggle'); elevenLabel.append(elevenToggle, element('span', 'Use ElevenLabs for live conversations'));
   const elevenNote = element('p', undefined, 'hint');
+  // Live voice needs no key. An ElevenLabs key is optional and kept in the
+  // macOS Keychain (web/secrets.mjs); it is never shown again once saved.
+  const keyForm = element('form', undefined, 'voice-key'); keyForm.hidden = !voiceKey;
+  const keyInput = element('input'); keyInput.type = 'password'; keyInput.id = 'voice-eleven-key'; keyInput.autocomplete = 'off'; keyInput.maxLength = 512;
+  const keyLabel = element('label', 'ElevenLabs key (optional)'); keyLabel.htmlFor = keyInput.id;
+  const voiceIdInput = element('input'); voiceIdInput.type = 'text'; voiceIdInput.id = 'voice-eleven-voice'; voiceIdInput.maxLength = 64;
+  const voiceIdLabel = element('label', 'ElevenLabs voice ID (optional)'); voiceIdLabel.htmlFor = voiceIdInput.id;
+  const keyState = element('p', undefined, 'hint'); keyState.setAttribute('role', 'status');
+  const saveKey = element('button', 'Save key', 'quiet'); saveKey.type = 'submit';
+  const removeKey = element('button', 'Remove key', 'quiet'); removeKey.type = 'button';
+  const keyActions = element('div', undefined, 'voice-actions'); keyActions.append(saveKey, removeKey);
+  keyForm.append(keyLabel, keyInput, voiceIdLabel, voiceIdInput, keyActions, keyState);
+  const showKey = value => { keyState.textContent = value?.eleven_key === 'saved' ? 'An ElevenLabs key is saved in the Keychain.' : value?.eleven_key === 'environment' ? 'Using ELEVENLABS_API_KEY from the environment.' : 'No key: live voice uses this computer’s own transcription and voices.'; removeKey.hidden = value?.eleven_key !== 'saved'; };
+  const keyAction = async body => { problem.textContent = ''; try { await voiceKey(body); keyInput.value = ''; showKey(await voiceKey({ action: 'status' })); void load(); } catch (error) { problem.textContent = error.message; } };
+  keyForm.addEventListener('submit', event => { event.preventDefault(); if (keyInput.value.trim()) void keyAction({ action: 'save', key: keyInput.value, voice: voiceIdInput.value.trim() }); });
+  removeKey.addEventListener('click', () => void keyAction({ action: 'remove' }));
+  if (voiceKey) voiceKey({ action: 'status' }).then(showKey, () => {});
   const catalog = element('div', undefined, 'models-catalog voice-model-catalog');
   const rows = element('div', undefined, 'models-catalog-results'); catalog.append(rows);
   rows.append(element('h4', 'On this computer'));
@@ -48,7 +65,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const conversation = action('Start voice conversation', () => start(true)); conversation.prepend(icon('audio-lines'));
   const refresh = action('Check availability', () => load());
   const actions = element('div', undefined, 'voice-actions'); actions.append(download, refresh, conversation);
-  settings.append(element('h3', 'Voice', 'sr-only'), enabledLabel, catalog, routing, cloudForm, note, elevenLabel, elevenNote, problem, actions,
+  settings.append(element('h3', 'Voice', 'sr-only'), enabledLabel, catalog, routing, cloudForm, note, elevenLabel, elevenNote, keyForm, problem, actions,
     element('p', 'Dictation adds text to your draft. Voice conversations send spoken turns to this chat.', 'hint'));
   const bar = element('div', undefined, 'voice-bar'); bar.hidden = true;
   const spinner = icon('loader-circle'); spinner.classList.add('voice-spinner'); spinner.toggleAttribute('hidden', true);

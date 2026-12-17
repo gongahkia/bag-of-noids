@@ -38,6 +38,7 @@ import { phoneAccess, pairableOrigin } from './phone.mjs';
 import { noticeURL, sendPush, validSubscription, vapidKeys } from './push.mjs';
 import { watchPhoneOutbox } from './phone-outbox.mjs';
 import { draftVersions } from './public/draft-merge.mjs';
+import { secretStore } from './secrets.mjs';
 import { codingClis } from './coding-clis.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
 
@@ -278,6 +279,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // connects and every few minutes on their own, so a new one shows in an
   // open page at once and a paired phone hears about it (one notification
   // per check that finds something new).
+  const secrets = options.secrets || secretStore(options.env ?? process.env);
   const clis = options.codingClis || codingClis({ env: options.env ?? process.env });
   const raised = followups({ read: options.readOverview ?? (() => readOverview(host)),
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
@@ -341,7 +343,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   let profile, notificationRegistration;
   const announcedReviews = new WeakMap();
   const runningOwners = new WeakSet();
-  const voice = browserVoice(host, voiceOptions);
+  const voice = browserVoice(host, { secrets, ...voiceOptions });
   const hooks = eventHooks(host);
   const inspection = taskDetails(host);
   const discoverServers = localServers({ roots: () => [host.scheduler?.pid, ...[...host.sessions.workers].filter(owner => !owner.closed).map(owner => owner.processId)] });
@@ -836,6 +838,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         // Which coding subscriptions are signed in; Sign in starts the tool's own flow.
         if (body.action === 'sign-in') return clis.signIn(body.kind);
         return { tools: await clis.list() };
+      case 'voice-key':
+        if (body.action === 'save') return voice.saveKey(body.key, body.voice);
+        if (body.action === 'remove') return voice.removeKey();
+        return voice.keyStatus();
       case "save":
       case "remove-file": {
         const saved = await draft();
@@ -1083,7 +1089,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its

@@ -1,12 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { MAX_AUDIO_BYTES, runSpeechRequest } from '../app-host/src/voice.mjs';
-import { elevenLabs, elevenSpeechLimit } from './elevenlabs.mjs';
+import { defaultElevenVoice, elevenLabs, elevenSpeechLimit } from './elevenlabs.mjs';
 import { selectVoiceReply, voiceText } from './public/voice-reply.mjs';
 import { activeVoiceControl } from './run-control.mjs';
 
 // Audio grants belong to a backend instance as well as a conversation. They
 // expire and are consumed once; switching away invalidates outstanding work.
-export function browserVoice(host, { run = runSpeechRequest, now = Date.now, eleven = elevenLabs(host.env) } = {}) {
+export function browserVoice(host, { run = runSpeechRequest, now = Date.now, eleven: fixed, secrets } = {}) {
+  // Live voice works without any key (local Whisper and this computer's
+  // voices). ElevenLabs is optional: a key saved in Settings (the Keychain)
+  // or ELEVENLABS_API_KEY in the environment turns it on.
+  let eleven = fixed || elevenLabs(host.env);
+  const reloadEleven = async () => {
+    if (fixed || !secrets) return;
+    const [key, voice] = await Promise.all([secrets.get('elevenlabs'), secrets.get('elevenlabs-voice')]);
+    eleven = elevenLabs({ ...host.env, ...(key ? { ELEVENLABS_API_KEY: key, ELEVENLABS_VOICE_ID: voice || host.env?.ELEVENLABS_VOICE_ID || defaultElevenVoice } : {}) });
+  };
+  const ready = reloadEleven().catch(() => {});
   const grants = new Map();
   let closed = false, configuring = false, revision = 0, download, live;
   const current = grant => !closed && grant.owner === host.backend && grant.context === host.context && !host.sessions.switching && !host.backend?.closed && !host.backend?.state?.panel && !host.backend?.state?.external;
@@ -58,6 +68,7 @@ export function browserVoice(host, { run = runSpeechRequest, now = Date.now, ele
       }
       const owner = host.backend, context = host.context;
       if (action === 'status') {
+        await ready;
         const status = await call({ action: 'status' });
         check(context); if (owner !== host.backend) throw new Error('The voice conversation changed.');
         return projection(status);
@@ -190,6 +201,26 @@ export function browserVoice(host, { run = runSpeechRequest, now = Date.now, ele
         if (typeof result.text !== 'string' || Buffer.byteLength(result.text) > 128 * 1024) throw new Error('The transcript is too large. Try a shorter recording.');
         return { context: grant.context, text: result.text };
       } finally { disconnected?.removeEventListener('abort', abort); grants.delete(id); }
+    },
+    // Saving or removing the optional ElevenLabs key (laptop only).
+    async saveKey(key, voice) {
+      if (!secrets) throw new Error('Saving keys is unavailable here.');
+      if (voice !== undefined && voice !== '' && !/^[a-zA-Z0-9]{1,64}$/.test(voice)) throw new Error('Paste an ElevenLabs voice ID (letters and digits).');
+      await secrets.set('elevenlabs', key);
+      if (voice) await secrets.set('elevenlabs-voice', voice); else await secrets.remove('elevenlabs-voice');
+      await reloadEleven(); changed();
+      return { saved: true };
+    },
+    async removeKey() {
+      if (!secrets) return { saved: false };
+      endLive();
+      await secrets.remove('elevenlabs'); await secrets.remove('elevenlabs-voice');
+      await reloadEleven(); changed();
+      return { saved: false };
+    },
+    async keyStatus() {
+      const saved = secrets ? !!(await secrets.get('elevenlabs')) : false;
+      return { eleven_key: saved ? 'saved' : host.env?.ELEVENLABS_API_KEY ? 'environment' : 'none' };
     },
     close() { closed = true; changed(); download?.controller.abort(); host.off('change', changed); },
   };
