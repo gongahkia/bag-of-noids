@@ -119,3 +119,30 @@ test('the phone catches up after being offline, and a sent draft clears on both'
   assert.equal(await text(phone), '');
   assert.deepEqual(errors, []);
 });
+
+test('the message being replied to shows on both devices, and removing it clears both', options, async t => {
+  const { laptop, phone, errors } = await twoDevices(t);
+  // A message of one's own to reply to.
+  await laptop.locator('.rich-composer').click();
+  await laptop.keyboard.type('Plan the offsite');
+  await laptop.locator('#send').click();
+  await until(laptop, '', 15000);
+  const reply = laptop.locator('article.turn.user [aria-label="Reply to this message"]').first();
+  await reply.waitFor({ timeout: 30000 });
+  await reply.click({ force: true });
+  await laptop.waitForSelector('.composer-citation', { timeout: 10000 });
+  await phone.waitForFunction(() => document.querySelector('.composer-citation')?.innerText.includes('Plan the offsite'), null, { timeout: 15000 });
+
+  // Typing on the phone keeps the quote on both.
+  await phone.locator('.rich-composer').click();
+  await phone.keyboard.type('Which dates work?');
+  await until(laptop, 'Which dates work?');
+  assert.ok(await laptop.locator('.composer-citation').count());
+
+  // Removing the quote on the laptop removes it on the phone.
+  await laptop.locator('.composer-citation [aria-label="Remove quote"]').click();
+  await laptop.waitForFunction(() => !document.querySelector('.composer-citation'), null, { timeout: 10000 });
+  await phone.waitForFunction(() => !document.querySelector('.composer-citation'), null, { timeout: 15000 });
+  assert.equal(await text(phone), 'Which dates work?');
+  assert.deepEqual(errors, []);
+});
