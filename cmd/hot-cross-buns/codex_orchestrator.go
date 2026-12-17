@@ -59,6 +59,7 @@ func codexEngine(name string) (cliagent.CodexModel, error) {
 	if err != nil {
 		return cliagent.CodexModel{}, errors.New("the installed Codex CLI could not be located")
 	}
+	path = nativeCodexExecutable(path, runtime.GOOS, runtime.GOARCH)
 	home := os.Getenv("CODEX_HOME")
 	if home == "" {
 		userHome, err := os.UserHomeDir()
@@ -156,4 +157,42 @@ func codexOrchestratorIssue(settings config.Settings, name string) error {
 		return err
 	}
 	return engine.CheckLogin()
+}
+
+// codexTargetTriples are the native builds an npm install of Codex ships.
+var codexTargetTriples = map[string]string{
+	"darwin/arm64": "aarch64-apple-darwin", "darwin/amd64": "x86_64-apple-darwin",
+	"linux/arm64": "aarch64-unknown-linux-musl", "linux/amd64": "x86_64-unknown-linux-musl",
+}
+
+// nativeCodexExecutable finds the native program behind an npm install's
+// bin/codex.js launcher. The sandbox runs that program directly: the
+// launcher would need Node and its whole package readable inside the
+// sandbox, which it is not, so it exits before Codex starts. Any other
+// install is returned unchanged.
+func nativeCodexExecutable(path, goos, goarch string) string {
+	if filepath.Ext(path) != ".js" || filepath.Base(filepath.Dir(path)) != "bin" {
+		return path
+	}
+	triple, ok := codexTargetTriples[goos+"/"+goarch]
+	if !ok {
+		return path
+	}
+	platform := map[string]string{"darwin": "darwin", "linux": "linux"}[goos] + "-" + map[string]string{"arm64": "arm64", "amd64": "x64"}[goarch]
+	root := filepath.Dir(filepath.Dir(path))
+	for _, vendor := range []string{
+		filepath.Join(root, "node_modules", "@openai", "codex-"+platform, "vendor"),
+		filepath.Join(filepath.Dir(root), "codex-"+platform, "vendor"),
+		filepath.Join(root, "vendor"),
+	} {
+		candidate := filepath.Join(vendor, triple, "bin", "codex")
+		resolved, err := filepath.EvalSymlinks(candidate)
+		if err != nil {
+			continue
+		}
+		if info, err := os.Stat(resolved); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+			return resolved
+		}
+	}
+	return path
 }
