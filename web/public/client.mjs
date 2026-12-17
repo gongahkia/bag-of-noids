@@ -12,7 +12,6 @@ import { technicalActivity } from './technical-activity.mjs';
 import { taskHandoff } from './task-handoff.mjs';
 import { voiceInput } from './voice.mjs';
 import { responseInteractions, parseQuotedRequest } from "./response-actions.mjs";
-import { chooseRoutine } from './routine.mjs';
 import { chatControl } from './chat-controls.mjs';
 import { brandIcon, setBrandIcon, providerBrand } from './brands.mjs';
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
@@ -106,36 +105,8 @@ const draftTextKey = value => ':text:' + value?.context + (value?.correction ? '
 const taskReplyBar=element('div',undefined,'composer-quote');taskReplyBar.hidden=true;document.querySelector('#composer').prepend(taskReplyBar);
 const interaction= responseInteractions({transcript:$('transcript'),
  reply:ref=>respondTo(ref,'reply'), quote:(ref,text)=>respondTo(ref,'quote',text),
- repeat:(ref,article)=>void execute(()=>makeRoutine(ref,article)),
  react:async(ref,emoji)=>{if(pending)throw new Error('Resolve the pending message before reacting.');await flush();await call({op:'reaction',context:ref.context,id:ref.id,digest:ref.digest,emoji,requestId:crypto.randomUUID()});},
 });
-// The request a response answered: the chat turn's own text, or the person's
-// message shown just before a work response.
-function requestFor(ref, article) {
-  const id = /^dialogue:(.+):response$/.exec(ref.message_id || article?.dataset.messageId || '')?.[1];
-  const turn = id && (snapshot.state?.dialogue || []).find(value => value.id === id);
-  if (turn?.text) return turn.text;
-  for (let node = article?.previousElementSibling; node; node = node.previousElementSibling) {
-    if (node.matches?.('.turn.user')) return (node.querySelector('.response-content, .user-text') || node).innerText.trim();
-  }
-  return '';
-}
-// "Do this regularly…" (routine.mjs): the picker writes the request; it is
-// sent like any message, and the assistant proposes the scheduled check for
-// review. A box that already has text keeps it, and gets this added instead.
-async function makeRoutine(ref, article) {
-  if (pending) throw new Error('Resolve the pending message before making a routine.');
-  const request = requestFor(ref, article);
-  if (!request) throw new Error('This response has no request to repeat.');
-  const text = await chooseRoutine({ request });
-  if (!text) return;
-  if (snapshot.context !== ref.context) throw new Error('The conversation changed. Return to it to make the routine.');
-  const empty = !input.value.trim();
-  input.setRangeText((empty ? '' : '\n\n') + text, input.value.length, input.value.length, 'end');
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  if (empty) await submitMessage();
-  else input.focus();
-}
 async function respondTo(ref,action,text){
   let focusContext;
   const quotePosition = action === 'quote' ? input.selectionEnd : 0;

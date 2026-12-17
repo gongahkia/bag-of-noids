@@ -19,7 +19,7 @@ function actionButton(label, name, action) {
   const button = element('button',undefined,'quiet icon-button');button.type='button';button.title=label;button.setAttribute('aria-label',label);button.append(icon(name));
   button.addEventListener('click',()=>void action());return button;
 }
-export function responseInteractions({transcript, reply, quote, react = async () => {}, repeat, storage}) {
+export function responseInteractions({transcript, reply, quote, react = async () => {}, storage}) {
   let selected, target, focusReturn, records=[], menuOpen=false;
   try { storage??=window.localStorage; const saved=JSON.parse(storage.getItem(storageKey));if(Array.isArray(saved))records=saved.filter(item=>typeof item.key==='string'&&item.key.length<=1024&&emojis.some(([emoji])=>emoji===item.emoji)).slice(-256); }catch{}
   const reactionKey=ref=>ref.conversation+':'+ref.id+':'+ref.digest;
@@ -41,14 +41,11 @@ export function responseInteractions({transcript, reply, quote, react = async ()
   }
   const menuQuote=element('button','Quote selection','quiet response-menu-quote');menuQuote.type='button';menuQuote.prepend(icon('quote'));menuQuote.addEventListener('click',()=>{const value=selected;closeMenu();hideSelection();if(value)void quote(value.ref,value.text);});
   const feedback=element('small','','hint');feedback.hidden=true;feedback.setAttribute('role','status');
-  // Something that worked can become a routine (routine.mjs).
-  const menuRepeat=element('button','Do this regularly…','quiet response-menu-repeat');menuRepeat.type='button';menuRepeat.prepend(icon('calendar-clock'));
-  menuRepeat.addEventListener('click',()=>{const current=target;closeMenu();if(current)repeat?.(current.ref,current.article);});
-  menu.append(row,menuQuote,menuRepeat,feedback);
+  menu.append(row,menuQuote,feedback);
   menu.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeMenu();focusReturn?.focus({preventScroll:true});return;}if(!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const buttons=[...row.children],index=buttons.indexOf(document.activeElement);buttons[(index+(event.key==='ArrowLeft'?-1:1)+buttons.length)%buttons.length].focus();});
   function position(node,rect){const box=node.getBoundingClientRect();node.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-box.width-8))+'px';node.style.top=Math.max(8,Math.min(rect.bottom+6,window.innerHeight-box.height-8))+'px';}
   function hideSelection(){selectionButton.hidePopover?.();selected=undefined;}
-  function openMenu(article,ref,rect,trigger){target={article,ref};focusReturn=trigger;menuQuote.hidden=selected?.ref.id!==ref.id;menuRepeat.hidden=!repeat||article.matches('.turn.user');for(const button of row.children)button.setAttribute('aria-pressed',String(button.textContent===currentReaction(ref)));menu.showPopover();menuOpen=true;position(menu,rect);row.firstElementChild.focus({preventScroll:true});}
+  function openMenu(article,ref,rect,trigger){target={article,ref};focusReturn=trigger;menuQuote.hidden=selected?.ref.id!==ref.id;for(const button of row.children)button.setAttribute('aria-pressed',String(button.textContent===currentReaction(ref)));menu.showPopover();menuOpen=true;position(menu,rect);row.firstElementChild.focus({preventScroll:true});}
   function closeMenu(){menuOpen=false;menu.hidePopover?.();}
   function dismissMenu(event){if(menuOpen&&!menu.contains(event.target)&&!focusReturn?.contains(event.target))closeMenu();}
   document.addEventListener('pointerdown',dismissMenu);

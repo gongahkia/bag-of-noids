@@ -178,18 +178,6 @@ changes over 220ms, retain their viewport cap and internal scrolling, and keep
 expanded scheduled tasks open across list updates. The dropdown contains next-run
 times, timezones, and the existing revision-checked pause, resume, details, and timing controls. Ongoing
 responsibilities and schedule creation open their canonical management views.
-
-**Do this regularly…** in a response's menu (the React button, or right-click)
-turns something that worked into a routine (`web/public/routine.mjs`). The person
-picks every day, every weekday, a weekday each week or a day (1–28) each month,
-and a time in the browser's time zone. The page then sends an ordinary message
-quoting the original request with the exact schedule, for example
-`every Monday at 09:00 (Asia/Singapore; cron "0 9 * * 1")`, and asks the
-assistant to propose it as a scheduled check. Creation goes through the same
-proposal and review as any other schedule, so nothing runs until it is approved.
-If the box already holds text, the request is added after it and not sent.
-It is offered on responses only, not on your own messages. Tests:
-`web/tests/routine.test.mjs`, `web/tests/routine-page.test.mjs`.
 The branching icon opens **Delegated work**, a separate sidebar showing public
 specialist assignments, status, engine, and the owning chat. Codex, Claude Code,
 Pi, OpenCode, Gemini CLI and GitHub Copilot use opt-in isolated CLI adapters.
@@ -527,3 +515,8 @@ Approval dialogs use one dark primary action: “Allow once” for filesystem an
 scheduling permission reviews, or the exact approval for ordinary actions and
 plans. Persistent/wider grants remain separate secondary choices with unchanged
 authorization scope.
+
+Scheduling starts from the chat. There is no response-menu shortcut for
+making a routine (a "Do this regularly…" item was tried and removed on
+17 December 2026): the person asks in the chat and the assistant proposes
+the scheduled check for review.
