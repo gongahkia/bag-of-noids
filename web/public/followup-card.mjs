@@ -1,4 +1,5 @@
 import { element } from './text.mjs';
+import { card } from './card.mjs';
 
 // Follow-ups Hot Cross Buns raises itself at the end of the main chat, as
 // one of its own messages: things that need you, are due, are blocked, or
@@ -15,57 +16,59 @@ export function followupCorrection(item, correction) {
   return `The follow-up “${item.title}”${item.detail ? ` (${item.detail})` : ''} is wrong: ${correction.trim()}\nPlease fix what it is based on, and keep this in mind for next time.`;
 }
 
+// What one follow-up looks like as a card (card.mjs). Every kind goes
+// through here; only the data differs. A setup step (setup-checklist.mjs)
+// has a button that does the step; any other item can be asked about,
+// dismissed, or corrected.
+export function followupView(item, { ask, act, drop, correct } = {}) {
+  const step = item.action?.label;
+  if (step) {
+    return { kind: item.kind || 'setup', eyebrow: item.section, title: item.title, body: item.detail, image: item.image,
+      actions: [
+        { label: step, ariaLabel: step.replace(/…$/, '') + ': ' + item.title, onClick: () => act?.(item) },
+        { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
+      ] };
+  }
+  const form = element('form', undefined, 'followup-correct');
+  form.hidden = true;
+  const field = element('input');
+  field.type = 'text'; field.maxLength = 500; field.required = true;
+  field.placeholder = 'What’s wrong with it?';
+  field.setAttribute('aria-label', 'What is wrong with ' + item.title);
+  const sendButton = element('button', 'Send correction', 'secondary');
+  sendButton.type = 'submit';
+  const cancel = element('button', 'Cancel', 'quiet');
+  cancel.type = 'button';
+  form.append(field, sendButton, cancel);
+  let wrongButton;
+  const toggle = open => { form.hidden = !open; wrongButton?.setAttribute('aria-expanded', String(open)); if (open) field.focus(); };
+  cancel.addEventListener('click', () => toggle(false));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!field.value.trim()) return;
+    correct?.(item, field.value);
+  });
+  return { kind: item.kind, eyebrow: item.section, title: item.title, body: item.detail, image: item.image, extra: form,
+    actions: [
+      { label: 'Ask about this', ariaLabel: 'Ask about ' + item.title, onClick: () => ask?.(item) },
+      { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
+      { label: 'That’s wrong…', tone: 'quiet', ariaLabel: 'Correct ' + item.title, expanded: false, onClick: button => { wrongButton = button; toggle(form.hidden); } },
+    ] };
+}
+
 export function followupCard(followups, { ask, act, dismiss, drop, correct, overview, disabled = false } = {}) {
   const items = followups?.items || [];
   if (!items.length) return;
-  const card = element('article', undefined, 'turn assistant followup-card');
-  card.setAttribute('aria-label', 'Follow-ups from Hot Cross Buns');
-  card.dataset.followups = items.map(item => item.id).join(' ');
-  card.append(element('p', items.length === 1 ? 'One thing to follow up on while you’re here:' : `${items.length} things to follow up on while you’re here:`, 'followup-lead'));
+  const wrapper = element('article', undefined, 'turn assistant followup-card');
+  wrapper.setAttribute('aria-label', 'Follow-ups from Hot Cross Buns');
+  wrapper.dataset.followups = items.map(item => item.id).join(' ');
+  wrapper.append(element('p', items.length === 1 ? 'One thing to follow up on while you’re here:' : `${items.length} things to follow up on while you’re here:`, 'followup-lead'));
   const list = element('ul', undefined, 'followup-list');
   for (const item of items) {
-    const row = element('li', undefined, 'followup-item');
-    const text = element('div', undefined, 'followup-text');
-    text.append(element('span', item.section, 'followup-section'), element('strong', item.title));
-    if (item.detail) text.append(element('span', item.detail, 'hint'));
-    // A setup step (setup-checklist.mjs) has a button that does the step.
-    const step = item.action?.label;
-    const askButton = element('button', step || 'Ask about this', 'secondary');
-    askButton.type = 'button'; askButton.disabled = disabled;
-    askButton.setAttribute('aria-label', step ? step.replace(/…$/, '') + ': ' + item.title : 'Ask about ' + item.title);
-    askButton.addEventListener('click', () => step ? act?.(item) : ask?.(item));
-    const actions = element('div', undefined, 'followup-actions');
-    const dropButton = element('button', 'Dismiss', 'quiet');
-    dropButton.type = 'button'; dropButton.disabled = disabled;
-    dropButton.setAttribute('aria-label', 'Dismiss ' + item.title);
-    dropButton.addEventListener('click', () => drop?.(item));
-    const wrongButton = element('button', 'That’s wrong…', 'quiet');
-    wrongButton.type = 'button'; wrongButton.disabled = disabled;
-    wrongButton.setAttribute('aria-label', 'Correct ' + item.title);
-    wrongButton.setAttribute('aria-expanded', 'false');
-    const form = element('form', undefined, 'followup-correct');
-    form.hidden = true;
-    const field = element('input');
-    field.type = 'text'; field.maxLength = 500; field.required = true;
-    field.placeholder = 'What’s wrong with it?';
-    field.setAttribute('aria-label', 'What is wrong with ' + item.title);
-    const sendButton = element('button', 'Send correction', 'secondary');
-    sendButton.type = 'submit';
-    const cancel = element('button', 'Cancel', 'quiet');
-    cancel.type = 'button';
-    form.append(field, sendButton, cancel);
-    const toggle = open => { form.hidden = !open; wrongButton.setAttribute('aria-expanded', String(open)); if (open) field.focus(); };
-    wrongButton.addEventListener('click', () => toggle(form.hidden));
-    cancel.addEventListener('click', () => toggle(false));
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      if (!field.value.trim()) return;
-      correct?.(item, field.value);
-    });
-    actions.append(askButton, dropButton);
-    if (!step) actions.append(wrongButton);
-    row.append(text, actions, form);
-    list.append(row);
+    const node = card(followupView(item, { ask, act, drop, correct }), { tag: 'li', disabled });
+    node.classList.add('followup-item');
+    node.dataset.followup = item.id;
+    list.append(node);
   }
   const controls = element('div', undefined, 'meta followup-controls');
   const later = element('button', 'Not now', 'quiet');
@@ -78,6 +81,6 @@ export function followupCard(followups, { ask, act, dismiss, drop, correct, over
     all.addEventListener('click', overview);
     controls.append(all);
   }
-  card.append(list, controls);
-  return card;
+  wrapper.append(list, controls);
+  return wrapper;
 }

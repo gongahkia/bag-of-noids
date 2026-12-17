@@ -789,7 +789,7 @@ a.view-link small { display: block; color: var(--muted); }
 .model-menu-choice { width: 100%; min-height: 3.2rem; display: flex; align-items: center; gap: .65rem; padding: .45rem .55rem; text-align: left; }
 .model-menu-choice > span:not(.brand-mark) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .model-menu-choice small { display: block; font-size: .7rem; }
-.model-menu-choice[aria-pressed="true"] { color: var(--text, #37352f); background: var(--wash); }
+.model-menu-choice[aria-pressed="true"] { color: #37352f; background: var(--wash); }
 .model-menu-effort { padding: 1rem .75rem; border-left: 1px solid var(--line); }
 .model-menu-effort h2 { font-size: .85rem; font-weight: 500; margin: 0 .55rem .6rem; color: var(--muted); }
 .model-menu-effort > p { font-size: .73rem; margin: .8rem .55rem 0; }
@@ -823,7 +823,7 @@ a.view-link small { display: block; color: var(--muted); }
 .browser-tab { display: flex; align-items: center; flex-shrink: 0; border-radius: .35rem; transition: background-color 120ms ease-out; }
 .browser-tab:hover, .browser-tab:focus-within, .browser-tab:has(> [aria-selected="true"]) { background-color: var(--wash); }
 .browser-tab:has(> [aria-selected="true"]) > .quiet { color: var(--accent); }
-.browser-tab:hover > .quiet, .browser-tab:focus-within > .quiet { color: var(--text, #37352f); }
+.browser-tab:hover > .quiet, .browser-tab:focus-within > .quiet { color: #37352f; }
 .browser-tab > .quiet:hover:not(:disabled) { background-color: transparent; }
 .browser-tab [role="tab"] { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-tab [draggable="true"] { cursor: grab; }
@@ -1194,21 +1194,35 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .update-notice button { background: #37352f; color: #fff; border-radius: 7px; padding: .35rem .8rem; }
 .update-notice button:hover { background: #55534e; }
 
+/* The one card every follow-up kind uses (card.mjs): eyebrow, title,
+   Markdown body that folds, optional logo, up to three actions. */
+.info-card { display: flex; gap: .75rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--wash); min-width: 0; }
+.info-card-image { flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; object-fit: contain; border-radius: .45rem; background: var(--paper); border: 1px solid var(--line); padding: .3rem; box-sizing: border-box; }
+.info-card-main { display: grid; gap: .2rem; min-width: 0; flex: 1 1 auto; line-height: 1.4; }
+.info-card-eyebrow { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.info-card-title { font-weight: 560; overflow-wrap: anywhere; }
+.info-card-body { color: var(--muted); overflow-wrap: anywhere; }
+.info-card-body > :first-child { margin-top: 0; }
+.info-card-body > :last-child { margin-bottom: 0; }
+.info-card-body p, .info-card-body ul, .info-card-body ol { margin: .2rem 0; }
+.info-card-body ul, .info-card-body ol { padding-left: 1.2rem; }
+.info-card-body strong { color: #37352f; font-weight: 600; }
+.info-card-body code { font-size: .88em; padding: .05rem .25rem; border-radius: .25rem; background: var(--paper); border: 1px solid var(--line); }
+.info-card-body.folded { max-height: 2.8em; overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.info-card-more { justify-self: start; padding: 0; font-size: .82rem; }
+.info-card-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+
 /* Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs). */
 #followups:empty { display: none; }
 .followup-card .followup-lead { margin: 0 0 .4rem; }
-.followup-card .followup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
-.followup-card .followup-item { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; justify-content: space-between; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--wash); }
-.followup-card .followup-actions { display: flex; flex-wrap: wrap; gap: .3rem; flex-shrink: 0; }
-.followup-card .followup-correct { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .35rem; }
+.followup-card .followup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.followup-card .followup-correct { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
 .followup-card .followup-correct[hidden] { display: none; }
 .followup-card .followup-correct input { flex: 1 1 14rem; min-width: 0; }
-.followup-card .followup-text { display: grid; min-width: 0; line-height: 1.4; }
-.followup-card .followup-text strong { font-weight: 560; overflow-wrap: anywhere; }
-.followup-card .followup-section { font-size: .75rem; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .followup-card .followup-controls { display: flex; gap: .4rem; margin-top: .45rem; }
 @media (max-width: 34rem) {
-  .followup-card .followup-item { flex-direction: column; align-items: flex-start; gap: .35rem; }
+  .info-card { gap: .55rem; padding: .6rem .65rem; }
+  .info-card-image { flex-basis: 2rem; width: 2rem; height: 2rem; }
 }
 
 /* The bread in the top bar (bread-avatar.mjs). */
