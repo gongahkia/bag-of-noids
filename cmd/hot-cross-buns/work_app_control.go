@@ -52,6 +52,8 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 		return meetingWorkflow(), nil
 	case "followups":
 		return c.inspectFollowups(query)
+	case "looking_after":
+		return c.inspectLookingAfter(ctx, query)
 	case "terminal":
 		return map[string]any{"preferences": settings.TerminalPreferences(), "imported": settings.TUI.Preferences != nil, "scope": "Terminal appearance and navigation only. Task scope, permissions, accounts, models and drafts are unchanged."}, nil
 	case "settings":
