@@ -119,6 +119,9 @@ type ConnectorCheck struct {
 	OK      bool   `json:"ok"`
 	Tool    string `json:"tool,omitempty"`
 	Detail  string `json:"detail"`
+	// Inconclusive means Codex lists the service but none of the reads HCB
+	// knows, so no real call was made. It may still work.
+	Inconclusive bool `json:"-"`
 }
 
 // checkSubscriptionConnectors makes one real read-only call per service
@@ -165,6 +168,7 @@ func checkSubscriptionService(ctx context.Context, bridge connector.Subscription
 		check.Detail = "Codex shows no " + service.Label + " tools. " + fmt.Sprintf(subscriptionFix, service.Label)
 	} else {
 		check.Detail = "Codex lists " + service.Label + " but none of the read-only checks HCB knows. It may still work; try asking in the chat."
+		check.Inconclusive = true
 	}
 	return check
 }
@@ -197,3 +201,52 @@ var errNoSubscriptionConnectors = errors.New("Gmail and Google Calendar come thr
 var errGoogleRouteRemoved = errors.New(connector.GoogleRouteRemovedNotice)
 
 func init() { connector.RetiredKinds[connector.KindGoogle] = connector.GoogleRouteRemovedNotice }
+
+// preflightSubscriptionConnectors proves each subscription service a
+// scheduled check reads still answers, before any model work starts. A brief
+// built on a disconnected Gmail would read as "nothing new"; this makes the
+// run fail instead, naming the service and the fix.
+func preflightSubscriptionConnectors(ctx context.Context, connectorIDs []string) error {
+	if len(connectorIDs) == 0 {
+		return nil
+	}
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	registry, err := connector.NewRegistry(settings.Connectors)
+	if err != nil {
+		return err
+	}
+	bridge, closeBridge := heldSubscriptionBridge()
+	defer closeBridge()
+	return preflightServices(ctx, registry, bridge, connectorIDs)
+}
+
+func preflightServices(ctx context.Context, registry connector.Registry, bridge connector.SubscriptionBridge, connectorIDs []string) error {
+	var problems []string
+	checked := map[string]bool{}
+	for _, id := range connectorIDs {
+		descriptor, found := registry.Get(id)
+		if !found || descriptor.Kind != connector.KindSubscription {
+			continue
+		}
+		_, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource)
+		if err != nil || checked[namespace] {
+			continue
+		}
+		checked[namespace] = true
+		for _, service := range subscriptionServices {
+			if service.Namespace != namespace {
+				continue
+			}
+			if check := checkSubscriptionService(ctx, bridge, service); !check.OK && !check.Inconclusive {
+				problems = append(problems, check.Detail)
+			}
+		}
+	}
+	if len(problems) > 0 {
+		return errors.New("Not run, so nothing was built on a missing source. " + strings.Join(problems, " "))
+	}
+	return nil
+}

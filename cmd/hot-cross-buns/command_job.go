@@ -557,6 +557,10 @@ func executeJobAttempt(ctx context.Context, definition jobs.Definition, attempt 
 			return attempt
 		}
 	}
+	if runErr == nil && definition.AccountTrigger == nil && len(definition.ConnectorIDs) > 0 {
+		// The account trigger's own read already proved its source.
+		runErr = preflightSubscriptionConnectors(ctx, definition.ConnectorIDs)
+	}
 	if runErr == nil && definition.WatchURL != "" {
 		runErr = prepareScheduledPage(ctx, store, &definition, &attempt, web)
 		if attempt.Status == "unchanged" {
