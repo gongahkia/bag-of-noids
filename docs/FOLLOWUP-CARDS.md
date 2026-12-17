@@ -9,7 +9,7 @@ late checks) with one card, `web/public/card.mjs`. Kinds differ only by data;
 | --- | --- | --- |
 | Eyebrow | item `section` | Uppercase, muted (`--muted`) |
 | Title | item `title` | Plain text |
-| Body | item `detail` | Markdown through `prose` (marked + DOMPurify) without previews; Markdown pictures become their alt text. Bodies over 160 characters, or with lists or paragraphs, fold to two lines behind More/Less. Overview details are at most 240 characters (Go `concise`), so the fold matters most on narrow screens. |
+| Body | item `body`, else `detail` | Markdown through `prose` (marked + DOMPurify) without previews; Markdown pictures become their alt text. Bodies over 160 characters, or with lists or paragraphs, fold to two lines behind More/Less. `detail` stays one line of at most 240 characters (Go `concise`) because terminal views print it inline; `body` (`OverviewItem.Body`, at most 1200 characters, line breaks kept) is the update's summary plus its next step, set when there is more to show than `detail`. |
 | Image | item `image` | Optional 40 px same-origin picture; removed on load error |
 | Actions | up to three | First is the primary (`secondary` button), the rest `quiet` |
 | Extra | optional node | The "That's wrong…" correction form |
@@ -37,6 +37,9 @@ References come from:
   line when a well-known company, product or place is the subject. HCB takes
   the line out of the result (`inbox.TakeImage`) and keeps the reference on
   the update (`inbox.Entry.Image`, `jobs.Attempt.Image`).
+- a chat that proposes a goal or check: `FollowupNamingGuidance` asks it to
+  spell a company or product the usual way in the title, so the logo below
+  applies. A chat never adds a picture itself.
 - the overview (`OverviewItem.Image`): an update's own reference, or the
   catalog logo of a brand the title plainly names (`branding.Mentioned`,
   whole words with exact capitals and only distinctive names such as NVIDIA

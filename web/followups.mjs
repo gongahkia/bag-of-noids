@@ -51,6 +51,8 @@ export function followupItems(overview, now = Date.now()) {
       if (item.steered === 'muted') continue;
       (item.steered === 'raised' ? raised : items).push({ id: id + ':' + item.id, section: SECTIONS[id], kind: String(item.kind || ''),
         title: item.title.slice(0, 200), detail: String(item.detail || '').slice(0, 240),
+        // The longer Markdown the card folds behind "More" (overview.go BodyLimit).
+        ...(typeof item.body === 'string' && item.body ? { body: item.body.slice(0, 1201) } : {}),
         // A picture reference (followup-images.mjs turns it into a same-origin one).
         ...(typeof item.image === 'string' && item.image && item.image.length <= 512 ? { image: item.image } : {}) });
     }

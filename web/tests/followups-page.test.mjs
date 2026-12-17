@@ -109,7 +109,8 @@ test('every follow-up kind uses the one card: a logo where one fits, Markdown bo
   const overview = { sections: [
     { id: 'needs', items: [
       { id: 'inbox-nvidia', kind: 'inbox', title: 'Check NVIDIA stock next week', detail: 'Unread · Scheduled Work needs attention: `OPENAI_API_KEY` is required', image: 'brand:nvidia' },
-      { id: 'inbox-acceptance', kind: 'inbox', title: 'HCB acceptance check', detail: 'Unread · ' + long },
+      // detail stays one short line (terminal views); body is the card's longer Markdown.
+      { id: 'inbox-acceptance', kind: 'inbox', title: 'HCB acceptance check', detail: 'Unread · ' + long.slice(0, 200), body: long + '\n\n**Next:**\n- Check the log\n- Close the task' },
     ] },
     { id: 'delayed', items: [{ id: 'check-late', kind: 'check_delay', title: 'Weekly review', detail: 'The check is overdue.', image: 'https://127.0.0.1/never.png' }] },
   ] };
@@ -138,8 +139,9 @@ test('every follow-up kind uses the one card: a logo where one fits, Markdown bo
   // Markdown, not raw asterisks; the long body folds behind More.
   assert.equal(await cards.nth(0).locator('.info-card-body code').innerText(), 'OPENAI_API_KEY');
   const body = cards.nth(1).locator('.info-card-body');
-  assert.equal(await body.locator('strong').innerText(), '1:20:35 PM Singapore time');
+  assert.equal(await body.locator('strong').first().innerText(), '1:20:35 PM Singapore time');
   assert.doesNotMatch(await body.innerText(), /\*\*/);
+  assert.equal(await body.locator('li').count(), 2, 'the next step list renders');
   const folded = await body.evaluate(node => node.scrollHeight > node.clientHeight + 2);
   assert.ok(folded, 'the long body is clamped');
   await cards.nth(1).getByRole('button', { name: 'More' }).click();

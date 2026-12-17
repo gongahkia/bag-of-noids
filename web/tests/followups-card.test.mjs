@@ -96,6 +96,12 @@ test('bodies render as sanitized Markdown, and long ones fold behind More', () =
   assert.equal(links.find(link => link.textContent === 'site').rel, 'noopener noreferrer');
 });
 
+test('the card shows the longer body when there is one, else the detail', () => {
+  assert.equal(followupView({ title: 'a', detail: 'short', body: 'long **one**' }).body, 'long **one**');
+  assert.equal(followupView({ title: 'a', detail: 'short' }).body, 'short');
+  assert.equal(followupView({ title: 'a', detail: 'short', body: 'step body', action: { label: 'Connect' } }).body, 'step body');
+});
+
 test('the card actions do what each kind needs', () => {
   const calls = [];
   const handlers = { ask: item => calls.push(['ask', item.id]), act: item => calls.push(['act', item.id]), drop: item => calls.push(['drop', item.id]),

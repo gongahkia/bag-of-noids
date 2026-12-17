@@ -43,7 +43,15 @@ type OverviewItem struct {
 	// (branding.Mentioned), as "brand:<id>". The web server turns it into a
 	// same-origin picture or leaves the card without one.
 	Image string `json:"image,omitempty"`
+	// Body is the longer Markdown the follow-up card folds behind "More":
+	// line breaks kept, at most BodyLimit runes. Detail stays one short line
+	// for the terminal views that print it inline.
+	Body string `json:"body,omitempty"`
 }
+
+// BodyLimit caps OverviewItem.Body.
+const BodyLimit = 1200
+
 type OverviewSection struct {
 	ID      string         `json:"id"`
 	Title   string         `json:"title"`
@@ -72,6 +80,33 @@ func concise(value string) string {
 	return string(runes)
 }
 
+// longform keeps Markdown's line structure (trimmed lines, at most one blank
+// line in a row) and drops other control characters.
+func longform(value string) string {
+	value = strings.Map(func(r rune) rune {
+		if r == '\n' || !unicode.IsControl(r) {
+			return r
+		}
+		if r == '\t' {
+			return ' '
+		}
+		return -1
+	}, value)
+	var lines []string
+	for _, line := range strings.Split(value, "\n") {
+		line = strings.TrimRight(line, " ")
+		if line == "" && (len(lines) == 0 || lines[len(lines)-1] == "") {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	runes := []rune(strings.TrimSpace(strings.Join(lines, "\n")))
+	if len(runes) > BodyLimit {
+		return strings.TrimSpace(string(runes[:BodyLimit])) + "…"
+	}
+	return string(runes)
+}
+
 // ReadOverview joins durable product facts without any model or connector call.
 // Failed reads become explicit blockers, never empty or healthy sections.
 func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now time.Time) (Overview, error) {
@@ -94,6 +129,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 	add := func(section int, item OverviewItem) {
 		item.Title = concise(item.Title)
 		item.Detail = concise(item.Detail)
+		item.Body = longform(item.Body)
 		view.Sections[section].Items = append(view.Sections[section].Items, item)
 	}
 	issue := func(area string, err error) {
@@ -166,6 +202,15 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 	}
 	for _, entry := range entries {
 		item := OverviewItem{ID: "inbox-" + entry.ID, Kind: "inbox", Target: entry.ID, GoalID: entry.GoalID, Title: entry.Title, Detail: entry.Summary, At: entry.CreatedAt, Image: inbox.ImageRef(entry.Image)}
+		if next := strings.TrimSpace(entry.NextStep); next != "" {
+			gap := " "
+			if strings.Contains(next, "\n") {
+				gap = "\n" // a list or paragraphs start on their own line
+			}
+			item.Body = entry.Summary + "\n\n**Next:**" + gap + next
+		} else if len([]rune(entry.Summary)) > 240 || strings.Contains(entry.Summary, "\n") {
+			item.Body = entry.Summary
+		}
 		if entry.CreatedAt.After(view.Since) {
 			add(0, item)
 		}

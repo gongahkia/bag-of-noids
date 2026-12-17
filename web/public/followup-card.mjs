@@ -23,7 +23,7 @@ export function followupCorrection(item, correction) {
 export function followupView(item, { ask, act, drop, correct } = {}) {
   const step = item.action?.label;
   if (step) {
-    return { kind: item.kind || 'setup', eyebrow: item.section, title: item.title, body: item.detail, image: item.image,
+    return { kind: item.kind || 'setup', eyebrow: item.section, title: item.title, body: item.body || item.detail, image: item.image,
       actions: [
         { label: step, ariaLabel: step.replace(/…$/, '') + ': ' + item.title, onClick: () => act?.(item) },
         { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
@@ -48,7 +48,7 @@ export function followupView(item, { ask, act, drop, correct } = {}) {
     if (!field.value.trim()) return;
     correct?.(item, field.value);
   });
-  return { kind: item.kind, eyebrow: item.section, title: item.title, body: item.detail, image: item.image, extra: form,
+  return { kind: item.kind, eyebrow: item.section, title: item.title, body: item.body || item.detail, image: item.image, extra: form,
     actions: [
       { label: 'Ask about this', ariaLabel: 'Ask about ' + item.title, onClick: () => ask?.(item) },
       { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },

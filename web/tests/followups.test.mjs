@@ -26,6 +26,15 @@ test('follow-ups take what needs you, is due, or is blocked, most pressing first
   assert.deepEqual(followupItems({ sections: [{ id: 'needs', items: [{ id: 3 }, null] }] }, now), []);
 });
 
+test('a longer Markdown body passes through for the card, capped; detail stays short', () => {
+  const [item] = followupItems(overview([{ id: 'inbox-1', kind: 'inbox', title: 'NVIDIA', detail: 'd'.repeat(300), body: 'Up **3%**\n\n- a\n- b' }]), now).slice(1);
+  assert.equal(item.detail.length, 240);
+  assert.equal(item.body, 'Up **3%**\n\n- a\n- b');
+  const [long] = followupItems(overview([{ id: 'inbox-2', title: 'x', body: 'b'.repeat(5000) }]), now).slice(1);
+  assert.equal(long.body.length, 1201);
+  assert.equal('body' in followupItems(overview(), now)[0], false);
+});
+
 test('saved preferences mute or lift follow-ups, and raised clashes are follow-ups', () => {
   const steered = overview([
     { id: 'clash-1', kind: 'clash', title: 'Calendar clash: Design review overlaps Lantern sync', detail: 'Both at 14:00', at: '2026-12-16T14:00:00Z' },
