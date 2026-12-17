@@ -13,6 +13,7 @@ import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
+import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
 import { localServers } from './local-servers.mjs';
@@ -57,6 +58,7 @@ const assets = new Map([
   ['/photo-resize.mjs', ['photo-resize.mjs', 'text/javascript; charset=utf-8']],
   ['/share-inbox.mjs', ['share-inbox.mjs', 'text/javascript; charset=utf-8']],
   ['/followup-card.mjs', ['followup-card.mjs', 'text/javascript; charset=utf-8']],
+  ['/card.mjs', ['card.mjs', 'text/javascript; charset=utf-8']],
   ['/draft-merge.mjs', ['draft-merge.mjs', 'text/javascript; charset=utf-8']],
   ['/bread-look.mjs', ['bread-look.mjs', 'text/javascript; charset=utf-8']],
   ['/bread-avatar.mjs', ['bread-avatar.mjs', 'text/javascript; charset=utf-8']],
@@ -295,7 +297,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     if (!root) return;
     void appendFile(join(root, 'scorecard.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 }).catch(() => {});
   };
-  const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()), record: recordScore,
+  // Follow-up pictures: catalog logos, or https pictures this server fetched
+  // and checked once (followup-images.mjs); the page loads only our copy.
+  const images = options.followupImages ?? followupImages({ dir: options.userData ? join(options.userData, 'followup-images') : undefined, brands: brandCatalog });
+  const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()), record: recordScore, images,
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
     announce: items => notifyPhones(followupNotice(items)) });
   const followupsReadable = () => !!(host.backendStateRoot || options.readOverview);
@@ -1256,6 +1261,13 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         throw new RequestError(403, "Use this app from its local browser page.");
       }
       if (!remote && req.url === '/api/browser-panel') return await linkRequest(req, res, false);
+      const imagePath = /^\/api\/followup-image\/([0-9a-f]{64})$/.exec(url.pathname);
+      if (req.method === 'GET' && imagePath) {
+        const image = await images.read(imagePath[1]);
+        if (!image) throw new RequestError(404, 'This picture is not available.');
+        res.writeHead(200, { ...headers, 'Content-Type': image.type, 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+        return res.end(image.data);
+      }
       // Local only: the phone never receives this computer's logs.
       if (!remote && req.method === "GET" && url.pathname === "/api/diagnostics") {
         const text = await host.diagnostics();

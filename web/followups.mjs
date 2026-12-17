@@ -35,7 +35,7 @@ export function readOverview(host) {
 }
 
 const SECTIONS = { needs: 'Needs you', next: 'Due now', blocked: 'Blocked', delayed: 'Delayed check' };
-const QUIET = 20 * 60 * 60 * 1000, REFRESH = 10 * 60 * 1000, LIMIT = 4;
+const QUIET = 20 * 60 * 60 * 1000, REFRESH = 10 * 60 * 1000, LIMIT = 4, IMAGES = 12;
 
 // The items to raise from an overview, most pressing first. Items the
 // person's saved preferences mute ("less about newsletters") are left out;
@@ -50,7 +50,9 @@ export function followupItems(overview, now = Date.now()) {
       if (id === 'next' && (!item.at || Date.parse(item.at) > now)) continue;
       if (item.steered === 'muted') continue;
       (item.steered === 'raised' ? raised : items).push({ id: id + ':' + item.id, section: SECTIONS[id], kind: String(item.kind || ''),
-        title: item.title.slice(0, 200), detail: String(item.detail || '').slice(0, 240) });
+        title: item.title.slice(0, 200), detail: String(item.detail || '').slice(0, 240),
+        // A picture reference (followup-images.mjs turns it into a same-origin one).
+        ...(typeof item.image === 'string' && item.image && item.image.length <= 512 ? { image: item.image } : {}) });
     }
   }
   return [...raised, ...items];
@@ -59,7 +61,19 @@ export function followupItems(overview, now = Date.now()) {
 // What an item says; a dropped item returns when this changes.
 const mark = item => item.title + '\n' + item.detail;
 
-export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {} }) {
+// Each item's picture reference becomes a same-origin address the page may
+// load (images.resolve), or the item goes without one. The reference itself
+// never reaches the page.
+async function withImages(items, images) {
+  return Promise.all(items.map(async (item, index) => {
+    const { image, ...rest } = item;
+    if (!image || !images || index >= IMAGES) return rest;
+    const src = await images.resolve(image).catch(() => undefined);
+    return src ? { ...rest, image: src } : rest;
+  }));
+}
+
+export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {}, images }) {
   // record(event): what happened to each item, for the scorecard (Go topic
   // scorecard): raised, acted, corrected, dismissed or not_now.
   const score = (outcome, item) => { try { record({ at: new Date(now()).toISOString(), outcome, id: item.id, section: item.section, title: item.title }); } catch {} };
@@ -121,7 +135,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
           const before = JSON.stringify(visible());
           // Setup steps (setup-checklist.mjs) come first, one at a time.
           const steps = setup ? await setup().catch(() => []) : [];
-          items = [...steps, ...followupItems(await read(), now())];
+          items = await withImages([...steps, ...followupItems(await read(), now())], images);
           loadedAt = now();
           if (JSON.stringify(visible()) !== before) changed();
           await notice();

@@ -52,12 +52,12 @@ export function setupChecklist({ clis, read, notifications, now = () => Date.now
       if (!status.subscription_google) {
         return [{ id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Use Gmail and Calendar through your subscription',
           detail: 'Briefs and checks can read your mail and calendar through your Codex plan’s own connectors. No Google Cloud project or key is needed.',
-          action: { kind: 'use-subscription-google', label: 'Connect' } }];
+          image: 'brand:google', action: { kind: 'use-subscription-google', label: 'Connect' } }];
       }
       const broken = (google || []).filter(check => !check.ok);
       if (broken.length) {
         return [{ id: 'setup:google-check', section: 'Setup', kind: 'setup', title: broken.map(check => check.service).join(' and ') + (broken.length > 1 ? ' aren’t' : ' isn’t') + ' answering yet',
-          detail: broken[0].detail.slice(0, 240), action: { kind: 'recheck-google', label: 'Check again' } }];
+          detail: broken[0].detail.slice(0, 240), image: 'brand:google', action: { kind: 'recheck-google', label: 'Check again' } }];
       }
       if (google?.length && !status.daily_brief) {
         return [{ id: 'setup:brief', section: 'Setup', kind: 'setup', title: 'Want a short brief each morning?',
