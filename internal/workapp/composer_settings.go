@@ -18,6 +18,10 @@ type ComposerModel struct {
 	Label       string `json:"label"`
 	Processing  string `json:"processing,omitempty"`
 	Unavailable string `json:"unavailable,omitempty"`
+	// Review is "pending" for a Pi or agent model found on this computer that
+	// the user has not yet approved in Models, and "rejected" for one they
+	// declined. The model picker lists neither.
+	Review string `json:"review,omitempty"`
 }
 
 type ContextMeter struct {

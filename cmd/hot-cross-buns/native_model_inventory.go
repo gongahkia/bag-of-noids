@@ -18,7 +18,13 @@ func (b *nativeProviderBackend) modelInventory() (*modelcatalog.NativeModelInven
 	if err != nil {
 		return nil, err
 	}
-	result := &modelcatalog.NativeModelInventory{Agents: []modelcatalog.NativeAgentModel{}, Fallbacks: []modelcatalog.ModelChoice{}}
+	result := &modelcatalog.NativeModelInventory{Agents: []modelcatalog.NativeAgentModel{}, Fallbacks: []modelcatalog.ModelChoice{}, AgentModels: []modelcatalog.ModelChoice{}, RejectedAgentModels: []modelcatalog.ModelChoice{}}
+	for _, choice := range settings.AgentModels {
+		result.AgentModels = append(result.AgentModels, modelcatalog.ModelChoice{Provider: choice.Provider, Model: redact(choice.Model)})
+	}
+	for _, choice := range settings.RejectedAgentModels {
+		result.RejectedAgentModels = append(result.RejectedAgentModels, modelcatalog.ModelChoice{Provider: choice.Provider, Model: redact(choice.Model)})
+	}
 	for _, choice := range settings.ModelFallbacks {
 		result.Fallbacks = append(result.Fallbacks, modelcatalog.ModelChoice{Provider: redact(choice.Provider), Model: redact(choice.Model)})
 	}

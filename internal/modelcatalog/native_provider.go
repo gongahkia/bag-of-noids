@@ -23,6 +23,10 @@ type NativeProviderAction struct {
 	APIKey     string               `json:"api_key,omitempty"`
 	// Fallbacks replaces the ordered backup chat models (action "fallbacks").
 	Fallbacks []ModelChoice `json:"fallbacks,omitempty"`
+	// AgentModels and RejectedAgentModels replace the approved and rejected
+	// Pi and agent models (action "agent_models").
+	AgentModels         []ModelChoice `json:"agent_models,omitempty"`
+	RejectedAgentModels []ModelChoice `json:"rejected_agent_models,omitempty"`
 }
 
 // ModelChoice names one provider and model.
@@ -85,9 +89,13 @@ type NativeProviderResult struct {
 // NativeModelInventory contains configuration metadata, never executable paths,
 // credential values, native login files or private provider options.
 type NativeModelInventory struct {
-	Fallbacks []ModelChoice       `json:"fallbacks"`
-	Agents    []NativeAgentModel  `json:"agents"`
-	Providers []NativeProviderRow `json:"providers"`
+	Fallbacks []ModelChoice `json:"fallbacks"`
+	// AgentModels and RejectedAgentModels are the Pi and agent models the user
+	// approved and rejected.
+	AgentModels         []ModelChoice       `json:"agent_models"`
+	RejectedAgentModels []ModelChoice       `json:"rejected_agent_models"`
+	Agents              []NativeAgentModel  `json:"agents"`
+	Providers           []NativeProviderRow `json:"providers"`
 }
 type NativeAgentModel struct {
 	Name           string `json:"name"`

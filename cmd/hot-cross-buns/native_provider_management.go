@@ -225,6 +225,9 @@ func (b *nativeProviderBackend) Apply(a modelcatalog.NativeProviderAction) (resu
 	if a.Action == "fallbacks" {
 		return b.fallbackAction(a, r)
 	}
+	if a.Action == "agent_models" {
+		return b.agentModelsAction(a, r)
+	}
 	if a.Action == "status" {
 		rows, err := b.rows()
 		if err != nil {

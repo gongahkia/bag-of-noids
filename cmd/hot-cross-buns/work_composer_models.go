@@ -110,6 +110,14 @@ func workComposerModels(store config.Store, stateDir string) ([]workapp.Composer
 		}
 	}
 	for i := range choices {
+		if config.IsAgentModelProvider(choices[i].Provider) {
+			chosen := choices[i].Provider == settings.Defaults.Provider && choices[i].Model == settings.Defaults.Model
+			if settings.RejectedAgentModel(choices[i].Provider, choices[i].Model) && !chosen {
+				choices[i].Review = "rejected"
+			} else if !chosen && !settings.HasAgentModel(choices[i].Provider, choices[i].Model) {
+				choices[i].Review = "pending"
+			}
+		}
 		selected := settings
 		selected.Defaults = config.Defaults{Provider: choices[i].Provider, Model: choices[i].Model}
 		status, err := workModelStatusForSettings(selected, stateDir)

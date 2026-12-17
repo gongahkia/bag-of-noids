@@ -25,7 +25,7 @@ func (m Model) ApplyNativeProvider(a modelcatalog.NativeProviderAction) (tea.Mod
 		return m, nil
 	}
 	switch a.Action {
-	case "fallbacks", "specialist_review", "specialist_save", "status", "inventory", "review", "review_remove", "save", "remove", "cancel":
+	case "fallbacks", "agent_models", "specialist_review", "specialist_save", "status", "inventory", "review", "review_remove", "save", "remove", "cancel":
 	default:
 		m.nativeProviderResult = &modelcatalog.NativeProviderResult{RequestID: a.RequestID, Action: a.Action, Error: "Unsupported provider operation."}
 		return m, nil

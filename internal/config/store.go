@@ -50,10 +50,15 @@ type Settings struct {
 	Defaults       Defaults           `json:"defaults"`
 	// ModelFallbacks are backup chat models, in order, for steps whose
 	// chosen provider is unavailable.
-	ModelFallbacks []ModelChoice     `json:"model_fallbacks,omitempty"`
-	Embeddings     EmbeddingSettings `json:"embeddings"`
-	Theme          string            `json:"theme,omitempty"`
-	TUI            TUISettings       `json:"tui,omitzero"`
+	ModelFallbacks []ModelChoice `json:"model_fallbacks,omitempty"`
+	// AgentModels are the Pi and ACP agent models found on this computer
+	// that the user approved in Models; RejectedAgentModels are the ones they
+	// declined. Neither pending nor rejected models reach the model picker.
+	AgentModels         []ModelChoice     `json:"agent_models,omitempty"`
+	RejectedAgentModels []ModelChoice     `json:"rejected_agent_models,omitempty"`
+	Embeddings          EmbeddingSettings `json:"embeddings"`
+	Theme               string            `json:"theme,omitempty"`
+	TUI                 TUISettings       `json:"tui,omitzero"`
 	// ProviderEndpoints stores explicit non-secret endpoint overrides by
 	// provider ID. Credentials remain exclusively in Hot Cross Buns's auth store.
 	ProviderEndpoints map[string]string `json:"provider_endpoints,omitempty"`
@@ -514,6 +519,9 @@ func validate(settings Settings) error {
 		return errors.New("configuration has too many model aliases")
 	}
 	if err := validateOrchestratorModels(settings.OrchestratorModels); err != nil {
+		return err
+	}
+	if err := validateAgentModels(settings.AgentModels, settings.RejectedAgentModels); err != nil {
 		return err
 	}
 	if len(settings.ProviderEndpoints) > 128 {

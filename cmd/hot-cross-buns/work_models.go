@@ -82,6 +82,7 @@ func (defaults workModelDefaults) SetDefaults(provider, modelName string) error 
 		}
 		settings.RememberOrchestratorModel(settings.Defaults.Provider, settings.Defaults.Model)
 		settings.RememberOrchestratorModel(provider, modelName)
+		settings.AddAgentModel(provider, modelName)
 		settings.Defaults.Provider = provider
 		settings.Defaults.Model = modelName
 		return nil
