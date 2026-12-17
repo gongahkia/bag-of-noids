@@ -179,6 +179,21 @@ no page open, and `web/tests/followups-page.test.mjs` checks that a new item
 appears without a reload and that the notification's address opens the main
 chat at the card.
 
+## Voice on the phone
+
+Checked 17 December 2026: the phone page already has the same microphone
+button as the laptop. A recording made on the phone is sent through the
+phone listener to the laptop's own transcription (local Whisper, the same
+model and settings as on the laptop; nothing extra is downloaded to the
+phone), and the text lands in the draft. Replies are read aloud with the
+phone browser's own voice (speech synthesis), so no key is needed;
+ElevenLabs live conversation, when set up in Settings › Voice on the
+laptop, works the same way. The microphone needs the private HTTPS address
+(`tailscale serve`), which phone access already requires. Turn
+transcription on in Settings › Voice first. `tests/phone-voice.test.mjs`
+checks that a paired phone's recording reaches the laptop's transcription
+and that an unpaired one is refused.
+
 ## While the laptop sleeps
 
 A paired phone keeps two things in its own browser storage: the last app
