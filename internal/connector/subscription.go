@@ -41,8 +41,11 @@ type SubscriptionBridge interface {
 	CallSubscriptionTool(ctx context.Context, brain, tool string, arguments json.RawMessage) (json.RawMessage, error)
 }
 
-var subscriptionResourcePattern = regexp.MustCompile(`\Asubscription://(codex)/([a-z][a-z0-9_]{0,63})\z`)
+var subscriptionResourcePattern = regexp.MustCompile(`\Asubscription://(codex|claude)/([a-z][a-z0-9_]{0,63})\z`)
 var subscriptionToolPattern = regexp.MustCompile(`\A[a-z][a-z0-9_]{0,63}\.[a-z][a-z0-9_]{0,127}\z`)
+
+// ValidSubscriptionToolName reports whether a full tool name has HCB's form.
+func ValidSubscriptionToolName(name string) bool { return subscriptionToolPattern.MatchString(name) }
 
 // SubscriptionResource names a brain's service as a connector resource.
 func SubscriptionResource(brain, namespace string) string {
@@ -53,7 +56,7 @@ func SubscriptionResource(brain, namespace string) string {
 func ParseSubscriptionResource(resource string) (string, string, error) {
 	match := subscriptionResourcePattern.FindStringSubmatch(resource)
 	if match == nil {
-		return "", "", errors.New("subscription connector resource must be subscription://codex/<service>")
+		return "", "", errors.New("subscription connector resource must be subscription://codex/<service> or subscription://claude/<service>")
 	}
 	return match[1], match[2], nil
 }

@@ -49,10 +49,13 @@ func setupCommand(args []string, out io.Writer) error {
 		}
 		return json.NewEncoder(out).Encode(status)
 	case "use-subscription-google":
-		if len(args) != 1 {
-			return errors.New("usage: hot-cross-buns setup use-subscription-google")
+		brain := "codex"
+		if len(args) == 3 && args[1] == "--via" && (args[2] == "codex" || args[2] == "claude") {
+			brain = args[2]
+		} else if len(args) != 1 {
+			return errors.New("usage: hot-cross-buns setup use-subscription-google [--via codex|claude]")
 		}
-		if err := addSubscriptionGoogle(); err != nil {
+		if err := addSubscriptionGoogle(brain); err != nil {
 			return err
 		}
 		status, err := readSetupStatus(context.Background(), subscriptionBridge, true)
@@ -71,9 +74,13 @@ func readSetupStatus(ctx context.Context, bridge connector.SubscriptionBridge, g
 		return status, err
 	}
 	have := map[string]bool{}
+	brain := "codex"
 	for _, descriptor := range settings.Connectors {
 		if descriptor.Kind == connector.KindSubscription {
 			have[descriptor.ID] = true
+			if via, _, err := connector.ParseSubscriptionResource(descriptor.Resource); err == nil && descriptor.ID == "gmail" {
+				brain = via
+			}
 		}
 	}
 	status.SubscriptionGoogle = true
@@ -81,7 +88,7 @@ func readSetupStatus(ctx context.Context, bridge connector.SubscriptionBridge, g
 		status.SubscriptionGoogle = status.SubscriptionGoogle && have[service.ID]
 	}
 	if google {
-		status.Google = checkSubscriptionConnectors(ctx, bridge)
+		status.Google = checkSubscriptionConnectors(ctx, bridge, brain)
 	}
 	root, err := state.ResolveDir("")
 	if err != nil {
@@ -104,8 +111,9 @@ func readSetupStatus(ctx context.Context, bridge connector.SubscriptionBridge, g
 }
 
 // addSubscriptionGoogle saves the Gmail and Calendar connections that work
-// through the signed-in subscription. Saving again changes nothing.
-func addSubscriptionGoogle() error {
+// through the signed-in subscription (Codex or Claude Code). Saving again
+// changes nothing; choosing the other subscription switches the route.
+func addSubscriptionGoogle(brain string) error {
 	store, settings, err := connectorSettings()
 	if err != nil {
 		return err
@@ -115,11 +123,20 @@ func addSubscriptionGoogle() error {
 		existing[descriptor.ID] = descriptor
 	}
 	changed := false
-	for _, descriptor := range subscriptionDescriptors() {
+	for _, descriptor := range subscriptionDescriptors(brain) {
 		if current, ok := existing[descriptor.ID]; ok {
 			if current.Kind != connector.KindSubscription {
 				return fmt.Errorf("a connection named %q already exists; remove it in Connections first", descriptor.ID)
 			}
+			if current.Resource == descriptor.Resource {
+				continue
+			}
+			for index := range settings.Connectors {
+				if settings.Connectors[index].ID == descriptor.ID {
+					settings.Connectors[index] = descriptor
+				}
+			}
+			changed = true
 			continue
 		}
 		if err := descriptor.Validate(); err != nil {

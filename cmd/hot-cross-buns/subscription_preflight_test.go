@@ -20,7 +20,7 @@ func (failingCallBridge) CallSubscriptionTool(context.Context, string, string, j
 }
 
 func TestScheduledCheckStopsWhenASubscriptionSourceIsDown(t *testing.T) {
-	registry, err := connector.NewRegistry(append(subscriptionDescriptors(), connector.Descriptor{Version: connector.DescriptorVersion, ID: "page", Name: "Page", Kind: connector.KindHTTPJSON, Resource: "https://example.test/data.json", Authentication: connector.AuthNone}))
+	registry, err := connector.NewRegistry(append(subscriptionDescriptors("codex"), connector.Descriptor{Version: connector.DescriptorVersion, ID: "page", Name: "Page", Kind: connector.KindHTTPJSON, Resource: "https://example.test/data.json", Authentication: connector.AuthNone}))
 	if err != nil {
 		t.Fatal(err)
 	}

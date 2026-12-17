@@ -56,9 +56,13 @@ type heldCodexSubscription struct {
 	session *cliagent.ConnectorSession
 }
 
+func (h *heldCodexSubscription) SubscriptionTools(ctx context.Context, brain, namespace string) ([]connector.SubscriptionTool, error) {
+	return routedSubscription{}.SubscriptionTools(ctx, brain, namespace)
+}
+
 func (h *heldCodexSubscription) CallSubscriptionTool(ctx context.Context, brain, tool string, arguments json.RawMessage) (json.RawMessage, error) {
 	if brain != "codex" {
-		return nil, fmt.Errorf("subscription %q has no connector bridge", brain)
+		return routedSubscription{}.CallSubscriptionTool(ctx, brain, tool, arguments)
 	}
 	h.mu.Lock()
 	if h.session == nil {
@@ -89,7 +93,7 @@ func (h *heldCodexSubscription) Close() {
 // heldSubscriptionBridge returns a bridge that reuses one session until the
 // returned stop is called. A test's synthetic bridge is used as it is.
 func heldSubscriptionBridge() (connector.SubscriptionBridge, func()) {
-	if _, live := subscriptionBridge.(codexSubscription); !live {
+	if _, live := subscriptionBridge.(routedSubscription); !live {
 		return subscriptionBridge, func() {}
 	}
 	held := &heldCodexSubscription{}
@@ -97,7 +101,7 @@ func heldSubscriptionBridge() (connector.SubscriptionBridge, func()) {
 }
 
 // subscriptionBridge is replaced in tests with a synthetic bridge.
-var subscriptionBridge connector.SubscriptionBridge = codexSubscription{}
+var subscriptionBridge connector.SubscriptionBridge = routedSubscription{}
 
 // subscriptionService is a Google service HCB reaches through the
 // subscription, with the read-only calls that prove it is connected.
@@ -127,23 +131,33 @@ type ConnectorCheck struct {
 // checkSubscriptionConnectors makes one real read-only call per service
 // through the subscription. A listed tool is not proof: an app can be listed
 // but not connected, which only a real call shows.
-func checkSubscriptionConnectors(ctx context.Context, bridge connector.SubscriptionBridge) []ConnectorCheck {
+func checkSubscriptionConnectors(ctx context.Context, bridge connector.SubscriptionBridge, brain string) []ConnectorCheck {
 	checks := make([]ConnectorCheck, 0, len(subscriptionServices))
 	for _, service := range subscriptionServices {
-		checks = append(checks, checkSubscriptionService(ctx, bridge, service))
+		checks = append(checks, checkSubscriptionService(ctx, bridge, brain, service))
 	}
 	return checks
 }
 
-const subscriptionFix = "In Codex, open /plugins (or ChatGPT's connected apps) and connect %s with the same account Codex is signed in with, then check again."
+// subscriptionBrains names each subscription and how to connect a service in it.
+var subscriptionBrains = map[string]struct{ Label, Fix, SignIn string }{
+	"codex":  {"Codex", "In Codex, open /plugins (or ChatGPT's connected apps) and connect %s with the same account Codex is signed in with, then check again.", "Sign in with codex login and try again."},
+	"claude": {"Claude Code", "Connect %s at claude.ai (Settings → Connectors), then run claude, open /mcp and make sure it shows connected, and check again.", "Sign in with claude and try again."},
+}
 
-func checkSubscriptionService(ctx context.Context, bridge connector.SubscriptionBridge, service subscriptionService) ConnectorCheck {
+func checkSubscriptionService(ctx context.Context, bridge connector.SubscriptionBridge, brain string, service subscriptionService) ConnectorCheck {
 	check := ConnectorCheck{Service: service.Label}
+	via, known := subscriptionBrains[brain]
+	if !known {
+		check.Detail = "Unknown subscription " + brain + "."
+		return check
+	}
+	subscriptionFix := via.Fix
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	tools, err := bridge.SubscriptionTools(ctx, "codex", service.Namespace)
+	tools, err := bridge.SubscriptionTools(ctx, brain, service.Namespace)
 	if err != nil {
-		check.Detail = "Could not reach Codex: " + boundedCheckError(err) + ". Sign in with codex login and try again."
+		check.Detail = "Could not reach " + via.Label + ": " + boundedCheckError(err) + ". " + via.SignIn
 		return check
 	}
 	listed := map[string]bool{}
@@ -157,17 +171,17 @@ func checkSubscriptionService(ctx context.Context, bridge connector.Subscription
 			continue
 		}
 		check.Tool = probe
-		if _, err := bridge.CallSubscriptionTool(ctx, "codex", probe, json.RawMessage(`{}`)); err != nil {
+		if _, err := bridge.CallSubscriptionTool(ctx, brain, probe, json.RawMessage(`{}`)); err != nil {
 			check.Detail = service.Label + " is listed but a real read failed (" + boundedCheckError(err) + "). " + fmt.Sprintf(subscriptionFix, service.Label)
 			return check
 		}
-		check.OK, check.Detail = true, service.Label+" works through Codex: a real read-only call succeeded."
+		check.OK, check.Detail = true, service.Label+" works through "+via.Label+": a real read-only call succeeded."
 		return check
 	}
 	if len(tools) == 0 {
-		check.Detail = "Codex shows no " + service.Label + " tools. " + fmt.Sprintf(subscriptionFix, service.Label)
+		check.Detail = via.Label + " shows no " + service.Label + " tools. " + fmt.Sprintf(subscriptionFix, service.Label)
 	} else {
-		check.Detail = "Codex lists " + service.Label + " but none of the read-only checks HCB knows. It may still work; try asking in the chat."
+		check.Detail = via.Label + " lists " + service.Label + " but none of the read-only checks HCB knows. It may still work; try asking in the chat."
 		check.Inconclusive = true
 	}
 	return check
@@ -186,10 +200,14 @@ func boundedCheckError(err error) string {
 
 // subscriptionDescriptors are the connections "Use your subscription's Gmail
 // and Calendar" adds. They hold no credential.
-func subscriptionDescriptors() []connector.Descriptor {
+func subscriptionDescriptors(brain string) []connector.Descriptor {
 	out := make([]connector.Descriptor, 0, len(subscriptionServices))
 	for _, service := range subscriptionServices {
-		out = append(out, connector.Descriptor{Version: connector.DescriptorVersion, ID: service.ID, Name: service.Name, Kind: connector.KindSubscription, Resource: connector.SubscriptionResource("codex", service.Namespace), Authentication: connector.AuthNone})
+		name := service.Name
+		if brain == "claude" {
+			name = service.Label + " (Claude Code)"
+		}
+		out = append(out, connector.Descriptor{Version: connector.DescriptorVersion, ID: service.ID, Name: name, Kind: connector.KindSubscription, Resource: connector.SubscriptionResource(brain, service.Namespace), Authentication: connector.AuthNone})
 	}
 	return out
 }
@@ -231,16 +249,16 @@ func preflightServices(ctx context.Context, registry connector.Registry, bridge 
 		if !found || descriptor.Kind != connector.KindSubscription {
 			continue
 		}
-		_, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource)
-		if err != nil || checked[namespace] {
+		brain, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource)
+		if err != nil || checked[brain+"/"+namespace] {
 			continue
 		}
-		checked[namespace] = true
+		checked[brain+"/"+namespace] = true
 		for _, service := range subscriptionServices {
 			if service.Namespace != namespace {
 				continue
 			}
-			if check := checkSubscriptionService(ctx, bridge, service); !check.OK && !check.Inconclusive {
+			if check := checkSubscriptionService(ctx, bridge, brain, service); !check.OK && !check.Inconclusive {
 				problems = append(problems, check.Detail)
 			}
 		}

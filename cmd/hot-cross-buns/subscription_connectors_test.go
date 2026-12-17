@@ -36,7 +36,7 @@ func TestSubscriptionSelfTestMakesARealRead(t *testing.T) {
 		},
 		fail: map[string]error{"google_calendar.get_profile": errors.New("the connector reported an error: Google Calendar is not connected")},
 	}
-	checks := checkSubscriptionConnectors(context.Background(), bridge)
+	checks := checkSubscriptionConnectors(context.Background(), bridge, "codex")
 	if len(checks) != 2 || !checks[0].OK || checks[1].OK {
 		t.Fatalf("checks = %+v", checks)
 	}
@@ -49,7 +49,7 @@ func TestSubscriptionSelfTestMakesARealRead(t *testing.T) {
 }
 
 func TestSubscriptionSelfTestWithNoToolsSaysHowToFix(t *testing.T) {
-	checks := checkSubscriptionConnectors(context.Background(), &syntheticSubscription{})
+	checks := checkSubscriptionConnectors(context.Background(), &syntheticSubscription{}, "codex")
 	for _, check := range checks {
 		if check.OK || !strings.Contains(check.Detail, "/plugins") {
 			t.Fatalf("check = %+v", check)
@@ -58,7 +58,7 @@ func TestSubscriptionSelfTestWithNoToolsSaysHowToFix(t *testing.T) {
 }
 
 func TestSubscriptionDescriptorsAreValid(t *testing.T) {
-	if _, err := connector.NewRegistry(subscriptionDescriptors()); err != nil {
+	if _, err := connector.NewRegistry(subscriptionDescriptors("codex")); err != nil {
 		t.Fatal(err)
 	}
 }

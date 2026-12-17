@@ -117,7 +117,7 @@ func TestSubscriptionReplyDeadlineReadsThreadShapes(t *testing.T) {
 
 func TestAccountTriggerBindsSubscriptionTool(t *testing.T) {
 	descriptors := map[string]connector.Descriptor{}
-	for _, descriptor := range subscriptionDescriptors() {
+	for _, descriptor := range subscriptionDescriptors("codex") {
 		descriptors[descriptor.ID] = descriptor
 	}
 	mail := &jobs.AccountTrigger{Kind: "new_mail", Connection: "gmail"}

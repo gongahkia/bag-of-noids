@@ -102,8 +102,15 @@ func bindAccountTriggerSource(trigger *jobs.AccountTrigger, descriptor connector
 	if descriptor.Kind != connector.KindSubscription {
 		return fmt.Errorf("use your subscription's %s for this check (Connections → Use your subscription's Gmail and Calendar)", label)
 	}
-	if _, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource); err != nil || namespace != want {
+	brain, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource)
+	if err != nil || namespace != want {
 		return fmt.Errorf("use your subscription's %s for this check, not %s", label, descriptor.Name)
+	}
+	if brain != "codex" {
+		// The trigger tools are Codex's; Claude Code's connector tools have
+		// other names and are reached by a model turn per call, too slow to
+		// poll.
+		return fmt.Errorf("%s-triggered checks need %s through Codex; Claude Code's connectors work in chats and scheduled checks, not as triggers", label, label)
 	}
 	trigger.Tool = jobs.SubscriptionTriggerTools[trigger.Kind]
 	return nil

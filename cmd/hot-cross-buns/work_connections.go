@@ -55,11 +55,15 @@ func (c *connectionControls) call(ctx context.Context, operation string, args []
 	case "status", "select":
 	case "add-google", "add-google-bundled":
 		return workapp.ControlScreen{}, errGoogleRouteRemoved
-	case "use-subscription-google":
-		if err := addSubscriptionGoogle(); err != nil {
+	case "use-subscription-google", "use-claude-google":
+		brain := "codex"
+		if operation == "use-claude-google" {
+			brain = "claude"
+		}
+		if err := addSubscriptionGoogle(brain); err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		notice = "Gmail and Google Calendar now come through your subscription. The setup checklist makes a real read and tells you if either isn't answering."
+		notice = "Gmail and Google Calendar now come through " + subscriptionBrains[brain].Label + ". The setup checklist makes a real read and tells you if either isn't answering."
 	case "add-token":
 		if len(args) != 4 {
 			return workapp.ControlScreen{}, errors.New("provide a connection ID, display name, service and resource URL")
@@ -348,6 +352,7 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 		}
 		screen.Actions = append(screen.Actions,
 			workapp.ControlAction{Key: "G", Label: "Use your subscription's Gmail and Calendar", Icon: "google", Detail: "Through Codex's own connectors. No Google Cloud project, client ID or key.", Action: "use-subscription-google", Description: "Gmail and Google Calendar are reached through the coding subscription you are signed in to (connect them once in Codex with /plugins). Reads work at once; sending an email or changing an event still waits for your exact approval."},
+			workapp.ControlAction{Label: "Use Claude Code's Gmail and Calendar instead", Icon: "google", Detail: "Through the claude.ai connectors your Claude Code sign-in has. Each read is one short Claude Code turn.", Action: "use-claude-google", Description: "Gmail and Google Calendar are reached through Claude Code's claude.ai connectors (connect them once at claude.ai, Settings → Connectors). Each read runs one locked-down Claude Code turn that may call only that tool; HCB uses the tool's own result. Sending or changing anything still waits for your exact approval."},
 			workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 		screen.Panel.Blocks = []uisnapshot.Block{{Title: "Access stays scoped", Lines: []string{"Connecting an account makes it available. Choose it in chat settings or a follow-up agreement before Hot Cross Buns uses it.", "You can start with a message or attached file without connecting any accounts."}}}
 		screen.Actions = append(screen.Actions, serviceConnectionActions()...)
