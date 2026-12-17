@@ -51,6 +51,10 @@ type acpModelCacheFile struct {
 type acpModelCacheRow struct {
 	Models  []string  `json:"models"`
 	Checked time.Time `json:"checked"`
+	// Failed records that the last check could not open a session, usually
+	// because the agent is not signed in. Rows saved before this field read
+	// as successful.
+	Failed bool `json:"failed,omitempty"`
 }
 
 var acpModelCacheMu sync.Mutex
@@ -72,10 +76,20 @@ func readACPModelCache(stateDir string) acpModelCacheFile {
 }
 
 func writeACPModels(stateDir, agentID string, models []string, now time.Time) {
+	writeACPModelRow(stateDir, agentID, acpModelCacheRow{Models: models, Checked: now.UTC()})
+}
+
+// writeACPProbeFailure keeps the agent out of the model picker until a later
+// check opens a session.
+func writeACPProbeFailure(stateDir, agentID string, now time.Time) {
+	writeACPModelRow(stateDir, agentID, acpModelCacheRow{Checked: now.UTC(), Failed: true})
+}
+
+func writeACPModelRow(stateDir, agentID string, row acpModelCacheRow) {
 	acpModelCacheMu.Lock()
 	defer acpModelCacheMu.Unlock()
 	value := readACPModelCache(stateDir)
-	value.Agents[agentID] = acpModelCacheRow{Models: models, Checked: now.UTC()}
+	value.Agents[agentID] = row
 	data, err := json.Marshal(value)
 	if err != nil {
 		return
@@ -91,8 +105,17 @@ func writeACPModels(stateDir, agentID string, models []string, now time.Time) {
 }
 
 func acpCatalog(stateDir string, a cliagent.ACPAgent) []string {
+	models, _ := acpReady(stateDir, a)
+	return models
+}
+
+// acpReady reports whether the agent has opened a session in its latest
+// check, which is the closest local sign that it is signed in and usable, and
+// the models it offered. An agent never checked, or whose check failed, is not
+// ready; checking starts in the background and never blocks the caller.
+func acpReady(stateDir string, a cliagent.ACPAgent) ([]string, bool) {
 	if stateDir == "" {
-		return nil
+		return nil, false
 	}
 	acpModelCacheMu.Lock()
 	row := readACPModelCache(stateDir).Agents[a.ID]
@@ -106,11 +129,16 @@ func acpCatalog(stateDir string, a cliagent.ACPAgent) []string {
 				models, err := cliagent.ACPModels(ctx, a)
 				if err == nil {
 					writeACPModels(stateDir, a.ID, models, time.Now())
+				} else if ctx.Err() == nil {
+					writeACPProbeFailure(stateDir, a.ID, time.Now())
 				}
 			}()
 		}
 	}
-	return row.Models
+	if row.Checked.IsZero() || row.Failed {
+		return nil, false
+	}
+	return row.Models, true
 }
 
 // acpLabel is the picker label: "OpenCode" for the agent's default model,

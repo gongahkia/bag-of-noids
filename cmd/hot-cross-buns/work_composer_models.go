@@ -80,9 +80,15 @@ func workComposerModels(store config.Store, stateDir string) ([]workapp.Composer
 		add(piBrain, entry.HCBName())
 	}
 	// Installed agent CLIs that speak ACP, each with its own default model.
+	// An agent is listed only once it has opened a session here, so an
+	// installed CLI that is not signed in stays out of the picker.
 	for _, entry := range acpInstalled() {
+		models, ready := acpReady(stateDir, entry)
+		if !ready {
+			continue
+		}
 		add(acpBrain, entry.ID)
-		for _, name := range acpCatalog(stateDir, entry) {
+		for _, name := range models {
 			add(acpBrain, entry.ID+"/"+name)
 		}
 	}

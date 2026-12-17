@@ -54,3 +54,24 @@ func TestACPAgentsResolveOnlyWhenInstalledAndFlagHiddenReasoning(t *testing.T) {
 		t.Fatal("turning ACP off must hide agents")
 	}
 }
+
+func TestACPAgentIsReadyOnlyAfterItOpensASession(t *testing.T) {
+	a, _ := cliagent.FindACPAgent("gemini")
+	if _, ready := acpReady("", a); ready {
+		t.Fatal("an agent with no state directory was ready")
+	}
+	state := t.TempDir()
+	// A fresh check row stops the background probe from running in the test.
+	writeACPProbeFailure(state, a.ID, time.Now())
+	if models, ready := acpReady(state, a); ready || models != nil {
+		t.Fatal("an agent that could not open a session was ready", models)
+	}
+	writeACPModels(state, a.ID, nil, time.Now())
+	if _, ready := acpReady(state, a); !ready {
+		t.Fatal("an agent that opened a session without a model choice was not ready")
+	}
+	writeACPModels(state, a.ID, []string{"gemini-3-pro"}, time.Now())
+	if models, ready := acpReady(state, a); !ready || len(models) != 1 {
+		t.Fatal("an agent that opened a session was not ready", models)
+	}
+}
