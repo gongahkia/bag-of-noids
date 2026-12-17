@@ -3,13 +3,19 @@ import { element } from './text.mjs';
 // Follow-ups Hot Cross Buns raises itself at the end of the main chat, as
 // one of its own messages: things that need you, are due, are blocked, or
 // are checks running late (web/followups.mjs picks them). "Ask about this"
-// starts a message about one item; "Not now" puts them all off until the
-// next day.
+// starts a message about one item; "Dismiss" drops one item while it stays
+// the same; "That's wrong…" asks what is wrong and sends that to the chat so
+// the assistant can fix what the item came from, then drops it; "Not now"
+// puts them all off until the next day.
 export function askText(item) {
   return `Let’s follow up on “${item.title}”${item.detail ? ` (${item.detail})` : ''}. What should I do next?`;
 }
 
-export function followupCard(followups, { ask, dismiss, overview, disabled = false } = {}) {
+export function followupCorrection(item, correction) {
+  return `The follow-up “${item.title}”${item.detail ? ` (${item.detail})` : ''} is wrong: ${correction.trim()}\nPlease fix what it is based on, and keep this in mind for next time.`;
+}
+
+export function followupCard(followups, { ask, dismiss, drop, correct, overview, disabled = false } = {}) {
   const items = followups?.items || [];
   if (!items.length) return;
   const card = element('article', undefined, 'turn assistant followup-card');
@@ -26,7 +32,36 @@ export function followupCard(followups, { ask, dismiss, overview, disabled = fal
     askButton.type = 'button'; askButton.disabled = disabled;
     askButton.setAttribute('aria-label', 'Ask about ' + item.title);
     askButton.addEventListener('click', () => ask?.(item));
-    row.append(text, askButton);
+    const actions = element('div', undefined, 'followup-actions');
+    const dropButton = element('button', 'Dismiss', 'quiet');
+    dropButton.type = 'button'; dropButton.disabled = disabled;
+    dropButton.setAttribute('aria-label', 'Dismiss ' + item.title);
+    dropButton.addEventListener('click', () => drop?.(item));
+    const wrongButton = element('button', 'That’s wrong…', 'quiet');
+    wrongButton.type = 'button'; wrongButton.disabled = disabled;
+    wrongButton.setAttribute('aria-label', 'Correct ' + item.title);
+    wrongButton.setAttribute('aria-expanded', 'false');
+    const form = element('form', undefined, 'followup-correct');
+    form.hidden = true;
+    const field = element('input');
+    field.type = 'text'; field.maxLength = 500; field.required = true;
+    field.placeholder = 'What’s wrong with it?';
+    field.setAttribute('aria-label', 'What is wrong with ' + item.title);
+    const sendButton = element('button', 'Send correction', 'secondary');
+    sendButton.type = 'submit';
+    const cancel = element('button', 'Cancel', 'quiet');
+    cancel.type = 'button';
+    form.append(field, sendButton, cancel);
+    const toggle = open => { form.hidden = !open; wrongButton.setAttribute('aria-expanded', String(open)); if (open) field.focus(); };
+    wrongButton.addEventListener('click', () => toggle(form.hidden));
+    cancel.addEventListener('click', () => toggle(false));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!field.value.trim()) return;
+      correct?.(item, field.value);
+    });
+    actions.append(askButton, dropButton, wrongButton);
+    row.append(text, actions, form);
     list.append(row);
   }
   const controls = element('div', undefined, 'meta followup-controls');

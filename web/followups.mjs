@@ -3,7 +3,9 @@
 // read from the same local overview as the scheduled attention digest
 // (`hot-cross-buns overview --json`; no model calls and no account reads).
 // "Not now" hides the items shown until the next day; a new item is raised
-// at once.
+// at once. "Dismiss" (or a correction sent from the card) drops one item for
+// as long as it stays the same: if its title or detail changes it is raised
+// again, and once it leaves the overview it is forgotten.
 //
 // The laptop also checks on its own every few minutes (server.mjs), so a new
 // item appears in an open page without a reload, and a paired phone gets one
@@ -51,16 +53,22 @@ export function followupItems(overview, now = Date.now()) {
   return items;
 }
 
+// What an item says; a dropped item returns when this changes.
+const mark = item => item.title + '\n' + item.detail;
+
 export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce }) {
   // announced: item ID → when it was first seen; undefined until the first
   // successful check (nothing is announced then).
-  let items = [], loadedAt = 0, loading, dismissed = new Map(), announced, ready;
+  let items = [], loadedAt = 0, loading, dismissed = new Map(), dropped = new Map(), announced, ready;
   const load = async () => {
     if (!file) return;
     try {
       const saved = JSON.parse(await readFile(file, 'utf8'));
       if (saved?.version === 1 && saved.dismissed && typeof saved.dismissed === 'object') {
         dismissed = new Map(Object.entries(saved.dismissed).filter(([, at]) => Number.isFinite(at)));
+      }
+      if (saved?.version === 1 && saved.dropped && typeof saved.dropped === 'object') {
+        dropped = new Map(Object.entries(saved.dropped).filter(([, mark]) => typeof mark === 'string'));
       }
       if (saved?.version === 1 && saved.announced && typeof saved.announced === 'object') {
         announced = new Map(Object.entries(saved.announced).filter(([, at]) => Number.isFinite(at)));
@@ -72,7 +80,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     const kept = Object.fromEntries([...dismissed].filter(([, at]) => now() - at < QUIET));
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     const temporary = file + '.' + process.pid + '.tmp';
-    await writeFile(temporary, JSON.stringify({ version: 1, dismissed: kept, ...(announced ? { announced: Object.fromEntries(announced) } : {}) }), { mode: 0o600 });
+    await writeFile(temporary, JSON.stringify({ version: 1, dismissed: kept, ...(dropped.size ? { dropped: Object.fromEntries(dropped) } : {}), ...(announced ? { announced: Object.fromEntries(announced) } : {}) }), { mode: 0o600 });
     await rename(temporary, file);
   };
   // New items since the last check: remembered, and announced together.
@@ -85,12 +93,13 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     // Forget items that are gone, so one that comes back is new again.
     let pruned = false;
     for (const id of announced.keys()) if (!current.has(id)) { announced.delete(id); pruned = true; }
+    for (const id of dropped.keys()) if (!current.has(id)) { dropped.delete(id); pruned = true; }
     if (first || fresh.length || pruned) await save().catch(() => {});
     if (!first && fresh.length && announce) {
       try { await announce(fresh); } catch {}
     }
   };
-  const visible = () => items.filter(item => !(now() - (dismissed.get(item.id) ?? -Infinity) < QUIET)).slice(0, LIMIT);
+  const visible = () => items.filter(item => !(now() - (dismissed.get(item.id) ?? -Infinity) < QUIET) && dropped.get(item.id) !== mark(item)).slice(0, LIMIT);
   return {
     // What the main chat shows now.
     current() { const shown = visible(); return shown.length ? { items: shown } : undefined; },
@@ -113,6 +122,16 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
         } finally { loading = undefined; }
       })();
       return loading;
+    },
+    // Drops one shown item while it stays as it is.
+    async drop(id) {
+      ready ||= load();
+      await ready;
+      const item = visible().find(value => value.id === id);
+      if (!item) return;
+      dropped.set(id, mark(item));
+      await save();
+      changed();
     },
     async dismiss(ids) {
       ready ||= load();

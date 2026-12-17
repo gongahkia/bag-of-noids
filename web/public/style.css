@@ -1218,11 +1218,14 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 #followups:empty { display: none; }
 .followup-card .followup-lead { margin: 0 0 .4rem; }
 .followup-card .followup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
-.followup-card .followup-item { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--wash); }
+.followup-card .followup-item { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; justify-content: space-between; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--wash); }
+.followup-card .followup-actions { display: flex; flex-wrap: wrap; gap: .3rem; flex-shrink: 0; }
+.followup-card .followup-correct { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .35rem; }
+.followup-card .followup-correct[hidden] { display: none; }
+.followup-card .followup-correct input { flex: 1 1 14rem; min-width: 0; }
 .followup-card .followup-text { display: grid; min-width: 0; line-height: 1.4; }
 .followup-card .followup-text strong { font-weight: 560; overflow-wrap: anywhere; }
 .followup-card .followup-section { font-size: .75rem; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
-.followup-card .followup-item > button { flex-shrink: 0; }
 .followup-card .followup-controls { display: flex; gap: .4rem; margin-top: .45rem; }
 @media (max-width: 34rem) {
   .followup-card .followup-item { flex-direction: column; align-items: flex-start; gap: .35rem; }

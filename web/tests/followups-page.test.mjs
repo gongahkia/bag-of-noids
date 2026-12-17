@@ -66,3 +66,39 @@ test('a new follow-up appears in an open page, and its notification opens the ma
   assert.match(await card.innerText(), /Approve the new hire/);
   assert.deepEqual(errors, []);
 });
+
+test('one follow-up can be dismissed and another corrected from the card', options, async t => {
+  const overview = { sections: [
+    { id: 'needs', items: [{ id: 'decision-r1-1', kind: 'decision', title: 'Send the quarterly invoice', detail: 'Waiting for your approval' }] },
+    { id: 'next', items: [{ id: 'check-weekly', kind: 'check', title: 'Weekly inbox review', detail: 'Due now', at: due }] },
+  ] };
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const app = await fixture({ chatCount: 2, introductionStatus: 'skipped', readOverview: async () => overview });
+  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-followups-'));
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
+  t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const page = context.pages()[0], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(app.url);
+  const card = page.getByRole('article', { name: 'Follow-ups from Hot Cross Buns' });
+  await card.waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
+
+  await card.getByRole('button', { name: 'Dismiss Weekly inbox review' }).click();
+  await page.waitForFunction(() => !document.querySelector('.followup-card')?.innerText.includes('Weekly inbox review'), null, { timeout: 15000 });
+  assert.match(await card.innerText(), /Send the quarterly invoice/);
+
+  await card.getByRole('button', { name: 'Correct Send the quarterly invoice' }).click();
+  const field = card.getByRole('textbox', { name: 'What is wrong with Send the quarterly invoice' });
+  await field.fill('I already sent it on Monday');
+  await card.getByRole('button', { name: 'Send correction' }).click();
+  await card.waitFor({ state: 'detached', timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('.turn.user')].some(turn => turn.innerText.includes('is wrong: I already sent it on Monday')), null, { timeout: 15000 });
+  assert.equal(await page.locator('#message').inputValue(), '');
+  // Both stay gone after a reload.
+  await page.reload();
+  await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  assert.equal(await card.count(), 0);
+  assert.deepEqual(errors, []);
+});

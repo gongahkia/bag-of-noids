@@ -520,3 +520,12 @@ Scheduling starts from the chat. There is no response-menu shortcut for
 making a routine (a "Do this regularly…" item was tried and removed on
 17 December 2026): the person asks in the chat and the assistant proposes
 the scheduled check for review.
+
+Follow-ups in the main chat (`web/followups.mjs`, `web/public/followup-card.mjs`)
+can be handled one at a time: Dismiss drops one item while its title and
+detail stay the same (it is raised again if they change, and forgotten when
+it leaves the overview; kept in `followups.json` as `dropped`), and
+"That's wrong…" asks what is wrong and sends it to the chat, so the
+assistant fixes what the item came from, then drops the item. The
+correction is sent at once unless the box already holds a draft, in which
+case it is added after it.

@@ -25,7 +25,7 @@ import { reviewQueue } from './review-queue.mjs';
 import { introduction } from './introduction.mjs';
 import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
-import { followupCard, askText } from './followup-card.mjs';
+import { followupCard, askText, followupCorrection } from './followup-card.mjs';
 import { breadAvatar } from './bread-avatar.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
@@ -1283,6 +1283,17 @@ function renderFollowups() {
       input.focus();
     },
     dismiss: ids => void execute(() => call({ op: 'followups-dismiss', ids, context: snapshot.context })),
+    drop: item => void execute(() => call({ op: 'followups-drop', id: item.id, context: snapshot.context })),
+    // A correction goes to the chat so the assistant can fix what the item
+    // came from; it is sent at once unless the box already holds a draft.
+    correct: (item, correction) => void execute(async () => {
+      const text = followupCorrection(item, correction);
+      const empty = !input.value.trim();
+      input.setRangeText((empty ? '' : '\n\n') + text, input.value.length, input.value.length, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (empty) await submitMessage(); else input.focus();
+      await call({ op: 'followups-drop', id: item.id, context: snapshot.context });
+    }),
     overview: () => void execute(() => backendRoute('/overview')),
   });
   slot.replaceChildren(...(card ? [card] : []));

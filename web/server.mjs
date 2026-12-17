@@ -605,6 +605,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         if (!Array.isArray(body.ids) || body.ids.length > 20 || body.ids.some(id => typeof id !== 'string' || id.length > 300)) throw new RequestError(400, 'Choose follow-ups to put off.');
         await raised.dismiss(body.ids);
         return {};
+      case 'followups-drop':
+        if (typeof body.id !== 'string' || body.id.length > 300) throw new RequestError(400, 'Choose a follow-up to dismiss.');
+        await raised.drop(body.id);
+        return {};
       case 'notification-open':
         host.mutable();
         return openNotification(host, body, profile, reviewFor);

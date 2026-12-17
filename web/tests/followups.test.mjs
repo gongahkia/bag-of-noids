@@ -113,3 +113,23 @@ test('a failing announcement does not stop follow-ups', async () => {
   await raised.refresh(true);
   assert.equal(raised.current().items.length, 3);
 });
+
+test('Dismiss drops one item while it stays the same, and it returns if it changes', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let clock = now, view = overview();
+  const make = () => followups({ read: async () => view, file: join(dir, 'followups.json'), now: () => clock });
+  const raised = make();
+  await raised.refresh();
+  await raised.drop('needs:decision-a-1');
+  await raised.drop('needs:not-shown');
+  assert.deepEqual(raised.current().items.map(item => item.id), ['next:check-due', 'blocked:interrupted-b']);
+  clock += 2 * 60 * 60 * 1000;
+  const again = make();
+  await again.refresh(true);
+  assert.deepEqual(again.current().items.map(item => item.id), ['next:check-due', 'blocked:interrupted-b'], 'kept across a restart');
+  view = { sections: [{ id: 'needs', items: [{ id: 'decision-a-1', kind: 'decision', title: 'Send the invoice', detail: 'Now overdue' }] }] };
+  clock += 11 * 60 * 1000;
+  await again.refresh(true);
+  assert.deepEqual(again.current().items.map(item => item.detail), ['Now overdue'], 'a changed item is raised again');
+});
