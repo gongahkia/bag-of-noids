@@ -284,7 +284,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const clis = options.codingClis || codingClis({ env: options.env ?? process.env });
   // The setup checklist raises the next missing setup step as a follow-up.
   // Tests that supply their own overview get it only by passing `setup`.
-  const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args) }));
+  const desktopNotifications = async action => JSON.parse((await helper(host.binary, ["desktop-notifications", action], { maxBytes: 4096,
+    env: { ...host.env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1", HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot } })).toString("utf8"));
+  const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args),
+    notifications: async () => ({ desktop: !!(await desktopNotifications('status')).enabled, phones: (await phone.pushTargets()).length }) }));
   // Follow-up outcomes go to the state folder's scorecard.jsonl, which the
   // Go scorecard topic reads ("how have you been doing this week?").
   const recordScore = event => {
@@ -610,9 +613,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     if (op === "phone-access") return managePhoneAccess(body);
     if (op === "desktop-notifications") {
       if (!["status", "on", "off"].includes(body.action)) throw new RequestError(400, "Choose whether to show notifications.");
-      const output = await helper(host.binary, ["desktop-notifications", body.action], { maxBytes: 4096,
-        env: { ...host.env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1", HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot } });
-      return { ...JSON.parse(output.toString("utf8")), supported: ["darwin", "linux", "win32"].includes(process.platform) };
+      const status = await desktopNotifications(body.action);
+      if (body.action !== 'status') { checklist?.changed?.(); void raised.refresh(true); }
+      return { ...status, supported: ["darwin", "linux", "win32"].includes(process.platform) };
     }
     requireContext(context);
     switch (op) {
@@ -861,6 +864,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
           return result;
         }
         if (body.action === 'recheck') { checklist?.changed?.(); await raised.refresh(true); return {}; }
+        if (body.action === 'notifications-on') {
+          const status = await desktopNotifications('on');
+          checklist?.changed?.(); await raised.refresh(true);
+          return status;
+        }
         throw new RequestError(400, 'This setup step is unavailable.');
       }
       case 'voice-key':

@@ -1,7 +1,8 @@
 // The setup checklist observes setup instead of walking through it: each
 // time follow-ups are checked it looks at what is actually true (a coding
 // subscription signed in, Gmail and Calendar answering a real read through
-// it, a daily brief scheduled) and raises only the next missing step, as a
+// it, a daily brief scheduled, notifications reaching you on this computer
+// or a paired phone) and raises only the next missing step, as a
 // follow-up with a button that does it. A step that becomes true disappears;
 // "Dismiss" leaves a step alone for as long as it stays the same
 // (followups.mjs). The Gmail and Calendar read runs at most every six hours,
@@ -28,7 +29,10 @@ export function runSetup(host, args) {
   });
 }
 
-export function setupChecklist({ clis, read, now = () => Date.now() }) {
+// notifications(): { desktop, phones } — whether this computer shows
+// notifications and how many paired phones can receive them. Without it the
+// notifications step is not raised.
+export function setupChecklist({ clis, read, notifications, now = () => Date.now() }) {
   let google, googleAt = -Infinity;
   return {
     // After a setup change, read Gmail and Calendar again on the next check.
@@ -59,6 +63,12 @@ export function setupChecklist({ clis, read, now = () => Date.now() }) {
         return [{ id: 'setup:brief', section: 'Setup', kind: 'setup', title: 'Want a short brief each morning?',
           detail: 'Each weekday I can read your mail and calendar and tell you what needs you, including any clashes.',
           action: { kind: 'ask', label: 'Yes, set it up', text: 'Set up a daily brief each weekday at 8am: what needs me in my mail and calendar today, and any calendar clashes.' } }];
+      }
+      const reach = notifications ? await notifications().catch(() => undefined) : undefined;
+      if (reach && !reach.desktop && !reach.phones) {
+        return [{ id: 'setup:notifications', section: 'Setup', kind: 'setup', title: 'Turn on notifications',
+          detail: 'So a brief or a follow-up reaches you when this page is closed. Show them on this computer, or pair your phone in Phone access.',
+          action: { kind: 'notifications-on', label: 'Turn on' } }];
       }
       return [];
     },

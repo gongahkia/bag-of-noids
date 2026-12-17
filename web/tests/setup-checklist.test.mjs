@@ -43,6 +43,22 @@ test('the checklist raises only the next missing step, from what is actually tru
   assert.equal(reads.filter(value => value.includes('--google')).length, 3);
 });
 
+test('once setup is done, notifications that reach nowhere are the last step', async () => {
+  let reach = { desktop: false, phones: 0 };
+  const checklist = setupChecklist({
+    clis: { list: async () => [{ kind: 'codex', name: 'Codex', installed: true, signed_in: true }] },
+    read: async () => ({ subscription_google: true, daily_brief: true, google: [{ service: 'Gmail', ok: true, detail: 'ok' }] }),
+    notifications: async () => reach,
+  });
+  const step = (await checklist.items())[0];
+  assert.equal(step.id, 'setup:notifications');
+  assert.equal(step.action.kind, 'notifications-on');
+  reach = { desktop: true, phones: 0 };
+  assert.deepEqual(await checklist.items(), []);
+  reach = { desktop: false, phones: 1 };
+  assert.deepEqual(await checklist.items(), [], 'a paired phone that can be notified is enough');
+});
+
 test('a dismissed setup step stays away while it is unchanged, and comes first otherwise', async () => {
   const setupItem = { id: 'setup:brief', section: 'Setup', kind: 'setup', title: 'Want a short brief each morning?', detail: 'x', action: { kind: 'ask', label: 'Yes, set it up', text: 'Set up a brief.' } };
   const raised = followups({ read: async () => ({ sections: [{ id: 'needs', items: [{ id: 'a', title: 'Approve the invoice' }] }] }), setup: async () => [setupItem] });

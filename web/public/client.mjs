@@ -1364,6 +1364,7 @@ function renderFollowups() {
       if (step.kind === 'models-cli') return void execute(() => showModels('cli'));
       if (step.kind === 'use-subscription-google') return void execute(() => call({ op: 'setup', action: 'use-subscription-google', context: snapshot.context }));
       if (step.kind === 'recheck-google') return void execute(() => call({ op: 'setup', action: 'recheck', context: snapshot.context }));
+      if (step.kind === 'notifications-on') return void execute(() => call({ op: 'setup', action: 'notifications-on', context: snapshot.context }));
       if (step.kind === 'ask' && typeof step.text === 'string' && !input.value.includes(step.text)) {
         input.setRangeText((input.value.trim() ? '\n\n' : '') + step.text, input.value.length, input.value.length, 'end');
         input.dispatchEvent(new Event('input', { bubbles: true }));
