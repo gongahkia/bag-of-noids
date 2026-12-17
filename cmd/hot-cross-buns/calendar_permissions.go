@@ -56,10 +56,6 @@ func calendarPermissionActions(d connector.Descriptor, review []string, connecte
 			return
 		}
 		a := workapp.ControlAction{Key: key, Label: label, Action: operation, Args: append([]string(nil), review...), Review: true, Description: "Sign in again to review calendar access alongside existing permissions. The previous account stays configured if consent fails. Select the account per chat or follow-up. Each event change requires exact approval. Requested permissions: " + next.OAuthScopes, Fields: []workapp.ControlField{{Label: "OAuth client secret (optional)", Secret: true, Help: "Leave blank to keep the stored secret for your desktop OAuth client."}}, Links: []uisnapshot.Link{{Label: "Google Calendar permissions", URL: "https://developers.google.com/workspace/calendar/api/auth"}}}
-		if usesBundledGoogle(d) {
-			a.Fields = nil
-			a.Args = append(a.Args, "")
-		}
 		actions = append(actions, a)
 	}
 	if !read {

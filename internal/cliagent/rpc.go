@@ -29,6 +29,7 @@ type rpcWire struct {
 	done    chan struct{}
 	events  chan json.RawMessage
 	writes  chan rpcWrite
+	maxLine int
 }
 type rpcReply struct {
 	data json.RawMessage
@@ -44,7 +45,14 @@ func newRPCWire(reader io.ReadCloser, writer io.WriteCloser, pi bool) *rpcWire {
 }
 
 func newProtocolWire(reader io.ReadCloser, writer io.WriteCloser, pi, claude bool) *rpcWire {
-	w := &rpcWire{reader: reader, writer: writer, pi: pi, claude: claude, pending: map[string]chan rpcReply{}, done: make(chan struct{}), events: make(chan json.RawMessage, 128), writes: make(chan rpcWrite, 16)}
+	return newProtocolWireLimit(reader, writer, pi, claude, 1024*1024)
+}
+
+// newProtocolWireLimit sets the longest protocol line accepted. Only the
+// Codex connector listing, which carries every app's tool schemas in one
+// reply, needs more than the 1 MiB default.
+func newProtocolWireLimit(reader io.ReadCloser, writer io.WriteCloser, pi, claude bool, maxLine int) *rpcWire {
+	w := &rpcWire{maxLine: maxLine, reader: reader, writer: writer, pi: pi, claude: claude, pending: map[string]chan rpcReply{}, done: make(chan struct{}), events: make(chan json.RawMessage, 128), writes: make(chan rpcWrite, 16)}
 	go w.readLoop()
 	go w.writeLoop()
 	return w
@@ -178,7 +186,7 @@ func (w *rpcWire) Reply(ctx context.Context, id json.RawMessage, result any) err
 func (w *rpcWire) readLoop() {
 	defer close(w.events)
 	scan := bufio.NewScanner(w.reader)
-	scan.Buffer(make([]byte, 4096), 1024*1024)
+	scan.Buffer(make([]byte, 4096), w.maxLine)
 	total := 0
 	for scan.Scan() {
 		line := bytes.TrimSpace(scan.Bytes())

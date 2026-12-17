@@ -127,6 +127,9 @@ type Runtime struct {
 	// OAuthAccountPins bind new Google recurring reads to the account's OIDC
 	// subject. The subject is checked against the token used for each request.
 	OAuthAccountPins map[string]string
+	// Subscription reaches the plugged-in coding subscription's own
+	// connectors for KindSubscription descriptors.
+	Subscription SubscriptionBridge
 }
 
 // Invoke validates a connector operation and its exact input before any I/O.
@@ -137,6 +140,9 @@ func (r Runtime) Invoke(ctx context.Context, mode action.Mode, connectorID, oper
 	descriptor, operation, err := r.Registry.Operation(connectorID, operationID)
 	if err != nil {
 		return Result{}, err
+	}
+	if notice, retired := RetiredKinds[descriptor.Kind]; retired {
+		return Result{}, errors.New(notice)
 	}
 	if !mode.Allows(operation.Capability) {
 		return Result{}, fmt.Errorf("work mode %q does not allow capability %q", mode, operation.Capability)
@@ -151,6 +157,8 @@ func (r Runtime) Invoke(ctx context.Context, mode action.Mode, connectorID, oper
 		return r.invokeService(ctx, descriptor, operation, input)
 	case descriptor.Kind == KindRemoteMCP:
 		return r.invokeRemoteMCP(ctx, descriptor, operation, input)
+	case descriptor.Kind == KindSubscription:
+		return r.invokeSubscription(ctx, descriptor, operation, input)
 	default:
 		return Result{}, fmt.Errorf("connector operation %s/%s has no runtime", descriptor.ID, operation.ID)
 	}
@@ -201,10 +209,13 @@ func (r Runtime) PrepareAction(connectorID, operationID string, input json.RawMe
 	if err != nil {
 		return PreparedAction{}, err
 	}
+	if notice, retired := RetiredKinds[descriptor.Kind]; retired {
+		return PreparedAction{}, errors.New(notice)
+	}
 	if !action.RequiresFreshApproval(operation.Capability) {
 		return PreparedAction{}, fmt.Errorf("connector operation %s/%s is not an external action", descriptor.ID, operation.ID)
 	}
-	if descriptor.Kind != KindHTTPWebhook && !isServiceKind(descriptor.Kind) && descriptor.Kind != KindRemoteMCP {
+	if descriptor.Kind != KindHTTPWebhook && !isServiceKind(descriptor.Kind) && descriptor.Kind != KindRemoteMCP && descriptor.Kind != KindSubscription {
 		return PreparedAction{}, fmt.Errorf("connector operation %s/%s has no action runtime", descriptor.ID, operation.ID)
 	}
 	payload, err := decodeActionInput(input)
@@ -264,6 +275,11 @@ func (r Runtime) PrepareAction(connectorID, operationID string, input json.RawMe
 		}
 	} else if descriptor.Kind == KindRemoteMCP {
 		target = descriptor.Resource + "#tool=" + descriptor.ActionTool
+	} else if descriptor.Kind == KindSubscription {
+		target, err = prepareSubscriptionAction(descriptor, payload)
+		if err != nil {
+			return PreparedAction{}, err
+		}
 	}
 	digest := sha256.Sum256(append([]byte(descriptor.ID+"\x00"+operation.ID+"\x00"+target+"\x00"), payload...))
 	proposal, err := action.NewProposal(
@@ -330,6 +346,9 @@ func (r Runtime) ExecutePreparedWithEvidence(ctx context.Context, mode action.Mo
 	}
 	if prepared.descriptor.Kind == KindHTTPWebhook {
 		return ExecutionEvidence{}, r.publishHTTPJSON(ctx, descriptor, prepared.requestPayload)
+	}
+	if prepared.descriptor.Kind == KindSubscription {
+		return r.executeSubscriptionAction(ctx, descriptor, prepared.payload)
 	}
 	if prepared.descriptor.Kind == KindRemoteMCP {
 		token, tokenErr := r.bearerToken(ctx, descriptor)

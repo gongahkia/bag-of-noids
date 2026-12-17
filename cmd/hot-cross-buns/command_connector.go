@@ -133,7 +133,7 @@ func addConnector(id string, arguments []string, out io.Writer) error {
 	case connector.KindSlack:
 		kind = connector.KindSlack
 	case "google", "google-workspace", connector.KindGoogle:
-		kind = connector.KindGoogle
+		return errGoogleRouteRemoved
 	case connector.KindAtlassian, "jira":
 		kind = connector.KindAtlassian
 	case connector.KindNotion, connector.KindGitHub, connector.KindGitLab:
@@ -467,7 +467,7 @@ func testConnector(id string, out io.Writer) error {
 		return err
 	}
 	operation, input := connectorTestInvocation(descriptor)
-	result, err := (connector.Runtime{Registry: registry, Credentials: credentials}).Invoke(context.Background(), action.Inspect, id, operation, input)
+	result, err := (connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials}).Invoke(context.Background(), action.Inspect, id, operation, input)
 	if err != nil {
 		return err
 	}

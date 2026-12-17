@@ -123,8 +123,8 @@ func (s *connectionSignIn) begin(stateDir, id, digest, clientSecret, credentialD
 			return connectionSignInStatus{}, err
 		}
 	}
-	if clientSecret == "" && usesBundledGoogle(descriptor) {
-		clientSecret = googleDesktopClientSecret
+	if descriptor.Kind == connector.KindGoogle {
+		return connectionSignInStatus{}, errGoogleRouteRemoved
 	}
 	if descriptor.Kind == connector.KindMicrosoft365 {
 		result, err := s.beginMicrosoft(descriptor, credentials, expected, digest, release)

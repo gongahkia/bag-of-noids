@@ -46,7 +46,7 @@ func probeGoalAccess(ctx context.Context, stateDir, goalID string, out io.Writer
 	if err != nil {
 		return err
 	}
-	runtime := connector.Runtime{Registry: registry, Credentials: credentials}
+	runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials}
 	permissions := connector.PermissionSet(settings.ConnectorPermissions)
 	if _, err := fmt.Fprintf(out, "Selected goal watch access for %s (live read; no watch state changed):\n", goalID); err != nil {
 		return err

@@ -60,7 +60,7 @@ func connectedGoalWatchSnapshotWithPrevious(ctx context.Context, definition jobs
 	if err := verifyGoalOAuthPins(ctx, definition, registry, credentials); err != nil {
 		return "", nil, nil, err
 	}
-	runtime := connector.Runtime{Registry: registry, Credentials: credentials, OAuthRefreshPins: definition.OAuthRefreshPins, OAuthAccountPins: definition.OAuthAccountPins}
+	runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials, OAuthRefreshPins: definition.OAuthRefreshPins, OAuthAccountPins: definition.OAuthAccountPins}
 	permissions := connector.PermissionSet(settings.ConnectorPermissions)
 	digest := sha256.New()
 	_, _ = digest.Write([]byte(local))

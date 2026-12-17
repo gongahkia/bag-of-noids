@@ -101,7 +101,7 @@ func reconcileGmailBundle(ctx context.Context, stateDir string, bundle artifact.
 	if err != nil {
 		return err
 	}
-	runtime := connector.Runtime{Registry: registry, Credentials: credentials}
+	runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials}
 	probeCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	status, gmailID, err := lookupGmailSent(probeCtx, runtime, descriptor.ID, correlationID)

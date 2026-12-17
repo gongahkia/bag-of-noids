@@ -36,11 +36,7 @@ func requestedConnectionSetup(text string, options workapp.RunOptions) (connecti
 		name = strings.TrimSuffix(name, suffix)
 	}
 	if name == "google" || name == "google workspace" {
-		preset := connectionPreset{kind: connector.KindGoogle, name: "Google", action: "add-google"}
-		if bundledGoogleAvailable() {
-			preset.action = "add-google-bundled"
-		}
-		return preset, true
+		return connectionPreset{kind: connector.KindSubscription, name: "Gmail and Calendar", action: "use-subscription-google"}, true
 	}
 	for _, preset := range connectionPresets {
 		if strings.EqualFold(name, preset.name) || name == strings.ReplaceAll(preset.kind, "_", " ") {

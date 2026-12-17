@@ -1,0 +1,148 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gongahkia/hot-cross-buns/internal/connector"
+)
+
+// codexSubscription reaches the signed-in Codex CLI's own connected apps.
+// HCB never holds a Google credential for them; Codex signs in.
+type codexSubscription struct{}
+
+func (codexSubscription) SubscriptionTools(ctx context.Context, brain, namespace string) ([]connector.SubscriptionTool, error) {
+	if brain != "codex" {
+		return nil, fmt.Errorf("subscription %q has no connector bridge", brain)
+	}
+	engine, err := codexEngine("")
+	if err != nil {
+		return nil, err
+	}
+	tools, err := engine.ConnectorTools(ctx, namespace)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]connector.SubscriptionTool, 0, len(tools))
+	for _, tool := range tools {
+		out = append(out, connector.SubscriptionTool{Name: tool.Name, Title: tool.Title, Description: tool.Description, InputSchema: tool.InputSchema, ReadOnly: tool.ReadOnly, Destructive: tool.Destructive})
+	}
+	return out, nil
+}
+
+func (codexSubscription) CallSubscriptionTool(ctx context.Context, brain, tool string, arguments json.RawMessage) (json.RawMessage, error) {
+	if brain != "codex" {
+		return nil, fmt.Errorf("subscription %q has no connector bridge", brain)
+	}
+	engine, err := codexEngine("")
+	if err != nil {
+		return nil, err
+	}
+	return engine.CallConnectorTool(ctx, tool, arguments)
+}
+
+// subscriptionBridge is replaced in tests with a synthetic bridge.
+var subscriptionBridge connector.SubscriptionBridge = codexSubscription{}
+
+// subscriptionService is a Google service HCB reaches through the
+// subscription, with the read-only calls that prove it is connected.
+type subscriptionService struct {
+	ID, Name, Namespace, Label string
+	// Probes are tried in order; the first the subscription lists is called.
+	Probes []string
+}
+
+var subscriptionServices = []subscriptionService{
+	{ID: "gmail", Name: "Gmail (subscription)", Namespace: "gmail", Label: "Gmail", Probes: []string{"gmail.get_profile", "gmail.list_labels"}},
+	{ID: "google-calendar", Name: "Google Calendar (subscription)", Namespace: "google_calendar", Label: "Google Calendar", Probes: []string{"google_calendar.get_profile", "google_calendar.list_calendars"}},
+}
+
+// ConnectorCheck is one service's self-test result. Detail never contains
+// account data: only whether a real read worked, and how to fix it.
+type ConnectorCheck struct {
+	Service string `json:"service"`
+	OK      bool   `json:"ok"`
+	Tool    string `json:"tool,omitempty"`
+	Detail  string `json:"detail"`
+}
+
+// checkSubscriptionConnectors makes one real read-only call per service
+// through the subscription. A listed tool is not proof: an app can be listed
+// but not connected, which only a real call shows.
+func checkSubscriptionConnectors(ctx context.Context, bridge connector.SubscriptionBridge) []ConnectorCheck {
+	checks := make([]ConnectorCheck, 0, len(subscriptionServices))
+	for _, service := range subscriptionServices {
+		checks = append(checks, checkSubscriptionService(ctx, bridge, service))
+	}
+	return checks
+}
+
+const subscriptionFix = "In Codex, open /plugins (or ChatGPT's connected apps) and connect %s with the same account Codex is signed in with, then check again."
+
+func checkSubscriptionService(ctx context.Context, bridge connector.SubscriptionBridge, service subscriptionService) ConnectorCheck {
+	check := ConnectorCheck{Service: service.Label}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	tools, err := bridge.SubscriptionTools(ctx, "codex", service.Namespace)
+	if err != nil {
+		check.Detail = "Could not reach Codex: " + boundedCheckError(err) + ". Sign in with codex login and try again."
+		return check
+	}
+	listed := map[string]bool{}
+	for _, tool := range tools {
+		if tool.ReadOnly {
+			listed[tool.Name] = true
+		}
+	}
+	for _, probe := range service.Probes {
+		if !listed[probe] {
+			continue
+		}
+		check.Tool = probe
+		if _, err := bridge.CallSubscriptionTool(ctx, "codex", probe, json.RawMessage(`{}`)); err != nil {
+			check.Detail = service.Label + " is listed but a real read failed (" + boundedCheckError(err) + "). " + fmt.Sprintf(subscriptionFix, service.Label)
+			return check
+		}
+		check.OK, check.Detail = true, service.Label+" works through Codex: a real read-only call succeeded."
+		return check
+	}
+	if len(tools) == 0 {
+		check.Detail = "Codex shows no " + service.Label + " tools. " + fmt.Sprintf(subscriptionFix, service.Label)
+	} else {
+		check.Detail = "Codex lists " + service.Label + " but none of the read-only checks HCB knows. It may still work; try asking in the chat."
+	}
+	return check
+}
+
+func boundedCheckError(err error) string {
+	if err == nil {
+		return ""
+	}
+	text := strings.TrimSpace(strings.ReplaceAll(err.Error(), "\n", " "))
+	if len(text) > 200 {
+		text = text[:200]
+	}
+	return text
+}
+
+// subscriptionDescriptors are the connections "Use your subscription's Gmail
+// and Calendar" adds. They hold no credential.
+func subscriptionDescriptors() []connector.Descriptor {
+	out := make([]connector.Descriptor, 0, len(subscriptionServices))
+	for _, service := range subscriptionServices {
+		out = append(out, connector.Descriptor{Version: connector.DescriptorVersion, ID: service.ID, Name: service.Name, Kind: connector.KindSubscription, Resource: connector.SubscriptionResource("codex", service.Namespace), Authentication: connector.AuthNone})
+	}
+	return out
+}
+
+var errNoSubscriptionConnectors = errors.New("Gmail and Google Calendar come through your coding subscription's own connectors. Sign in to Codex (codex login), connect Gmail and Google Calendar there (/plugins), then choose Use your subscription's Gmail and Calendar in Connections")
+
+// errGoogleRouteRemoved answers any attempt to set up or sign in to a Google
+// connection made with your own Google Cloud project.
+var errGoogleRouteRemoved = errors.New(connector.GoogleRouteRemovedNotice)
+
+func init() { connector.RetiredKinds[connector.KindGoogle] = connector.GoogleRouteRemovedNotice }

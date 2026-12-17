@@ -54,30 +54,12 @@ func (c *connectionControls) call(ctx context.Context, operation string, args []
 	switch operation {
 	case "status", "select":
 	case "add-google", "add-google-bundled":
-		access := googleAccessEmail
-		if operation == "add-google-bundled" {
-			if !bundledGoogleAvailable() || len(args) < 2 || len(args) > 3 {
-				return workapp.ControlScreen{}, errors.New("this build has no configured Google sign-in; use your own desktop OAuth client")
-			}
-			if len(args) == 3 {
-				access = args[2]
-			}
-			args = []string{args[0], args[1], googleDesktopClientID}
-		} else if len(args) == 4 {
-			access, args = args[3], args[:3]
-		}
-		if len(args) != 3 {
-			return workapp.ControlScreen{}, errors.New("provide a connection ID, display name and desktop OAuth client ID")
-		}
-		scopes, err := googleSignInScopes(access)
-		if err != nil {
+		return workapp.ControlScreen{}, errGoogleRouteRemoved
+	case "use-subscription-google":
+		if err := addSubscriptionGoogle(); err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		d := connector.Descriptor{Version: connector.DescriptorVersion, ID: strings.TrimSpace(args[0]), Name: strings.TrimSpace(args[1]), Kind: connector.KindGoogle, Resource: "https://www.googleapis.com", Authentication: connector.AuthOAuth, OAuthClientID: strings.TrimSpace(args[2]), OAuthAuthorizeURL: connector.GoogleOAuthAuthorizeURL, OAuthTokenURL: connector.GoogleOAuthTokenURL, OAuthRedirectURL: connector.GoogleOAuthRedirectURL, OAuthScopes: scopes}
-		if err := addNativeConnection(d); err != nil {
-			return workapp.ControlScreen{}, err
-		}
-		id, notice = d.ID, "Connection added. Sign in to give it access."
+		notice = "Gmail and Google Calendar now come through your subscription. The setup checklist makes a real read and tells you if either isn't answering."
 	case "add-token":
 		if len(args) != 4 {
 			return workapp.ControlScreen{}, errors.New("provide a connection ID, display name, service and resource URL")
@@ -274,7 +256,7 @@ func (c *connectionControls) call(ctx context.Context, operation string, args []
 		}
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		runtime := connector.Runtime{Registry: registry, Credentials: credentials}
+		runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials}
 		account := ""
 		if d.Kind == connector.KindGoogle && d.Authentication == connector.AuthOAuth {
 			identity, err := runtime.GoogleAccount(ctx, id)
@@ -365,18 +347,8 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 			screen.Panel.Notice = "A browser sign-in is waiting. Open its connection to continue or cancel."
 		}
 		screen.Actions = append(screen.Actions,
-			workapp.ControlAction{Key: "G", Label: "Connect Google", Icon: connector.KindGoogle, Detail: "Read Gmail and your calendar in one sign-in; reviewed event or email changes stay optional.", Action: "add-google", Description: "Read email. This setup requires your own Google Cloud desktop OAuth client; Hot Cross Buns does not yet provide a managed Google sign-in app. You will sign in after saving, and choose access per chat or follow-up.", Links: []uisnapshot.Link{{Label: "Google desktop sign-in guide", URL: "https://developers.google.com/identity/protocols/oauth2/native-app"}}, Review: true, Fields: []workapp.ControlField{{Label: "Connection ID", Value: "google", Help: "A unique lowercase name, for example google-personal."}, {Label: "Display name", Value: "Google"}, {Label: "Desktop OAuth client ID", Help: "From a Google Cloud OAuth client of type Desktop app. No client secret here."}, googleAccessField()}},
+			workapp.ControlAction{Key: "G", Label: "Use your subscription's Gmail and Calendar", Icon: "google", Detail: "Through Codex's own connectors. No Google Cloud project, client ID or key.", Action: "use-subscription-google", Description: "Gmail and Google Calendar are reached through the coding subscription you are signed in to (connect them once in Codex with /plugins). Reads work at once; sending an email or changing an event still waits for your exact approval."},
 			workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
-		if bundledGoogleAvailable() {
-			for i := range screen.Actions {
-				if screen.Actions[i].Action == "add-google" {
-					screen.Actions[i].Key = "O"
-					screen.Actions[i].Label = "Use your own Google OAuth client"
-					screen.Actions[i].Description = "Advanced setup using your own Google Cloud Desktop app client. Sign in after saving; choose access per chat or follow-up."
-				}
-			}
-			screen.Actions = append([]workapp.ControlAction{bundledGoogleAction()}, screen.Actions...)
-		}
 		screen.Panel.Blocks = []uisnapshot.Block{{Title: "Access stays scoped", Lines: []string{"Connecting an account makes it available. Choose it in chat settings or a follow-up agreement before Hot Cross Buns uses it.", "You can start with a message or attached file without connecting any accounts."}}}
 		screen.Actions = append(screen.Actions, serviceConnectionActions()...)
 		// Connected accounts first, then everything that can be added; Refresh
@@ -431,34 +403,19 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 				}
 			}
 		}
-		if d.Authentication == connector.AuthOAuth {
+		if d.Kind == connector.KindGoogle {
+			screen.Panel.Notice = connector.GoogleRouteRemovedNotice
+		} else if d.Authentication == connector.AuthOAuth {
 			label := "Sign in"
 			if prior != nil {
 				label = "Reconnect account"
 			}
 			screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "S", Label: label, Action: "signin", Args: []string{id, digest}, Review: true, Description: "Sign in using your browser for " + d.Name + ". This replaces only this connection's credentials. Requested permissions: " + d.OAuthScopes, Fields: []workapp.ControlField{{Label: "OAuth client secret (optional)", Secret: true, Help: "Only if your own desktop OAuth client requires it. Leave blank to keep a stored secret."}}})
-			if usesBundledGoogle(d) || d.Kind == connector.KindMicrosoft365 {
+			if d.Kind == connector.KindMicrosoft365 {
 				a := &screen.Actions[len(screen.Actions)-1]
 				a.Fields = nil
 				a.Args = append(a.Args, "")
 			}
-			if d.Kind == connector.KindGoogle {
-				if slices.Contains(strings.Fields(d.OAuthScopes), connector.GoogleSendOAuthScope) {
-					screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "E", Label: "Turn off email sending", Action: "disable-email-sending", Args: review, Review: true, Description: "Remove sending permission from this connection for new tasks. Active tasks retain their reviewed connection until they finish. Reading stays available. Google's grant remains until you revoke it in Google account settings."})
-				} else if prior != nil {
-					requested, err := gmailSendingDescriptor(d, true)
-					if err != nil {
-						return screen, err
-					}
-					a := workapp.ControlAction{Key: "E", Label: "Enable email sending", Action: "enable-email-sending", Args: review, Review: true, Description: "Sign in again to request sending alongside existing API permissions. Review the account in your browser. Existing access stays configured until authorization succeeds. Choosing this account in chat and approving each exact send are still required. Requested permissions: " + strings.Join(withoutGoogleTasksScopes(strings.Fields(requested.OAuthScopes)), " "), Fields: []workapp.ControlField{{Label: "OAuth client secret (optional)", Secret: true, Help: "Leave blank to keep the stored secret for your own desktop OAuth client."}}}
-					if usesBundledGoogle(d) {
-						a.Fields = nil
-						a.Args = append(append([]string(nil), a.Args...), "")
-					}
-					screen.Actions = append(screen.Actions, a)
-				}
-			}
-			screen.Actions = append(screen.Actions, calendarPermissionActions(d, review, prior != nil)...)
 		} else if d.Authentication == connector.AuthBearer {
 			screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "S", Label: "Set access token", Action: "token", Args: review, Review: true, Description: "Replace the private token for " + d.Name + " at " + d.Resource + ". No chat or follow-up permissions change.", Fields: []workapp.ControlField{{Label: "Access token", Secret: true, Help: "Enter a new access token. It is stored privately on this device."}}})
 		}

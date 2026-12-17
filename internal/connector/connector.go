@@ -121,8 +121,11 @@ func (d Descriptor) Validate() error {
 	if strings.TrimSpace(d.Name) != d.Name || d.Name == "" || len(d.Name) > 128 || strings.ContainsAny(d.Name, "\x00\r\n") {
 		return errors.New("connector display name is invalid")
 	}
-	if d.Kind != KindHTTPJSON && d.Kind != KindHTTPWebhook && d.Kind != KindSlack && d.Kind != KindGoogle && d.Kind != KindAtlassian && d.Kind != KindNotion && d.Kind != KindRemoteMCP && d.Kind != KindGitHub && d.Kind != KindGitLab && !productivityKind(d.Kind) {
+	if d.Kind != KindHTTPJSON && d.Kind != KindHTTPWebhook && d.Kind != KindSlack && d.Kind != KindGoogle && d.Kind != KindAtlassian && d.Kind != KindNotion && d.Kind != KindRemoteMCP && d.Kind != KindGitHub && d.Kind != KindGitLab && d.Kind != KindSubscription && !productivityKind(d.Kind) {
 		return fmt.Errorf("unsupported connector kind %q", d.Kind)
+	}
+	if d.Kind == KindSubscription {
+		return validateSubscriptionDescriptor(d)
 	}
 	resource, err := url.Parse(d.Resource)
 	if err != nil || resource.Scheme == "" || resource.Host == "" || resource.User != nil || resource.Fragment != "" || len(d.Resource) > 2048 {
@@ -292,6 +295,8 @@ func (d Descriptor) Operations() []Operation {
 			{"page_create", "Prepare creation of a Notion page for exact approval.", action.ConnectedMutate},
 			{"page_update", "Prepare an update to a Notion page for exact approval.", action.ConnectedMutate},
 		}), notionExtraOperations()...)
+	case KindSubscription:
+		return subscriptionOperations()
 	case KindRemoteMCP:
 		operations := []Operation{{ID: "status", Description: "Discover remote MCP tool names and input schemas without invoking any tool; verify configured mappings.", Capability: action.ConnectedRead, InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`), OutputSchema: json.RawMessage(`{"type":"object"}`)}}
 		readSchema := json.RawMessage(`{"type":"object","required":["arguments"],"properties":{"arguments":{"type":"object"}},"additionalProperties":false}`)

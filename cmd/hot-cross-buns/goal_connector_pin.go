@@ -15,7 +15,7 @@ import (
 // subject. The digest survives token rotation without exposing the subject.
 func captureGoalOAuthAccountPins(ctx context.Context, selected []string, registry connector.Registry, credentials auth.Store) (map[string]string, error) {
 	var pins map[string]string
-	runtime := connector.Runtime{Registry: registry, Credentials: credentials}
+	runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials}
 	for _, id := range selected {
 		descriptor, found := registry.Get(id)
 		if !found {
@@ -71,7 +71,7 @@ func verifyGoalOAuthPins(ctx context.Context, definition jobs.Definition, regist
 		}
 	}
 	if len(definition.OAuthAccountPins) > 0 {
-		runtime := connector.Runtime{Registry: registry, Credentials: credentials}
+		runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials}
 		for id, pinned := range definition.OAuthAccountPins {
 			probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			actual, err := runtime.GoogleAccountPin(probeCtx, id)

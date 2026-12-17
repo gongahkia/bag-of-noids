@@ -336,6 +336,10 @@ func (m CodexModel) acquire(ctx context.Context, codeMode bool) (*codexProcess, 
 // host. Models whose tool mode is code-mode-only see client tools only as
 // nested calls inside exec, so a turn offering HCB tools needs that host.
 func (m CodexModel) open(ctx context.Context, codeMode bool) (*rpcWire, func(), error) {
+	return m.openArgs(ctx, codeMode, codexModelArgs(codeMode), 1024*1024)
+}
+
+func (m CodexModel) openArgs(ctx context.Context, codeMode bool, args []string, maxLine int) (*rpcWire, func(), error) {
 	root, err := os.MkdirTemp("", "hcb-codex-model-")
 	if err != nil {
 		return nil, nil, err
@@ -362,7 +366,7 @@ func (m CodexModel) open(ctx context.Context, codeMode bool) (*rpcWire, func(), 
 		}
 		cfg.ReadOnlyRoots = append(append([]string(nil), cfg.ReadOnlyRoots...), host)
 	}
-	prepared, err := prepareCLI(ctx, cfg, empty, home, codexModelArgs(codeMode), false, nil, "")
+	prepared, err := prepareCLI(ctx, cfg, empty, home, args, false, nil, "")
 	if err != nil {
 		clean()
 		return nil, nil, err
@@ -387,7 +391,7 @@ func (m CodexModel) open(ctx context.Context, codeMode bool) (*rpcWire, func(), 
 		cleanup()
 		return nil, nil, err
 	}
-	wire := newRPCWire(out, in, false)
+	wire := newProtocolWireLimit(out, in, false, false, maxLine)
 	return wire, func() {
 		wire.Close()
 		stop()

@@ -1,0 +1,60 @@
+# Setup
+
+How Hot Cross Buns gets connected, as of 17 December 2026. It works through
+a coding subscription you already pay for (Codex on a ChatGPT plan, Claude
+Code on a Claude plan, or Pi), or an API key. There are no local chat models
+(removed 17 December 2026); local Whisper voice stays.
+
+## Gmail and Google Calendar through the subscription
+
+Gmail and Google Calendar are reached through the signed-in Codex CLI's own
+connected apps, not through a Google Cloud project of yours. HCB never holds
+a Google credential: Codex signs in, and you connect Gmail and Calendar once
+in Codex (`/plugins`, or ChatGPT's connected apps).
+
+- Connector kind `subscription` (`internal/connector/subscription.go`),
+  resource `subscription://codex/<namespace>`. Operations: `status`, `read`
+  (read-only tools only) and `action` (any other tool), which goes through
+  the same exact review as every external action; a failed write is marked
+  uncertain, never retried.
+- Bridge: `internal/cliagent/codex_connectors.go` lists the Codex app-server's
+  `codex_apps` tools (`mcpServerStatus/list`) and calls one directly
+  (`mcpServer/tool/call`) in an ephemeral read-only thread. Every connector
+  runtime in the app gets the bridge.
+- Connections → "Use your subscription's Gmail and Calendar" (or `hot-cross-buns
+  setup use-subscription-google`, or asking in the chat) adds the two
+  connections. They hold no credential.
+
+### The connector self-test
+
+A listed tool is not proof: on 17 December 2026 the owner's Codex listed
+Google Calendar tools but answered "Google Calendar is not connected" to a
+real call. So the self-test makes one real read-only call per service
+(`gmail.get_profile` or `gmail.list_labels`; `google_calendar.get_profile`
+or `google_calendar.list_calendars`) and reports only whether it worked and
+how to fix it, never account data (`checkSubscriptionConnectors`). It runs
+from `hot-cross-buns setup check --google --json`, from the setup checklist,
+and when the assistant is asked whether Gmail or the calendar works
+(inspection topic `setup`).
+
+This is a deliberate deviation from "ask the model to try a read": a fixed
+read by HCB itself is deterministic, costs no model turn, and cannot be
+talked into reporting success.
+
+Open: Claude Code subscriptions are not bridged yet. The plan is to allow
+claude.ai connector reads through the SDK's `can_use_tool` and gate writes
+the same way; the `claude` CLI was not installed on the development Mac.
+
+### The own-Google-project route is removed
+
+Connecting Google with your own Google Cloud desktop OAuth client, and the
+build-time bundled client, are removed (`add-google`, `add-google-bundled`,
+`google_distribution.go`, the Google sign-in). A Google connection saved
+before then stays in the settings file untouched but no longer runs: every
+read, action, sign-in or new-mail trigger on it stops with the notice
+"Google connections through your own Google Cloud project were removed…",
+which points to the subscription route (`connector.RetiredKinds`). New-mail
+triggers are replaced by a schedule made in the chat that reads Gmail through
+the subscription. The connector package's Google HTTP client code is still
+present and unused by the app; removing it is a follow-up. Mac Calendar is
+deliberately not supported (too Mac-specific).

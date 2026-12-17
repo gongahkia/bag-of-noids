@@ -107,7 +107,7 @@ func prepareAccountEvent(ctx context.Context, store jobs.Store, d *jobs.Definiti
 	if err := verifyGoalOAuthPins(ctx, *d, registry, credentials); err != nil {
 		return false, err
 	}
-	runtime := connector.Runtime{Registry: registry, Credentials: credentials, CredentialPins: d.CredentialPins, OAuthRefreshPins: d.OAuthRefreshPins, OAuthAccountPins: d.OAuthAccountPins}
+	runtime := connector.Runtime{Subscription: subscriptionBridge, Registry: registry, Credentials: credentials, CredentialPins: d.CredentialPins, OAuthRefreshPins: d.OAuthRefreshPins, OAuthAccountPins: d.OAuthAccountPins}
 	policy := jobNotificationPolicyHash(*d)
 	history, err := store.History(d.ID, 0)
 	if err != nil {

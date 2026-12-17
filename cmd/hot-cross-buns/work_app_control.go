@@ -56,6 +56,9 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 		return c.inspectLookingAfter(ctx, query)
 	case "steering":
 		return c.inspectSteering()
+	case "setup":
+		// The setup self-test: a real read through the subscription, no account data returned.
+		return readSetupStatus(ctx, subscriptionBridge, true)
 	case "terminal":
 		return map[string]any{"preferences": settings.TerminalPreferences(), "imported": settings.TUI.Preferences != nil, "scope": "Terminal appearance and navigation only. Task scope, permissions, accounts, models and drafts are unchanged."}, nil
 	case "settings":
