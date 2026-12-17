@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/gongahkia/hot-cross-buns/internal/branding"
 	"github.com/gongahkia/hot-cross-buns/internal/clashes"
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
@@ -37,6 +38,11 @@ type OverviewItem struct {
 	// (internal/steering) plainly cover this item. Lists without a model,
 	// such as the follow-up card, hide muted items and show raised ones first.
 	Steered string `json:"steered,omitempty"`
+	// Image is an optional picture for the follow-up card: a result's own
+	// (inbox.ImageRef), or else the logo of a brand its title plainly names
+	// (branding.Mentioned), as "brand:<id>". The web server turns it into a
+	// same-origin picture or leaves the card without one.
+	Image string `json:"image,omitempty"`
 }
 type OverviewSection struct {
 	ID      string         `json:"id"`
@@ -159,7 +165,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		issue("follow-up results", err)
 	}
 	for _, entry := range entries {
-		item := OverviewItem{ID: "inbox-" + entry.ID, Kind: "inbox", Target: entry.ID, GoalID: entry.GoalID, Title: entry.Title, Detail: entry.Summary, At: entry.CreatedAt}
+		item := OverviewItem{ID: "inbox-" + entry.ID, Kind: "inbox", Target: entry.ID, GoalID: entry.GoalID, Title: entry.Title, Detail: entry.Summary, At: entry.CreatedAt, Image: inbox.ImageRef(entry.Image)}
 		if entry.CreatedAt.After(view.Since) {
 			add(0, item)
 		}
@@ -303,6 +309,16 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		}
 	}
 	steerOverview(&view, stateDir)
+	for i := range view.Sections {
+		for j := range view.Sections[i].Items {
+			item := &view.Sections[i].Items[j]
+			if item.Image == "" && !unsteerableKinds[item.Kind] {
+				if id := branding.Mentioned(item.Title); id != "" {
+					item.Image = "brand:" + id
+				}
+			}
+		}
+	}
 	for i := range view.Sections {
 		section := &view.Sections[i]
 		sort.SliceStable(section.Items, func(a, b int) bool {
