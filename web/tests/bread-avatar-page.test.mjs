@@ -102,3 +102,65 @@ test('the app, tab and notification icons become the bread', options, async t =>
   assert.deepEqual(errors, []);
 });
 
+
+test('the bread keeps its face in the middle and looks at the pointer', options, async t => {
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
+  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-follow-'));
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'], viewport: { width: 1000, height: 700 } });
+  t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const page = context.pages()[0], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(app.url);
+  await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });
+  // The same module the top bar and the extension draw with, in the circle and in the preview.
+  await page.evaluate(async () => {
+    const module = await import('/vendor/bread-entry.mjs');
+    window.testBreads = {};
+    for (const kind of ['bun', 'loaf', 'toast', 'croissant']) {
+      for (const stage of [false, true]) {
+        const canvas = document.createElement('canvas');
+        canvas.style.cssText = `position:fixed;left:450px;top:300px;width:${stage ? 180 : 40}px;height:${stage ? 180 : 40}px`;
+        document.body.append(canvas);
+        window.testBreads[kind + (stage ? '-preview' : '')] = module.mountBread(canvas, { look: { kind }, stage });
+      }
+    }
+  });
+  for (const [name, face] of Object.entries(await page.evaluate(() => Object.fromEntries(Object.entries(window.testBreads).map(([name, bread]) => [name, bread.face]))))) {
+    assert.ok(Math.abs(face.x - 0.5) < 0.03 && Math.abs(face.y - 0.5) < 0.03, `${name}: face at ${JSON.stringify(face)}`);
+  }
+  const gaze = () => page.evaluate(() => window.testBreads.bun.gaze);
+  // Pointer to the right and below: it turns that way, within its limits.
+  await page.mouse.move(950, 650);
+  await page.waitForFunction(() => window.testBreads.bun.gaze.x > 0.6);
+  let seen = await gaze();
+  assert.ok(seen.x <= 1 && seen.y > 0.4 && seen.y <= 1, JSON.stringify(seen));
+  await page.mouse.move(20, 20);
+  await page.waitForFunction(() => window.testBreads.bun.gaze.x < -0.6 && window.testBreads.bun.gaze.y < -0.4);
+  // Pointer leaves the window: back to facing forward.
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: null })));
+  await page.waitForFunction(() => Math.hypot(window.testBreads.bun.gaze.x, window.testBreads.bun.gaze.y) < 0.01);
+  // Asleep, it does not follow.
+  await page.evaluate(() => window.testBreads.bun.setMood('sleeping'));
+  await page.mouse.move(950, 650);
+  await page.waitForTimeout(600);
+  seen = await gaze();
+  assert.ok(Math.hypot(seen.x, seen.y) < 0.01, JSON.stringify(seen));
+
+  // With reduced motion the page's bread faces forward and does not follow.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(async () => {
+    const module = await import('/vendor/bread-entry.mjs');
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px';
+    document.body.append(canvas);
+    window.stillBread = module.mountBread(canvas, { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+  });
+  await page.mouse.move(900, 600);
+  await page.mouse.move(950, 650);
+  await page.waitForTimeout(600);
+  seen = await page.evaluate(() => window.stillBread.gaze);
+  assert.deepEqual(seen, { x: 0, y: 0 });
+  await page.evaluate(() => { for (const bread of [...Object.values(window.testBreads), window.stillBread]) bread.dispose(); });
+  assert.deepEqual(errors, []);
+});

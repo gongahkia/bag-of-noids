@@ -92,6 +92,25 @@ styles and becomes a bottom sheet on narrow screens. Both modules are bundled:
 
 Until the bundle loads, or without WebGL, the circle shows 🍞.
 
+## Looking at you
+
+On screen the bread is framed around its face: the face sits at the middle
+of the circle and of the **Your bread** preview, for every kind, and the
+bread is fitted around it. (Icons still centre the whole bread.)
+
+The bread turns toward the mouse wherever it is in the window, like a
+character watching the pointer: up to about 24° across and 14° up or down,
+easing there rather than snapping, with its eyes glancing the same way. When
+the pointer leaves the window, or the window loses focus, it eases back to
+facing forward. A finger is not followed. Moods that have their own way of
+moving look less (thinking, working, upset) or not at all (browsing, done,
+asleep). With **Reduce motion** it always faces forward.
+
+Every bread on the page shares one set of pointer listeners; each reads the
+pointer only when it draws, at up to 30 frames a second while it is turning
+and back to its resting rate once it has settled (`FOLLOW` and `FOLLOWS` in
+`web/bread/bread-3d.mjs`).
+
 ## Keeping it light
 
 The bundle is about 600 KB (about 150 KB compressed) and loads after the page.
@@ -109,5 +128,6 @@ change of look or mood instead of animating.
   the look in the extension's view, saving only once paired, and changes
   from the app reaching the panel.
 - With `HCB_BROWSER_EVAL_RUNTIME` set: `bread-avatar-page.test.mjs` (draws,
-  customizes, cancels, saves, reloads), and in `browser-extension.test.mjs`
+  customizes, cancels, saves, reloads; turns toward the pointer and back;
+  faces forward with reduced motion), and in `browser-extension.test.mjs`
   "the side panel shows the same bread as the app and can change it".

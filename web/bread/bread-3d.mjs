@@ -330,6 +330,42 @@ function props(own) {
   return { group, laptop, thought, dots, lens, sleep, alert, sparkles, drop };
 }
 
+// ---------- following the pointer ----------
+
+// One set of listeners for the whole page, however many breads are drawn:
+// each bread reads where the pointer is when it next draws. Touch is not
+// followed (a finger lifts and leaves no pointer behind).
+const pointer = { x: 0, y: 0, inside: false, moved: 0, users: 0 };
+function pointerMoved(event) {
+  pointer.inside = event.pointerType !== 'touch';
+  pointer.x = event.clientX; pointer.y = event.clientY; pointer.moved = performance.now();
+}
+function pointerGone(event) {
+  if (event.type === 'pointerout' && event.relatedTarget) return;
+  pointer.inside = false; pointer.moved = performance.now();
+}
+function watchPointer() {
+  if (pointer.users++ === 0) {
+    addEventListener('pointermove', pointerMoved, { passive: true });
+    document.addEventListener('pointerout', pointerGone, { passive: true });
+    addEventListener('blur', pointerGone);
+  }
+  let watching = true;
+  return () => {
+    if (!watching) return;
+    watching = false;
+    if (--pointer.users === 0) {
+      removeEventListener('pointermove', pointerMoved);
+      document.removeEventListener('pointerout', pointerGone);
+      removeEventListener('blur', pointerGone);
+    }
+  };
+}
+// How far the bread turns toward the pointer (radians), how far away the
+// pointer must be to reach that, and how much each mood lets it look.
+const FOLLOW = { turn: 0.42, pitch: 0.24, reach: 280, rate: 7 };
+const FOLLOWS = { idle: 1, waiting: 1, thinking: 0.6, upset: 0.5, working: 0.35, browsing: 0, happy: 0, sleeping: 0 };
+
 // ---------- the scene ----------
 
 export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage = false, motion = true, still = false } = {}) {
@@ -348,6 +384,11 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
   let own = [], maps = [], parts, currentLook, currentMood = MOODS.includes(mood) ? mood : 'idle';
   let changedAt = performance.now(), frame = 0, last = 0, disposed = false, nextBlink = 1.5, blinkUntil = 0;
   const pose = { y: 0, tilt: 0, turn: 0, squash: 1, lean: 0 };
+  // Where the bread is looking: -1..1 across and down, eased toward the pointer.
+  const gaze = { x: 0, y: 0, aimX: 0, aimY: 0, seen: -1, at: 0 };
+  // The camera, kept here so the face can be placed at the middle of its view.
+  const view = stage ? { y: 0.9, distance: 5.4, at: 0.05 } : { y: 0.55, distance: 4.7, at: 0.02 };
+  const stopWatching = motion && !still ? watchPointer() : () => {};
 
   function build(next) {
     for (const item of own) item.dispose?.();
@@ -366,10 +407,26 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     holder.add(accessory(currentLook.accessory, bread, own, faces.eyes));
     // Fit the bread (with its hat) to the frame whatever its shape.
     const box = new Box3().setFromObject(holder), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3());
-    // In the small circle, long breads may reach its edge so they read at a glance.
-    const fit = (stage ? 0.8 : 1.1) / Math.max(size.x / 2 * (stage ? 1 : 0.88), size.y / 2 * 1.15);
-    holder.scale.setScalar(fit);
-    holder.position.set(-center.x * fit, -center.y * fit + (stage ? 0.08 : -0.02), -center.z * fit);
+    if (still) {
+      // Icons keep the whole bread centred.
+      const fit = 0.8 / Math.max(size.x / 2, size.y / 2 * 1.15);
+      holder.scale.setScalar(fit);
+      holder.position.set(-center.x * fit, -center.y * fit + 0.08, -center.z * fit);
+    } else {
+      // On screen the face is the middle of the frame, as a character
+      // looking at you: the bread is fitted around its face, not its middle.
+      const marks = [...faces.eyes, faces.mouth].filter(mark => mark.parent);
+      const middle = marks.reduce((sum, mark) => sum.add(mark.position), new Vector3()).divideScalar(marks.length || 1);
+      if (!marks.length) middle.copy(center);
+      const across = Math.max(box.max.x - middle.x, middle.x - box.min.x), up = Math.max(box.max.y - middle.y, middle.y - box.min.y);
+      // In the small circle, long breads may reach its edge so they read at a glance.
+      const fit = (stage ? 0.86 : 0.94) / Math.max(across * (stage ? 1 : 0.88), up * 1.15);
+      holder.scale.setScalar(fit);
+      // Put the face on the camera's line of sight.
+      const z = (middle.z - center.z) * fit, toward = new Vector3(0, view.at - view.y, -view.distance).normalize();
+      const y = view.y + toward.y * (z - view.distance) / toward.z;
+      holder.position.set(-middle.x * fit, y - middle.y * fit, -center.z * fit);
+    }
     lean.add(holder);
     parts = { bread, ...faces };
     draw();
@@ -379,10 +436,29 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const distance = stage ? 5.4 : 4.7;
-    camera.position.set(0, stage ? 0.9 : 0.55, distance);
-    camera.lookAt(0, stage ? 0.05 : 0.02, 0);
+    camera.position.set(0, view.y, view.distance);
+    camera.lookAt(0, view.at, 0);
     camera.updateProjectionMatrix();
+    gaze.seen = -1;
+  }
+
+  // Where the pointer is from this bread, softened so it turns less the
+  // closer it already is to facing it, and never more than FOLLOW allows.
+  function aim() {
+    if (gaze.seen === pointer.moved) return;
+    gaze.seen = pointer.moved;
+    gaze.aimX = gaze.aimY = 0;
+    if (!pointer.inside) return;
+    const box = canvas.getBoundingClientRect();
+    if (!box.width) return;
+    const soft = distance => distance / Math.hypot(distance, FOLLOW.reach);
+    gaze.aimX = soft(pointer.x - (box.left + box.width / 2));
+    gaze.aimY = soft(pointer.y - (box.top + box.height / 2));
+  }
+  // Whether the bread is still turning toward where it should look.
+  function following() {
+    const weight = FOLLOWS[currentMood] ?? 0;
+    return Math.abs(gaze.aimX * weight - gaze.x) + Math.abs(gaze.aimY * weight - gaze.y) > 0.002;
   }
 
   function animate(now) {
@@ -390,7 +466,14 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     const ease = (from, to, rate = 0.12) => from + (to - from) * rate;
     let y = 0, tilt = 0, turn = 0, squash = 1, forward = 0;
     const breathe = Math.sin(t * 2.1);
-    if (mood === 'idle') { y = breathe * 0.025; squash = 1 + breathe * 0.012; turn = Math.sin(t * 0.4) * 0.12; }
+    // Turn toward the pointer, easing at the same speed whatever the frame rate.
+    const step = Math.min(0.25, Math.max(0, (now - (gaze.at || now)) / 1000)), weight = FOLLOWS[mood] ?? 0;
+    const pull = 1 - Math.exp(-step * FOLLOW.rate);
+    gaze.at = now;
+    gaze.x += (gaze.aimX * weight - gaze.x) * pull; gaze.y += (gaze.aimY * weight - gaze.y) * pull;
+    // Looking around on its own only while it is not looking at the pointer.
+    const wander = motion ? Math.max(0, 1 - Math.hypot(gaze.x, gaze.y) * 2) : 0;
+    if (mood === 'idle') { y = breathe * 0.025; squash = 1 + breathe * 0.012; turn = Math.sin(t * 0.4) * 0.12 * wander; }
     if (mood === 'thinking') { tilt = 0.16 + Math.sin(t * 1.3) * 0.04; turn = 0.2; y = Math.sin(t * 1.6) * 0.02; }
     if (mood === 'working') { forward = 0.16; y = Math.abs(Math.sin(t * 9)) * 0.025; squash = 1 - Math.abs(Math.sin(t * 9)) * 0.02; }
     if (mood === 'browsing') { turn = Math.sin(t * 1.4) * 0.45; y = breathe * 0.02; forward = 0.06; }
@@ -401,7 +484,8 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     pose.y = ease(pose.y, y, 0.25); pose.tilt = ease(pose.tilt, tilt); pose.lean = ease(pose.lean, forward);
     pose.turn = mood === 'happy' ? turn : ease(pose.turn % (Math.PI * 2), turn);
     pose.squash = ease(pose.squash, squash, 0.25);
-    character.position.y = pose.y; character.rotation.set(pose.lean, pose.turn, pose.tilt);
+    character.position.y = pose.y;
+    character.rotation.set(pose.lean + gaze.y * FOLLOW.pitch, pose.turn + gaze.x * FOLLOW.turn, pose.tilt);
     character.scale.set(1 + (1 - pose.squash) * 0.6, pose.squash, 1 + (1 - pose.squash) * 0.6);
 
     // Eyes: blink now and then, close to sleep, glance up to think, down at the laptop.
@@ -411,7 +495,7 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     for (const eye of parts.eyes) {
       eye.scale.y = ease(eye.scale.y, closed ? 0.12 : mood === 'waiting' ? 1.45 : 1.25, 0.5);
       eye.userData.base ??= eye.position.clone();
-      eye.position.set(eye.userData.base.x + look[0], eye.userData.base.y + look[1], eye.userData.base.z);
+      eye.position.set(eye.userData.base.x + look[0] + gaze.x * 0.03, eye.userData.base.y + look[1] - gaze.y * 0.025, eye.userData.base.z);
     }
     if (parts.mouth.parent) {
       parts.mouth.visible = !['waiting', 'upset'].includes(mood);
@@ -451,7 +535,9 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
   function loop(now) {
     frame = 0;
     if (disposed) return;
-    const interval = currentMood === 'idle' || currentMood === 'sleeping' ? 1000 / 8 : 1000 / 30;
+    aim();
+    // Smooth while it turns toward the pointer; slow once it is settled.
+    const interval = following() || !(currentMood === 'idle' || currentMood === 'sleeping') ? 1000 / 30 : 1000 / 8;
     if (!document.hidden && now - last >= interval - 2) draw();
     if (motion) frame = requestAnimationFrame(loop);
   }
@@ -464,6 +550,15 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
   return {
     get look() { return { ...currentLook }; },
     get mood() { return currentMood; },
+    // Where it is looking, -1..1 across and down (0, 0 is straight ahead).
+    get gaze() { return { x: gaze.x, y: gaze.y }; },
+    // Where the middle of the face is drawn, 0..1 across and down the canvas.
+    get face() {
+      const marks = [...parts.eyes, parts.mouth].filter(mark => mark.parent);
+      scene.updateMatrixWorld(true);
+      const middle = marks.reduce((sum, mark) => sum.add(mark.getWorldPosition(new Vector3())), new Vector3()).divideScalar(marks.length || 1).project(camera);
+      return { x: (middle.x + 1) / 2, y: (1 - middle.y) / 2 };
+    },
     setLook(next) {
       const normal = normalLook(next);
       if (JSON.stringify(normal) !== JSON.stringify(currentLook)) build(normal);
@@ -476,6 +571,7 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     },
     dispose() {
       disposed = true;
+      stopWatching();
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
       for (const item of [...own, ...extras]) item.dispose?.();
