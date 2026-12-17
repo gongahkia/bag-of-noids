@@ -33,10 +33,10 @@ func TestScheduledNotificationConditionsCannotHideFailedAccountReads(t *testing.
 				}
 			}))
 			defer server.Close()
-			registry, _ := connector.NewRegistry([]connector.Descriptor{{Version: 1, ID: "google", Name: "Mail", Kind: connector.KindGoogle, Resource: server.URL, Authentication: connector.AuthNone}})
-			manager := &workScriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{{ID: "mail", Name: "connector_google_gmail_list", Arguments: json.RawMessage(`{"query":"is:unread","limit":5}`)}}}, {Text: `{"attention":false,"urgent":false,"summary":"Nothing needs attention","next_step":"","rationale":"No new mail","evidence":[],"change_ids":[]}`}}}
+			registry, _ := connector.NewRegistry([]connector.Descriptor{{Version: 1, ID: "inbox", Name: "Mail", Kind: connector.KindHTTPJSON, Resource: server.URL, Authentication: connector.AuthNone}})
+			manager := &workScriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{{ID: "mail", Name: "connector_inbox_fetch", Arguments: json.RawMessage(`{}`)}}}, {Text: `{"attention":false,"urgent":false,"summary":"Nothing needs attention","next_step":"","rationale":"No new mail","evidence":[],"change_ids":[]}`}}}
 			service := workrun.Service{Executor: workrun.Executor{Model: manager, StateDir: state, Connectors: connector.Runtime{Registry: registry, HTTPClient: server.Client()}}}
-			d := jobs.Definition{ID: "job-brief", SourcePath: source, Objective: "Read mail and report material changes", AlertWhen: "A substantive reply arrives", Mode: action.Inspect, Contract: artifact.InspectionContract(), ConnectorIDs: []string{"google"}, ReadOperations: map[string][]string{"google": {"gmail_list"}}, MaxSteps: 4}
+			d := jobs.Definition{ID: "job-brief", SourcePath: source, Objective: "Read mail and report material changes", AlertWhen: "A substantive reply arrives", Mode: action.Inspect, Contract: artifact.InspectionContract(), ConnectorIDs: []string{"inbox"}, ReadOperations: map[string][]string{"inbox": {"fetch"}}, MaxSteps: 4}
 			result, err := runJobProcessWith(context.Background(), d, state, func(ctx context.Context, _, _, _ string, r workrun.Request) (workrun.Outcome, error) {
 				if !strings.Contains(r.System, "Notification agreement") {
 					t.Fatal("notification agreement missing")

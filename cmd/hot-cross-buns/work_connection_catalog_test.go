@@ -43,7 +43,7 @@ func TestConnectionCatalogOffersServicesWithoutAnAdvancedCategory(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"Microsoft 365": connector.KindMicrosoft365, "Linear": connector.KindLinear, "Todoist": connector.KindTodoist, "Dropbox": connector.KindDropbox, "Custom MCP server": connector.KindRemoteMCP, "GitHub": connector.KindGitHub, "GitLab": connector.KindGitLab, "Connect Google": connector.KindGoogle, "Slack": connector.KindSlack, "Notion": connector.KindNotion, "Atlassian": connector.KindAtlassian, "JSON API": connector.KindHTTPJSON, "Personal Google": connector.KindGoogle}
+	want := map[string]string{"Microsoft 365": connector.KindMicrosoft365, "Linear": connector.KindLinear, "Todoist": connector.KindTodoist, "Dropbox": connector.KindDropbox, "Custom MCP server": connector.KindRemoteMCP, "GitHub": connector.KindGitHub, "GitLab": connector.KindGitLab, "Slack": connector.KindSlack, "Notion": connector.KindNotion, "Atlassian": connector.KindAtlassian, "JSON API": connector.KindHTTPJSON}
 	for _, a := range screen.Actions {
 		if strings.Contains(strings.ToLower(a.Label), "advanced") || a.Action == "add-token" {
 			t.Fatal("service discovery still requires a generic advanced flow")

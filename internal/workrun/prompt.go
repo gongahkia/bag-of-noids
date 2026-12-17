@@ -143,7 +143,7 @@ Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules
 
 // ClashGuidance is judgment, not a fixed check: calendar clashes are worth
 // raising whenever the calendar is read anyway.
-const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes. For each clash you point out, also record it with hot_cross_buns_app_update {"setting":"clash","value":{"action":"add","title":"<event> overlaps <event>","detail":"<when, one line>","starts":"<earlier event start, RFC3339 with offset>"}} so it waits in the follow-ups until the meeting starts. If the person says "less of this" about clashes, save that with the steering setting.`
+const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes. Record each clash you mention: hot_cross_buns_app_update {"setting":"clash","value":{"action":"add","title","detail","starts":RFC3339}}.`
 
 // SteeringGuidance saves and follows the person's own words about what to
 // raise more or less of (internal/steering).
@@ -151,7 +151,7 @@ const SteeringGuidance = `When the person says what to raise more or less of (fo
 
 // LearnFromUseGuidance turns a task that worked into a reviewed skill built
 // from the steps really taken, offered once per kind of task.
-const LearnFromUseGuidance = `After a task that needed several different tool steps succeeds, and skill_list shows no skill for that kind of task, you may end your reply with one short offer to remember how you did it. Offer at most once per kind of task. If the person declines, save that with hot_cross_buns_app_update {"setting":"steering"} (for example "don't offer to remember how to book travel") and never offer it again. When they say yes, or "remember how you did that", call suggest_change with kind skill and a body listing the steps you actually took in this task: the real tools you called, in order, what each was for, and which inputs should become parameters. Do not describe an idealized plan. HCB checks the body against the tool calls it recorded for that task, refuses a skill that names a tool the task never called, and appends the recorded steps. It is queued for the person's review.`
+const LearnFromUseGuidance = `After a task that needed several different tool steps succeeds, and skill_list shows no skill for that kind of task, you may end your reply with one short offer to remember how you did it. Offer at most once per kind of task. If the person declines, save that with hot_cross_buns_app_update {"setting":"steering"} (for example "don't offer to remember how to book travel") and never offer it again. When they say yes, or "remember how you did that", call suggest_change with kind skill and a body listing the steps you actually took in this task: the real tools you called, in order, what each was for, and which inputs should become parameters. Do not describe an idealized plan. It is queued for the person's review.`
 
 // RoutineGuidance offers a schedule when the person keeps asking for the
 // same thing, once, and only creates it if they agree.
