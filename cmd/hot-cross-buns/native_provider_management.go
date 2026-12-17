@@ -13,7 +13,6 @@ import (
 
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
 	"github.com/gongahkia/hot-cross-buns/internal/modelcatalog"
 )
@@ -29,15 +28,11 @@ type nativeProviderReview struct {
 	expires    time.Time
 }
 type nativeProviderBackend struct {
-	endpointReview    *localEndpointReview
-	specialistReview  *nativeSpecialistReview
-	mu                sync.Mutex
-	settings          config.Store
-	stateDir          string
-	review            *nativeProviderReview
-	localReview       *nativeLocalSelectionExpectation
-	localGeneration   string
-	writeLocalReceipt func(*localmodel.SelectionReceiptLease, localmodel.SelectionReceipt) error
+	specialistReview *nativeSpecialistReview
+	mu               sync.Mutex
+	settings         config.Store
+	stateDir         string
+	review           *nativeProviderReview
 }
 type reviewedCloudSettings struct {
 	store    config.Store
@@ -219,42 +214,16 @@ func (b *nativeProviderBackend) rows() ([]modelcatalog.NativeProviderRow, error)
 func (b *nativeProviderBackend) Apply(a modelcatalog.NativeProviderAction) (result modelcatalog.NativeProviderResult) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	defer func() { result.FutureSelection = b.futureLocalSelection() }()
 	r := modelcatalog.NativeProviderResult{RequestID: a.RequestID, Action: a.Action, Provider: ""}
 	fail := func(message string) modelcatalog.NativeProviderResult { r.Error = message; return r }
 	if a.Action != "save" && a.APIKey != "" {
 		return fail("Secret input is accepted only by an explicit reviewed Save.")
 	}
-	if strings.HasPrefix(a.Action, "runtime_") {
-		return b.localRuntimeAction(a)
-	}
-	if strings.HasPrefix(a.Action, "local_") && a.Action != "local_status" {
-		return b.localSelectionAction(a)
-	}
 	if a.Action == "specialist_review" || a.Action == "specialist_save" {
 		return b.specialistAction(a)
 	}
-	if a.Action == "endpoint_review" || a.Action == "endpoint_save" {
-		return b.endpointAction(a)
-	}
 	if a.Action == "fallbacks" {
 		return b.fallbackAction(a, r)
-	}
-	if a.Action == "inference_mode" {
-		if a.InferenceMode != "local_only" && a.InferenceMode != "allow_cloud" {
-			return fail("Choose Local Only or allow cloud inference.")
-		}
-		if err := b.settings.Update(func(settings *config.Settings) error {
-			settings.InferenceMode = a.InferenceMode
-			return nil
-		}); err != nil {
-			return fail("Could not save the inference policy.")
-		}
-		r.Confirmed, r.Changed = true, true
-		return r
-	}
-	if a.Action == "local_status" {
-		return b.localStatus(a)
 	}
 	if a.Action == "status" {
 		rows, err := b.rows()
@@ -279,7 +248,7 @@ func (b *nativeProviderBackend) Apply(a modelcatalog.NativeProviderAction) (resu
 	}
 	provider, ok := supportedNativeProvider(a.Provider)
 	if !ok {
-		return fail("This provider has no supported built-in API-key setup. Vendor CLI/OAuth, custom definitions and local runtime management are not available here.")
+		return fail("This provider has no supported built-in API-key setup. Vendor CLI/OAuth and custom definitions are not available here.")
 	}
 	r.Provider = a.Provider
 	if a.Action == "review" || a.Action == "review_remove" {

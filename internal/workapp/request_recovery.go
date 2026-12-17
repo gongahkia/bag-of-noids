@@ -78,7 +78,7 @@ func (m Model) requestRecoveryViews() []RequestRecoveryView {
 func (m Model) ApplyRequestRecovery(action RequestRecoveryAction) (tea.Model, tea.Cmd) {
 	m.requestRecoveryResult = &RequestRecoveryResult{RequestID: action.RequestID}
 	fail := func(err error) (tea.Model, tea.Cmd) { m.requestRecoveryResult.Error = err.Error(); return m, nil }
-	if action.ConversationID != m.conversation || !branchIdentity.MatchString(action.RequestID) || len(action.RequestID) > 64 || len(action.TaskID) != 32 || !branchIdentity.MatchString(action.TaskID) || !m.retainsRequests() || m.background || m.running || m.dialogueRouting != "" || len(m.dialogueQueue) > 0 || m.dialogueHost && !m.dialogueCanStart && action.Action != "review_access" && action.Action != "discard" || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.recallBusy || m.receiptBusy || m.pendingBundleAction != nil || m.bridgeExternal != nil {
+	if action.ConversationID != m.conversation || !branchIdentity.MatchString(action.RequestID) || len(action.RequestID) > 64 || len(action.TaskID) != 32 || !branchIdentity.MatchString(action.TaskID) || !m.retainsRequests() || m.background || m.running || m.dialogueRouting != "" || len(m.dialogueQueue) > 0 || m.dialogueHost && !m.dialogueCanStart && action.Action != "review_access" && action.Action != "discard" || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.receiptBusy || m.pendingBundleAction != nil || m.bridgeExternal != nil {
 		return fail(errors.New("return to the idle original task owner before reviewing recovery"))
 	}
 	accessAction := action.Action == "review_access" || action.Action == "prepare_access"

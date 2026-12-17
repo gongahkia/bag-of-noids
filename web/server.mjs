@@ -104,8 +104,6 @@ const assets = new Map([
   ["/streaming.mjs", ["streaming.mjs", "text/javascript; charset=utf-8"]],
   ["/reviews.mjs", ["reviews.mjs", "text/javascript; charset=utf-8"]],
   ["/views.mjs", ["views.mjs", "text/javascript; charset=utf-8"]],
-  ["/local-models.mjs", ["local-models.mjs", "text/javascript; charset=utf-8"]],
-  ["/local-endpoint.mjs", ["local-endpoint.mjs", "text/javascript; charset=utf-8"]],
   ["/model-picker.mjs", ["model-picker.mjs", "text/javascript; charset=utf-8"]],
   ["/models-view.mjs", ["models-view.mjs", "text/javascript; charset=utf-8"]],
   ["/agent-activity.mjs", ["agent-activity.mjs", "text/javascript; charset=utf-8"]],
@@ -479,30 +477,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     host.mutable();
     const owner = host.backend;
     const action = { action: body.action, request_id: randomUUID() };
-    if (body.action === "inference_mode") {
-      if (!["local_only", "allow_cloud"].includes(body.mode)) throw new RequestError(400, "Choose an inference mode.");
-      if (host.sessions.busy) throw new RequestError(409, "Wait for active work to finish before changing inference mode.");
-      if (body.mode === "local_only") voice.stopLive();
-      action.inference_mode = body.mode;
-    } else if (body.action === "fallbacks") {
+    if (body.action === "fallbacks") {
       const list = body.fallbacks;
       const id = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}$/.test(value);
       if (!Array.isArray(list) || list.length > 3 || !list.every(item => item && id(item.provider) && id(item.model))) throw new RequestError(400, "Choose up to three backup models.");
       action.fallbacks = list.map(({ provider, model }) => ({ provider, model }));
-    } else if (body.action === "endpoint_review") {
-      if (typeof body.provider !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(body.provider) ||
-          typeof body.endpoint !== "string" || body.endpoint.length > 2048 ||
-          body.structuredOutput !== undefined && typeof body.structuredOutput !== "boolean") {
-        throw new RequestError(400, "Enter a provider ID and local server address.");
-      }
-      Object.assign(action, {provider: body.provider, input: {endpoint: body.endpoint}});
-      if (body.structuredOutput !== undefined) action.input.options = {native_structured: String(body.structuredOutput)};
-      if (body.selfHosted === true) action.input.endpoint_mode = "self_hosted";
-    } else if (body.action === "endpoint_save") {
-      if (typeof body.reviewId !== "string" || !/^[a-f0-9]{48}$/.test(body.reviewId)) {
-        throw new RequestError(400, "Review the discovered models before importing.");
-      }
-      action.review_id = body.reviewId;
     } else if (["specialist_review","specialist_save"].includes(body.action)) {
       if(body.action==="specialist_review"){if(typeof body.role!=="string"||body.role.length>64||typeof body.provider!=="string"||body.provider.length>128||typeof body.model!=="string"||body.model.length>512||!Number.isInteger(body.max_steps)||body.max_steps<1||body.max_steps>32||typeof body.inherit!=="boolean")throw new RequestError(400,"Choose a specialist, model and step limit.");Object.assign(action,{role:body.role,provider:body.provider,model_id:body.model,max_steps:body.max_steps,inherit:body.inherit});}
       else {if(typeof body.reviewId!=="string"||!/^[a-f0-9]{48}$/.test(body.reviewId))throw new RequestError(400,"Review the exact specialist assignment first.");action.review_id=body.reviewId;}
@@ -851,28 +830,6 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         return hooks.manage(body);
       case "providers":
         return providers(body);
-      case 'local-models': {
-        host.mutable();
-        const fields = {
-          local_review_select: ['model_id'], local_select: ['model_id', 'review_id', 'generation'], local_cancel_review: ['review_id', 'generation'], local_reconcile: ['operation_id'], local_status: [],
-          runtime_status: [], runtime_review_start: [], runtime_review_stop: [], runtime_review_download: ['model_id'],
-          runtime_start: ['review_id', 'generation'], runtime_stop: ['review_id', 'generation'], runtime_download: ['model_id', 'review_id', 'generation'],
-          runtime_cancel_review: ['review_id', 'generation'], runtime_cancel_download: ['review_id', 'generation'],
-        }[body.action];
-        if (!Array.isArray(fields)) throw new RequestError(400, 'This local model action is unavailable.');
-        if (body.app_owned !== undefined && (typeof body.app_owned !== 'boolean' || !['local_status', 'local_review_select', 'local_select', 'local_cancel_review', 'local_reconcile'].includes(body.action))) throw new RequestError(400, 'Invalid local model source.');
-        const action = { request_id: randomUUID(), action: body.action };
-        for (const name of fields) {
-          const valid = name === 'model_id' ? /^[a-zA-Z0-9_.-]{1,128}$/ : /^[a-zA-Z0-9_-]{1,128}$/;
-          if (typeof body[name] !== 'string' || !valid.test(body[name])) throw new RequestError(400, 'Refresh local models and review this selection again.');
-          action[name] = body[name];
-        }
-        if (body.app_owned !== undefined) action.app_owned = body.app_owned;
-        const owner = host.backend, result = await owner.nativeProvider(action);
-        requireContext(context);
-        if (owner !== host.backend) throw new RequestError(409, 'The conversation changed. Reopen local models.');
-        return result;
-      }
       case "save":
       case "remove-file": {
         const saved = await draft();

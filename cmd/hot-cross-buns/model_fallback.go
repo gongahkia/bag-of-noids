@@ -12,7 +12,7 @@ import (
 
 // withFallbacks wraps the chosen model so a step can move to a backup when
 // the chosen provider is unavailable. A backup that cannot be built, such as
-// a cloud model under Local Only or one without a login, is skipped.
+// one without a login, is skipped.
 func withFallbacks(backend agent.Model, provider, modelName string, choices []config.ModelChoice) {
 	native, ok := backend.(*nativeWorkBackend)
 	if !ok || len(choices) == 0 {

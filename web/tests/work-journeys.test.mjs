@@ -721,7 +721,7 @@ test('a local grounded DOCX resumes its model turn after native worker loss', {t
     live = await events(app);
     const initial = await live.until(s=>s.state?.primary,'local chat');
     const inventory = await (await action(app,{op:'providers',context:initial.context,action:'inventory'})).json();
-    assert.equal(inventory.inventory.inference_mode,'local_only');
+    assert.equal(inventory.inventory.inference_mode,undefined);
     app.block();
     await send(app,initial.context,journeyPrompts.grounded);
     await live.until(s=>s.state?.running && app.payloads.some(p=>p.messages[0]?.content?.includes('Draft the requested evidence brief.')),'grounded inference started');

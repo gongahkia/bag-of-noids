@@ -12,7 +12,7 @@ current backend. The conversation and message box are the main surface.
 | Capability | Terminal destination | Authority |
 | --- | --- | --- |
 | Chat, queues, steering, approvals, independent sessions, recovery | Chat, `/queue`, `/chats` | Current Go journals, approval tokens and host sessions |
-| Models, effort, providers, local models and settings | `/model`, `/models`, `/settings` | Existing Go forms and reviews |
+| Models, effort, providers and settings | `/model`, `/models`, `/settings` | Existing Go forms and reviews |
 | Connections, Gmail send and frozen originals | `/connections`, inline approvals, `/receipts` | Current connector/action code retained |
 | Goals, scheduling, updates, memory and knowledge | Chat tools, `/following`, `/saved`, typed pages | Current Go services retained |
 | Drafts, attachments, files, Office/PDF/images and export | `/drafts`, `/attach-file`, `/files` | Shared immutable files and exports |

@@ -8,7 +8,6 @@ import (
 
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
 	"github.com/gongahkia/hot-cross-buns/internal/modelcatalog"
 )
@@ -100,8 +99,8 @@ func (backend *tuiModelManagementBackend) SaveCustomProvider(setup modelcatalog.
 
 func (backend *tuiModelManagementBackend) RemoveCustomProvider(id string) ([]config.CustomProvider, error) {
 	id = strings.TrimSpace(id)
-	if id == localmodel.ProviderID {
-		return nil, fmt.Errorf("custom provider ID %q is reserved for the Local section of /model", id)
+	if config.IsRetiredLocalProvider(id) {
+		return nil, fmt.Errorf("custom provider ID %q is reserved: it belonged to the local models removed on 17 December 2026", id)
 	}
 	var result []config.CustomProvider
 	err := backend.settings.Update(func(settings *config.Settings) error {
@@ -118,8 +117,8 @@ func (backend *tuiModelManagementBackend) RemoveCustomProvider(id string) ([]con
 
 func (backend *tuiModelManagementBackend) DiscoverCustomProvider(id string) (modelcatalog.CustomProviderDiscovery, error) {
 	id = strings.TrimSpace(id)
-	if id == localmodel.ProviderID {
-		return modelcatalog.CustomProviderDiscovery{}, fmt.Errorf("custom provider ID %q is reserved for the Local section of /model", id)
+	if config.IsRetiredLocalProvider(id) {
+		return modelcatalog.CustomProviderDiscovery{}, fmt.Errorf("custom provider ID %q is reserved: it belonged to the local models removed on 17 December 2026", id)
 	}
 	settings, err := backend.settings.Load()
 	if err != nil {
@@ -145,8 +144,8 @@ func (backend *tuiModelManagementBackend) DiscoverCustomProvider(id string) (mod
 
 func (backend *tuiModelManagementBackend) ApplyCustomProviderDiscovery(id string, models []string) ([]config.CustomProvider, error) {
 	id = strings.TrimSpace(id)
-	if id == localmodel.ProviderID {
-		return nil, fmt.Errorf("custom provider ID %q is reserved for the Local section of /model", id)
+	if config.IsRetiredLocalProvider(id) {
+		return nil, fmt.Errorf("custom provider ID %q is reserved: it belonged to the local models removed on 17 December 2026", id)
 	}
 	var result []config.CustomProvider
 	err := backend.settings.Update(func(settings *config.Settings) error {
@@ -312,4 +311,20 @@ func (backend *tuiModelManagementBackend) removeReviewedCredential(providerName 
 		return modelcatalog.CredentialRemovalResult{}, err
 	}
 	return modelcatalog.CredentialRemovalResult{Provider: string(provider), StoreKey: string(provider), Removed: expected != nil, RemainingSources: remainingCredentialSources(provider)}, nil
+}
+
+func cloneCustomProviders(providers []config.CustomProvider) []config.CustomProvider {
+	result := make([]config.CustomProvider, 0, len(providers))
+	for _, provider := range providers {
+		provider.Models = append([]string(nil), provider.Models...)
+		if provider.ModelDigests != nil {
+			digests := make(map[string]string, len(provider.ModelDigests))
+			for key, value := range provider.ModelDigests {
+				digests[key] = value
+			}
+			provider.ModelDigests = digests
+		}
+		result = append(result, provider)
+	}
+	return result
 }

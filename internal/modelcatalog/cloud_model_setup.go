@@ -51,10 +51,6 @@ type cloudModelSetupSavedMsg struct {
 }
 
 func (m Model) beginCloudModelSetup() (tea.Model, tea.Cmd) {
-	if m.localModels.section != cloudModelSection {
-		m.notice = notice{text: "Cloud configuration is available from the Cloud section.", kind: noticeInfo}
-		return m, nil
-	}
 	cloud, found := m.selectedCloudModel()
 	if !found {
 		m.notice = notice{text: "Select a cloud provider before configuring it.", kind: noticeError}

@@ -54,20 +54,3 @@ func TestACPAgentsResolveOnlyWhenInstalledAndFlagHiddenReasoning(t *testing.T) {
 		t.Fatal("turning ACP off must hide agents")
 	}
 }
-
-func TestLocalOnlyExplainsHiddenAgents(t *testing.T) {
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "copilot"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-	t.Setenv("HOT_CROSS_BUNS_ACP", "")
-	settings := config.Default()
-	if got := localOnlyHidesSubscriptions(settings); !strings.Contains(got, "GitHub Copilot CLI") || !strings.Contains(got, "Allow cloud inference") {
-		t.Fatalf("hint = %q", got)
-	}
-	settings.InferenceMode = "allow_cloud"
-	if got := localOnlyHidesSubscriptions(settings); got != "" {
-		t.Fatalf("cloud allowed still hints: %q", got)
-	}
-}

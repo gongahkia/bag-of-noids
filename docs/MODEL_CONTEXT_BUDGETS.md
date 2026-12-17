@@ -16,16 +16,11 @@ Capacity comes from these sources:
 2. Optional `context_windows` entries keyed by the existing `provider:model`
    identity in local configuration. A configured value can lower a documented
    ceiling. Unrecognized deployments require their own declared capacity.
-3. For managed Ollama models, a bounded read of `/api/ps` supplies the currently
-   allocated `context_length`. HCB neither loads nor downloads weights to inspect
-   it. Configured lower limits remain in force.
-
-An unrecognized cloud/custom deployment uses a labeled 32,768-token fallback;
-an unallocated managed local model uses 4,096. These are conservative fallback
-policies, **not verified capacities**. A custom deployment with a smaller window
-must declare it. A larger configured number does not increase the server's
-allocation. Ollama metadata is an observation at model construction; other
-clients or runtime configuration can subsequently change that allocation.
+An unrecognized cloud/custom deployment uses a labeled 32,768-token fallback.
+This is a conservative fallback policy, **not a verified capacity**. A custom
+deployment with a smaller window must declare it. A larger configured number
+does not increase the server's allocation. (Managed local models and their
+`/api/ps` allocation read were removed on 17 December 2026.)
 
 For example, the existing configuration document can contain:
 
@@ -120,18 +115,17 @@ Checked 2026-11-26. Registry entries use exact IDs rather than family-name guess
 - Gemini 3.5 Flash: 1,048,576 input tokens; its documented alias now redirects to 3.6 Flash. HCB does not change a user's model selection during this work. [Google model reference](https://aistudio.google.com/docs/models/gemini-3.5-flash).
 - Codex CLI route (`codex-cli`): the default `context_window` the signed-in Codex CLI (0.174.0) reports for each listed model, checked 2026-12-09. That is 500,000 tokens for `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6.1-sol`, and 272,000 for `gpt-6.2-astra`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna` and `gpt-5.6-luna`. Their 872,000-token maximum is opt-in and not used. Other Codex models use the 32,768-token fallback until added. See [RECURRING_FEEDBACK_REPLAY.md](RECURRING_FEEDBACK_REPLAY.md).
 - Pi route (`pi`): each model uses the `contextWindow` and `maxTokens` that the installed Pi's catalogue reports. The output reserve is the smaller of 32,768 tokens, one eighth of the window, and the model's maximum output. A model without a reported window uses the 32,768-token fallback. See [ORCHESTRATION.md](ORCHESTRATION.md#use-any-model-pi-is-signed-in-to).
-- Allocated Ollama context differs from a model's advertised maximum and depends on runtime configuration. [Ollama context documentation](https://docs.ollama.com/context-length).
 - Embedded encodings and tokenizer API: [upstream tokenizer](https://github.com/tiktoken-go/tokenizer).
 
 ## Verification
 
 Tests exercise full-request counting, UTF-8 excerpts, output reserves in provider
-payloads, exact model IDs, configured limits, Ollama read-only inspection,
+payloads, exact model IDs, configured limits,
 small/large window behavior, atomic tool interactions, failures without source
 mutation, in-run archive/dependency retention, and canonical browser continuity.
 Live recall quality is evaluated separately with the synthetic daily-memory
 corpus. Passing boundary tests establishes mechanisms, not long-term recall
-quality or local-model parity.
+quality.
 
 ## Composer context indicator
 
@@ -148,7 +142,7 @@ A private `context-meter.json` stores numbers, model identity and whether prior
 context was summarized; no prompts, tool contents or credentials are retained.
 
 Model capacity shares the inference resolver, including explicit deployment
-limits and read-only allocated Ollama context. Changing models clears the old
+limits. Changing models clears the old
 percentage until a request for the new model has been prepared. Changed capacity
 also invalidates older incompatible measurements. Unknown deployments label
 their conservative fallback.

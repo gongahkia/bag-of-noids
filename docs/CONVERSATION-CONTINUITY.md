@@ -102,10 +102,10 @@ summaries leave originals and unrelated valid sections available for retry.
 
 ## Semantic recall and permission
 
-The default embedder is local Ollama `embeddinggemma:latest` when installed and
-running. Nothing is installed, downloaded or started automatically. An unavailable
-runtime, failed embedding, invalid vector or embedding deadline falls back to
-word matching. One request examines one checkpointed page of 32 pending chunks,
+The default is basic word matching; the local Ollama embedder was removed on
+17 December 2026. With an opted-in cloud embedder, an unavailable provider,
+failed embedding, invalid vector or embedding deadline falls back to word
+matching. One request examines one checkpointed page of 32 pending chunks,
 embeds at most 15 eligible chunks plus its query, and has a three-second semantic
 budget. Vector search streams from SQLite and retains only the best candidates;
 it has no 4,096-document in-memory limit.

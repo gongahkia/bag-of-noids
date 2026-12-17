@@ -74,18 +74,6 @@ func Catalog() []Requirement {
 			},
 		},
 		{
-			ID:         "ollama",
-			Name:       "Ollama",
-			Executable: "ollama",
-			Purpose:    "reviewed local coding models",
-			Required:   false,
-			Applicable: allPlatforms,
-			HelpURL:    "https://ollama.com/download",
-			Instructions: func(string) []string {
-				return []string{"Install Ollama from its official download page, then return to Hot Cross Buns and refresh the Local model section."}
-			},
-		},
-		{
 			ID:         "node",
 			Name:       "Node.js",
 			Executable: "node",

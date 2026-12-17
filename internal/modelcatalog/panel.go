@@ -20,7 +20,7 @@ type catalogPanelMessage struct {
 
 func NewModelCatalogPanel(config Config) *ModelCatalogPanel {
 	m := newModel(config)
-	m.notice = notice{text: "Choose a local model or a cloud API key. Esc returns to Work.", kind: noticeInfo}
+	m.notice = notice{text: "Choose a cloud API key or custom provider. Esc returns to Work.", kind: noticeInfo}
 	return &ModelCatalogPanel{model: m}
 }
 
@@ -57,7 +57,7 @@ func (p *ModelCatalogPanel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			p.Close()
 			return p, nil
 		}
-		next, command = p.model.updateLocalModels(key)
+		next, command = p.model.updateCatalogKeys(key)
 	} else {
 		next, command = p.model.Update(message)
 	}
@@ -92,30 +92,16 @@ func (p *ModelCatalogPanel) View() string { return "" }
 func (p *ModelCatalogPanel) focused() bool {
 	state := p.model.localModels
 	return state.confirmation != localModelNoConfirmation || state.renaming != nil ||
-		state.cloudSetup != nil || state.customSetup != nil || state.dependencyHelp
+		state.cloudSetup != nil || state.customSetup != nil
 }
 
 func (p *ModelCatalogPanel) confirmationFooter(confirmation localModelConfirmation) string {
-	switch confirmation {
-	case localModelConfirmStart:
-		return "enter/y start with Hot Cross Buns  ·  n/esc start myself"
-	case localModelConfirmInstall:
-		return "enter/y installation help  ·  n/esc install myself"
-	case localModelConfirmRunInstallation:
-		return "enter/y run shown action  ·  n/esc cancel"
-	case localModelConfirmPull:
-		return "enter/y download  ·  esc/n cancel"
-	default:
-		return "enter/y confirm  ·  esc/n cancel"
-	}
+	return "enter/y confirm  ·  esc/n cancel"
 }
 
 func (p *ModelCatalogPanel) noticeText() string {
 	text := strings.TrimSpace(p.model.notice.text)
-	if text == "" || strings.HasPrefix(text, "Choose a local model or a cloud API key") ||
-		text == "Local model catalog refreshed." ||
-		strings.HasPrefix(text, "Ollama is not installed. Open the Local section") ||
-		strings.HasPrefix(text, "Local runtime is unavailable. Open the Local section") {
+	if text == "" || strings.HasPrefix(text, "Choose a cloud API key or custom provider") {
 		return ""
 	}
 	// The frontend wraps notices. Cutting them to a terminal row can remove

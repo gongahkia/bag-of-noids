@@ -11,7 +11,6 @@ import (
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 )
 
 func TestProviderCommandPersistsKeylessLocalEndpoint(t *testing.T) {
@@ -97,10 +96,10 @@ func TestProviderCommandRejectsBuiltInProviderID(t *testing.T) {
 	}
 }
 
-func TestProviderCommandReservesManagedLocalProviderID(t *testing.T) {
+func TestProviderCommandReservesRetiredLocalProviderID(t *testing.T) {
 	t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", t.TempDir())
 	var output bytes.Buffer
-	err := providerCommand([]string{"add", localmodel.ProviderID, "--base-url", "http://127.0.0.1:11434/v1/chat/completions", "--model", "qwen3-coder"}, &output)
+	err := providerCommand([]string{"add", config.RetiredLocalProviderID, "--base-url", "http://127.0.0.1:11434/v1/chat/completions", "--model", "qwen3-coder"}, &output)
 	if err == nil || !strings.Contains(err.Error(), "reserved") {
 		t.Fatalf("managed local provider configuration error = %v", err)
 	}

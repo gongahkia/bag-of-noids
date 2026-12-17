@@ -2,20 +2,21 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 )
 
 func TestWorkModelProcessingDistinguishesLocalEndpointAndRemoteWithoutURLSecrets(t *testing.T) {
 	for _, test := range []struct{ provider, endpoint, kind, destination string }{
-		{localmodel.ProviderID, "http://127.0.0.1:11434/v1/chat/completions", "local", "127.0.0.1:11434"},
 		{"custom", "http://localhost:9000/v1/chat/completions", "local_endpoint", "localhost:9000"},
 		{"custom", "http://[::1]:9000/v1/chat/completions", "local_endpoint", "[::1]:9000"},
 		{"custom", "https://user:private-password@model.example/private-path?key=private-query", "remote", "model.example"},
@@ -106,26 +107,46 @@ func TestWorkModelReadinessExplainsMissingCredentialsAndProviderConfiguration(t 
 	}
 }
 
-func TestCurrentWorkModelStatusReportsConfiguredLocalModel(t *testing.T) {
-	store, err := config.New(t.TempDir())
+// Settings saved before local models were removed still load. A default that
+// names the retired local provider reads as no chat model selected, with a
+// one-line notice, and the saved file is left exactly as it was.
+func TestCurrentWorkModelStatusReadsRetiredLocalSelectionAsUnselected(t *testing.T) {
+	dir := t.TempDir()
+	store, err := config.New(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := config.Default()
-	settings.Defaults = config.Defaults{Provider: localmodel.ProviderID, Model: "qwen2.5-coder:7b"}
-	settings.CustomProviders = []config.CustomProvider{{
-		ID: localmodel.ProviderID, BaseURL: "http://127.0.0.1:11434/v1/chat/completions",
-		Models: []string{"qwen2.5-coder:7b"}, DefaultModel: "qwen2.5-coder:7b",
-	}}
-	if err := store.Save(settings); err != nil {
+	saved := `{"version": 4, "inference_mode": "local_only", "defaults": {"provider": "hot-cross-buns-local", "model": "qwen3:4b"}, "embeddings": {"provider": "ollama"}, "custom_providers": [{"id": "hot-cross-buns-local", "base_url": "http://127.0.0.1:11434/v1/chat/completions", "models": ["qwen3:4b"], "default_model": "qwen3:4b", "model_digests": {"qwen3:4b": "` + strings.Repeat("a", 64) + `"}}]}`
+	path := filepath.Join(dir, "hot-cross-buns", "config.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := store.Load()
+	if err != nil {
+		t.Fatalf("older local settings must still load: %v", err)
+	}
+	if !settings.SelectsRetiredLocalModel() || !settings.Embeddings.BasicMatching() || settings.LocalOnly() {
+		t.Fatalf("retired values misread: %#v", settings)
 	}
 	status, err := currentWorkModelStatus(store, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status.Provider != localmodel.ProviderID || status.Model != "qwen2.5-coder:7b" || status.Access != "local model configured" {
-		t.Fatalf("local model status = %#v", status)
+	if status.Provider != "" || status.Model != "" || status.Issue != config.RetiredLocalModelNotice {
+		t.Fatalf("retired local status = %#v", status)
+	}
+	if _, found := configuredCustomProvider(settings, config.RetiredLocalProviderID); found {
+		t.Fatal("retired local provider still usable")
+	}
+	if _, _, err := resolveConfiguredProviderWith(settings, config.RetiredLocalProviderID, ""); !errors.Is(err, errRetiredLocalModel) {
+		t.Fatalf("retired local provider resolution = %v", err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || string(after) != saved {
+		t.Fatal("reading status rewrote the saved settings file")
 	}
 }
 

@@ -11,19 +11,19 @@ import (
 func TestWriteDependencyDoctorOffersOfficialGuidanceForMissingPrerequisite(t *testing.T) {
 	var output bytes.Buffer
 	statuses := []dependency.Status{{Requirement: dependency.Requirement{
-		ID:      "ollama",
-		Name:    "Ollama",
-		Purpose: "reviewed local coding models",
-		HelpURL: "https://ollama.com/download",
+		ID:      "fixture-tool",
+		Name:    "Fixture Tool",
+		Purpose: "a fixture prerequisite",
+		HelpURL: "https://example.com/download",
 		Instructions: func(string) []string {
-			return []string{"Install Ollama from its official download page."}
+			return []string{"Install Fixture Tool from its official download page."}
 		},
 	}}}
 	if err := writeDependencyDoctor(&output, statuses); err != nil {
 		t.Fatalf("write dependency doctor: %v", err)
 	}
 	text := output.String()
-	if !strings.Contains(text, "Ollama: missing") || !strings.Contains(text, "https://ollama.com/download") || !strings.Contains(text, "official download page") {
+	if !strings.Contains(text, "Fixture Tool: missing") || !strings.Contains(text, "https://example.com/download") || !strings.Contains(text, "official download page") {
 		t.Fatalf("dependency doctor output = %q", text)
 	}
 }

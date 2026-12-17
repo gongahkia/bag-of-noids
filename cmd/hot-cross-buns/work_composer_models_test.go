@@ -183,8 +183,9 @@ func TestComposerModelsDiscoverSignedInCodexWithoutStartingIt(t *testing.T) {
 	if err := store.Save(settings); err != nil {
 		t.Fatal(err)
 	}
-	if len(codex()) != 0 {
-		t.Fatal("local-only mode listed a hosted Codex model")
+	// Local Only was removed on 17 December 2026; a saved flag is ignored.
+	if len(codex()) == 0 {
+		t.Fatal("a saved Local Only flag hid the signed-in Codex models")
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("listing models started Codex")

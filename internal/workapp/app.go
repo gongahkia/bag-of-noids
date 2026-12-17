@@ -278,7 +278,6 @@ type Config struct {
 	ConfigureChatLearning    func(bool) error
 	ConfigureChatHistory     func(bool) error
 	ConfigureRecall          func(provider string, allowUpload bool) error
-	InstallRecall            func(context.Context, func(string)) error
 	ReadContext              func(workID, goalID string) (ContextState, error)
 	ChangeKnowledge          func(id, action, text, goalID, revision string) (string, error)
 	SaveFollowup             func(followup.Draft) (goal.Record, jobs.Definition, error)
@@ -596,10 +595,7 @@ type Model struct {
 	receiptResult    *ReceiptResult
 	chatMemoryIssue  string
 	recall           RecallStatus
-	recallBusy       bool
 	recallChecking   int
-	recallCancel     context.CancelFunc
-	recallEvents     <-chan tea.Msg
 	recallConfirm    string
 	contextState     ContextState
 	contextDetail    *KnowledgeItem

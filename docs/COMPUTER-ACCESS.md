@@ -28,7 +28,7 @@ A useful first task is: “Read the approved app's current window and summarize 
 - An ambiguous native `CannotComplete` result consumes the reference and pauses the shared session. The active controller refuses retries; inspect the actual app state privately before granting a new task. A generic dispatch error is not proof that no external effect occurred.
 - Plan-first execution classifies desktop mutations separately as `desktop`; inspections require `read`. Plan scope does not replace app grants or exact-action reviews. Scheduled jobs do not receive desktop session grants.
 
-Accessibility text and action reviews can enter task history and the selected model's context. Choosing a local model determines inference location; it does not erase normal HCB task history. This path sends no screenshot bytes. The older developer-only OpenAI screenshot/CUA route remains separate and requires explicit provider-state retention consent; screenshot bytes and continuation IDs keep their existing replay exclusions.
+Accessibility text and action reviews can enter task history and the selected model's context. This path sends no screenshot bytes. The older developer-only OpenAI screenshot/CUA route remains separate and requires explicit provider-state retention consent; screenshot bytes and continuation IDs keep their existing replay exclusions.
 
 ## Practical limits
 
@@ -38,7 +38,7 @@ macOS apps can change while an operation is in flight. Window/tree checks reduce
 
 ## Developer verification
 
-The normal `make check` runs controller, review, local-model routing, task-grant and browser Settings tests. The local-model fixture uses deterministic tool calls; it does not qualify any installed model's reasoning quality.
+The normal `make check` runs controller, review, model routing, task-grant and browser Settings tests. The model fixture uses deterministic tool calls; it does not qualify any model’s reasoning quality.
 
 For native acceptance after granting Accessibility:
 

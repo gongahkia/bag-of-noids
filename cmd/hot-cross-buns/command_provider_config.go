@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
 )
 
@@ -146,26 +145,6 @@ func discoverCustomProvider(arguments []string, store config.Store, settings con
 }
 
 func discoverModels(provider config.CustomProvider) ([]string, error) {
-	if provider.ID == localmodel.ProviderID {
-		if provider.APIKeyEnv != "" {
-			return nil, errors.New("managed local provider cannot use credential environment variables")
-		}
-		client, err := localmodel.NewClientFromChatCompletionsURL(provider.BaseURL)
-		if err != nil {
-			return nil, err
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		installed, err := client.Models(ctx)
-		if err != nil {
-			return nil, err
-		}
-		models := make([]string, 0, len(installed))
-		for _, m := range installed {
-			models = append(models, m.Name)
-		}
-		return models, nil
-	}
 	return discoverCompatibleModels(provider, modelCatalogClient())
 }
 
@@ -302,8 +281,8 @@ func (v *stringList) Set(value string) error {
 
 func reservedCustomProviderIDError(id string) error {
 	id = strings.TrimSpace(id)
-	if id == localmodel.ProviderID {
-		return fmt.Errorf("custom provider ID %q is reserved for the Local section of /model", id)
+	if config.IsRetiredLocalProvider(id) {
+		return fmt.Errorf("custom provider ID %q is reserved: it belonged to the local models removed on 17 December 2026", id)
 	}
 	if _, err := model.ParseProvider(id); err == nil {
 		return fmt.Errorf("custom provider ID %q conflicts with Hot Cross Buns's built-in provider; choose another ID", id)

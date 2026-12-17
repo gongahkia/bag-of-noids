@@ -144,23 +144,6 @@ func TestMemorySettingsCannotToggleBeforeReadCompletes(t *testing.T) {
 	}
 }
 
-func TestRecallInstallCancelsWithoutLeavingBusyState(t *testing.T) {
-	started := make(chan struct{})
-	m := New(Config{InstallRecall: func(ctx context.Context, progress func(string)) error { close(started); <-ctx.Done(); return ctx.Err() }})
-	m.section, m.recallConfirm = "memory", "install"
-	m, wait := productKey(m, tea.KeyMsg{Type: tea.KeyEnter})
-	<-started
-	if !m.recallBusy || wait == nil {
-		t.Fatal("download did not start asynchronously")
-	}
-	m, _ = productKey(m, tea.KeyMsg{Type: tea.KeyEsc})
-	next, _ := m.Update(wait())
-	m = next.(Model)
-	if m.recallBusy || !strings.Contains(m.sectionNotice, "stopped") {
-		t.Fatalf("cancel status: %s", m.sectionNotice)
-	}
-}
-
 func TestContextOmissionAppliesToExactlyTheNextRun(t *testing.T) {
 	var supplied RunOptions
 	m := New(Config{CurrentFolder: t.TempDir(), ReadContext: func(string, string) (ContextState, error) {

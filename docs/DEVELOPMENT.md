@@ -91,11 +91,6 @@ CI notes (December 2026):
   `nice go test -race -count=100 -p 1 -parallel 2 -run '^TestDialogueTaskConcurrentRetriesClaimOnlyOneDispatch$' ./internal/worksession`.
 - Windows has no strict process sandbox yet, so journeys that run a
   verification command (coding, specialist recovery) are skipped there.
-- Open item: on Windows, `web/tests/local-runtime.test.mjs` passes its
-  assertions, but after the private runtime stops, the fixture folder stays
-  locked and cannot be removed. The detached runtime service now starts in
-  the state folder rather than the workspace; whatever still holds the folder
-  has not been identified. The test is skipped on Windows until it is.
 
 ## Boundaries
 
@@ -201,13 +196,12 @@ scroll position. Opening a row rechecks its catalog version and verifies the
 destination owner before focusing it. No arbitrary renderer chat ID is trusted.
 
 Models, Connections, Memory, Saved, and Settings use modals.
-Local models use the native provider API for inventory and exact reviewed future
-selection, including selection receipts and reconciliation. The web host's old
-`/model` screen remains blocked. **Models → Local models** offers reviewed
-Start/Stop for a separate app-owned Ollama process and curated missing-model
-downloads with progress/cancellation. Other runtime processes stay read-only.
-See [runtime ownership](WEB-ONLY-RUNTIME.md). The terminal frontend and its
-packaging have been retired.
+Local chat models (the app-owned Ollama runtime, downloads and Local Only) were
+removed on 17 December 2026; HCB runs on the coding subscription or API key you
+already have. A saved local-model default reads as "no chat model selected" and
+the composer says so in one line. The web host's old `/model` screen remains
+blocked. See [runtime ownership](WEB-ONLY-RUNTIME.md). The terminal frontend
+and its packaging have been retired.
 Settings is a hub for real model, connection, privacy, usage, data, and recovery
 controls; backend forms keep their view identity and explicit review step.
 Saved contains global notes rather than a second personal-memory list.
@@ -366,12 +360,11 @@ model and effort buttons retain the quick picker. Models has Orchestrator,
 Specialists, and CLI agents tabs, including the allowed orchestrator choices,
 effective inherited or overridden specialist models, CLI authentication mode,
 continuation type, guidance/question support, edit scope and configured limits.
-Local model management and provider setup remain available through their existing
-review flows. The native `inventory` read projects only public assignment fields;
+Provider setup remains available through its existing review flow. The native `inventory` read projects only public assignment fields;
 it does not launch a model, expose credentials/CLI paths or cancel provider reviews.
 
-The Orchestrator tab separates **Cloud models** and **On this computer**. Search
-the built-in provider catalog, then use **Set up** for a suggested model or
+The Orchestrator tab lists configured models and the built-in provider catalog. Search
+it, then use **Set up** for a suggested model or
 **Add a model** for an explicit model/deployment ID. Both open the existing
 reviewed API-key and endpoint form for that exact provider. Saved API model IDs
 are retained in the non-secret `orchestrator_models` configuration, so switching
@@ -379,14 +372,9 @@ providers does not remove them from the composer. Configured choices use the
 same stale-state and active-work checks as the quick picker. Configuration
 readiness does not establish account entitlement or endpoint availability.
 
-**On this computer** embeds the existing Ollama management interface: inspect
-the app-owned or configured runtime, review downloads and select a verified
-installed catalog model. The known catalog remains visible when the runtime is
-stopped; installed/loaded state stays unknown until observed. Opening the cloud
-catalog never contacts a model provider or starts a local runtime. PNG marks
-come from the finite bundled branding catalog, including Ollama for the managed
-local provider. These choices change the main orchestrator; CLI-agent logins
-and specialist overrides remain independent.
+Opening the catalog never contacts a model provider. PNG marks come from the
+finite bundled branding catalog. These choices change the main orchestrator;
+CLI-agent logins and specialist overrides remain independent.
 
 Jump to latest uses a smooth scroll, with immediate movement when reduced motion
 is requested. Reading-position restoration does not interrupt that animation.

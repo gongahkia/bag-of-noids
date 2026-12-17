@@ -1,10 +1,6 @@
 package modelcatalog
 
-import (
-	"strings"
-
-	tea "github.com/charmbracelet/bubbletea"
-)
+import tea "github.com/charmbracelet/bubbletea"
 
 func (m Model) updateCloudModelSetupSaved(msg cloudModelSetupSavedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
@@ -122,137 +118,19 @@ func (m Model) updateCustomProviderApplied(msg customProviderAppliedMsg) (tea.Mo
 	return m, nil
 }
 
-func (m Model) updateLocalModelStatus(msg localModelStatusMsg) (tea.Model, tea.Cmd) {
-	if msg.generation != m.localModels.generation || m.localModels.action != localModelRefreshing {
-		return m, nil
-	}
-	m.localModels.action = localModelIdle
-	m.localModels.operation = nil
-	m.localModels.err = msg.err
-	if msg.err != nil {
-		m.notice = notice{text: "Check local models: " + msg.err.Error(), kind: noticeError}
-		return m, nil
-	}
-	m.applyLocalCatalog(msg.catalog)
-	section := m.localModels.section
-	m.selectActiveModelCatalogEntry()
-	m.localModels.section = section
-	if msg.catalog.RuntimeError != "" {
-		if m.localModels.section == localModelSection && !m.localModels.startDismissed {
-			m.requestLocalRuntimeRecovery()
-		} else if m.ollamaMissing() {
-			m.notice = notice{text: "Ollama is not installed. Open the Local section for installation help.", kind: noticeInfo}
-		} else {
-			m.notice = notice{text: "Local runtime is unavailable. Open the Local section to choose whether Hot Cross Buns should start Ollama.", kind: noticeInfo}
-		}
-	} else {
-		m.localModels.startDismissed = false
-		m.notice = notice{text: "Local model catalog refreshed.", kind: noticeSuccess}
-	}
-	return m, nil
-}
-
-func (m Model) updateLocalProgress(msg localModelProgressMsg) (tea.Model, tea.Cmd) {
-	if msg.operation == nil || msg.operation != m.localModels.operation || m.localModels.action == localModelIdle {
-		return m, nil
-	}
-	m.localModels.progress = msg.progress
-	if m.localModels.action == localModelInstalling {
-		m.recordInstallerLog(msg.progress.Status)
-	}
-	return m, waitForLocalModelOperation(m.localModels.operation)
-}
-
 func (m Model) updateLocalModelDone(msg localModelDoneMsg) (tea.Model, tea.Cmd) {
 	if msg.operation == nil || msg.operation != m.localModels.operation {
 		return m, nil
 	}
 	m.localModels.operation = nil
-	action := m.localModels.action
 	m.localModels.action = localModelIdle
-	m.localModels.err = msg.done.err
 	if msg.done.err != nil {
-		m.notice = notice{text: "Local model operation stopped: " + msg.done.err.Error(), kind: noticeError}
+		m.notice = notice{text: "Model operation stopped: " + msg.done.err.Error(), kind: noticeError}
 		return m, nil
-	}
-	if msg.done.installation {
-		m.localModels.startDismissed = false
-		m.notice = notice{text: "Ollama installer finished. Checking the local runtime now.", kind: noticeInfo}
-		return m.beginLocalStatus()
 	}
 	if msg.done.aliases != nil {
 		m.applyModelAliases(msg.done.aliases)
 		m.notice = notice{text: "Model display name saved. Provider model IDs are unchanged.", kind: noticeSuccess}
-		return m, nil
-	}
-	if msg.done.update != nil {
-		m.applyLocalUpdate(*msg.done.update)
-		if action == localModelRemoving {
-			m.notice = notice{text: "Local model removed and current configuration updated.", kind: noticeSuccess}
-		} else {
-			m.notice = notice{text: "Local model selected. Return to the composer and send a task to use it.", kind: noticeSuccess}
-		}
-		return m, nil
-	}
-	if msg.done.catalog != nil {
-		m.applyLocalCatalog(*msg.done.catalog)
-	}
-	if action == localModelStarting {
-		m.notice = notice{text: "Ollama is running under this Hot Cross Buns session. Choose a local model to download or use.", kind: noticeSuccess}
-	} else {
-		m.notice = notice{text: "Local model download finished. Press u to select it for Hot Cross Buns.", kind: noticeSuccess}
 	}
 	return m, nil
-}
-
-func (m *Model) recordInstallerLog(value string) {
-	value = strings.Join(strings.Fields(value), " ")
-	if value == "" {
-		return
-	}
-	value = compact(value, 160)
-	if len(m.localModels.installerLogs) > 0 && m.localModels.installerLogs[len(m.localModels.installerLogs)-1] == value {
-		return
-	}
-	m.localModels.installerLogs = append(m.localModels.installerLogs, value)
-	const maxInstallerLogs = 6
-	if len(m.localModels.installerLogs) > maxInstallerLogs {
-		m.localModels.installerLogs = append([]string(nil), m.localModels.installerLogs[len(m.localModels.installerLogs)-maxInstallerLogs:]...)
-	}
-}
-
-func (m Model) updateLocalInstallationDone(msg localInstallationDoneMsg) (tea.Model, tea.Cmd) {
-	m.localModels.installation = nil
-	if msg.err != nil {
-		m.notice = notice{text: "Ollama installation did not finish: " + msg.err.Error(), kind: noticeError}
-		return m, nil
-	}
-	if !msg.plan.RefreshAfter {
-		m.notice = notice{text: "Opened the official Ollama download page. Complete the installer, return here, then press r to refresh.", kind: noticeInfo}
-		return m, nil
-	}
-	m.localModels.startDismissed = false
-	m.notice = notice{text: "Ollama installer finished. Checking the local runtime now.", kind: noticeInfo}
-	return m.beginLocalStatus()
-}
-
-func (m Model) updateLocalInstallerAuthorizationDone(msg localInstallerAuthorizationDoneMsg) (tea.Model, tea.Cmd) {
-	plan := m.localModels.installation
-	if msg.err != nil {
-		m.localModels.installation = nil
-		m.notice = notice{text: "Authorize Ollama installation: " + msg.err.Error(), kind: noticeError}
-		return m, nil
-	}
-	if plan == nil {
-		m.notice = notice{text: "Ollama installation action is no longer available. Open installation help again.", kind: noticeError}
-		return m, nil
-	}
-	installer, ok := m.localModels.manager.(LocalInstaller)
-	if !ok {
-		m.localModels.installation = nil
-		m.notice = notice{text: "This Hot Cross Buns build cannot run the Ollama installer. Use the official source shown here.", kind: noticeError}
-		return m, nil
-	}
-	m.localModels.installation = nil
-	return m.beginLocalInstallation(installer)
 }

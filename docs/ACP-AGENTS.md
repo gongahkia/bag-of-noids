@@ -82,9 +82,9 @@ background the first time the picker lists it and cached in
 `<state>/hot-cross-buns/acp-models.json` for ten minutes, so the first open
 shows only the agent's default model.
 
-A new profile starts in **Local Only**, which hides Codex and every agent
-because they send context to hosted models. The picker then says which ones
-are hidden and points to **Models → Allow cloud inference**.
+Local Only was removed with local models on 17 December 2026. Codex and every
+signed-in agent appear in the picker from the start; a saved Local Only flag
+from an older profile is ignored.
 
 Live app check (2026-12-10, isolated profile, synthetic notes): with
 `OpenCode · deepseek-v4.1-flash-free`, "when does my Lisbon flight leave?"

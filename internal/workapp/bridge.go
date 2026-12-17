@@ -344,8 +344,6 @@ func (m Model) BridgeState() BridgeState {
 		}
 	}
 	switch {
-	case m.recallBusy:
-		state.PendingOperation = "Installing local recall…"
 	case m.followupSaving:
 		state.PendingOperation = "Saving agreement…"
 	case m.recallChecking > 0 && m.section == "memory":
@@ -525,7 +523,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	}
-	if command == "/hot-cross-buns" && m.config.ManagedSessions && !m.controlBusy && !m.followupSaving && !m.recallBusy && m.bridgeExternal == nil {
+	if command == "/hot-cross-buns" && m.config.ManagedSessions && !m.controlBusy && !m.followupSaving && m.bridgeExternal == nil {
 		if m.models != nil {
 			m.closeModelPanel()
 		}
@@ -535,7 +533,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 		}
 		return m.openPrimaryConversation()
 	}
-	if m.config.ManagedSessions && (m.running && command != "/chat" && command != "/browser" && command != "/computer" && command != "/permissions" || m.pendingConnection() != "" && command != "/connections") && !m.controlBusy && !m.followupSaving && !m.recallBusy && m.bridgeExternal == nil {
+	if m.config.ManagedSessions && (m.running && command != "/chat" && command != "/browser" && command != "/computer" && command != "/permissions" || m.pendingConnection() != "" && command != "/connections") && !m.controlBusy && !m.followupSaving && m.bridgeExternal == nil {
 		if command == "/new" {
 			m.requestSession(BridgeSessionRequest{New: true})
 		} else {
@@ -543,7 +541,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if (m.running && command != "/chat" && command != "/browser" && command != "/computer" && command != "/permissions") || m.controlBusy || m.followupSaving || m.recallBusy || m.bridgeExternal != nil {
+	if (m.running && command != "/chat" && command != "/browser" && command != "/computer" && command != "/permissions") || m.controlBusy || m.followupSaving || m.bridgeExternal != nil {
 		m.status = "Finish or stop the current operation before switching views."
 		m.bridgeNotice = m.status
 		return m, nil

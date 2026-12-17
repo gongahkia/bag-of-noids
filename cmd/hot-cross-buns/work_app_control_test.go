@@ -254,10 +254,13 @@ func TestHotCrossBunsHistoryEmbeddingConsentIsIndependentAndProviderBound(t *tes
 	}
 	settings, _ := c.settings.Load()
 	if settings.Embeddings.ChatHistoryUploadApproved || settings.Embeddings.CloudUploadApproved {
-		t.Fatal("cloud permission transferred to local provider")
+		t.Fatal("cloud permission transferred to basic matching")
 	}
-	e, err := configuredHistoryEmbedder(c.stateDir, settings)
-	if err != nil || !strings.HasPrefix(e.ID(), "ollama/") {
-		t.Fatal("local default unavailable", err)
+	// The retired local embedding model reads as basic word matching.
+	if !settings.Embeddings.BasicMatching() {
+		t.Fatalf("ollama retrieval did not select basic matching: %+v", settings.Embeddings)
+	}
+	if e, err := configuredHistoryEmbedder(c.stateDir, settings); err == nil || e != nil {
+		t.Fatal("basic matching produced a history embedder", e)
 	}
 }

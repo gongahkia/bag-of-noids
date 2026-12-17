@@ -1,9 +1,6 @@
 package model
 
-import (
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"strings"
-)
+import "github.com/gongahkia/hot-cross-buns/internal/agent"
 
 // Published limits are exact model identities, never inferred from a family
 // prefix or an Azure deployment name. See docs/MODEL_CONTEXT_BUDGETS.md.
@@ -55,11 +52,6 @@ func ContextPolicy(provider, name string) agent.ContextPolicy {
 		p.MaxInput = 1048576
 		p.OutputReserve = 8192
 		p.Source = "Google published model limit"
-	}
-	if strings.HasPrefix(provider, "hot-cross-buns-local") {
-		p.Window = 4096
-		p.OutputReserve = 1024
-		p.Source = "unallocated local runtime fallback"
 	}
 	return p.Normalized()
 }

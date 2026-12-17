@@ -22,7 +22,7 @@ func configuredDefaults() (config.Defaults, error) {
 	if err != nil {
 		return config.Defaults{}, err
 	}
-	defaults := settings.Defaults
+	defaults := settings.ChatDefaults()
 	if defaults.Provider == "" {
 		defaults.Provider = string(model.OpenAI)
 	}

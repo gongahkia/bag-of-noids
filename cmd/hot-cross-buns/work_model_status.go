@@ -11,44 +11,20 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
 	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
 	"github.com/gongahkia/hot-cross-buns/internal/model/openai"
 	"github.com/gongahkia/hot-cross-buns/internal/workapp"
 )
 
 // currentWorkModelStatus resolves display-safe readiness and capacity metadata.
-// Managed local capacity uses a bounded read of its loopback runtime. It
-// never returns credential values or reads credential stores owned by another
-// application.
+// It never returns credential values or reads credential stores owned by
+// another application.
 func currentWorkModelStatus(settingsStore config.Store, stateDir string) (workapp.ModelStatus, error) {
 	settings, err := settingsStore.Load()
 	if err != nil {
 		return workapp.ModelStatus{}, err
 	}
 	return workModelStatusForSettings(settings, stateDir)
-}
-
-// localOnlyHidesSubscriptions explains an empty model list on a fresh profile:
-// Local Only is the default, and it hides signed-in subscription CLIs.
-func localOnlyHidesSubscriptions(settings config.Settings) string {
-	if !settings.LocalOnly() {
-		return ""
-	}
-	names := []string{}
-	if codexAvailable() {
-		names = append(names, "Codex")
-	}
-	for _, a := range acpInstalled() {
-		names = append(names, a.Name)
-	}
-	if len(names) == 0 {
-		return ""
-	}
-	if len(names) > 3 {
-		names = append(names[:3], fmt.Sprintf("%d more", len(names)-3))
-	}
-	return "Local Only is on, so " + strings.Join(names, ", ") + " stay hidden. Open Models and choose Allow cloud inference to use them, or pick a local model."
 }
 
 func workModelStatusForSettings(settings config.Settings, stateDir string) (status workapp.ModelStatus, finalErr error) {
@@ -58,13 +34,18 @@ func workModelStatusForSettings(settings config.Settings, stateDir string) (stat
 			status.ContextObservedAt = time.Now()
 		}
 	}()
+	// A saved default that still names the retired local provider reads as
+	// no chat model selected, with a one-line notice.
+	defaults := settings.ChatDefaults()
 	status = workapp.ModelStatus{
-		Provider: strings.TrimSpace(settings.Defaults.Provider),
-		Model:    strings.TrimSpace(settings.Defaults.Model),
+		Provider: strings.TrimSpace(defaults.Provider),
+		Model:    strings.TrimSpace(defaults.Model),
 	}
 	if status.Provider == "" {
 		status.Access = "not configured"
-		status.Issue = localOnlyHidesSubscriptions(settings)
+		if settings.SelectsRetiredLocalModel() {
+			status.Issue = config.RetiredLocalModelNotice
+		}
 		return status, nil
 	}
 
@@ -103,23 +84,10 @@ func workModelStatusForSettings(settings config.Settings, stateDir string) (stat
 		}
 		status.Access = customProviderAccess(custom, status.Model)
 		status.Processing = workModelProcessing(status.Provider, custom.BaseURL)
-		if custom.SelfHosted && localInferenceEndpoint(custom, custom.BaseURL) {
-			status.Processing.Kind = "local_endpoint"
-			status.Processing.Description = "Inference uses the self-hosted server you configured."
-		}
-		if settings.LocalOnly() && !localInferenceEndpoint(custom, custom.BaseURL) {
-			status.Issue = errLocalInference.Error()
-			return status, nil
-		}
 		if !customProviderSupportsModel(custom, status.Model) {
 			status.Issue = "The selected model is no longer configured for this provider. Choose a model in Models."
 		} else if custom.APIKeyEnv != "" && strings.TrimSpace(os.Getenv(custom.APIKeyEnv)) == "" {
 			status.Issue = "This model requires " + custom.APIKeyEnv + " in Hot Cross Buns's environment. Set it and reconnect this chat, or choose another model."
-		}
-		if custom.ID == localmodel.ProviderID {
-			if _, err := localmodel.NewClientFromChatCompletionsURL(custom.BaseURL); err != nil {
-				status.Issue = "The managed local model requires a local Ollama endpoint. Repair it in Models."
-			}
 		}
 		return status, nil
 	}
@@ -129,10 +97,6 @@ func workModelStatusForSettings(settings config.Settings, stateDir string) (stat
 	}
 	status.Model = model.EffectiveModel(provider, status.Model)
 	status.Processing = workModelProcessing(status.Provider, settings.ProviderEndpoint(status.Provider))
-	if settings.LocalOnly() {
-		status.Issue = errLocalInference.Error()
-		return status, nil
-	}
 	credentials, err := auth.New(stateDir)
 	if err != nil {
 		return status, err
@@ -198,21 +162,11 @@ func workModelProcessing(provider, endpoint string) workapp.ModelProcessing {
 	if strings.EqualFold(parsed.Hostname(), "localhost") || ip != nil && ip.IsLoopback() {
 		processing.Kind = "local_endpoint"
 		processing.Description = "Requests go to an endpoint on this computer. A custom endpoint may forward them elsewhere; inspect its configuration. Connected tools can still contact their services."
-		if provider == localmodel.ProviderID {
-			processing.Kind = "local"
-			processing.Description = "The Ollama chat model processes requests on this computer. Downloads and connected tools can still contact their services."
-		}
 	}
 	return processing
 }
 
 func customProviderAccess(provider config.CustomProvider, selectedModel string) string {
-	if provider.ID == localmodel.ProviderID {
-		if selectedModel != "" && customProviderSupportsModel(provider, selectedModel) {
-			return "local model configured"
-		}
-		return "local model selection is incomplete"
-	}
 	if provider.APIKeyEnv == "" {
 		return "custom endpoint configured (keyless)"
 	}

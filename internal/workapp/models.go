@@ -7,10 +7,6 @@ func (m Model) openModels() (tea.Model, tea.Cmd) {
 		m.status = "Open Models and Providers in the native window. Local inspection is read-only; lifecycle mutations await reviewed ownership and recovery support. Existing future-model choices remain in the conversation model picker."
 		return m, nil
 	}
-	if m.recallBusy {
-		m.sectionNotice = "Finish or cancel the recall model download before managing models."
-		return m, nil
-	}
 	if m.running {
 		m.status = "Finish or cancel the current work before managing models."
 		return m, nil
@@ -44,9 +40,6 @@ func (m Model) Close() {
 	}
 	if m.controlCancel != nil {
 		m.controlCancel()
-	}
-	if m.recallCancel != nil {
-		m.recallCancel()
 	}
 	if m.models != nil {
 		m.models.Close()

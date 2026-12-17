@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
@@ -152,21 +151,9 @@ func refreshCodexCatalog(done chan struct{}) {
 }
 
 func codexOrchestratorIssue(settings config.Settings, name string) error {
-	if settings.LocalOnly() {
-		return errLocalInference
-	}
 	engine, err := configuredCodexOrchestrator(name)
 	if err != nil {
 		return err
 	}
 	return engine.CheckLogin()
-}
-
-type cloudCodexModel struct{ cliagent.CodexModel }
-
-func (m cloudCodexModel) Complete(ctx context.Context, request agent.TurnRequest) (agent.Turn, error) {
-	if err := checkCloudInference(); err != nil {
-		return agent.Turn{}, err
-	}
-	return m.CodexModel.Complete(ctx, request)
 }

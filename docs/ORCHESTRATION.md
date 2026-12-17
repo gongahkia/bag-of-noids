@@ -176,10 +176,9 @@ choose another configured route explicitly.
   scheduled execution separately across restart, quiet and changed inputs,
   and reviewed read-and-draft work.
 
-Active optimization for local inference on low-GPU hardware is paused until
-models can handle representative tool-using Work reliably on that hardware.
-Existing local model support remains available. Claude Code as a main assistant
-engine is future exploration. [Local model support](LOCAL_MODELS.md) · [Laptop evaluation](verification/local-model-evaluation.md#laptop-provider-trial-2026-11-30)
+Local chat models were removed on 17 December 2026; Hot Cross Buns runs on the
+coding subscription or API key you already have. Claude Code as a main
+assistant engine is future exploration.
 
 
 ### Use any model Pi is signed in to

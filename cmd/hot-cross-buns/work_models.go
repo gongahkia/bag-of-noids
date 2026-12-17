@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,22 +12,24 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/workapp"
 )
 
-func workModelPanel(store config.Store, stateDir string, local modelcatalog.LocalManager) func() (workapp.ModelPanel, error) {
+func workModelPanel(store config.Store, stateDir string) func() (workapp.ModelPanel, error) {
 	return func() (workapp.ModelPanel, error) {
 		settings, err := store.Load()
 		if err != nil {
 			return nil, err
 		}
 		defaults := workModelDefaults{settings: store}
+		selected := settings.ChatDefaults()
 		return modelcatalog.NewModelCatalogPanel(modelcatalog.Config{
 			StateDir: stateDir,
-			Provider: settings.Defaults.Provider, Model: settings.Defaults.Model,
+			Provider: selected.Provider, Model: selected.Model,
 			CustomProviders: settings.CustomProviders, ModelAliases: settings.ModelAliases,
 			ProviderEndpoints: settings.ProviderEndpoints, ProviderOptions: settings.ProviderOptions,
-			Theme: settings.Theme, LocalModels: local,
+			Theme:              settings.Theme,
 			SaveModelSelection: defaults.SetDefaults,
 			SaveCloudModel:     saveTUICloudModelConfiguration(store, stateDir),
 			ModelManagement:    newTUIModelManagementBackend(store, stateDir),
+			RenameModel:        renameModelDisplayName(store),
 		}), nil
 	}
 }
@@ -83,4 +86,39 @@ func (defaults workModelDefaults) SetDefaults(provider, modelName string) error 
 		settings.Defaults.Model = modelName
 		return nil
 	})
+}
+
+// renameModelDisplayName saves a display label for provider/model. An empty
+// label restores the original name. Provider model IDs never change.
+func renameModelDisplayName(store config.Store) func(context.Context, string, string, string) (map[string]string, error) {
+	return func(ctx context.Context, provider, modelName, alias string) (map[string]string, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		provider, modelName, alias = strings.TrimSpace(provider), strings.TrimSpace(modelName), strings.TrimSpace(alias)
+		if provider == "" || modelName == "" {
+			return nil, errors.New("provider and model are required to rename a display label")
+		}
+		var aliases map[string]string
+		err := store.Update(func(settings *config.Settings) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if settings.ModelAliases == nil {
+				settings.ModelAliases = make(map[string]string)
+			}
+			key := config.ModelAliasKey(provider, modelName)
+			if alias == "" {
+				delete(settings.ModelAliases, key)
+			} else {
+				settings.ModelAliases[key] = alias
+			}
+			aliases = make(map[string]string, len(settings.ModelAliases))
+			for k, v := range settings.ModelAliases {
+				aliases[k] = v
+			}
+			return nil
+		})
+		return aliases, err
+	}
 }

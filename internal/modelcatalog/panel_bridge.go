@@ -17,15 +17,8 @@ func (p *ModelCatalogPanel) SelectBridgeRow(index int) {
 	case state.customSetup != nil:
 		state.customSetup.focus = state.customSetup.fields()[index]
 		state.customSetup.focusInput()
-	case p.model.screen == chooseModelScreen:
-		state.section = cloudModelSection
-		if index == 1 {
-			state.section = localModelSection
-		}
-	case state.section == cloudModelSection:
-		state.cloudIndex = index
 	default:
-		state.selected = index
+		state.cloudIndex = index
 	}
 }
 

@@ -18,7 +18,7 @@ func (b *nativeProviderBackend) modelInventory() (*modelcatalog.NativeModelInven
 	if err != nil {
 		return nil, err
 	}
-	result := &modelcatalog.NativeModelInventory{Agents: []modelcatalog.NativeAgentModel{}, InferenceMode: settings.InferenceMode, Fallbacks: []modelcatalog.ModelChoice{}}
+	result := &modelcatalog.NativeModelInventory{Agents: []modelcatalog.NativeAgentModel{}, Fallbacks: []modelcatalog.ModelChoice{}}
 	for _, choice := range settings.ModelFallbacks {
 		result.Fallbacks = append(result.Fallbacks, modelcatalog.ModelChoice{Provider: redact(choice.Provider), Model: redact(choice.Model)})
 	}

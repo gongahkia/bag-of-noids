@@ -32,10 +32,11 @@ an unverified label.
 
 `hot-cross-buns memory search QUERY` shows lexical terms that matched. At the start of
 Work, Hot Cross Buns combines lexical and semantic recall over eligible memories and
-notes. The default semantic provider is local Ollama `embeddinggemma:latest`.
-Install it explicitly with `hot-cross-buns memory embeddings install --yes` (about
-622 MB), and check readiness with `hot-cross-buns memory embeddings status`. If Ollama
-or the model is unavailable, Work continues with lexical recall. Goal scope,
+notes. The default is basic word matching, which needs no download. The local
+Ollama embedding model was removed on 17 December 2026; a saved `ollama`
+setting reads as basic matching. Check readiness with
+`hot-cross-buns memory embeddings status`. If a cloud embedding provider is
+unavailable, Work continues with lexical recall. Goal scope,
 expiry, and changed source fingerprints are checked before memory indexing.
 Retrieval reasons are retained with each Work decision, but they do not prove a
 fact is true. Current sources still take precedence when they disagree.
@@ -44,7 +45,7 @@ Cloud embeddings are optional and separate from the chat model selection:
 `hot-cross-buns memory embeddings set openai --allow-upload` or `hot-cross-buns memory embeddings
 set gemini --allow-upload`. These settings permit Hot Cross Buns to upload eligible
 saved memory and note text and the current query to that provider for
-embedding. Use `hot-cross-buns memory embeddings set ollama` to return to local recall.
+embedding. Use `hot-cross-buns memory embeddings set basic` to return to basic word matching.
 The private vector index contains embeddings and content hashes rather than
 plain text. It updates changed records incrementally and removes forgotten
 records. Saved source text and instructions never grant tool authority.
@@ -66,8 +67,8 @@ In the browser app, Memory & privacy (or `/memory` in command search) opens the 
 three separate stages: private local storage, retrieval through basic matching
 or the selected embedding provider, and chat processing through `/model`.
 Local retrieval does not prevent selected memories from being sent to a cloud
-chat model. Local-model installation runs with progress and cancellation; cloud
-retrieval requires a separate review of the saved-text upload.
+chat model. Basic matching needs no download; cloud retrieval requires a
+separate review of the saved-text upload.
 
 `/context` opens context and sources for the latest Work result; `/context ID`
 opens a retained run. Expand a saved item with Enter to inspect its excerpt,

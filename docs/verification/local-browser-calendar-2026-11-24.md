@@ -43,4 +43,4 @@ No Google account was connected or changed. Real Google consent, API enablement,
 
 Arbitrary OS/app control remains on its existing supported desktop/CUA route. Calendar-specific change-only watches remain unsupported rather than reviving retired jobs. Calendar ACL administration, calendar creation/deletion, recurring-series creation and Google Tasks are not added.
 
-For usage and current limits, see [local-model laptop workflows](../LOCAL-MODEL-LAPTOP-WORKFLOWS.md) and [Google Calendar](../GOOGLE-CALENDAR.md).
+For usage and current limits, see [Google Calendar](../GOOGLE-CALENDAR.md). The local-model laptop workflow guide was removed with local models on 17 December 2026.

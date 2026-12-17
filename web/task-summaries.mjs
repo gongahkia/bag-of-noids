@@ -62,7 +62,6 @@ export function delegatedSummaries(host) {
 
 function agentModelLabel(card, models = []) {
   if (card.name.startsWith('cli_')) return 'Local CLI';
-  if (card.engine?.startsWith('hot-cross-buns-local/')) return 'Local model';
   const model = models.find(model => model.provider + '/' + model.model === card.engine);
   if (['local', 'local_endpoint'].includes(model?.processing)) return 'Local model';
   return model?.processing === 'cloud' ? 'Cloud model' : 'Model';

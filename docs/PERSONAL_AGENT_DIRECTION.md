@@ -33,8 +33,9 @@ and what it may do. Internal prompts, model routing, and specialist mechanics
 remain advanced diagnostics. Present timing and authority as separate controls,
 not a single numbered autonomy slider.
 
-Semantic retrieval defaults to an explicitly installed local Ollama embedding
-model, with separately opted-in OpenAI or Gemini embedding credentials. Missing
+Retrieval defaults to basic word matching (the local Ollama embedding model was
+removed on 17 December 2026), with separately opted-in OpenAI or Gemini
+embedding credentials for semantic recall. Missing
 or failed embeddings degrade to source-aware lexical search. Neither selecting
 a chat model nor merely storing a cloud API key authorizes uploading saved
 knowledge for indexing. Improve goal selection and alert relevance against

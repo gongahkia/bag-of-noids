@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/config"
 	"github.com/gongahkia/hot-cross-buns/internal/extension"
 	"github.com/gongahkia/hot-cross-buns/internal/hooks"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/lsp"
 	"github.com/gongahkia/hot-cross-buns/internal/mcp"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
@@ -101,9 +99,6 @@ func newNativeExecutorConfiguration(providerName, modelName, baseURL string) (na
 		return nativeExecutorConfiguration{}, err
 	}
 	if providerName == codexOrchestrator {
-		if settings.LocalOnly() {
-			return nativeExecutorConfiguration{}, errLocalInference
-		}
 		if baseURL != "" {
 			return nativeExecutorConfiguration{}, errors.New("the Codex CLI orchestrator uses its ChatGPT login endpoint")
 		}
@@ -112,7 +107,7 @@ func newNativeExecutorConfiguration(providerName, modelName, baseURL string) (na
 			return nativeExecutorConfiguration{}, err
 		}
 		refreshCodexCatalogSoon()
-		return executorConfigurationWithExtensions(cloudCodexModel{engine}, settings, providerName+"/"+engine.Config.Model)
+		return executorConfigurationWithExtensions(engine, settings, providerName+"/"+engine.Config.Model)
 	}
 	if providerName == acpBrain {
 		if baseURL != "" {
@@ -140,8 +135,8 @@ func newNativeExecutorConfiguration(providerName, modelName, baseURL string) (na
 	if found {
 		return newCustomExecutorConfiguration(settings, custom, modelName, baseURL)
 	}
-	if settings.LocalOnly() {
-		return nativeExecutorConfiguration{}, errLocalInference
+	if config.IsRetiredLocalProvider(providerName) {
+		return nativeExecutorConfiguration{}, errRetiredLocalModel
 	}
 	if strings.TrimSpace(baseURL) == "" {
 		baseURL = settings.ProviderEndpoint(providerName)
@@ -160,7 +155,7 @@ func newNativeExecutorConfiguration(providerName, modelName, baseURL string) (na
 		Model:           modelName,
 		BaseURL:         baseURL,
 		Credentials:     &credentials,
-		Client:          &http.Client{Transport: inferenceTransport{}, Timeout: 5 * time.Minute},
+		Client:          &http.Client{Timeout: 5 * time.Minute},
 		ProviderOptions: settings.OptionsForProvider(providerName),
 	})
 	if err != nil {
@@ -187,26 +182,6 @@ func newCustomModelBackend(settings config.Settings, provider config.CustomProvi
 	if strings.TrimSpace(baseURL) == "" {
 		baseURL = provider.BaseURL
 	}
-	isLocal := localInferenceEndpoint(provider, baseURL)
-	if settings.LocalOnly() && !isLocal && provider.ID != localmodel.ProviderID {
-		return nil, errLocalInference
-	}
-	if provider.ID == localmodel.ProviderID {
-		client, err := localmodel.NewClientFromChatCompletionsURL(baseURL)
-		if err != nil {
-			return nil, fmt.Errorf("managed local provider endpoint: %w", err)
-		}
-		if localmodel.ManagedRuntimeStopped(client.BaseURL()) {
-			return nil, errors.New("the app-owned Ollama runtime is stopped; start it in Models under On this computer")
-		}
-		reviewed, found := localmodel.Resolve(modelName)
-		if !found {
-			return nil, fmt.Errorf("managed local provider model %q is not in Hot Cross Buns's reviewed catalog", modelName)
-		}
-		if err := requireLocalInferenceEligibility(reviewed, client, provider.ModelDigests[modelName]); err != nil {
-			return nil, err
-		}
-	}
 	apiKey := ""
 	if provider.APIKeyEnv != "" {
 		apiKey = os.Getenv(provider.APIKeyEnv)
@@ -226,70 +201,7 @@ func newCustomModelBackend(settings config.Settings, provider config.CustomProvi
 		ProviderName:     "custom provider " + provider.ID,
 		ReasoningEffort:  provider.ReasoningEffort,
 	}}
-	if provider.ID == localmodel.ProviderID {
-		if provider.APIKeyEnv != "" {
-			return nil, fmt.Errorf("managed local provider cannot use a credential environment variable")
-		}
-		endpoint, err := localmodel.LocalURL(baseURL)
-		if err != nil {
-			return nil, err
-		}
-		backend.Config.BaseURL = endpoint.String()
-		backend.Config.NativeStructured = true
-		backend.Config.Client, err = localmodel.ChatHTTPClient(endpoint.String(), false)
-		if err != nil {
-			return nil, err
-		}
-		if modelName == "qwen3:1.7b" {
-			// Keep the laptop model on its instruction and tool-following path.
-			temperature := 0.0
-			backend.Config.Temperature = &temperature
-			backend.Config.ReasoningEffort = "none"
-		}
-		if modelName == "qwen3:4b" {
-			// Keep structured output space available for the answer.
-			backend.Config.StructuredReasoningEffort = "none"
-		}
-		if provider.ModelDigests[modelName] == "" {
-			root, err := state.ResolveDir("")
-			if err != nil {
-				return nil, err
-			}
-			receipt, err := localmodel.NewSelectionReceipts(root).Read()
-			if err != nil {
-				return nil, fmt.Errorf("local selection receipt is unavailable; inspect and repair explicitly")
-			}
-			if receipt != nil && receipt.Tag == modelName && receipt.Endpoint == strings.TrimSuffix(endpoint.String(), "/v1/chat/completions") {
-				return nil, fmt.Errorf("native local digest binding is missing; review and select this model again")
-			}
-		}
-		var localBackend agent.Model = localmodel.TextOnlyModel{Backend: backend}
-		if digest := provider.ModelDigests[modelName]; digest != "" {
-			client, err := localmodel.NewClientFromChatCompletionsURL(endpoint.String())
-			if err != nil {
-				return nil, err
-			}
-			localBackend = localmodel.DigestCheckedModel{Backend: localBackend, Client: client, Tag: modelName, Digest: digest}
-		}
-		return localBackend, nil
-	}
-	if isLocal && (settings.LocalOnly() || provider.SelfHosted || strings.HasSuffix(baseURL, "/chat/completions")) {
-		backend.Config.NativeStructured = provider.NativeStructured
-		endpoint, err := localmodel.LocalURL(baseURL)
-		if provider.SelfHosted && baseURL == provider.BaseURL {
-			endpoint, err = localmodel.SelfHostedURL(baseURL)
-		}
-		if err != nil {
-			return nil, err
-		}
-		backend.Config.BaseURL = endpoint.String()
-		backend.Config.Client, err = localmodel.ChatHTTPClient(endpoint.String(), provider.SelfHosted && baseURL == provider.BaseURL)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		backend.Config.Client = &http.Client{Transport: inferenceTransport{}, Timeout: 5 * time.Minute}
-	}
+	backend.Config.Client = &http.Client{Timeout: 5 * time.Minute}
 	return backend, nil
 }
 
@@ -398,6 +310,9 @@ func resolveConfiguredProviderWith(settings config.Settings, providerName, reque
 		}
 		return custom.ID, modelName, nil
 	}
+	if config.IsRetiredLocalProvider(providerName) {
+		return "", "", errRetiredLocalModel
+	}
 	provider, err := model.ParseProvider(providerName)
 	if err != nil {
 		return "", "", err
@@ -413,7 +328,12 @@ func loadSettings() (config.Settings, error) {
 	return store.Load()
 }
 
+// configuredCustomProvider never returns the retired local provider: saved
+// settings may still list it, but local models were removed.
 func configuredCustomProvider(settings config.Settings, providerName string) (config.CustomProvider, bool) {
+	if config.IsRetiredLocalProvider(providerName) {
+		return config.CustomProvider{}, false
+	}
 	for _, provider := range settings.CustomProviders {
 		if strings.EqualFold(provider.ID, strings.TrimSpace(providerName)) {
 			return provider, true
@@ -456,46 +376,13 @@ func configuredModelContext(settings config.Settings, providerID, name string) (
 	}
 	configured := settings.ContextWindows[config.ModelAliasKey(providerID, name)]
 	if configured > 0 {
-		if profile.Source == "unknown deployment fallback" || profile.Source == "unallocated local runtime fallback" {
+		if profile.Source == "unknown deployment fallback" {
 			profile.Window = configured
 		} else {
 			profile.Window = min(profile.Window, configured)
 		}
 		profile.OutputReserve = min(profile.OutputReserve, profile.Window/8)
 		profile.Source = "configured model context window"
-	}
-	if providerID == localmodel.ProviderID {
-		if provider, found := configuredCustomProvider(settings, providerID); found {
-			client, clientErr := localmodel.NewClientFromChatCompletionsURL(provider.BaseURL)
-			if clientErr != nil {
-				return profile, clientErr
-			}
-			managed := localmodel.ManagedContext(client.BaseURL())
-			if managed > 0 {
-				profile.Window = managed
-				if configured > 0 {
-					profile.Window = min(configured, managed)
-				}
-				profile.OutputReserve = min(8192, profile.Window/8)
-				profile.Source = "Hot Cross Buns-managed Ollama context"
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-			loaded, err := client.Running(ctx)
-			cancel()
-			if err == nil {
-				for _, entry := range loaded {
-					if entry.Name == name && entry.ContextLength >= 1024 {
-						if managed > 0 || configured > 0 {
-							profile.Window = min(profile.Window, entry.ContextLength)
-						} else {
-							profile.Window = entry.ContextLength
-						}
-						profile.OutputReserve = min(8192, profile.Window/8)
-						profile.Source = "Ollama allocated context"
-					}
-				}
-			}
-		}
 	}
 	return profile, nil
 }

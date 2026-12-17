@@ -214,7 +214,7 @@ func (m Model) ApplyTaskPlan(action TaskPlanAction) (tea.Model, tea.Cmd) {
 		return fail(errors.New("invalid plan owner or identity"))
 	}
 	cancelPreparation := action.Action == "cancel" && (action.TaskID == m.planPreparing || action.TaskID == m.planRevising)
-	if !m.retainsRequests() || m.background || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.recallBusy || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.receiptBusy || m.running && action.Action != "inspect" && !cancelPreparation {
+	if !m.retainsRequests() || m.background || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.receiptBusy || m.running && action.Action != "inspect" && !cancelPreparation {
 		return fail(errors.New("return to the idle conversation before changing this plan"))
 	}
 	j, err := m.config.SessionStore.LoadRequests(m.conversation)

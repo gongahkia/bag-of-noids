@@ -7,7 +7,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/hot-cross-buns/internal/auth"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	modelprovider "github.com/gongahkia/hot-cross-buns/internal/model"
 )
 
@@ -56,10 +55,6 @@ func (m *Model) applyCredentialStatuses(statuses []StoredCredentialStatus) {
 }
 
 func (m Model) beginRemoveCloudCredential() (tea.Model, tea.Cmd) {
-	if m.localModels.section != cloudModelSection {
-		m.notice = notice{text: "Stored cloud credentials are removed from the Cloud section.", kind: noticeInfo}
-		return m, nil
-	}
 	cloud, found := m.selectedCloudModel()
 	if !found {
 		m.notice = notice{text: "Select a cloud provider before removing its Hot Cross Buns credential.", kind: noticeError}
@@ -99,11 +94,7 @@ func (m Model) removeCloudCredential() (tea.Model, tea.Cmd) {
 func (m Model) beginRemoveCustomProvider() (tea.Model, tea.Cmd) {
 	cloud, found := m.selectedCloudModel()
 	if !found || !cloud.custom {
-		m.notice = notice{text: "Cloud models are managed by their provider. Hot Cross Buns only removes custom endpoint metadata or local model weights here.", kind: noticeInfo}
-		return m, nil
-	}
-	if cloud.provider == localmodel.ProviderID {
-		m.notice = notice{text: "Hot Cross Buns-managed local Ollama is removed from the Local section.", kind: noticeInfo}
+		m.notice = notice{text: "Cloud models are managed by their provider. Hot Cross Buns only removes custom endpoint metadata here.", kind: noticeInfo}
 		return m, nil
 	}
 	if m.config.ModelManagement == nil {
@@ -129,17 +120,9 @@ func (m Model) removeCustomProvider() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) beginCustomProviderDiscover() (tea.Model, tea.Cmd) {
-	if m.localModels.section != cloudModelSection {
-		m.notice = notice{text: "Model discovery is available from the Cloud section.", kind: noticeInfo}
-		return m, nil
-	}
 	cloud, found := m.selectedCloudModel()
 	if !found || !cloud.custom {
 		m.notice = notice{text: "Select a custom provider before requesting its /models catalog.", kind: noticeInfo}
-		return m, nil
-	}
-	if cloud.provider == localmodel.ProviderID {
-		m.notice = notice{text: "Hot Cross Buns-managed local Ollama uses the reviewed Local catalog, not /models discovery.", kind: noticeInfo}
 		return m, nil
 	}
 	if m.config.ModelManagement == nil {

@@ -40,7 +40,7 @@ func (m Model) BranchConversation(a BranchAction) (tea.Model, tea.Cmd) {
 	if !branchRequestIdentity.MatchString(a.RequestID) || !branchIdentity.MatchString(a.ConversationID) || (a.TurnID == "" && (!branchIdentity.MatchString(a.RevisionID) || !branchIdentity.MatchString(a.RunID))) || (a.TurnID != "" && (!branchIdentity.MatchString(a.TurnID) || a.TurnRevision == 0 || a.RevisionID != "" || a.RunID != "")) || a.ConversationID != m.conversation {
 		return fail("This branch belongs to another conversation or has an invalid boundary.")
 	}
-	if m.background || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.recallBusy || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.receiptBusy || m.catalogSaving != 0 || m.running && !m.config.ManagedSessions {
+	if m.background || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.receiptBusy || m.catalogSaving != 0 || m.running && !m.config.ManagedSessions {
 		return fail("Return to the conversation and finish the current local operation before branching.")
 	}
 	eligible := false

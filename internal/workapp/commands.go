@@ -190,7 +190,7 @@ func commandPaletteEntries() []entry {
 	return []entry{
 		{title: "/help", subtitle: "Show shortcuts and common commands", kind: "command", command: "/help"},
 		{title: "/new", subtitle: "Start a new conversation", kind: "command", command: "/new"},
-		{title: "/model", subtitle: "Choose a cloud or local model", kind: "command", command: "/model"},
+		{title: "/model", subtitle: "Choose a chat model", kind: "command", command: "/model"},
 		{title: "/source", subtitle: "Change the workspace", kind: "command", command: "/source"},
 		{title: "/mode", subtitle: "Choose what Hot Cross Buns may do: auto, inspect, draft, or act", kind: "command-input", command: "/mode"},
 		{title: "/attach", subtitle: "Attach a workspace file to the next request", kind: "command-input", command: "/attach"},
@@ -489,7 +489,7 @@ func (m Model) runLocalCommand(command string) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "/model", "/models":
 		if len(fields) != 1 {
-			result = "Use /model to choose a cloud API key or local model."
+			result = "Use /model to choose your coding subscription or a cloud API key."
 			break
 		}
 		if m.config.Models == nil {
@@ -791,16 +791,6 @@ func (m Model) runLocalCommand(command string) (tea.Model, tea.Cmd) {
 		if len(fields) == 1 && m.config.RecallStatus != nil {
 			cmd := m.openRecall()
 			return m, cmd
-		}
-		if len(fields) >= 3 && fields[1] == "embeddings" && fields[2] == "install" && m.config.InstallRecall != nil {
-			m.section, m.home = "memory", false
-			if len(fields) == 4 && fields[3] == "--yes" {
-				return m.startRecallInstall()
-			}
-			if len(fields) == 3 {
-				m.recallConfirm = "install"
-				return m, nil
-			}
 		}
 		if m.config.MemoryAction == nil {
 			err = errorsUnavailable("memory")
@@ -1494,7 +1484,7 @@ func workHelp() string {
 
 ` + productguide.Current().Help + `
 
-  /model                         choose Cloud API key or Local model
+  /model                         choose a subscription or Cloud API key
   /source [PATH]                 choose the workspace
   /mode auto|inspect|draft|act   choose Work authority
   /artifact [add|remove] PATH    set expected deliverables

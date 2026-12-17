@@ -159,9 +159,6 @@ func acpIssue(settings config.Settings, name string) error {
 	if !a.Installed() {
 		return errors.New("install " + a.Name + " and put " + a.Command + " on Hot Cross Buns's PATH")
 	}
-	if settings.LocalOnly() {
-		return errLocalInference
-	}
 	return nil
 }
 
@@ -193,21 +190,5 @@ func acpModel(settings config.Settings, name string) (agent.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cloudACPModel{cliagent.ACPModel{Agent: a, Model: model, Relay: []string{executable, "acp-mcp-relay"}}}, nil
-}
-
-type cloudACPModel struct{ cliagent.ACPModel }
-
-func (m cloudACPModel) Complete(ctx context.Context, request agent.TurnRequest) (agent.Turn, error) {
-	if err := checkCloudInference(); err != nil {
-		return agent.Turn{}, err
-	}
-	return m.ACPModel.Complete(ctx, request)
-}
-
-func (m cloudACPModel) CompleteStream(ctx context.Context, request agent.TurnRequest, onText func(string)) (agent.Turn, error) {
-	if err := checkCloudInference(); err != nil {
-		return agent.Turn{}, err
-	}
-	return m.ACPModel.CompleteStream(ctx, request, onText)
+	return cliagent.ACPModel{Agent: a, Model: model, Relay: []string{executable, "acp-mcp-relay"}}, nil
 }

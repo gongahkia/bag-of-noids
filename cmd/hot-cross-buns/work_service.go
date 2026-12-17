@@ -22,7 +22,6 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
 	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
 	"github.com/gongahkia/hot-cross-buns/internal/learning"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/memory"
 	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
 	"github.com/gongahkia/hot-cross-buns/internal/personalization"
@@ -85,7 +84,7 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	// CLI subprocess costs are separate from scheduled-job model budgets.
 	// Scheduled jobs never inherit new CLI authority from user settings.
 	request.ExternalAgents = nil
-	if request.ForegroundApp && !settings.LocalOnly() {
+	if request.ForegroundApp {
 		request.ExternalAgents = settings.ExternalAgents
 	}
 	if err := applyLearningContext(stateDir, request); err != nil {
@@ -519,35 +518,12 @@ func configuredEmbedderWithSettings(stateDir string, settings config.Settings) (
 	if basicRecallOnly() {
 		return nil, errors.New("this process uses basic recall only")
 	}
+	// Basic word matching is the default and needs no embedder. A saved
+	// "ollama" provider (the retired local embedding model) reads the same.
+	if settings.Embeddings.BasicMatching() {
+		return nil, retrieval.ErrBasicMatching
+	}
 	provider := settings.Embeddings.Provider
-	if settings.LocalOnly() {
-		provider = "ollama"
-	}
-	if provider == "" || provider == "ollama" {
-		client, managed, err := recallClient(stateDir)
-		if err != nil {
-			return nil, err
-		}
-		digest := ""
-		if managed {
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-			defer cancel()
-			models, err := client.Models(ctx)
-			if err != nil {
-				return nil, err
-			}
-			for _, model := range models {
-				if model.Name == localmodel.RecallTag {
-					digest, _ = localmodel.ModelDigest(model.Digest)
-					break
-				}
-			}
-			if digest == "" {
-				return nil, errors.New("enhanced recall is unavailable on the app-owned Ollama runtime")
-			}
-		}
-		return retrieval.Meter(retrieval.NewLocalEmbedder(client, digest), stateDir), nil
-	}
 	if !settings.Embeddings.CloudUploadApproved {
 		return nil, errors.New("cloud retrieval upload is not approved")
 	}
@@ -574,7 +550,7 @@ func configuredEmbedderWithSettings(stateDir string, settings config.Settings) (
 	if err != nil {
 		return nil, err
 	}
-	return retrieval.Meter(cloudRecallPolicy{e}, stateDir), nil
+	return retrieval.Meter(e, stateDir), nil
 }
 
 func memoryIDs(records []memory.Record) []string {
@@ -726,7 +702,7 @@ func configureWorkRoles(executor *workrun.Executor, settings config.Settings, st
 		}
 		model, err := nativeWorkModel(role.Provider, role.Model, "")
 		if err != nil {
-			if errors.Is(err, errLocalInference) {
+			if errors.Is(err, errRetiredLocalModel) {
 				if role.Name != "code" {
 					executor.RoleModels[role.Name] = unavailableSpecialistModel{role.Name}
 				}

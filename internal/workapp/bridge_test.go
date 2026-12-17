@@ -142,11 +142,6 @@ func TestBridgeReportsOnlyActivePendingOperations(t *testing.T) {
 		t.Fatal("agreement save missing")
 	}
 	model.followupSaving = false
-	model.recallBusy = true
-	if model.BridgeState().PendingOperation != "Installing local recall…" {
-		t.Fatal("recall install missing")
-	}
-	model.recallBusy = false
 	if model.BridgeState().PendingOperation != "" {
 		t.Fatal("completed operation still reports progress")
 	}

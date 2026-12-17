@@ -36,6 +36,9 @@ type WorkRole struct {
 }
 
 type Settings struct {
+	// InferenceMode is retired: it held "local_only" or "allow_cloud" before
+	// local models were removed on 17 December 2026. It still parses and is
+	// written back unchanged, but nothing acts on it.
 	InferenceMode  string             `json:"inference_mode,omitempty"`
 	FileNavigation filenav.Settings   `json:"file_navigation,omitzero"`
 	MemorySync     MemorySyncSettings `json:"memory_sync,omitzero"`
@@ -46,7 +49,7 @@ type Settings struct {
 	Version        int                `json:"version"`
 	Defaults       Defaults           `json:"defaults"`
 	// ModelFallbacks are backup chat models, in order, for steps whose
-	// chosen provider is unavailable. Local Only still applies to each.
+	// chosen provider is unavailable.
 	ModelFallbacks []ModelChoice     `json:"model_fallbacks,omitempty"`
 	Embeddings     EmbeddingSettings `json:"embeddings"`
 	Theme          string            `json:"theme,omitempty"`
@@ -161,9 +164,11 @@ type ExtensionTrust struct {
 
 // CustomProvider persists one OpenAI-compatible Chat Completions endpoint.
 // APIKeyEnv identifies a process environment variable; config.json never
-// contains the key itself. An empty APIKeyEnv is the intended keyless route for
-// local servers such as Ollama, LM Studio, and vLLM when configured that way.
+// contains the key itself.
 type CustomProvider struct {
+	// SelfHosted and ModelDigests belonged to the local-model support removed
+	// on 17 December 2026. They still parse so older files load, but nothing
+	// reads them.
 	SelfHosted       bool              `json:"self_hosted,omitempty"`
 	NativeStructured bool              `json:"native_structured,omitempty"`
 	ReasoningEffort  string            `json:"reasoning_effort,omitempty"`
@@ -193,10 +198,65 @@ type Store struct {
 // Default returns usable settings without requiring a file on disk.
 func Default() Settings {
 	limits := snapshot.DefaultLimits()
-	return Settings{Version: version, InferenceMode: "local_only", Embeddings: EmbeddingSettings{Provider: "ollama"}, Execution: sandbox.DefaultPolicy(), Snapshots: SnapshotSettings{MaxFiles: limits.MaxFiles, MaxTotalBytes: limits.MaxTotal, MaxFileBytes: limits.MaxFileBytes}, Notifications: NotificationSettings{Desktop: true}, JobDefaults: JobDefaults{Timezone: "Local", Missed: "run_once"}}
+	return Settings{Version: version, Execution: sandbox.DefaultPolicy(), Snapshots: SnapshotSettings{MaxFiles: limits.MaxFiles, MaxTotalBytes: limits.MaxTotal, MaxFileBytes: limits.MaxFileBytes}, Notifications: NotificationSettings{Desktop: true}, JobDefaults: JobDefaults{Timezone: "Local", Missed: "run_once"}}
 }
 
-func (s Settings) LocalOnly() bool { return s.InferenceMode == "local_only" }
+// LocalOnly reports the retired Local Only inference mode. Local models were
+// removed on 17 December 2026, so nothing can force local inference any more:
+// a saved inference_mode still parses but is ignored, and this always reports
+// false. It is kept so older callers compile unchanged.
+func (s Settings) LocalOnly() bool { return false }
+
+// RetiredLocalProviderID is the app-managed local-model provider that saved
+// settings from before 17 December 2026 may still name. Hot Cross Buns no
+// longer runs local chat models: the entry stays in the user's file untouched
+// but is never used, and a default that names it reads as "no chat model
+// selected".
+const RetiredLocalProviderID = "hot-cross-buns-local"
+
+// RetiredLocalModelNotice is the one-line notice shown where model status
+// appears when saved settings still select the retired local provider.
+const RetiredLocalModelNotice = "Local models were removed on 17 December 2026. Choose your coding subscription or an API key in Models."
+
+// IsRetiredLocalProvider reports whether id names the retired local provider.
+func IsRetiredLocalProvider(id string) bool {
+	return strings.EqualFold(strings.TrimSpace(id), RetiredLocalProviderID)
+}
+
+// SelectsRetiredLocalModel reports whether the saved chat default still
+// points at the retired local provider.
+func (s Settings) SelectsRetiredLocalModel() bool {
+	return IsRetiredLocalProvider(s.Defaults.Provider)
+}
+
+// ChatDefaults returns the saved chat default, reading a retired local
+// selection as no selection.
+func (s Settings) ChatDefaults() Defaults {
+	if s.SelectsRetiredLocalModel() {
+		return Defaults{}
+	}
+	return s.Defaults
+}
+
+// BasicMatching reports whether recall uses basic word matching: the default,
+// which needs no download. A saved "ollama" provider (the retired local
+// embedding model) reads as basic matching.
+func (e EmbeddingSettings) BasicMatching() bool {
+	switch strings.TrimSpace(e.Provider) {
+	case "", "basic", "ollama":
+		return true
+	}
+	return false
+}
+
+// RecallProvider is the effective recall provider: "basic", "openai" or
+// "gemini".
+func (e EmbeddingSettings) RecallProvider() string {
+	if e.BasicMatching() {
+		return "basic"
+	}
+	return e.Provider
+}
 
 // ProviderEndpoint returns a persisted non-secret endpoint override for one
 // built-in provider. Callers may still supply an explicit one-run override.
@@ -301,8 +361,6 @@ func (s Store) Load() (Settings, error) {
 		return Settings{}, fmt.Errorf("read configuration file: %w", err)
 	}
 	settings := Default()
-	// Existing configuration files can retain their selected providers.
-	settings.InferenceMode = ""
 	if err := json.Unmarshal(contents, &settings); err != nil {
 		return Settings{}, fmt.Errorf("decode configuration file: %w", err)
 	}
@@ -359,9 +417,9 @@ func (s Store) Save(settings Settings) error {
 }
 
 func validate(settings Settings) error {
-	switch settings.InferenceMode {
-	case "", "local_only", "allow_cloud":
-	default:
+	// inference_mode is retired (Local Only was removed with local models on
+	// 17 December 2026). Older files may still carry it; it is ignored.
+	if len(settings.InferenceMode) > 64 {
 		return errors.New("invalid inference mode")
 	}
 	if err := settings.MemorySync.Validate(); err != nil {
@@ -394,10 +452,12 @@ func validate(settings Settings) error {
 	if settings.Version != version {
 		return fmt.Errorf("unsupported configuration version %d", settings.Version)
 	}
-	if settings.Embeddings.Provider != "" && settings.Embeddings.Provider != "ollama" && settings.Embeddings.Provider != "openai" && settings.Embeddings.Provider != "gemini" {
+	// "ollama" is the retired local embedding model; it still parses and
+	// reads as basic matching.
+	if !settings.Embeddings.BasicMatching() && settings.Embeddings.Provider != "openai" && settings.Embeddings.Provider != "gemini" {
 		return fmt.Errorf("unknown embeddings provider %q", settings.Embeddings.Provider)
 	}
-	if settings.Embeddings.Provider != "" && settings.Embeddings.Provider != "ollama" && !settings.Embeddings.CloudUploadApproved {
+	if !settings.Embeddings.BasicMatching() && !settings.Embeddings.CloudUploadApproved {
 		return errors.New("cloud embeddings require explicit upload approval")
 	}
 	if len(settings.Defaults.Provider) > 128 || len(settings.Defaults.Model) > 512 {

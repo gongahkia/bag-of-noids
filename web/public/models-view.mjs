@@ -1,15 +1,9 @@
 import { element } from './text.mjs';
 import { brandIcon, providerBrand, providerLabel, specialistBrand } from './brands.mjs';
 import { viewTransition } from './surface-motion.mjs';
-import { localModelsView } from './local-models.mjs';
-import { localEndpointView } from './local-endpoint.mjs';
 import { icon } from './icons.mjs';
 
-export function isLocalModel(model) {
-  return model.provider === 'hot-cross-buns-local' || ['local', 'local_endpoint'].includes(model.processing);
-}
-
-export function modelsView({ state, request, choose, local, providers, localRequest, assign, composeTeam, voice, initialTab = 'orchestrator', initialSource = 'cloud' }) {
+export function modelsView({ state, request, choose, providers, assign, composeTeam, voice, initialTab = 'orchestrator' }) {
   const root = element('section', undefined, 'models-dashboard');
   const overview = element('details', undefined, 'models-overview');
   const currentModel = element('summary');
@@ -20,13 +14,11 @@ export function modelsView({ state, request, choose, local, providers, localRequ
   const notice = element('p','','issue'); notice.hidden = true; notice.setAttribute('role','status');
   const buttons = new Map(), expanded = new Set();
   let inventory, selected = voice && initialTab === 'voice' ? 'voice' : 'orchestrator', busy = false, loadingInventory = false, signature;
-  let source = initialSource, query = '', localPane;
-  const endpointPane = assign ? localEndpointView(assign) : null;
+  let query = '';
   const catalog = element('div', undefined, 'models-catalog');
   const toolbar = element('div', undefined, 'models-catalog-toolbar');
   const searchField = element('div', undefined, 'models-search');
   const search = element('input'); search.type = 'search'; search.placeholder = 'Search models or providers'; search.setAttribute('aria-label', 'Search models or providers');
-  const sources = element('div', undefined, 'models-sources'); sources.setAttribute('role', 'group'); sources.setAttribute('aria-label', 'Orchestrator model source');
   const results = element('div', undefined, 'models-catalog-results'); results.setAttribute('role', 'region'); results.setAttribute('aria-label', 'Orchestrator model catalog'); results.tabIndex = 0;
   search.addEventListener('input', () => { query = search.value; results.scrollTop = 0; renderCatalog(); });
   const motion = viewTransition(body);
@@ -109,7 +101,7 @@ export function modelsView({ state, request, choose, local, providers, localRequ
     return section;
   }
   function renderCatalog() {
-    const choices = (state().composer?.models || []).filter(model => isLocalModel(model) === (source === 'local'));
+    const choices = state().composer?.models || [];
     for (const detail of results.querySelectorAll('details[data-provider]')) {
       if (detail.dataset.filtered) continue;
       if (detail.open) expanded.add(detail.dataset.provider); else expanded.delete(detail.dataset.provider);
@@ -119,14 +111,6 @@ export function modelsView({ state, request, choose, local, providers, localRequ
     if (available.length) {
       results.append(element('h4', 'Configured models'));
       for (const model of available) results.append(modelRow(model, !!model.unavailable && model.provider !== 'codex-cli' && model.provider !== 'pi'));
-    }
-    if (source === 'local') {
-      if (localRequest) {
-        if (!localPane) { localPane = localModelsView({ request: localRequest }); void localPane.load(); }
-        localPane.filter(query);
-        results.append(localPane.catalog);
-      } else if (!available.length) results.append(element('p', 'No configured local models match.', 'hint'));
-      return;
     }
     const providersList = (inventory?.providers || []).filter(provider => matches(provider.id, providerLabel(provider.id), ...(provider.models || [])));
     if (providersList.length) results.append(element('h4', 'Browse providers'));
@@ -229,44 +213,8 @@ export function modelsView({ state, request, choose, local, providers, localRequ
     body.replaceChildren();
     if(selected==='orchestrator') {
       body.append(element('h3', 'Chat models you can use', 'sr-only'));
-      sources.replaceChildren();
-      for (const [id, label] of [['cloud', 'Cloud models'], ['local', 'On this computer']]) {
-        const control = button(label, () => {
-          source = id;
-          query = search.value = '';
-          results.scrollTop = 0;
-          render();
-          sources.querySelector('[aria-pressed="true"]').focus();
-          motion.reveal();
-        });
-        control.setAttribute('aria-pressed', String(source === id)); control.disabled = busy; sources.append(control);
-      }
       body.append(catalog); renderCatalog();
-      if (source === 'local') {
-        if (localPane) body.append(localPane.element);
-        else body.append(button('Manage local models', local));
-        if (endpointPane) body.append(endpointPane);
-      }
       if (assign && inventory?.fallbacks) body.append(backupSection());
-      if (assign && inventory) {
-        const localOnly = inventory.inference_mode === 'local_only';
-        const setting = element('section', undefined, 'models-inference');
-        const policy = element('div');
-        policy.append(element('strong', localOnly ? 'Local Only is on' : 'Cloud inference is allowed'),
-          element('p', 'Applies to chat, Work, specialists, and memory.', 'hint'));
-        setting.append(policy,
-          button(localOnly ? 'Allow cloud inference' : 'Use Local Only', async () => {
-            try {
-              await assign({ action: 'inference_mode', mode: localOnly ? 'allow_cloud' : 'local_only' });
-              if (!localOnly) source = 'local';
-              await load();
-            } catch (error) {
-              notice.textContent = error.message;
-              notice.hidden = false;
-            }
-          }));
-        body.append(setting);
-      }
       if(composer?.disabled)body.append(element('p',composer.disabled,'hint'));
       if (searchFocused) search.focus({ preventScroll: true });
     } else {
@@ -294,10 +242,8 @@ export function modelsView({ state, request, choose, local, providers, localRequ
     root.setAttribute('aria-busy', 'true');
     try {
       const result = await request();
-      if (!inventory && result.inventory?.inference_mode === 'local_only') source = 'local';
       inventory = result.inventory;
       if (!inventory) throw Error('Model assignments are unavailable. Refresh to try again.');
-      if (selected === 'orchestrator' && source === 'local' && localPane) await localPane.load();
       render();
     } catch (error) {
       notice.textContent = error.message;
@@ -309,7 +255,7 @@ export function modelsView({ state, request, choose, local, providers, localRequ
   }
   const refresh = button(undefined, () => void load(), 'quiet models-refresh');
   refresh.append(icon('refresh-cw')); refresh.setAttribute('aria-label', 'Refresh'); refresh.title = 'Refresh models';
-  searchField.append(icon('search'), search); toolbar.append(searchField, sources, refresh); catalog.append(toolbar, results);
+  searchField.append(icon('search'), search); toolbar.append(searchField, refresh); catalog.append(toolbar, results);
   const providerSetup = button('Provider setup', () => providers());
   const header = element('div', undefined, 'models-header'); header.append(tabs, providerSetup);
   const footer = element('div', undefined, 'review-actions'); footer.append(button('Refresh', () => void load()));

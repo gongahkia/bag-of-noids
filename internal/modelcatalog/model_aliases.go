@@ -2,7 +2,6 @@ package modelcatalog
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -38,14 +37,15 @@ func (m Model) updateModelRename(message tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "enter":
 		rename := m.localModels.renaming
-		if m.localModels.manager == nil {
+		if m.config.RenameModel == nil {
 			m.notice = notice{text: "Model management is unavailable in this TUI session.", kind: noticeError}
 			return m, nil
 		}
 		m.localModels.renaming = nil
 		m.localModels.action = localModelRenaming
-		operation := startLocalModelOperation(func(ctx context.Context, _ func(LocalProgress)) localModelOperationDone {
-			aliases, err := m.localModels.manager.Rename(ctx, rename.provider, rename.model, rename.input.Value())
+		renameModel := m.config.RenameModel
+		operation := startLocalModelOperation(func(ctx context.Context) localModelOperationDone {
+			aliases, err := renameModel(ctx, rename.provider, rename.model, rename.input.Value())
 			return localModelOperationDone{aliases: aliases, err: err}
 		})
 		m.localModels.operation = operation
@@ -57,13 +57,6 @@ func (m Model) updateModelRename(message tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) selectedModelIdentity() (string, string, bool) {
-	if m.localModels.section == localModelSection {
-		local, found := m.selectedLocalModel()
-		if !found {
-			return "", "", false
-		}
-		return "hot-cross-buns-local", local.OllamaModel, true
-	}
 	cloud, found := m.selectedCloudModel()
 	if !found || !cloud.selectable {
 		return "", "", false
@@ -82,52 +75,8 @@ func (m Model) modelDisplayName(provider, model, fallback string) string {
 	return fallback
 }
 
-func (m *Model) moveLocalModelSelection(delta int) {
-	if len(m.localModels.catalog.Models) == 0 {
-		m.localModels.selected = 0
-		return
-	}
-	m.localModels.selected = (m.localModels.selected + delta + len(m.localModels.catalog.Models)) % len(m.localModels.catalog.Models)
-}
-
-func (m *Model) applyLocalCatalog(catalog LocalCatalog) {
-	selectedID := ""
-	if selected, found := m.selectedLocalModel(); found {
-		selectedID = selected.ID
-	}
-	m.localModels.catalog = catalog
-	m.applyModelAliases(m.config.ModelAliases)
-	m.localModels.selected = 0
-	for index, model := range catalog.Models {
-		if model.ID == selectedID {
-			m.localModels.selected = index
-			break
-		}
-	}
-}
-
-func (m *Model) applyLocalUpdate(update LocalUpdate) {
-	if update.ModelAliases != nil {
-		m.applyModelAliases(update.ModelAliases)
-	}
-	m.applyLocalCatalog(update.Catalog)
-	m.config.CustomProviders = append([]config.CustomProvider(nil), update.CustomProviders...)
-	m.provider.SetValue(update.Provider)
-	m.model.SetValue(update.Model)
-	m.persistDraft()
-	m.refreshPreflight()
-}
-
 func (m *Model) applyModelAliases(aliases map[string]string) {
 	m.config.ModelAliases = cloneModelAliasMap(aliases)
-	for index := range m.localModels.catalog.Models {
-		model := &m.localModels.catalog.Models[index]
-		fallback := model.DefaultName
-		if fallback == "" {
-			fallback = model.Name
-		}
-		model.Name = m.modelDisplayName("hot-cross-buns-local", model.OllamaModel, fallback)
-	}
 }
 
 func cloneModelAliasMap(aliases map[string]string) map[string]string {
@@ -140,18 +89,6 @@ func cloneModelAliasMap(aliases map[string]string) map[string]string {
 
 func (m Model) localModelActionLabel() string {
 	switch m.localModels.action {
-	case localModelRefreshing:
-		return "checking local runtime"
-	case localModelPulling:
-		return "downloading selected model"
-	case localModelStarting:
-		return "starting Ollama"
-	case localModelInstalling:
-		return "installing Ollama"
-	case localModelUsing:
-		return "selecting local model"
-	case localModelRemoving:
-		return "removing selected model"
 	case localModelRenaming:
 		return "saving model display name"
 	case localModelDiscovering:
@@ -159,16 +96,4 @@ func (m Model) localModelActionLabel() string {
 	default:
 		return ""
 	}
-}
-
-func (m Model) localModelProgressLabel() string {
-	progress := m.localModels.progress
-	status := strings.TrimSpace(progress.Status)
-	if status == "" {
-		status = "working"
-	}
-	if progress.Total > 0 && progress.Completed >= 0 {
-		return fmt.Sprintf("%s (%d%%)", status, progress.Completed*100/progress.Total)
-	}
-	return status
 }

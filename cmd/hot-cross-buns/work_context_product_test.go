@@ -79,7 +79,7 @@ func TestMemorySetupExplainsStorageRetrievalAndChatSeparately(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(status.Storage, "local") || !strings.Contains(status.Retrieval, "Ollama") || !strings.Contains(status.Chat, "remotely") {
+	if !strings.Contains(status.Storage, "local") || !strings.Contains(status.Retrieval, "Basic word matching") || !strings.Contains(status.Chat, "remotely") {
 		t.Fatalf("missing processing distinctions: %#v", status)
 	}
 }

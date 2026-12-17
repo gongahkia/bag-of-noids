@@ -11,7 +11,6 @@ import (
 func TestDesktopCloudFieldsPreserveSecretRedaction(t *testing.T) {
 	p := NewModelCatalogPanel(Config{})
 	form := newCloudModelSetupForm(modelprovider.OpenAI, "test-model", "", nil, 80)
-	p.model.screen = localModelsScreen
 	p.model.localModels.cloudSetup = &form
 	panel := p.UISnapshot()
 	for i, row := range panel.Rows {

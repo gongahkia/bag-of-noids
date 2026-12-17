@@ -35,11 +35,10 @@ import { localBrowser } from './local-browser.mjs';
 import { agentEditFollower } from './agent-activity.mjs';
 import {contextMeter} from './context-meter.mjs';
 import { modelPicker } from './model-picker.mjs';
-import { isLocalModel, modelsView } from './models-view.mjs';
+import { modelsView } from './models-view.mjs';
 let modelDashboard;
 import { settingsView } from './views.mjs';
 import { liveEvents } from './live-events.mjs';
-import { localModelsView } from './local-models.mjs';
 import { eventEndpoint } from './event-hooks.mjs';
 import { transcriptFind } from './find.mjs';
 import { readingPosition } from './reading.mjs';
@@ -160,7 +159,7 @@ const models = modelPicker({select: async (action, state) => {
   if (pending || snapshot.context !== state.context) throw new Error('Resolve the current message before changing models or effort.');
   await flush();
   await frame({type:'composer',composer:{id:state.composer.id,request_id:crypto.randomUUID(),...action}}, state.context);
-}, local: () => void execute(showLocalModels), providers: () => void execute(showProviderSetup)});
+}, providers: () => void execute(showProviderSetup)});
 document.body.append(models.element);
 $("attach").replaceChildren(icon("plus"));
 $("send").replaceChildren(icon("send"));
@@ -717,20 +716,9 @@ async function applyChatControl(control, context) {
         const available = prefs.models.filter(row => !row.unavailable);
         let choice;
         if (control.local) {
-          const choices = available.filter(isLocalModel);
-          choice = choices[0];
-          if (choices.length !== 1 || choice.processing !== 'local') {
-            await showModels('orchestrator', 'local');
-            return choices.length ? 'I opened Models → On this computer so you can choose a local model.'
-              : 'No local chat model is ready to select. I opened Models → On this computer to help you set one up.';
-          }
-          const { local } = await call({ op: 'local-models', context, action: 'local_status', app_owned: false });
-          if (snapshot.context !== context) throw new Error('The conversation changed before the model could be selected.');
-          if (!local?.reachable || !local.installed_known || local.selection_block ||
-              !local.installed?.some(model => model.tag === choice.model && model.matches_saved_digest)) {
-            await showModels('orchestrator', 'local');
-            return 'I couldn’t verify the installed local model. I opened Models → On this computer to check its runtime.';
-          }
+          // Local chat models were removed on 17 December 2026.
+          await showModels('orchestrator');
+          return 'Local models were removed on 17 December 2026. Choose your coding subscription or an API key in Models.';
         } else {
           const requested = control.value.toLowerCase();
           const choices = available.filter(row => [row.model, row.label, row.provider + '/' + row.model]
@@ -1145,9 +1133,9 @@ $('plan-mode').addEventListener('click', () => {
   else if (target.conversation) void execute(async () => { await flush(); await call({op:'open-work',context:snapshot.context,id:target.conversation}); });
 });
 
-async function showModels(initialTab, initialSource) {
+async function showModels(initialTab) {
   const context = snapshot.context;
-  const view = modelsView({voice,initialTab,initialSource,state:()=>snapshot.state || {}, request:()=>call({op:'providers',action:'inventory',context}),
+  const view = modelsView({voice,initialTab,state:()=>snapshot.state || {}, request:()=>call({op:'providers',action:'inventory',context}),
     choose:async model=>{const state=snapshot.state;if(snapshot.context!==context||pending)throw Error('Return to the original chat before selecting a model.');await flush();await frame({type:'composer',composer:{id:state.composer.id,request_id:crypto.randomUUID(),action:'model',provider:model.provider,model:model.model}},context);},
     composeTeam:roles=>{
       if (snapshot.context !== context || pending) throw Error('Return to the original chat before choosing a team.');
@@ -1159,14 +1147,9 @@ async function showModels(initialTab, initialSource) {
       input.focus();
       input.setSelectionRange(prefix.length, input.value.length);
     },
-    local:()=>void execute(showLocalModels),providers:(provider,model)=>void execute(()=>showProviderSetup(provider,model)),
-    localRequest:body=>call({op:'local-models',context,...body}),assign:body=>call({op:'providers',context,...body})});
+    providers:(provider,model)=>void execute(()=>showProviderSetup(provider,model)),
+    assign:body=>call({op:'providers',context,...body})});
   modelDashboard=view;openDetail('Models',view.element);await view.load();
-}
-async function showLocalModels() {
-  const context = snapshot.context;
-  const pane = localModelsView({ request: body => call({ op: 'local-models', context, ...body }) });
-  openDetail('Local models', pane.element); await pane.load();
 }
 const providerForms = providerSetup({ call, execute, openDetail, closeDetail: () => dialog.close(), detailTitle: () => $('detail-title') });
 const showProviderSetup = (provider, model) => providerForms.show(provider, model, snapshot.context);

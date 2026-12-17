@@ -181,9 +181,7 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 	if err != nil {
 		return err
 	}
-	localModels := newLocalModelManager(settingsStore)
 	nativeProviders := &nativeProviderBackend{settings: settingsStore, stateDir: stateDir}
-	defer localModels.Close()
 	connections := &connectionControls{stateDir: stateDir}
 	application := workapp.New(workapp.Config{
 		MaintainHistory:          func(ctx context.Context) error { return runSummaryMaintenance(ctx, stateDir) },
@@ -245,12 +243,13 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 			}
 			return personalization.ApplyMemoryCatalog(stateDir, action)
 		},
-		Models:              workModelPanel(settingsStore, stateDir, localModels),
+		Models:              workModelPanel(settingsStore, stateDir),
 		ComposerModels:      func() ([]workapp.ComposerModel, error) { return workComposerModels(settingsStore, stateDir) },
 		SelectComposerModel: workModelDefaults{settings: settingsStore}.SetDefaults,
 		SelectedModel: func() (string, string, error) {
 			current, err := settingsStore.Load()
-			return current.Defaults.Provider, current.Defaults.Model, err
+			selected := current.ChatDefaults()
+			return selected.Provider, selected.Model, err
 		},
 		ModelStatus: func() (workapp.ModelStatus, error) {
 			return currentWorkModelStatus(settingsStore, stateDir)
@@ -408,9 +407,6 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 		},
 		ConfigureChatHistory: func(enabled bool) error {
 			return settingsStore.Update(func(settings *config.Settings) error { settings.Desktop.ReferToChats = &enabled; return nil })
-		},
-		InstallRecall: func(ctx context.Context, progress func(string)) error {
-			return installWorkRecall(ctx, stateDir, progress)
 		},
 		ReadContext: func(workID, activeGoal string) (workapp.ContextState, error) {
 			return readWorkContext(stateDir, workID, activeGoal)
@@ -616,7 +612,7 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 			defer release()
 			return sessions.CreateChat(source, time.Now())
 		},
-		FirstRun: settings.Defaults.Provider == "" && len(conversations) == 0,
+		FirstRun: settings.ChatDefaults().Provider == "" && len(conversations) == 0,
 		JobAction: func(arguments []string) (string, error) {
 			release, err := state.Guard(stateDir, false)
 			if err != nil {

@@ -99,10 +99,8 @@ func piCatalogModel(name string) (cliagent.PiCatalogModel, bool) {
 }
 
 func piDefaultModel(settings config.Settings) string {
-	for _, model := range piCatalog() {
-		if !settings.LocalOnly() || model.Local {
-			return model.HCBName()
-		}
+	if models := piCatalog(); len(models) > 0 {
+		return models[0].HCBName()
 	}
 	return ""
 }
@@ -114,12 +112,8 @@ func piIssue(settings config.Settings, name string) error {
 	if !cliagent.ValidPiModelName(name) {
 		return errors.New("choose a Pi model as provider/model")
 	}
-	model, found := piCatalogModel(name)
-	if !found {
+	if _, found := piCatalogModel(name); !found {
 		return errors.New("Pi has no login for this model; sign in with pi /login or choose another model")
-	}
-	if settings.LocalOnly() && !model.Local {
-		return errLocalInference
 	}
 	return nil
 }
@@ -160,14 +154,5 @@ func piModel(settings config.Settings, name string) (agent.Model, error) {
 	if entry, _ := piCatalogModel(name); entry.Local {
 		return model, nil
 	}
-	return cloudPiModel{model}, nil
-}
-
-type cloudPiModel struct{ cliagent.PiModel }
-
-func (m cloudPiModel) Complete(ctx context.Context, request agent.TurnRequest) (agent.Turn, error) {
-	if err := checkCloudInference(); err != nil {
-		return agent.Turn{}, err
-	}
-	return m.PiModel.Complete(ctx, request)
+	return model, nil
 }

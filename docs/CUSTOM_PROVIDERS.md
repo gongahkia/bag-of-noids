@@ -2,11 +2,10 @@
 
 **Interface status:** Hot Cross Buns runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
 
-For Hot Cross Buns's reviewed Ollama Work and coding-model catalog, use the **Local**
-section of [`/model`](LOCAL_MODELS.md). It downloads a selected package with
-explicit confirmation and binds it to every native Hot Cross Buns interface without
-manually entering an endpoint. This document covers the separate path for a
-local server or compatible endpoint that you operate yourself.
+Hot Cross Buns no longer downloads, runs or manages local chat models: that
+support was removed on 17 December 2026. This document covers a compatible
+endpoint that you operate yourself; Hot Cross Buns treats it like any other
+provider and does not start, stop or update it.
 
 Hot Cross Buns's custom-provider path is for an OpenAI-compatible Chat Completions
 endpoint that you operate or have independently documented. It keeps Hot Cross Buns's

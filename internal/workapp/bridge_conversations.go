@@ -89,7 +89,7 @@ func (m *Model) refreshBridgeFollowing() {
 // A stale sidebar click cannot select a different row or bypass active work.
 func (m Model) OpenBridgeConversation(action BridgeConversationAction) (tea.Model, tea.Cmd) {
 	m.bridgeNotice = ""
-	if (m.running && !m.config.ManagedSessions) || m.controlBusy || m.followupSaving || m.recallBusy || m.bridgeExternal != nil {
+	if (m.running && !m.config.ManagedSessions) || m.controlBusy || m.followupSaving || m.bridgeExternal != nil {
 		m.bridgeNotice = "Finish or stop the current operation before switching conversations."
 		return m, nil
 	}

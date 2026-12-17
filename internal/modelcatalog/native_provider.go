@@ -4,28 +4,23 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/localruntime"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
 )
 
 // NativeProviderAction is finite host input. APIKey is save-only transient data,
 // never a display model, request journal, command argument or completion field.
 type NativeProviderAction struct {
-	InferenceMode string               `json:"inference_mode,omitempty"`
-	Role          string               `json:"role,omitempty"`
-	MaxSteps      int                  `json:"max_steps,omitempty"`
-	Inherit       bool                 `json:"inherit,omitempty"`
-	AppOwned      bool                 `json:"app_owned,omitempty"`
-	ModelID       string               `json:"model_id,omitempty"`
-	OperationID   string               `json:"operation_id,omitempty"`
-	Generation    string               `json:"generation,omitempty"`
-	RequestID     string               `json:"request_id"`
-	Action        string               `json:"action"`
-	Provider      string               `json:"provider,omitempty"`
-	ReviewID      string               `json:"review_id,omitempty"`
-	Input         *NativeProviderInput `json:"input,omitempty"`
-	ReplaceKey    bool                 `json:"replace_key,omitempty"`
-	APIKey        string               `json:"api_key,omitempty"`
+	Role       string               `json:"role,omitempty"`
+	MaxSteps   int                  `json:"max_steps,omitempty"`
+	Inherit    bool                 `json:"inherit,omitempty"`
+	ModelID    string               `json:"model_id,omitempty"`
+	RequestID  string               `json:"request_id"`
+	Action     string               `json:"action"`
+	Provider   string               `json:"provider,omitempty"`
+	ReviewID   string               `json:"review_id,omitempty"`
+	Input      *NativeProviderInput `json:"input,omitempty"`
+	ReplaceKey bool                 `json:"replace_key,omitempty"`
+	APIKey     string               `json:"api_key,omitempty"`
 	// Fallbacks replaces the ordered backup chat models (action "fallbacks").
 	Fallbacks []ModelChoice `json:"fallbacks,omitempty"`
 }
@@ -74,32 +69,25 @@ type NativeProviderReview struct {
 	SetsDefaults     bool              `json:"sets_defaults"`
 }
 type NativeProviderResult struct {
-	Inventory       *NativeModelInventory        `json:"inventory,omitempty"`
-	Runtime         *localruntime.Status         `json:"runtime,omitempty"`
-	RuntimeReview   *localruntime.Review         `json:"runtime_review,omitempty"`
-	FutureSelection *NativeFutureSelection       `json:"future_selection,omitempty"`
-	LocalReview     *NativeLocalSelectionReview  `json:"local_review,omitempty"`
-	LocalReceipt    *NativeLocalSelectionReceipt `json:"local_receipt,omitempty"`
-	Local           *NativeLocalStatus           `json:"local,omitempty"`
-	RequestID       string                       `json:"request_id"`
-	Action          string                       `json:"action"`
-	Provider        string                       `json:"provider,omitempty"`
-	Rows            []NativeProviderRow          `json:"rows,omitempty"`
-	Review          *NativeProviderReview        `json:"review,omitempty"`
-	Confirmed       bool                         `json:"confirmed"`
-	Changed         bool                         `json:"changed"`
-	Conflict        bool                         `json:"conflict"`
-	Error           string                       `json:"error,omitempty"`
-	Notice          string                       `json:"notice,omitempty"`
+	Inventory *NativeModelInventory `json:"inventory,omitempty"`
+	RequestID string                `json:"request_id"`
+	Action    string                `json:"action"`
+	Provider  string                `json:"provider,omitempty"`
+	Rows      []NativeProviderRow   `json:"rows,omitempty"`
+	Review    *NativeProviderReview `json:"review,omitempty"`
+	Confirmed bool                  `json:"confirmed"`
+	Changed   bool                  `json:"changed"`
+	Conflict  bool                  `json:"conflict"`
+	Error     string                `json:"error,omitempty"`
+	Notice    string                `json:"notice,omitempty"`
 }
 
 // NativeModelInventory contains configuration metadata, never executable paths,
 // credential values, native login files or private provider options.
 type NativeModelInventory struct {
-	InferenceMode string              `json:"inference_mode,omitempty"`
-	Fallbacks     []ModelChoice       `json:"fallbacks"`
-	Agents        []NativeAgentModel  `json:"agents"`
-	Providers     []NativeProviderRow `json:"providers"`
+	Fallbacks []ModelChoice       `json:"fallbacks"`
+	Agents    []NativeAgentModel  `json:"agents"`
+	Providers []NativeProviderRow `json:"providers"`
 }
 type NativeAgentModel struct {
 	Name           string `json:"name"`

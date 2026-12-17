@@ -16,7 +16,7 @@ const providerOnboardingUsage = `usage:
 
 Provider onboarding stores a direct provider API key. Use hot-cross-buns provider list
 to inspect custom OpenAI-compatible endpoints, or /model in the TUI to choose
-Cloud API key or Local model.`
+a model.`
 
 // onboardProvider is the provider-first API-key setup path. Hot Cross Buns does not
 // authenticate through subscription or external coding-agent harnesses.

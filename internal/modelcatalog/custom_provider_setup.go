@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	modelprovider "github.com/gongahkia/hot-cross-buns/internal/model"
 )
 
@@ -70,10 +69,6 @@ type credentialStatusesMsg struct {
 }
 
 func (m Model) beginCustomProviderCreate() (tea.Model, tea.Cmd) {
-	if m.localModels.section != cloudModelSection {
-		m.notice = notice{text: "Custom providers are created from the Cloud section.", kind: noticeInfo}
-		return m, nil
-	}
 	if m.config.ModelManagement == nil {
 		m.notice = notice{text: "Custom provider management is unavailable in this TUI session.", kind: noticeError}
 		return m, nil
@@ -92,10 +87,6 @@ func (m Model) beginCustomProviderEdit() (tea.Model, tea.Cmd) {
 	provider, ok := m.customProvider(cloud.provider)
 	if !ok {
 		return m.beginCloudModelSetup()
-	}
-	if provider.ID == localmodel.ProviderID {
-		m.notice = notice{text: "Hot Cross Buns-managed local Ollama is configured from the Local section.", kind: noticeInfo}
-		return m, nil
 	}
 	if m.config.ModelManagement == nil {
 		m.notice = notice{text: "Custom provider management is unavailable in this TUI session.", kind: noticeError}
@@ -213,8 +204,8 @@ func validateCustomProviderSetup(setup CustomProviderSetup, creating bool) error
 		if _, err := modelprovider.ParseProvider(setup.ID); err == nil {
 			return fmt.Errorf("custom provider ID %q conflicts with a built-in Hot Cross Buns provider", setup.ID)
 		}
-		if setup.ID == localmodel.ProviderID {
-			return fmt.Errorf("custom provider ID %q is reserved for the Local section", setup.ID)
+		if config.IsRetiredLocalProvider(setup.ID) {
+			return fmt.Errorf("custom provider ID %q is reserved", setup.ID)
 		}
 	}
 	endpoint, err := url.Parse(setup.BaseURL)

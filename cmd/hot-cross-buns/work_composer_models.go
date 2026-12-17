@@ -36,9 +36,6 @@ func workComposerModels(store config.Store, stateDir string) ([]workapp.Composer
 		choices = append(choices, workapp.ComposerModel{Provider: provider, Model: name, Label: label})
 	}
 	for _, id := range model.Names() {
-		if settings.LocalOnly() {
-			break
-		}
 		provider, err := model.ParseProvider(id)
 		if err != nil {
 			continue
@@ -66,7 +63,7 @@ func workComposerModels(store config.Store, stateDir string) ([]workapp.Composer
 	// A signed-in Codex CLI is a subscription brain like any other provider:
 	// its models run through the same HCB tool loop. Listing them reads only
 	// the binary, the login file and the last reported catalogue.
-	if !settings.LocalOnly() && codexAvailable() {
+	if codexAvailable() {
 		for _, name := range codexChoices() {
 			add(codexOrchestrator, name)
 		}
@@ -80,26 +77,23 @@ func workComposerModels(store config.Store, stateDir string) ([]workapp.Composer
 	// Every model the installed Pi is signed in to runs through the same
 	// loop: subscriptions, API keys and local servers.
 	for _, entry := range piCatalog() {
-		if !settings.LocalOnly() || entry.Local {
-			add(piBrain, entry.HCBName())
-		}
+		add(piBrain, entry.HCBName())
 	}
 	// Installed agent CLIs that speak ACP, each with its own default model.
-	if !settings.LocalOnly() {
-		for _, entry := range acpInstalled() {
-			add(acpBrain, entry.ID)
-			for _, name := range acpCatalog(stateDir, entry) {
-				add(acpBrain, entry.ID+"/"+name)
-			}
+	for _, entry := range acpInstalled() {
+		add(acpBrain, entry.ID)
+		for _, name := range acpCatalog(stateDir, entry) {
+			add(acpBrain, entry.ID+"/"+name)
 		}
-		for i := range choices {
-			if choices[i].Provider == acpBrain && choices[i].Label == choices[i].Model {
-				choices[i].Label = acpLabel(choices[i].Model)
-			}
+	}
+	for i := range choices {
+		if choices[i].Provider == acpBrain && choices[i].Label == choices[i].Model {
+			choices[i].Label = acpLabel(choices[i].Model)
 		}
 	}
 	for _, provider := range settings.CustomProviders {
-		if settings.LocalOnly() && !localInferenceEndpoint(provider, provider.BaseURL) {
+		// Saved settings may still list the retired local provider; skip it.
+		if config.IsRetiredLocalProvider(provider.ID) {
 			continue
 		}
 		if provider.APIKeyEnv != "" && strings.TrimSpace(os.Getenv(provider.APIKeyEnv)) == "" {

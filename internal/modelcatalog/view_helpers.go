@@ -22,30 +22,6 @@ func (m Model) inlineWidth() int {
 
 func (m Model) modelCatalogConfirmationContent() (string, string, string) {
 	switch m.localModels.confirmation {
-	case localModelConfirmStart:
-		return "Start Ollama?", "Hot Cross Buns can start 'ollama serve' as a child of this TUI and stops it when Hot Cross Buns exits. You can instead start it yourself.", "Enter/y  Start with Hot Cross Buns (default)\nn/esc  I'll start it myself"
-	case localModelConfirmInstall:
-		return "Install Ollama?", "Ollama is not installed. Hot Cross Buns can show a reviewed official installation action before it runs anything.", "Enter/y  Review installation help (default)\nn/esc  I'll install it myself"
-	case localModelConfirmRunInstallation:
-		if plan := m.localModels.installation; plan != nil {
-			detail := plan.Detail
-			if plan.DisplayCommand != "" {
-				detail += "\n\nCommand:\n" + plan.DisplayCommand
-			}
-			hint := "Review the exact official action before confirming it."
-			if plan.RequiresElevation {
-				hint += " Hot Cross Buns will request your system password in this terminal, then stream progress here."
-			}
-			return plan.Title, hint, wrapText(detail, m.inlineWidth())
-		}
-	case localModelConfirmPull:
-		if selected, found := m.selectedLocalModel(); found {
-			return "Confirm download", "Model weights and upstream terms remain governed by the linked source.", selected.Name + " · approximately " + selected.Download + "\n" + selected.SourceURL
-		}
-	case localModelConfirmRemove:
-		if selected, found := m.selectedLocalModel(); found {
-			return "Confirm removal", "This deletes local model data from the selected Ollama runtime.", selected.Name + " · " + selected.OllamaModel
-		}
 	case localModelConfirmRemoveCredential:
 		if cloud, found := m.selectedCloudModel(); found {
 			status := m.storedCredential(cloud.provider)
@@ -68,43 +44,6 @@ func (m Model) modelCatalogConfirmationContent() (string, string, string) {
 		}
 	}
 	return "", "", ""
-}
-
-func (m Model) localDependencyHelpContent() (string, string, string) {
-	missing := m.localMissingDependencies()
-	if len(missing) == 0 {
-		return "", "", ""
-	}
-	lines := make([]string, 0, len(missing)*3)
-	for _, dependency := range missing {
-		role := "optional"
-		if dependency.Required {
-			role = "required"
-		}
-		lines = append(lines, dependency.Name+" · "+role+" for "+dependency.Purpose)
-		if dependency.HelpURL != "" {
-			lines = append(lines, "  Official source: "+dependency.HelpURL)
-		}
-		for _, instruction := range dependency.Instructions {
-			lines = append(lines, "  "+instruction)
-		}
-	}
-	if plan, err := m.localInstallationPlan(); err == nil && plan.Command != "" {
-		lines = append(lines, "", "Available through Hot Cross Buns after review:", "  "+plan.Detail)
-		if plan.DisplayCommand != "" {
-			lines = append(lines, "  "+plan.DisplayCommand)
-		}
-		return "Installation help", "Hot Cross Buns found a platform-specific official action. Press Enter to review it before anything runs.", wrapText(strings.Join(lines, "\n"), m.inlineWidth())
-	}
-	return "Installation help", "Hot Cross Buns detected these prerequisites as missing. Use the official source shown here, install Ollama, then press r to refresh.", wrapText(strings.Join(lines, "\n"), m.inlineWidth())
-}
-
-func (m Model) localInstallationPlan() (LocalInstallationPlan, error) {
-	installer, ok := m.localModels.manager.(LocalInstaller)
-	if !ok {
-		return LocalInstallationPlan{}, nil
-	}
-	return installer.InstallationPlan()
 }
 
 func wrapText(value string, width int) string {

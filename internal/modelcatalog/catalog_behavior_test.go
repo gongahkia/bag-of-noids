@@ -1,7 +1,6 @@
 package modelcatalog
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -13,7 +12,7 @@ import (
 
 func TestCloudSetupFailureRequiresReenteringClearedCredential(t *testing.T) {
 	calls := 0
-	panel := NewModelCatalogPanel(Config{LocalModels: &fakeLocalManager{}, SaveCloudModel: func(setup CloudModelSetup) error {
+	panel := NewModelCatalogPanel(Config{SaveCloudModel: func(setup CloudModelSetup) error {
 		calls++
 		if calls == 1 {
 			return errors.New("credential store unavailable")
@@ -21,7 +20,6 @@ func TestCloudSetupFailureRequiresReenteringClearedCredential(t *testing.T) {
 		return nil
 	}})
 	defer panel.Close()
-	panel.model.screen = localModelsScreen
 	form := newCloudModelSetupForm(modelprovider.OpenAI, "test-model", "", nil, 100)
 	form.credential.SetValue("private-initial-key")
 	panel.model.localModels.cloudSetup = &form
@@ -81,7 +79,6 @@ func TestAzureCloudEndpointExpandsResourceURLs(t *testing.T) {
 func TestCloudModelSetupClearsCredentialAndUpdatesSelection(t *testing.T) {
 	var saved CloudModelSetup
 	panel := NewModelCatalogPanel(Config{
-		LocalModels: &fakeLocalManager{},
 		ProviderEndpoints: map[string]string{
 			"azure-openai": "https://existing.openai.azure.com",
 		},
@@ -92,7 +89,6 @@ func TestCloudModelSetupClearsCredentialAndUpdatesSelection(t *testing.T) {
 	})
 	defer panel.Close()
 	panel.model.width, panel.model.height = 100, 42
-	panel.model.screen = localModelsScreen
 	form := newCloudModelSetupForm(modelprovider.AzureOpenAI, "review", "", nil, panel.model.inlineWidth())
 	form.credential.SetValue("secret-api-key")
 	form.endpoint.SetValue("example-resource.openai.azure.com")
@@ -143,12 +139,10 @@ func TestEveryDirectCloudProviderHasAConfigurationForm(t *testing.T) {
 
 func TestCustomProviderLifecycleRequiresReviewAndKeepsSecretsOut(t *testing.T) {
 	backend := &fakeManagementBackend{}
-	m := newModel(Config{LocalModels: &fakeLocalManager{}, ModelManagement: backend})
+	m := newModel(Config{ModelManagement: backend})
 	m.width, m.height = 100, 42
-	m.screen = localModelsScreen
-	m.localModels.section = cloudModelSection
 
-	next, _ := m.updateLocalModels(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	next, _ := m.updateCatalogKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
 	m = next.(Model)
 	form := m.localModels.customSetup
 	if form == nil {
@@ -161,7 +155,7 @@ func TestCustomProviderLifecycleRequiresReviewAndKeepsSecretsOut(t *testing.T) {
 	form.defaultModel.SetValue("coding-large")
 	form.focus = customProviderDefaultField
 
-	next, _ = m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ = m.updateCatalogKeys(tea.KeyMsg{Type: tea.KeyEnter})
 	m = next.(Model)
 	if m.localModels.confirmation != localModelConfirmSaveCustom || m.localModels.pendingCustom == nil {
 		t.Fatal("custom provider was not staged for explicit review")
@@ -169,7 +163,7 @@ func TestCustomProviderLifecycleRequiresReviewAndKeepsSecretsOut(t *testing.T) {
 	if strings.Contains(customProviderReviewText(*m.localModels.pendingCustom), "secret") {
 		t.Fatal("custom-provider review rendered credential material")
 	}
-	next, command := m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEnter})
+	next, command := m.updateCatalogKeys(tea.KeyMsg{Type: tea.KeyEnter})
 	m = next.(Model)
 	if command == nil {
 		t.Fatal("confirmed custom provider did not schedule persistence")
@@ -184,12 +178,12 @@ func TestCustomProviderLifecycleRequiresReviewAndKeepsSecretsOut(t *testing.T) {
 	}
 
 	m = selectCloudProvider(t, m, "team-gateway")
-	next, _ = m.updateLocalModels(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	next, _ = m.updateCatalogKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
 	m = next.(Model)
 	if m.localModels.confirmation != localModelConfirmRemoveCustom {
 		t.Fatal("custom provider removal skipped confirmation")
 	}
-	next, command = m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEnter})
+	next, command = m.updateCatalogKeys(tea.KeyMsg{Type: tea.KeyEnter})
 	m = next.(Model)
 	next, _ = m.Update(command())
 	m = next.(Model)
@@ -198,71 +192,10 @@ func TestCustomProviderLifecycleRequiresReviewAndKeepsSecretsOut(t *testing.T) {
 	}
 }
 
-func TestLocalModelPullAndUseUpdateTheActiveSelection(t *testing.T) {
-	manager := &lifecycleLocalManager{catalog: LocalCatalog{
-		RuntimeURL: "http://127.0.0.1:11434", RuntimeVersion: "test", Executable: "/usr/bin/ollama",
-		Models: []LocalModel{{ID: "reviewed", OllamaModel: "qwen2.5-coder:7b", Name: "Reviewed", Download: "4.7 GB"}},
-	}}
-	m := newModel(Config{LocalModels: manager})
-	m.localModels.catalog = manager.catalog
-	m.screen = localModelsScreen
-	m.localModels.section = localModelSection
-	m.localModels.action = localModelIdle
-
-	next, _ := m.updateLocalModels(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
-	m = next.(Model)
-	if m.localModels.confirmation != localModelConfirmPull {
-		t.Fatal("local download skipped confirmation")
-	}
-	next, _ = m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEnter})
-	m = finishCatalogOperation(t, next.(Model))
-	if !manager.pulled || !m.localModels.catalog.Models[0].Installed {
-		t.Fatal("local model pull did not refresh installation state")
-	}
-	next, _ = m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEnter})
-	m = finishCatalogOperation(t, next.(Model))
-	if !manager.used || m.provider.Value() != "hot-cross-buns-local" || m.model.Value() != "qwen2.5-coder:7b" {
-		t.Fatalf("local use = used:%v provider:%q model:%q", manager.used, m.provider.Value(), m.model.Value())
-	}
-}
-
-func TestInstallationHelpReviewsTheOfficialActionBeforeRunningIt(t *testing.T) {
-	manager := &installationLocalManager{fakeLocalManager: fakeLocalManager{catalog: LocalCatalog{Dependencies: []LocalDependency{{
-		ID: "ollama", Name: "Ollama", Purpose: "reviewed local models", Required: true, HelpURL: "https://ollama.com/download",
-	}}}}}
-	m := newModel(Config{LocalModels: manager})
-	m.screen = localModelsScreen
-	m.localModels.section = localModelSection
-	m.localModels.catalog = manager.catalog
-	m.localModels.dependencyHelp = true
-
-	next, command := m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEnter})
-	if command != nil {
-		t.Fatal("reviewing an installation action unexpectedly started a process")
-	}
-	m = next.(Model)
-	if m.localModels.confirmation != localModelConfirmRunInstallation || m.localModels.installation == nil {
-		t.Fatalf("installation action was not held for confirmation: %#v", m.localModels)
-	}
-	title, hint, detail := m.modelCatalogConfirmationContent()
-	view := title + "\n" + hint + "\n" + detail
-	for _, expected := range []string{"Run Ollama installer?", "curl -fsSL https://ollama.com/install.sh | sh", "Review the exact official action"} {
-		if !strings.Contains(view, expected) {
-			t.Fatalf("installation review omitted %q:\n%s", expected, view)
-		}
-	}
-	next, _ = m.updateLocalModels(tea.KeyMsg{Type: tea.KeyEsc})
-	m = next.(Model)
-	if m.localModels.confirmation != localModelNoConfirmation || m.localModels.installation != nil {
-		t.Fatal("cancelling an installation review retained an executable action")
-	}
-}
-
 func selectCloudProvider(t *testing.T, m Model, provider string) Model {
 	t.Helper()
 	for index, entry := range m.cloudModels() {
 		if entry.provider == provider {
-			m.localModels.section = cloudModelSection
 			m.localModels.cloudIndex = index
 			return m
 		}
@@ -280,7 +213,7 @@ func finishCatalogOperation(t *testing.T, m Model) Model {
 		next, _ := m.Update(waitForLocalModelOperation(m.localModels.operation)())
 		m = next.(Model)
 	}
-	t.Fatal("local model operation did not finish")
+	t.Fatal("model operation did not finish")
 	return Model{}
 }
 
@@ -307,56 +240,4 @@ func (b *fakeManagementBackend) DiscoverCustomProvider(id string) (CustomProvide
 }
 func (b *fakeManagementBackend) ApplyCustomProviderDiscovery(string, []string) ([]config.CustomProvider, error) {
 	return b.providers, nil
-}
-
-type lifecycleLocalManager struct {
-	catalog LocalCatalog
-	pulled  bool
-	used    bool
-}
-
-type installationLocalManager struct{ fakeLocalManager }
-
-func (*installationLocalManager) InstallationPlan() (LocalInstallationPlan, error) {
-	return LocalInstallationPlan{
-		Title:          "Run Ollama installer?",
-		Detail:         "Downloads and runs Ollama's official installer.",
-		DisplayCommand: "curl -fsSL https://ollama.com/install.sh | sh",
-		Command:        "sh",
-		Arguments:      []string{"-c", "curl -fsSL https://ollama.com/install.sh | sh"},
-		RefreshAfter:   true,
-	}, nil
-}
-
-func (*installationLocalManager) Install(_ context.Context, report func(LocalProgress)) error {
-	if report != nil {
-		report(LocalProgress{Status: "downloading Ollama"})
-	}
-	return nil
-}
-
-func (m *lifecycleLocalManager) Status(context.Context) (LocalCatalog, error) { return m.catalog, nil }
-func (m *lifecycleLocalManager) Start(context.Context) (LocalCatalog, error)  { return m.catalog, nil }
-func (m *lifecycleLocalManager) Pull(_ context.Context, _ string, report func(LocalProgress)) (LocalCatalog, error) {
-	m.pulled = true
-	m.catalog.Models[0].Installed = true
-	report(LocalProgress{Status: "complete", Completed: 1, Total: 1})
-	return m.catalog, nil
-}
-func (m *lifecycleLocalManager) Use(context.Context, string) (LocalUpdate, error) {
-	m.used = true
-	return LocalUpdate{
-		Catalog: m.catalog,
-		CustomProviders: []config.CustomProvider{{
-			ID: "hot-cross-buns-local", BaseURL: "http://127.0.0.1:11434/v1/chat/completions",
-			Models: []string{"qwen2.5-coder:7b"}, DefaultModel: "qwen2.5-coder:7b",
-		}},
-		Provider: "hot-cross-buns-local", Model: "qwen2.5-coder:7b",
-	}, nil
-}
-func (m *lifecycleLocalManager) Remove(context.Context, string) (LocalUpdate, error) {
-	return LocalUpdate{Catalog: m.catalog}, nil
-}
-func (m *lifecycleLocalManager) Rename(context.Context, string, string, string) (map[string]string, error) {
-	return nil, nil
 }

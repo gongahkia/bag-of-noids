@@ -1,6 +1,7 @@
 package modelcatalog
 
 import (
+	"context"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -13,17 +14,19 @@ import (
 // Config contains only the state and callbacks required by model management.
 // It intentionally excludes composer, execution, review, and worktree state.
 type Config struct {
-	Provider           string
-	Model              string
-	BaseURL            string
-	StateDir           string
-	Theme              string
-	CustomProviders    []config.CustomProvider
-	ModelAliases       map[string]string
-	ProviderEndpoints  map[string]string
-	ProviderOptions    map[string]map[string]string
-	LocalModels        LocalManager
-	ModelManagement    ManagementBackend
+	Provider          string
+	Model             string
+	BaseURL           string
+	StateDir          string
+	Theme             string
+	CustomProviders   []config.CustomProvider
+	ModelAliases      map[string]string
+	ProviderEndpoints map[string]string
+	ProviderOptions   map[string]map[string]string
+	ModelManagement   ManagementBackend
+	// RenameModel saves a display name for provider/model; an empty name
+	// restores the original. It returns the saved aliases.
+	RenameModel        func(ctx context.Context, provider, model, name string) (map[string]string, error)
 	SaveModelSelection func(provider, model string) error
 	SaveCloudModel     func(CloudModelSetup) error
 }
@@ -31,8 +34,7 @@ type Config struct {
 type screen uint8
 
 const (
-	chooseModelScreen screen = iota
-	localModelsScreen
+	catalogScreen screen = iota
 	closedScreen
 )
 
@@ -76,10 +78,10 @@ func newModel(config Config) Model {
 	}))
 	return Model{
 		config:      config,
-		screen:      chooseModelScreen,
+		screen:      catalogScreen,
 		provider:    provider,
 		model:       model,
-		localModels: newLocalModelsState(config.LocalModels, localSpinner),
+		localModels: newLocalModelsState(localSpinner),
 	}
 }
 
@@ -110,16 +112,8 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateCustomProviderDiscovered(msg)
 	case customProviderAppliedMsg:
 		return m.updateCustomProviderApplied(msg)
-	case localModelStatusMsg:
-		return m.updateLocalModelStatus(msg)
-	case localModelProgressMsg:
-		return m.updateLocalProgress(msg)
 	case localModelDoneMsg:
 		return m.updateLocalModelDone(msg)
-	case localInstallationDoneMsg:
-		return m.updateLocalInstallationDone(msg)
-	case localInstallerAuthorizationDoneMsg:
-		return m.updateLocalInstallerAuthorizationDone(msg)
 	}
 	return m, nil
 }

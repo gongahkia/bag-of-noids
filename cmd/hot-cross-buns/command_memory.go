@@ -14,10 +14,8 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/config"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
 	"github.com/gongahkia/hot-cross-buns/internal/learning"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/memory"
 	"github.com/gongahkia/hot-cross-buns/internal/personalization"
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
 	"github.com/gongahkia/hot-cross-buns/internal/state"
 )
 
@@ -39,8 +37,7 @@ const memoryUsage = `Hot Cross Buns memory — explicit, inspectable personal kn
   hot-cross-buns memory withdrawals [--goal ID]
   hot-cross-buns memory withdrawals review ID --scope personal|goal --goal ID --expected REVISION --topic TOPIC
   hot-cross-buns memory embeddings status
-  hot-cross-buns memory embeddings set ollama|openai|gemini [--allow-upload]
-  hot-cross-buns memory embeddings install --yes
+  hot-cross-buns memory embeddings set basic|openai|gemini [--allow-upload]
 
 Goal memories are visible only in that goal; global memories are shared.
 The agent uses bounded, relevant active memories as context, never as authority.`
@@ -382,23 +379,7 @@ func memoryWithdrawalsCommand(store memory.Store, args []string, out io.Writer) 
 
 func memoryEmbeddingsCommand(args []string, out io.Writer) error {
 	if len(args) > 0 && args[0] == "install" {
-		if len(args) != 2 || args[1] != "--yes" {
-			return errors.New("embeddinggemma:latest is a 622 MB Ollama download from https://ollama.com/library/embeddinggemma; repeat with install --yes")
-		}
-		client, err := localmodel.NewClient("")
-		if err != nil {
-			return err
-		}
-		model := localmodel.Model{OllamaModel: retrieval.LocalModel, SourceURL: "https://ollama.com/library/embeddinggemma", Download: "622 MB", DownloadBytes: 622_000_000}
-		if err := client.Pull(context.Background(), model, func(progress localmodel.Progress) {
-			if progress.Status != "" {
-				_, _ = fmt.Fprintln(out, progress.Status)
-			}
-		}); err != nil {
-			return err
-		}
-		_, err = fmt.Fprintln(out, "Local semantic recall is ready.")
-		return err
+		return errors.New("there is nothing to install: memory search uses basic word matching by default. The local embedding model was removed on 17 December 2026")
 	}
 	settingsStore, err := config.DefaultStore()
 	if err != nil {
@@ -409,53 +390,45 @@ func memoryEmbeddingsCommand(args []string, out io.Writer) error {
 		return err
 	}
 	if len(args) == 0 || args[0] == "status" && len(args) == 1 {
-		provider := settings.Embeddings.Provider
-		if provider == "" {
-			provider = "ollama"
+		if settings.Embeddings.BasicMatching() {
+			_, err := fmt.Fprintln(out, "Memory search: basic word matching (default; no download).")
+			return err
 		}
+		provider := settings.Embeddings.Provider
 		status := "configured"
-		if provider == "ollama" {
-			status = "unavailable; using lexical search"
-			if client, clientErr := localmodel.NewClient(""); clientErr == nil {
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				models, modelErr := client.Models(ctx)
-				cancel()
-				if modelErr == nil {
-					status = "model missing; using lexical search (hot-cross-buns memory embeddings install --yes)"
-					for _, model := range models {
-						if model.Name == retrieval.LocalModel {
-							status = "ready"
-							break
-						}
-					}
-				}
-			}
-		} else if !settings.Embeddings.CloudUploadApproved {
+		if !settings.Embeddings.CloudUploadApproved {
 			status = "upload disabled; using lexical search"
 		}
 		_, err := fmt.Fprintf(out, "Memory search: %s embeddings (%s); lexical fallback on failure.\n", provider, status)
 		return err
 	}
 	if args[0] != "set" || len(args) < 2 || len(args) > 3 {
-		return errors.New("usage: hot-cross-buns memory embeddings set ollama|openai|gemini [--allow-upload]")
+		return errors.New("usage: hot-cross-buns memory embeddings set basic|openai|gemini [--allow-upload]")
 	}
 	provider := args[1]
-	if provider != "ollama" && provider != "openai" && provider != "gemini" {
-		return errors.New("embeddings provider must be ollama, openai, or gemini")
+	if provider == "ollama" {
+		// The retired local embedding model reads as basic matching.
+		provider = "basic"
+	}
+	if provider != "basic" && provider != "openai" && provider != "gemini" {
+		return errors.New("embeddings provider must be basic, openai, or gemini")
 	}
 	approved := len(args) == 3 && args[2] == "--allow-upload"
 	if len(args) == 3 && !approved {
 		return errors.New("unknown embeddings option")
 	}
-	if provider != "ollama" && !approved {
+	if provider != "basic" && !approved {
 		return errors.New("cloud embeddings upload saved memory and note text; repeat with --allow-upload to opt in")
 	}
-	settings.Embeddings = config.EmbeddingSettings{Provider: provider, CloudUploadApproved: approved && provider != "ollama"}
+	settings.Embeddings = config.EmbeddingSettings{CloudUploadApproved: approved && provider != "basic"}
+	if provider != "basic" {
+		settings.Embeddings.Provider = provider
+	}
 	if err := settingsStore.Save(settings); err != nil {
 		return err
 	}
-	if provider == "ollama" {
-		_, err = fmt.Fprintln(out, "Memory search uses local Ollama embeddinggemma:latest when installed, otherwise lexical fallback. Run hot-cross-buns memory embeddings install --yes to install it.")
+	if provider == "basic" {
+		_, err = fmt.Fprintln(out, "Memory search uses basic word matching. Nothing is downloaded or uploaded.")
 	} else {
 		_, err = fmt.Fprintf(out, "Memory search uses %s embeddings and may upload saved memory and note text. Configure its API key via /model Cloud or hot-cross-buns provider login %s.\n", provider, provider)
 	}

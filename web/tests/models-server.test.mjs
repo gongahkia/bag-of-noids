@@ -1,88 +1,6 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {fixture} from './fixture.mjs';
-
-test('browser imports an exact /v3 loopback catalog and uses it in Local Only mode', {timeout:30000}, async () => {
-  const calls = [];
-  let chatRequest;
-  const local = createServer(async (req, res) => {
-    calls.push({method:req.method, path:req.url, authorization:req.headers.authorization});
-    if (req.url === '/v3/models') {
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({data:[{id:'test-reader'},{id:'test-reader'}]}));
-    } else if (req.url === '/v3/chat/completions') {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      chatRequest = JSON.parse(Buffer.concat(chunks).toString());
-      const content = JSON.stringify({kind:'reply',text:'The imported model answered.'});
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({choices:[{message:{role:'assistant',content},finish_reason:'stop'}]}));
-    } else {
-      res.writeHead(404).end();
-    }
-  });
-  await new Promise(resolve => local.listen(0, '127.0.0.1', resolve));
-  const app = await fixture({chatCount:1, introductionStatus:'skipped', settings:{inference_mode:'local_only'}});
-  const abort = new AbortController();
-  try {
-    const stream = await fetch(app.url + '/api/events', {signal:abort.signal});
-    const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = '';
-    const next = async predicate => {
-      for (;;) {
-        const end = buffer.indexOf('\n\n');
-        if (end === -1) {
-          const chunk = await reader.read();
-          if (chunk.done) throw Error('Browser event stream ended');
-          buffer += chunk.value;
-          continue;
-        }
-        const state = JSON.parse(buffer.slice(6, end));
-        buffer = buffer.slice(end + 2);
-        if (predicate(state)) return state;
-      }
-    };
-    const initial = await next(value => value.state?.composer?.id);
-    assert.equal((await fetch(app.url + '/local-endpoint.mjs')).status, 200);
-    const action = async body => {
-      const r = await fetch(app.url + '/api/action', {method:'POST',headers:{Origin:app.url,'Content-Type':'application/json'},body:JSON.stringify({op:'providers',context:initial.context,...body})});
-      return {status:r.status, value:await r.json()};
-    };
-    const provider = 'local-test';
-    assert.equal((await action({action:'endpoint_review', provider, endpoint:'http://192.0.2.1:8080/v1'})).status, 409);
-    const review = await action({action:'endpoint_review', provider, endpoint:'http://localhost:' + local.address().port + '/v3', structuredOutput:true});
-    assert.equal(review.status, 200, JSON.stringify(review.value));
-    assert.deepEqual(review.value.review.models, ['test-reader']);
-    assert.equal(review.value.review.options.native_structured, 'true');
-    assert.deepEqual(calls, [{method:'GET',path:'/v3/models',authorization:undefined}]);
-    const reviewId = review.value.review.id;
-    assert.equal((await action({action:'endpoint_save', reviewId})).value.confirmed, true);
-    assert.equal((await action({action:'endpoint_save', reviewId})).status, 409);
-    const current = await next(value => value.state?.composer?.models?.some(model => model.provider === provider));
-    assert.equal(current.state.provider, initial.state.provider);
-    assert.ok(current.state.composer.models.some(model => model.provider === provider && model.processing === 'local_endpoint'));
-    const role = await action({action:'specialist_review', role:'source_researcher', provider, model:'test-reader', max_steps:5, inherit:false});
-    assert.equal(role.status, 200, JSON.stringify(role.value));
-    assert.equal((await action({action:'specialist_save', reviewId:role.value.review.id})).value.confirmed, true);
-    const chosen = await action({op:'frame',frame:{type:'composer',composer:{id:current.state.composer.id,request_id:randomUUID(),action:'model',provider,model:'test-reader'}}});
-    assert.equal(chosen.status,200,JSON.stringify(chosen.value));
-    await next(value => value.state?.provider === provider && value.state.model === 'test-reader');
-    assert.equal(calls.length, 1);
-    const sent = await action({op:'send',id:randomUUID(),text:'How are things today?',files:[]});
-    assert.equal(sent.status, 200, JSON.stringify(sent.value));
-    await next(value => value.state?.dialogue?.some(turn => turn.response === 'The imported model answered.'));
-    assert.equal(chatRequest.model, 'test-reader');
-    assert.equal(chatRequest.response_format.type, 'json_schema');
-    assert.equal(chatRequest.response_format.json_schema.name, 'hcb_conversation_decision');
-    assert.deepEqual(chatRequest.response_format.json_schema.schema.required, ['kind', 'text']);
-  } finally {
-    abort.abort();
-    await app.close();
-    await new Promise(resolve => local.close(resolve));
-  }
-});
 
 test('model inventory is a separate read-only operation and preserves the conversation draft',{timeout:30000},async()=>{
   const app=await fixture();const abort=new AbortController();
@@ -104,7 +22,9 @@ test('model inventory is a separate read-only operation and preserves the conver
   }finally{abort.abort();await app.close()}
 });
 
-test('Local Only changes require an explicit browser action and preserve the draft', {timeout:30000}, async () => {
+// Local models were removed on 17 December 2026. A saved Local Only flag is
+// ignored, and the retired local-model and loopback-import actions are gone.
+test('retired Local Only and local-model actions are rejected and preserve the draft', {timeout:30000}, async () => {
   const app = await fixture({settings:{inference_mode:'local_only'}});
   const abort = new AbortController();
   try {
@@ -122,17 +42,17 @@ test('Local Only changes require an explicit browser action and preserve the dra
         method:'POST',headers:{Origin:app.url,'Content-Type':'application/json'},
         body:JSON.stringify({context,...body}),
       });
-      assert.equal(response.status,200);
-      return response.json();
+      return {status:response.status, value:await response.json()};
     };
-    const mode = async () => (await call({op:'providers',action:'inventory'})).inventory.inference_mode;
-    assert.equal(await mode(),'local_only');
-    await call({op:'save',text:'An unsent local note'});
-    assert.equal((await call({op:'providers',action:'inference_mode',mode:'allow_cloud'})).confirmed,true);
-    assert.equal(await mode(),'allow_cloud');
-    await call({op:'providers',action:'inference_mode',mode:'local_only'});
-    assert.equal(await mode(),'local_only');
-    assert.equal((await call({op:'draft'})).text,'An unsent local note');
+    const inventory = await call({op:'providers',action:'inventory'});
+    assert.equal(inventory.status,200,JSON.stringify(inventory.value));
+    assert.equal(inventory.value.inventory.inference_mode,undefined);
+    await call({op:'save',text:'An unsent note'});
+    assert.equal((await call({op:'providers',action:'inference_mode',mode:'allow_cloud'})).status,400);
+    assert.equal((await call({op:'providers',action:'endpoint_review',provider:'local-test',endpoint:'http://localhost:11434/v1'})).status,400);
+    assert.equal((await call({op:'local-models',action:'local_status'})).status,400);
+    for (const path of ['/local-models.mjs','/local-endpoint.mjs']) assert.notEqual((await fetch(app.url+path)).status,200);
+    assert.equal((await call({op:'draft'})).value.text,'An unsent note');
     assert.equal(app.payloads.length,0);
   } finally {
     abort.abort();

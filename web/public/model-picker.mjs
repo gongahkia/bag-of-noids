@@ -4,7 +4,7 @@ import { brandIcon, providerBrand, providerFallbackIcon, providerLabel } from '.
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 
 const efforts = [['low','Low','Quick questions · up to 12 steps'],['standard','Standard','Most tasks · up to 24 steps'],['high','High','Long, careful tasks · up to 48 steps']];
-export function modelPicker({ select, local, providers }) {
+export function modelPicker({ select, providers }) {
   const root = element('div', undefined, 'model-menu'); root.id = 'model-menu'; root.setAttribute('popover', 'auto'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Model and effort');
   const layout = element('div', undefined, 'model-menu-layout'), rail = element('nav', undefined, 'model-provider-rail'); rail.setAttribute('aria-label', 'Model providers');
   const center = element('section', undefined, 'model-menu-models');
@@ -14,7 +14,7 @@ export function modelPicker({ select, local, providers }) {
   const reasoning = element('section', undefined, 'model-menu-effort'); reasoning.setAttribute('aria-label', 'Work effort');
   const footer = element('div', undefined, 'model-menu-footer'), feedback = element('p', '', 'hint model-menu-feedback'); feedback.setAttribute('role', 'status'); feedback.hidden = true;
   function button(text, action, className = 'quiet') { const node = element('button', text, className); node.type = 'button'; node.addEventListener('click', action); return node; }
-  footer.append(button('Local models', () => { root.hidePopover(); local(); }), button('Set up a provider', () => { root.hidePopover(); providers(); }));
+  footer.append(button('Set up a provider', () => { root.hidePopover(); providers(); }));
   center.append(label, search, list); layout.append(rail, center, reasoning); root.append(layout, feedback, footer); animateSurfaceHeight(root);
   const motion = viewTransition(list);
   let state, available = false, provider = '', busy = false, signature, returnFocus;

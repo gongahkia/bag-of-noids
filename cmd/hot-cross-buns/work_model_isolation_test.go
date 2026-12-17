@@ -1,12 +1,14 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
+	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
 )
 
 func TestWorkProcessCanLimitModelAndRecallWithoutChangingSettings(t *testing.T) {
@@ -46,8 +48,8 @@ func TestWorkProcessCanLimitModelAndRecallWithoutChangingSettings(t *testing.T) 
 	checkWorkers(true, 1)
 	t.Setenv("HOT_CROSS_BUNS_PIN_WORK_MODEL", "1")
 	checkWorkers(false, 1)
-	if model, err := configuredEmbedderWithSettings(state, settings); err != nil || model == nil {
-		t.Fatalf("default local embedding client: %v", err)
+	if model, err := configuredEmbedderWithSettings(state, settings); model != nil || !errors.Is(err, retrieval.ErrBasicMatching) {
+		t.Fatalf("default recall should be basic word matching: %T %v", model, err)
 	}
 	t.Setenv("HOT_CROSS_BUNS_BASIC_RECALL", "1")
 	checkRecall := func() {

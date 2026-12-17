@@ -12,9 +12,9 @@ import (
 func TestPanelPersistsSelectionAndIgnoresAnotherVisitMessages(t *testing.T) {
 	savedProvider, savedModel := "", ""
 	configuration := Config{
-		Provider:    "openai",
-		Model:       "current",
-		LocalModels: &fakeLocalManager{},
+		Provider:        "openai",
+		Model:           "current",
+		ModelManagement: &fakeManagementBackend{},
 		SaveModelSelection: func(provider, model string) error {
 			savedProvider, savedModel = provider, model
 			return nil
@@ -22,7 +22,6 @@ func TestPanelPersistsSelectionAndIgnoresAnotherVisitMessages(t *testing.T) {
 	}
 	panel := NewModelCatalogPanel(configuration)
 	panel.Init()
-	panel.model.localModels.action = localModelIdle
 	next, _ := panel.model.useCloudModel(cloudModelEntry{provider: "openai", model: "selected", name: "selected", selectable: true})
 	panel.model = next.(Model)
 	if savedProvider != "openai" || savedModel != "selected" {
@@ -36,48 +35,40 @@ func TestPanelPersistsSelectionAndIgnoresAnotherVisitMessages(t *testing.T) {
 	reopened := NewModelCatalogPanel(configuration)
 	defer reopened.Close()
 	reopened.Init()
-	reopened.Update(catalogPanelMessage{panel: panel, message: localModelStatusMsg{generation: 1, catalog: LocalCatalog{RuntimeVersion: "stale"}}})
-	if reopened.model.localModels.catalog.RuntimeVersion == "stale" {
+	reopened.Update(catalogPanelMessage{panel: panel, message: credentialStatusesMsg{statuses: []StoredCredentialStatus{{Provider: "stale", StoreKey: "stale", Present: true}}}})
+	if _, found := reopened.model.localModels.credentials["stale"]; found {
 		t.Fatal("closed panel's asynchronous response reached a new visit")
 	}
 }
 
-func TestPanelCloseCancelsPendingRefresh(t *testing.T) {
-	manager := &refreshCancellationManager{entered: make(chan struct{}), cancelled: make(chan struct{})}
-	panel := NewModelCatalogPanel(Config{LocalModels: manager})
-	if command := panel.Init(); command != nil {
-		t.Fatal("opening the Local-or-Cloud choice should not probe Ollama")
+func TestPanelCloseCancelsPendingOperation(t *testing.T) {
+	entered, cancelled := make(chan struct{}), make(chan struct{})
+	panel := NewModelCatalogPanel(Config{ModelManagement: &fakeManagementBackend{}, RenameModel: func(ctx context.Context, _, _, _ string) (map[string]string, error) {
+		close(entered)
+		<-ctx.Done()
+		close(cancelled)
+		return nil, ctx.Err()
+	}})
+	panel.Init()
+	panel.model.localModels.renaming = &modelRename{provider: "openai", model: "fixture"}
+	panel.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if panel.model.localModels.operation == nil {
+		t.Fatal("rename did not start an operation")
 	}
-	select {
-	case <-manager.entered:
-		t.Fatal("opening the Local-or-Cloud choice probed Ollama")
-	default:
-	}
-	panel.model.localModels.section = localModelSection
-	next, command := panel.model.beginLocalStatus()
-	panel.model = next.(Model)
-	batch := command().(tea.BatchMsg)
-	done := make(chan struct{})
-	go func() { defer close(done); batch[1]() }()
-	<-manager.entered
+	<-entered
 	panel.Close()
-	<-manager.cancelled
-	<-done
+	<-cancelled
 	panel.Close()
 }
 
 func TestPanelConfirmationRemainsVisibleInShortTerminal(t *testing.T) {
-	panel := NewModelCatalogPanel(Config{LocalModels: &fakeLocalManager{catalog: LocalCatalog{RuntimeVersion: "fixture", Models: []LocalModel{{Name: "General Work Model", Category: "General Work"}}}}})
+	panel := NewModelCatalogPanel(Config{ModelManagement: &fakeManagementBackend{}})
 	defer panel.Close()
 	panel.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	panel.model.localModels.section = localModelSection
-	panel.model.screen = localModelsScreen
-	panel.model.localModels.catalog = LocalCatalog{RuntimeVersion: "fixture", Models: []LocalModel{{
-		ID: "fixture", Name: "Reviewed model", Download: "398 MB", SourceURL: "https://ollama.com/library/qwen2.5-coder",
-	}}}
-	panel.model.localModels.confirmation = localModelConfirmPull
+	panel.model.localModels.discovery = &CustomProviderDiscovery{ID: "fixture", Models: []string{"model-a", "model-b"}, DefaultModel: "model-a"}
+	panel.model.localModels.confirmation = localModelConfirmApplyDiscovery
 	view := panelSnapshotText(panel.UISnapshot())
-	for _, required := range []string{"Confirm download", "398 MB", "https://ollama.com/library/qwen2.5-coder", "enter/y download", "esc/n cancel"} {
+	for _, required := range []string{"Replace configured models?", "fixture default model-a", "model-b", "enter/y confirm", "esc/n cancel"} {
 		if !strings.Contains(view, required) {
 			t.Fatalf("confirmation hid %q:\n%s", required, view)
 		}
@@ -85,12 +76,9 @@ func TestPanelConfirmationRemainsVisibleInShortTerminal(t *testing.T) {
 }
 
 func TestPanelUsesWorkVisualLanguage(t *testing.T) {
-	panel := NewModelCatalogPanel(Config{Provider: "gemini", Model: "gemini-3.5-flash", LocalModels: &fakeLocalManager{}})
+	panel := NewModelCatalogPanel(Config{Provider: "gemini", Model: "gemini-3.5-flash", ModelManagement: &fakeManagementBackend{}})
 	defer panel.Close()
 	panel.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	panel.model.localModels.action = localModelIdle
-	panel.model.localModels.section = cloudModelSection
-	panel.model.screen = localModelsScreen
 	panel.model.notice = notice{}
 
 	view := panelSnapshotText(panel.UISnapshot())
@@ -107,77 +95,24 @@ func TestPanelUsesWorkVisualLanguage(t *testing.T) {
 	}
 }
 
-func TestPanelStartsWithLocalOrCloudAPIKeyChoice(t *testing.T) {
-	panel := NewModelCatalogPanel(Config{LocalModels: &fakeLocalManager{}})
+// Local models were removed on 17 December 2026: the panel opens straight on
+// the cloud catalog and offers no local setup, download or Ollama control.
+func TestPanelOpensOnCloudCatalogWithoutLocalModels(t *testing.T) {
+	panel := NewModelCatalogPanel(Config{ModelManagement: &fakeManagementBackend{}})
 	defer panel.Close()
 	panel.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	panel.Init()
-	panel.model.localModels.catalog = LocalCatalog{RuntimeVersion: "fixture", Models: []LocalModel{{Name: "General Work Model", Category: "General Work"}}}
-	plain := ansi.Strip(panelSnapshotText(panel.UISnapshot()))
-	for _, required := range []string{"Cloud API key", "Local model", "Enter continue"} {
-		if !strings.Contains(plain, required) {
-			t.Fatalf("choice omitted %q:\n%s", required, plain)
+	snapshots := []string{ansi.Strip(panelSnapshotText(panel.UISnapshot()))}
+	panel.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	snapshots = append(snapshots, ansi.Strip(panelSnapshotText(panel.UISnapshot())))
+	if !strings.Contains(snapshots[0], "Cloud models") {
+		t.Fatalf("panel did not open on the cloud catalog:\n%s", snapshots[0])
+	}
+	for _, plain := range snapshots {
+		for _, retired := range []string{"Local model", "Ollama", "download"} {
+			if strings.Contains(plain, retired) {
+				t.Fatalf("model panel still offers %q:\n%s", retired, plain)
+			}
 		}
 	}
-	panel.Update(tea.KeyMsg{Type: tea.KeyDown})
-	panel.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	plain = ansi.Strip(panelSnapshotText(panel.UISnapshot()))
-	if !strings.Contains(plain, "General Work") {
-		t.Fatalf("local selection did not open local catalog:\n%s", plain)
-	}
-}
-
-func TestPanelPlacesGeneralWorkModelsBeforeCodingModels(t *testing.T) {
-	panel := NewModelCatalogPanel(Config{LocalModels: &fakeLocalManager{}})
-	defer panel.Close()
-	panel.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	panel.model.localModels.action = localModelIdle
-	panel.model.localModels.section = localModelSection
-	panel.model.screen = localModelsScreen
-	panel.model.localModels.catalog = LocalCatalog{RuntimeVersion: "fixture", Models: []LocalModel{
-		{ID: "work", Category: "General Work", Name: "General Work Model", Download: "5.2 GB"},
-		{ID: "code", Category: "Coding", Name: "Coding Model", Download: "4.7 GB"},
-	}}
-	plain := ansi.Strip(panelSnapshotText(panel.UISnapshot()))
-	for _, required := range []string{"General Work", "Coding", "General Work Model", "Coding Model", "X remove"} {
-		if !strings.Contains(plain, required) {
-			t.Fatalf("model panel omitted %q:\n%s", required, plain)
-		}
-	}
-	if strings.Index(plain, "General Work Model") > strings.Index(plain, "Coding Model") {
-		t.Fatalf("general Work models were not presented first:\n%s", plain)
-	}
-}
-
-type fakeLocalManager struct{ catalog LocalCatalog }
-
-func (m *fakeLocalManager) Status(context.Context) (LocalCatalog, error) { return m.catalog, nil }
-func (m *fakeLocalManager) Start(context.Context) (LocalCatalog, error)  { return m.catalog, nil }
-func (m *fakeLocalManager) Pull(_ context.Context, _ string, report func(LocalProgress)) (LocalCatalog, error) {
-	if report != nil {
-		report(LocalProgress{Status: "complete"})
-	}
-	return m.catalog, nil
-}
-func (m *fakeLocalManager) Use(context.Context, string) (LocalUpdate, error) {
-	return LocalUpdate{Catalog: m.catalog}, nil
-}
-func (m *fakeLocalManager) Remove(context.Context, string) (LocalUpdate, error) {
-	return LocalUpdate{Catalog: m.catalog}, nil
-}
-func (m *fakeLocalManager) Rename(context.Context, string, string, string) (map[string]string, error) {
-	return nil, nil
-}
-
-type refreshCancellationManager struct {
-	fakeLocalManager
-	entered   chan struct{}
-	cancelled chan struct{}
-}
-
-func (m *refreshCancellationManager) Status(ctx context.Context) (LocalCatalog, error) {
-	close(m.entered)
-	<-ctx.Done()
-	close(m.cancelled)
-	return LocalCatalog{}, ctx.Err()
 }

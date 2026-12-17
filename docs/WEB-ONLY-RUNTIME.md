@@ -27,45 +27,6 @@ their observations; `docs/TERMINAL.md` and `docs/CLI-TUI-PORT.md` are archived.
 
 ## Local runtime controls
 
-**Models → Local models** owns an optional, separately started Ollama process.
-Status and review do not start inference. Start reviews the installed executable
-and its SHA-256 before launching `serve`; it does not run an installer. Model
-files go into a private cache scoped to the current profile, outside profile
-backups. The child uses explicit `OLLAMA_HOST`, `OLLAMA_MODELS` and
-`OLLAMA_NO_CLOUD=1`, with a small environment allowlist. These settings follow the
-[official Ollama configuration documentation](https://docs.ollama.com/faq).
-
-A private Go controller holds an exclusive per-profile owner lease and a shared
-profile guard while active. Its loopback TLS endpoint uses a private certificate
-binding and a host-injected token. Those credentials never reach browser
-snapshots or model settings. The controller checks the launched executable and
-listener owner before sending upstream HTTP requests. It does not adopt an
-existing process or stop a PID recovered from disk. The proxy forwards finite
-metadata routes and curated inference requests; runtime/model mutations through
-that proxy are refused. Its active-request count blocks Stop and Download, with
-another check after confirmation. Cooperating requests from other Go backend
-processes use the same pinned endpoint and controller.
-
-Start, Stop and Download require separate, expiring, single-use reviews bound to
-the controller generation. An operation intent is written before admission;
-latest status and a bounded archive of 32 operation records retain outcomes.
-Interrupted operations are shown as uncertain and never replayed automatically.
-Downloads recheck catalog identity, host eligibility and installed inventory;
-only missing tags are admitted. Downloads do not select or run a model. The
-existing installed-digest review and settings compare-and-swap publish a model
-for future requests separately. Replacement, deletion, update, unload, external
-runtime control, and automatic installation remain unavailable.
-
-The app-owned process stays available after a browser or host disconnect so
-background tasks can use it. Stop ends only the process handle created by this
-controller; pending/scheduled local work then needs an explicit Start. Once
-stopped, the idle controller releases its profile guard. A child that outlives
-its controller is an attention state requiring inspection, never an adoptable
-process. Same-user software that directly reaches the child's private loopback
-port is outside the cooperating-request protocol; this is not OS sandboxing.
-
-Linux process/listener ownership, lifecycle, proxy, cancellation and concurrent
-request checks are covered by inert-process integration tests. macOS uses lsof;
-Windows uses process and TCP ownership inspection. Cross-builds do not establish
-native behavior on those platforms. Real Ollama downloads, GPU/model execution,
-and macOS/Windows lifecycle behavior require separate native validation.
+Removed on 17 December 2026 with local chat models. HCB no longer starts,
+stops, proxies or downloads an Ollama process; chat runs on the coding
+subscription or API key you already have.

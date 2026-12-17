@@ -24,10 +24,3 @@ func TestSpecialistRoutingCorpusThroughCLIAdapters(t *testing.T) {
 		t.Fatalf("unexpected routing experiment: %v, %d/%d", err, report.Passed, report.Total)
 	}
 }
-
-func TestConfiguredEvalWorkersRespectLocalOnly(t *testing.T) {
-	t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", t.TempDir())
-	if _, err := configuredEvalCLIWorkers([]string{"codex"}); err == nil || !strings.Contains(err.Error(), "permits their provider processing") {
-		t.Fatalf("expected Local Only rejection, got %v", err)
-	}
-}

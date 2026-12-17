@@ -9,11 +9,9 @@ import (
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 )
 
-func TestCustomAndManagedLocalKeepDiagnosticIdentityThroughMetering(t *testing.T) {
-	useGenerousLocalModelHost(t)
+func TestCustomProvidersKeepDiagnosticIdentityThroughMetering(t *testing.T) {
 	t.Setenv("HOT_CROSS_BUNS_STATE_DIR", t.TempDir())
 	t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", t.TempDir())
 	t.Setenv("FIXTURE_API_KEY", "synthetic-private-key")
@@ -29,7 +27,7 @@ func TestCustomAndManagedLocalKeepDiagnosticIdentityThroughMetering(t *testing.T
 		_, _ = w.Write([]byte(`{"error":{"code":"invalid_api_key","message":"synthetic-private-key PRIVATE_PROMPT"}}`))
 	}))
 	defer server.Close()
-	for _, test := range []struct{ id, keyEnv, source string }{{"custom-fixture", "FIXTURE_API_KEY", "environment"}, {"keyless-fixture", "", "none"}, {localmodel.ProviderID, "", "none"}} {
+	for _, test := range []struct{ id, keyEnv, source string }{{"custom-fixture", "FIXTURE_API_KEY", "environment"}, {"keyless-fixture", "", "none"}} {
 		t.Run(test.id, func(t *testing.T) {
 			provider := config.CustomProvider{ID: test.id, APIKeyEnv: test.keyEnv, BaseURL: server.URL + "/v1/chat/completions", Models: []string{"qwen2.5-coder:7b"}, DefaultModel: "qwen2.5-coder:7b"}
 			executor, err := newCustomExecutorConfiguration(config.Settings{}, provider, "", "")
@@ -39,7 +37,7 @@ func TestCustomAndManagedLocalKeepDiagnosticIdentityThroughMetering(t *testing.T
 			_, err = executor.Model.Complete(context.Background(), agent.TurnRequest{Messages: []agent.Message{{Role: agent.RoleUser, Content: "PRIVATE_PROMPT"}}})
 			d := agent.ProviderDiagnosticFrom(err)
 			if d == nil || d.Provider != test.id || d.Status != 401 || d.CredentialSource != test.source {
-				t.Fatalf("wrong custom/local diagnostic: %v", err)
+				t.Fatalf("wrong custom diagnostic: %v", err)
 			}
 			if strings.Contains(err.Error(), "synthetic-private-key") || strings.Contains(err.Error(), "PRIVATE_PROMPT") {
 				t.Fatal("private content retained")

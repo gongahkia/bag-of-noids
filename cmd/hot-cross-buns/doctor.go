@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
 	"github.com/gongahkia/hot-cross-buns/internal/dependency"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/model"
 	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
 	"github.com/gongahkia/hot-cross-buns/internal/state"
@@ -21,9 +21,8 @@ import (
 type doctorFacts struct {
 	Repository, Provider, Authentication, AuthenticationStatus string
 	Sandbox, WebSearch, SuggestionDirectory                    string
-	SandboxAvailable, WebSearchConfigured, CustomLocal         bool
+	SandboxAvailable, WebSearchConfigured                      bool
 	Dependencies                                               []dependency.Status
-	Host                                                       localmodel.Host
 	Suggestions                                                []string
 }
 
@@ -94,8 +93,7 @@ func inspectDoctor(arguments []string) (doctorFacts, error) {
 	facts = doctorFacts{Repository: gitStatus, Provider: providerDisplay, Authentication: authentication,
 		AuthenticationStatus: authenticationStatus, Sandbox: sandboxStatus, SandboxAvailable: sandboxErr == nil,
 		WebSearchConfigured: searchProvider != "" && searchErr == nil,
-		CustomLocal:         customProvider && custom.ID == localmodel.ProviderID,
-		Dependencies:        dependency.Detect(), Host: inspectLocalModelHost()}
+		Dependencies:        dependency.Detect()}
 	facts.WebSearch = "not configured (open Settings → Search)"
 	if facts.WebSearchConfigured {
 		facts.WebSearch = "configured; provider: " + searchProvider + "; review web access in chat"
@@ -120,14 +118,6 @@ func doctor(arguments []string, out io.Writer) error {
 	}
 	if err := writeDependencyDoctor(out, facts.Dependencies); err != nil {
 		return err
-	}
-	if err := writeLocalModelDoctor(out, facts.Host); err != nil {
-		return err
-	}
-	if facts.CustomLocal {
-		if _, err := fmt.Fprintln(out, "Local runtime: open Settings → Models → Local model in Hot Cross Buns to inspect the Ollama server and model inventory."); err != nil {
-			return err
-		}
 	}
 	for _, suggestion := range facts.Suggestions {
 		if _, err := fmt.Fprintf(out, "Suggested verification: %s\n", suggestion); err != nil {
@@ -154,7 +144,7 @@ func doctorResult(arguments []string) (*uisnapshot.Result, error) {
 			{Label: "Strict sandbox", Value: facts.Sandbox, Tone: doctorTone(facts.SandboxAvailable, true)},
 			{Label: "Web search", Value: facts.WebSearch, Tone: doctorTone(facts.WebSearchConfigured, false)},
 		},
-	}, {Title: "Dependencies"}, {Title: "Local model host"}, {Title: "Reviewed local models"}}}
+	}, {Title: "Dependencies"}}}
 	for _, status := range facts.Dependencies {
 		usable := status.Installed && (status.ID != "node" || supportedNodeTools(status.Path))
 		state := "installed"
@@ -173,56 +163,12 @@ func doctorResult(arguments []string) (*uisnapshot.Result, error) {
 				detail += "\nOfficial source: " + status.HelpURL
 			}
 			if status.Instructions != nil {
-				detail += "\n" + strings.Join(status.Instructions(facts.Host.OS), "\n")
+				detail += "\n" + strings.Join(status.Instructions(runtime.GOOS), "\n")
 			}
 		}
 		result.Sections[1].Items = append(result.Sections[1].Items, uisnapshot.ResultItem{Label: status.Name, Detail: detail, State: state, Tone: doctorTone(usable, role == "required")})
 	}
-	host := facts.Host
-	memory := "unavailable"
-	if host.TotalMemoryBytes > 0 {
-		memory = localmodel.FormatBytes(host.TotalMemoryBytes) + " total"
-		if host.AvailableMemoryKnown || host.AvailableMemoryBytes > 0 {
-			memory += " · " + localmodel.FormatBytes(host.AvailableMemoryBytes) + " available"
-		}
-	}
-	if host.MemoryError != "" {
-		memory += " · " + host.MemoryError
-	}
-	storage := host.ModelDirectory
-	if storage == "" {
-		storage = "unavailable"
-	}
-	if host.ModelDirectorySource != "" {
-		storage += " (" + host.ModelDirectorySource + ")"
-	}
-	if host.AvailableDiskKnown || host.AvailableDiskBytes > 0 {
-		storage += " · " + localmodel.FormatBytes(host.AvailableDiskBytes) + " free"
-	}
-	if host.DiskError != "" {
-		storage += " · " + host.DiskError
-	}
-	result.Sections[2].Fields = []uisnapshot.Field{
-		{Label: "Host", Value: host.OS + "/" + host.Architecture},
-		{Label: "Memory", Value: memory, Tone: doctorTone(host.TotalMemoryBytes > 0, false)},
-		{Label: "Ollama model storage", Value: storage, Tone: doctorTone(host.ModelDirectory != "", false)},
-	}
-	for _, entry := range localmodel.Catalog() {
-		eligibility := localmodel.Assess(entry, host)
-		state := "enabled"
-		if !eligibility.Allowed {
-			state = "disabled: " + eligibility.Reason
-		}
-		result.Sections[3].Items = append(result.Sections[3].Items, uisnapshot.ResultItem{Label: entry.ID,
-			Detail: "Needs " + localmodel.FormatBytes(eligibility.RequiredMemoryBytes) + " RAM and " + localmodel.FormatBytes(eligibility.RequiredDiskBytes) + " free disk",
-			State:  state, Tone: doctorTone(eligibility.Allowed, false)})
-	}
-	result.Sections = append(result.Sections, uisnapshot.ResultSection{Title: "Next steps", Lines: []string{
-		"Hot Cross Buns blocks reviewed models that fail its conservative RAM, disk, or OS guardrail. Context length, parallel requests, and GPU/VRAM can increase actual requirements; use 'ollama ps' to inspect a loaded model's processor.",
-	}})
-	if facts.CustomLocal {
-		result.Sections[len(result.Sections)-1].Lines = append(result.Sections[len(result.Sections)-1].Lines, "Open /model → Local to inspect Ollama and installed models.")
-	}
+	result.Sections = append(result.Sections, uisnapshot.ResultSection{Title: "Next steps"})
 	for _, suggestion := range facts.Suggestions {
 		result.Sections[len(result.Sections)-1].Items = append(result.Sections[len(result.Sections)-1].Items, uisnapshot.ResultItem{Label: suggestion})
 	}

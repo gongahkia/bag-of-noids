@@ -12,7 +12,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.location = dom.window.location;
 const { outputFiles } = await build({
-  stdin: { contents: 'export * from "./public/memory-sync.mjs"; export * from "./public/technical-activity.mjs"; export * from "./public/task-identity.mjs"; export * from "./public/task-handoff.mjs"; export * from "./public/event-hooks.mjs"; export * from "./public/introduction.mjs"; export * from "./public/review-queue.mjs"; export * from "./public/answer-context.mjs"; export * from "./public/models-view.mjs"; export * from "./public/model-picker.mjs"; export * from "./public/local-browser.mjs"; export * from "./public/local-url.mjs"; export * from "./public/file-references.mjs"; export * from "./public/response-actions.mjs"; export * from "./public/usage.mjs"; export * from "./public/brands.mjs"; export * from "./public/text.mjs"; export * from "./public/palette.mjs"; export * from "./public/activity.mjs"; export * from "./public/attachments.mjs"; export * from "./public/memory.mjs"; export * from "./public/task-inspector.mjs"; export * from "./public/scheduled.mjs"; export * from "./public/icons.mjs"; export * from "./public/chats.mjs"; export * from "./public/views.mjs"; export * from "./public/local-models.mjs"; export * from "./public/fields.mjs"; export * from "./public/find.mjs"; export * from "./public/reading.mjs"; export * from "./public/reactions.mjs"; export * from "./public/task-details.mjs"; export * from "./public/workspace.mjs"; export * from "./public/streaming.mjs"; export * from "./public/reviews.mjs";', resolveDir: fileURLToPath(new URL("..", import.meta.url)) },
+  stdin: { contents: 'export * from "./public/memory-sync.mjs"; export * from "./public/technical-activity.mjs"; export * from "./public/task-identity.mjs"; export * from "./public/task-handoff.mjs"; export * from "./public/event-hooks.mjs"; export * from "./public/introduction.mjs"; export * from "./public/review-queue.mjs"; export * from "./public/answer-context.mjs"; export * from "./public/models-view.mjs"; export * from "./public/model-picker.mjs"; export * from "./public/local-browser.mjs"; export * from "./public/local-url.mjs"; export * from "./public/file-references.mjs"; export * from "./public/response-actions.mjs"; export * from "./public/usage.mjs"; export * from "./public/brands.mjs"; export * from "./public/text.mjs"; export * from "./public/palette.mjs"; export * from "./public/activity.mjs"; export * from "./public/attachments.mjs"; export * from "./public/memory.mjs"; export * from "./public/task-inspector.mjs"; export * from "./public/scheduled.mjs"; export * from "./public/icons.mjs"; export * from "./public/chats.mjs"; export * from "./public/views.mjs"; export * from "./public/fields.mjs"; export * from "./public/find.mjs"; export * from "./public/reading.mjs"; export * from "./public/reactions.mjs"; export * from "./public/task-details.mjs"; export * from "./public/workspace.mjs"; export * from "./public/streaming.mjs"; export * from "./public/reviews.mjs";', resolveDir: fileURLToPath(new URL("..", import.meta.url)) },
   define: { PACKAGE_VERSION: JSON.stringify(mathjaxPackage.version) },
     bundle: true, write: false, format: "esm", platform: "browser",
   external: ["/vendor/mermaid-entry.mjs"],
@@ -30,7 +30,7 @@ const { outputFiles } = await build({
     }));
   } }],
 });
-const { memorySyncView, sourceChip, taskConversations, technicalActivity, taskBread, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, localModelsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+const { memorySyncView, sourceChip, taskConversations, technicalActivity, taskBread, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
 
 test('Plan is scoped to active retained planning rather than draft preferences or ordinary chat',()=>{
   assert.equal(currentPlan(),null);assert.equal(currentPlan({plans:[],peers:[]}),null);
@@ -98,22 +98,19 @@ test('the detailed Models view separates orchestrator choices from native and CL
   assert.equal(view.element.querySelector('script'),null);view.element.remove();
 });
 
-test('orchestrator catalog opens exact cloud setup and local management without making implicit requests', async () => {
+test('orchestrator catalog opens exact cloud setup without making implicit requests or offering local models', async () => {
   const state = {provider:'openai',model:'manager',composer:{models:[
     {provider:'openai',model:'manager'}, {provider:'openai',model:'saved-alternative'},
-    {provider:'hot-cross-buns-local',model:'qwen3:4b',processing:'local'},
   ]}};
-  let setup, localRequests = 0;
+  let setup;
   const view = modelsView({state:()=>state, request:async()=>({inventory:{agents:[],providers:[
     {id:'openai',ready:true,models:['manager','saved-alternative']},
     {id:'gemini',ready:false,models:['gemini-fixture']}, {id:'azure-openai',ready:false,models:[]},
-  ]}}), choose:async model=>{state.provider=model.provider;state.model=model.model}, providers:(...args)=>{setup=args},
-    localRequest:async()=>{localRequests++;return {local:{catalog:[
-      {id:'qwen3-4b',name:'Qwen3 4B',tag:'qwen3:4b',eligible:true,downloaded:false},
-      {id:'granite',name:'Granite',tag:'granite:latest',eligible:true,downloaded:true,package_size:'1.4 GB'},
-    ],selected_provider:'hot-cross-buns-local',selected_model:'granite:latest',issue:'Start the runtime to inspect models.'}}}, local(){}});
+  ]}}), choose:async model=>{state.provider=model.provider;state.model=model.model}, providers:(...args)=>{setup=args}});
   document.body.append(view.element); await view.load();
-  assert.equal(localRequests,0);
+  // Local models were removed on 17 December 2026: no source switch, no local catalog.
+  assert.equal(view.element.querySelector('.models-sources'),null);
+  assert.ok(![...view.element.querySelectorAll('button')].some(node=>node.textContent==='On this computer'));
   assert.equal(view.element.querySelector('[data-provider="gemini"] img').getAttribute('src'),'/brands/gemini-color.png');
   assert.ok(!view.element.querySelector('[aria-label="Use qwen3:4b · Ollama"]'));
   const search=view.element.querySelector('input[type="search"]'); search.value='gemini';search.dispatchEvent(new window.Event('input'));
@@ -125,21 +122,10 @@ test('orchestrator catalog opens exact cloud setup and local management without 
   view.element.querySelector('[aria-label="Use saved-alternative · OpenAI"]').click(); await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(state.model,'saved-alternative'); assert.ok(view.element.querySelector('[aria-label="Selected saved-alternative · OpenAI"]').disabled);
   assert.equal(view.element.querySelector('.orchestrator-model-row[data-selected="true"] svg').dataset.icon,'check');
-  [...view.element.querySelectorAll('button')].find(node=>node.textContent==='On this computer').click();await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(localRequests,1); assert.match(view.element.textContent,/Qwen3 4B/);
-  assert.equal(view.element.querySelector('.local-model-row img').getAttribute('src'),'/brands/ollama.png');
-  assert.equal(view.element.querySelector('[aria-label="Use qwen3:4b · Ollama"] img').getAttribute('src'),'/brands/ollama.png');
-  assert.deepEqual([...view.element.querySelectorAll('.models-local-group h4')].map(node=>node.textContent),['Downloaded','Available to download']);
-  assert.equal(view.element.querySelector('.local-model-row[data-selected="true"] .local-model-size').textContent,'1.4 GB');
-  assert.ok([...view.element.querySelectorAll('.local-model-row button')].find(node=>node.textContent==='Review selection').disabled);
-  search.value='granite';search.dispatchEvent(new window.Event('input'));
-  assert.equal(view.element.querySelectorAll('.models-local-inventory .local-model-row').length,1);
-  assert.equal(localRequests,1);
-  await view.load(); assert.equal(localRequests,2);
   view.element.remove();
 });
 
-test('chat model switching recognizes a local request and opens the local catalog directly', async () => {
+test('chat model switching still recognizes a local-model request so it can explain the removal', async () => {
   const wording = 'change model used to a local model instead of gpt 6 luna';
   assert.deepEqual(chatControl(wording), { action: 'model', local: true });
   assert.deepEqual(chatControl('Could you switch to an on-device model?'), { action: 'model', local: true });
@@ -147,9 +133,6 @@ test('chat model switching recognizes a local request and opens the local catalo
   assert.equal(chatControl('Use local only'), undefined);
   assert.equal(chatControl('How do I switch to a local model?'), undefined);
   assert.equal(chatControl('Switch to a local model instead of GPT, then edit notes.md'), undefined);
-  const view = modelsView({ initialSource:'local', state:()=>({}), request:async()=>({inventory:{}}), local() {}, providers() {} });
-  await view.load();
-  assert.equal(view.element.querySelector('.models-sources [aria-pressed="true"]').textContent, 'On this computer');
 });
 
 test('the Models voice tab supports direct entry and preserves voice settings during chat updates', async () => {
@@ -792,26 +775,6 @@ test('settings routes to real management pages', () => {
 
 });
 
-test('local model selection binds the displayed review and never repeats an unconfirmed mutation', async () => {
-  const calls = [], review = { id: 'review', generation: 'generation', model_id: 'local', tag: 'local:latest', digest: 'a'.repeat(64), endpoint: 'http://127.0.0.1:11434', notice: 'Future requests only.' };
-  const local = { reachable: true, installed_known: true, installed: [{}], catalog: [{ id: 'local', name: 'Local model', tag: 'local:latest', digest: 'a'.repeat(64), downloaded: true, eligible: true }] };
-  const pane = localModelsView({ request: async action => {
-    calls.push(action);
-    if (action.action === 'local_review_select') return { local_review: review };
-    if (action.action === 'local_select') throw new Error('Publication could not be confirmed. Refresh and reconcile.');
-    return { local, runtime: { state: "running", available: true } };
-  } });
-  document.body.replaceChildren(pane.element); await pane.load();
-  const find = text => [...pane.element.querySelectorAll('button')].find(node => node.textContent === text);
-  find('Review selection').click(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.match(pane.element.querySelector('.local-selection-review').textContent, /Future requests only/);
-  find('Confirm future selection').click(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(calls.at(-1), { action: 'local_select', model_id: 'local', review_id: 'review', generation: 'generation', app_owned: true });
-  assert.equal(find('Confirm future selection'), undefined);
-  assert.match(pane.element.querySelector('[role="alert"]').textContent, /could not be confirmed/);
-  assert.equal(calls.filter(call => call.action === 'local_select').length, 1);
-});
-
 test('management forms expose source checkboxes, labeled budgets, mappings, and RFC3339 dates', () => {
   const sources = panelField({ kind: 'multi', value: 'null', max: 4, options: [{ value: 'notes', label: 'Notes' }] }, 'Connected sources');
   assert.equal(sources.element.querySelector('input').type, 'checkbox');
@@ -1019,44 +982,6 @@ test('whole-response copy keeps exact Markdown available when clipboard permissi
   response.querySelector('.response-tools button').click(); await new Promise(resolve => setTimeout(resolve, 0));
   const fallback = response.querySelector('.response-tools textarea'); assert.equal(fallback.value, raw); assert.equal(fallback.readOnly, true); assert.equal(document.activeElement, fallback); assert.match(response.querySelector('.response-tools [role="status"]').textContent, /Ctrl\+C/);
 });
-
-test('local runtime controls review exact operations and never replay a lost confirmation', async () => {
-  const calls = [], runtime = { state: 'stopped', available: true, generation: 'g', binary: '/installed/ollama' };
-  const review = { id: 'review', generation: 'g', action: 'runtime_start', binary: '/installed/ollama', storage: '/private/models', notice: 'Separate model storage. No inference.' };
-  const pane = localModelsView({ request: async action => {
-    calls.push(action);
-    if (action.action === 'runtime_review_start') return { runtime, runtime_review: review };
-    if (action.action === 'runtime_start') throw new Error('Confirmation unavailable. Refresh before retrying.');
-    return { local: { catalog: [] }, runtime };
-  } });
-  document.body.replaceChildren(pane.element); await pane.load();
-  const find = label => [...pane.element.querySelectorAll('button')].find(button => button.textContent === label);
-  assert.equal(find('Start').querySelector('svg').dataset.icon, 'power');
-  find('Start').click(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.match(pane.element.querySelector('.local-runtime-review').textContent, /Separate model storage/);
-  assert.equal(calls.filter(call => call.action === 'runtime_start').length, 0);
-  find('Confirm start').click(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(calls.at(-1), { action: 'runtime_start', review_id: 'review', generation: 'g' });
-  assert.equal(pane.element.querySelector('.local-runtime-review'), null);
-  assert.match(pane.element.querySelector('[role="alert"]').textContent, /Confirmation unavailable/);
-  assert.equal(calls.filter(call => call.action === 'runtime_start').length, 1);
-});
-
-test('local runtime activity blocks stop and download while source changes stay read-only', async () => {
-  const calls = [], pane = localModelsView({ request: async action => {
-    calls.push(action);
-    return { runtime: { state: 'running', available: true, generation: 'g', active: 1 }, local: { reachable: true, catalog: [{ id: 'qwen3-4b', name: 'Qwen3 4B', eligible: true, downloaded: false }] } };
-  } });
-  document.body.replaceChildren(pane.element); await pane.load();
-  const find = label => [...pane.element.querySelectorAll('button')].find(button => button.textContent === label);
-  assert.equal(find('Stop').disabled, true); assert.equal(find('Download').disabled, true);
-  assert.equal(find('Download').querySelector('svg').dataset.icon, 'download');
-  assert.match(pane.element.querySelector('.local-runtime').textContent, /1 active request/);
-  find('Configured runtime').click(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(calls.at(-1).app_owned, false); assert.equal(find('Download'), undefined);
-  pane.element.remove();
-});
-
 
 test('local PNG branding resolves catalog identities and fails back to Lucide without losing accessible text', () => {
   assert.equal(providerBrand('azure-openai-responses'), 'azure');

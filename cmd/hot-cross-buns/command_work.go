@@ -338,13 +338,12 @@ func runWorkTask(arguments []string, in io.Reader, out io.Writer, modelFactory w
 		Images:               images,
 		Attachments:          attachments,
 		BrowserSession:       strings.TrimSpace(*workBrowserSession),
-		DisableBrowser:       resolvedProvider == "hot-cross-buns-local",
 		ApproveBrowser:       workBrowserApprover(*jsonOutput, in, out),
 		DesktopSession:       strings.TrimSpace(*desktopSession),
 		ApproveDesktop:       workDesktopApprover(*jsonOutput, in, out),
 	}
 	executor.WorkerModels = []workrun.WorkerModel{{Provider: request.Provider, Model: backend}}
-	if *externalAgents && !settings.LocalOnly() {
+	if *externalAgents {
 		request.ExternalAgents = settings.ExternalAgents
 	}
 	if err := applyLearningContext(stateDir, &request); err != nil {

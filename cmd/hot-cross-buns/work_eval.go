@@ -20,9 +20,6 @@ import (
 )
 
 func workEvalCommand(args []string, out io.Writer) error {
-	if len(args) > 0 && args[0] == "manager-gate" {
-		return workManagerGateCommand(args[1:], out)
-	}
 	if len(args) > 0 && args[0] == "local-first" {
 		return workLocalFirstEvalCommand(args[1:], out)
 	}

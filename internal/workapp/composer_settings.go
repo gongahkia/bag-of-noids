@@ -90,7 +90,7 @@ func (m Model) composerSettings() ComposerSettings {
 		if state.ModelIssue != "" {
 			state.Readiness.State = "needs_setup"
 		} else {
-			state.Readiness.Issue = "Choose a local model or connect a model provider. Your draft stays here during setup."
+			state.Readiness.Issue = "Choose your coding subscription or connect a model provider. Your draft stays here during setup."
 		}
 	} else if state.ModelIssue != "" {
 		state.Readiness.State = "needs_setup"
@@ -100,7 +100,7 @@ func (m Model) composerSettings() ComposerSettings {
 		state.Issue, state.Disabled = m.preferencesIssue, m.preferencesIssue
 	} else if m.running || len(m.queue) > 0 {
 		state.Disabled = "Available after current and queued work finishes."
-	} else if m.models != nil || m.launcher || m.section != "" || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.controlBusy || m.recallBusy {
+	} else if m.models != nil || m.launcher || m.section != "" || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.controlBusy {
 		state.Disabled = "Return to the conversation to change these settings."
 	}
 	data, _ := json.Marshal([]any{m.source, m.conversation, m.modelStatus.Provider, m.modelStatus.Model, state.Effort, state.Models, state.ModelIssue, state.Issue, state.Disabled, state.Readiness, state.Budget, m.modelStatus.Context})

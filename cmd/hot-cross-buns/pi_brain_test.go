@@ -103,10 +103,11 @@ func TestPiModelsAreSelectableLikeAnyProvider(t *testing.T) {
 	if err := store.Save(saved); err != nil {
 		t.Fatal(err)
 	}
-	if found := listed(); len(found) != 1 || found["llama-cpp/qwen3"] != "" {
-		t.Fatal("local-only mode listed a hosted Pi model", found)
+	// Local Only was removed on 17 December 2026; a saved flag is ignored.
+	if found := listed(); len(found) != 2 {
+		t.Fatal("a saved Local Only flag hid a signed-in Pi model", found)
 	}
-	if piIssue(saved, "openai-codex/gpt-5.6-luna") != errLocalInference {
-		t.Fatal("local-only mode allowed a hosted Pi model")
+	if err := piIssue(saved, "openai-codex/gpt-5.6-luna"); err != nil {
+		t.Fatal("a saved Local Only flag blocked a signed-in Pi model", err)
 	}
 }

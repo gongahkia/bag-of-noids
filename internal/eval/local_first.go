@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 	"github.com/gongahkia/hot-cross-buns/internal/workrun"
 )
 
@@ -327,8 +326,7 @@ func WriteLocalFirstSummary(directory, commonHash, architecture string, p LocalF
 		"performance": map[string]any{"scripted_model_turns": requests, "sum_trial_latency_ms": latency, "first_token_ms": nil, "tokens_per_second": nil, "model_load_ms": nil, "cpu_percent": nil, "gpu_activity": nil, "rss_bytes": nil, "physical_footprint_bytes": nil, "memory_pressure": nil, "swap_bytes": nil, "kv_cache_bytes": nil},
 		"cost":        map[string]any{"local_inference_invocations": 0, "paid_invocations": 0, "known_api_cost": nil, "cost_per_successful_live_task": nil, "note": "no billable calls; token prices and energy costs not measured"},
 	}
-	host := localmodel.DetectHost()
-	metadata["host"] = map[string]any{"os": runtime.GOOS, "architecture": runtime.GOARCH, "logical_cpus": runtime.NumCPU(), "total_ram_bytes": host.TotalMemoryBytes, "available_memory_known": host.AvailableMemoryKnown, "memory_measurement_note": host.MemoryError}
+	metadata["host"] = map[string]any{"os": runtime.GOOS, "architecture": runtime.GOARCH, "logical_cpus": runtime.NumCPU()}
 	return writeJSON(filepath.Join(directory, "local-first.json"), metadata, "local-first metadata")
 }
 

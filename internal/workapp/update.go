@@ -160,23 +160,6 @@ func (m Model) Update(messageValue tea.Msg) (tea.Model, tea.Cmd) {
 			m.sectionNotice = ""
 		}
 		return m, nil
-	case recallProgress:
-		m.sectionNotice = string(value)
-		return m, waitWorkEvent(m.recallEvents)
-	case recallInstallDone:
-		m.recallBusy = false
-		if m.recallCancel != nil {
-			m.recallCancel()
-		}
-		m.recallCancel = nil
-		m.recallEvents = nil
-		if value.Err != nil {
-			m.sectionNotice = "Download stopped: " + value.Err.Error()
-			return m, nil
-		}
-		m.sectionNotice = "Local recall model installed."
-		command := m.recallStatusCommand()
-		return m, command
 	case checksRefreshed:
 		if value.Err == nil {
 			m.checksIssue = ""

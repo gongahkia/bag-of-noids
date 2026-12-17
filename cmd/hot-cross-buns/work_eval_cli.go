@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -33,9 +32,6 @@ func configuredEvalCLIWorkers(kinds []string) ([]cliagent.Config, error) {
 	settings, err := loadSettings()
 	if err != nil {
 		return nil, err
-	}
-	if settings.LocalOnly() {
-		return nil, errors.New("configured CLI workers require a profile that permits their provider processing")
 	}
 	var workers []cliagent.Config
 	for _, kind := range kinds {

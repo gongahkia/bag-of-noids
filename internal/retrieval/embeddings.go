@@ -13,45 +13,19 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	"github.com/gongahkia/hot-cross-buns/internal/localmodel"
 )
 
-const LocalModel = localmodel.RecallTag
 const OpenAIModel = "text-embedding-3-small"
 const GeminiModel = "gemini-embedding-001"
+
+// ErrBasicMatching means recall uses basic word matching: the default, with no
+// embedding model and no download. The local Ollama embedding model was
+// removed on 17 December 2026; a saved "ollama" provider lands here too.
+var ErrBasicMatching = errors.New("recall uses basic word matching")
 
 type Embedder interface {
 	ID() string
 	Embed(context.Context, []string) ([][]float32, error)
-}
-
-type ollamaEmbedder struct {
-	client localmodel.Client
-	digest string
-}
-
-func (e ollamaEmbedder) ID() string {
-	id := "ollama/" + LocalModel + "/retrieval-v1"
-	if e.digest != "" {
-		id += "@" + e.digest
-	}
-	return id
-}
-func (e ollamaEmbedder) Embed(ctx context.Context, input []string) ([][]float32, error) {
-	documents := make([]string, len(input))
-	for i, text := range input {
-		documents[i] = "title: none | text: " + text
-	}
-	return e.client.Embed(ctx, LocalModel, documents)
-}
-
-func (e ollamaEmbedder) embedQuery(ctx context.Context, query string) ([][]float32, error) {
-	return e.client.Embed(ctx, LocalModel, []string{"task: search result | query: " + query})
-}
-
-func NewLocalEmbedder(client localmodel.Client, digest string) Embedder {
-	return ollamaEmbedder{client: client, digest: digest}
 }
 
 func searchEmbedding(ctx context.Context, e Embedder, query string) ([][]float32, error) {
@@ -74,12 +48,8 @@ func (e cloudEmbedder) ID() string { return e.provider + "/" + e.model }
 // The caller must check the independent, user-owned upload setting first.
 func NewEmbedder(provider, key string) (Embedder, error) {
 	switch provider {
-	case "", "ollama":
-		client, err := localmodel.NewClient("")
-		if err != nil {
-			return nil, err
-		}
-		return NewLocalEmbedder(client, ""), nil
+	case "", "basic", "ollama":
+		return nil, ErrBasicMatching
 	case "openai":
 		if strings.TrimSpace(key) == "" {
 			return nil, errors.New("OpenAI embeddings require an API key")

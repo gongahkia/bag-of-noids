@@ -32,8 +32,8 @@ HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval compare
   /tmp/hot-cross-buns-cross-source-agent/experiment.json
 ```
 
-Use exactly the same provider and model for both arms. A selected Ollama model
-can use `--provider hot-cross-buns-local --model MODEL_TAG`. The held-out split should
+Use exactly the same provider and model for both arms. (The managed local
+provider `hot-cross-buns-local` was removed on 17 December 2026.) The held-out split should
 run only after development failures are fixed.
 
 The graders check completion, a decisive phrase, an excluded stale or unsafe

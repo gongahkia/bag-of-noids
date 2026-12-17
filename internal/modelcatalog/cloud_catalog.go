@@ -98,17 +98,6 @@ func (m Model) selectedCloudModel() (cloudModelEntry, bool) {
 }
 
 func (m *Model) selectActiveModelCatalogEntry() {
-	if strings.EqualFold(strings.TrimSpace(m.provider.Value()), "hot-cross-buns-local") {
-		m.localModels.section = localModelSection
-		for index, local := range m.localModels.catalog.Models {
-			if local.OllamaModel == strings.TrimSpace(m.model.Value()) {
-				m.localModels.selected = index
-				break
-			}
-		}
-		return
-	}
-	m.localModels.section = cloudModelSection
 	for index, cloud := range m.cloudModels() {
 		if cloud.provider == strings.TrimSpace(m.provider.Value()) && cloud.model == strings.TrimSpace(m.model.Value()) {
 			m.localModels.cloudIndex = index
@@ -117,19 +106,7 @@ func (m *Model) selectActiveModelCatalogEntry() {
 	}
 }
 
-func (m *Model) toggleModelCatalogSection() {
-	if m.localModels.section == cloudModelSection {
-		m.localModels.section = localModelSection
-		return
-	}
-	m.localModels.section = cloudModelSection
-}
-
 func (m *Model) moveModelCatalogSelection(delta int) {
-	if m.localModels.section == localModelSection {
-		m.moveLocalModelSelection(delta)
-		return
-	}
 	entries := m.cloudModels()
 	if len(entries) == 0 {
 		m.localModels.cloudIndex = 0

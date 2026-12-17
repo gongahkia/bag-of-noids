@@ -54,17 +54,24 @@ func (c hotCrossBunsAppController) prepareSettings(ctx context.Context, change w
 		if err := workrun.DecodeAppArguments(change.Value, &next); err != nil {
 			return workrun.AppMutation{}, err
 		}
-		if !slices.Contains([]string{"ollama", "openai", "gemini"}, next.Provider) {
-			return workrun.AppMutation{}, errors.New("retrieval provider must be ollama, openai or gemini")
+		if next.Provider == "ollama" {
+			// The retired local embedding model reads as basic matching.
+			next.Provider = "basic"
 		}
-		embeddings := config.EmbeddingSettings{Provider: next.Provider, CloudUploadApproved: next.Provider != "ollama"}
-		if next.Provider == prior.Embeddings.Provider {
-			embeddings.ChatHistoryUploadApproved = prior.Embeddings.ChatHistoryUploadApproved
+		if !slices.Contains([]string{"basic", "openai", "gemini"}, next.Provider) {
+			return workrun.AppMutation{}, errors.New("retrieval provider must be basic, openai or gemini")
+		}
+		embeddings := config.EmbeddingSettings{CloudUploadApproved: next.Provider != "basic"}
+		if next.Provider != "basic" {
+			embeddings.Provider = next.Provider
+		}
+		if next.Provider == prior.Embeddings.RecallProvider() {
+			embeddings.ChatHistoryUploadApproved = prior.Embeddings.ChatHistoryUploadApproved && next.Provider != "basic"
 		}
 		if next.ChatHistoryUpload != nil {
-			embeddings.ChatHistoryUploadApproved = *next.ChatHistoryUpload && next.Provider != "ollama"
+			embeddings.ChatHistoryUploadApproved = *next.ChatHistoryUpload && next.Provider != "basic"
 		}
-		effect := "Uses local Ollama embeddings when installed, with basic matching as fallback. No model is downloaded and the chat model stays the same."
+		effect := "Uses basic word matching. Nothing is downloaded or uploaded, and the chat model stays the same."
 		if embeddings.CloudUploadApproved {
 			effect = "Uploads eligible saved memory, note text, and search queries to " + next.Provider + " for embedding on subsequent runs. Requires its configured API key. Local storage and the chat model stay the same."
 		}
@@ -73,9 +80,6 @@ func (c hotCrossBunsAppController) prepareSettings(ctx context.Context, change w
 		}
 		return workrun.AppMutation{Review: true, AfterRun: true, Summary: "Retrieval preference saved: " + next.Provider + ".", Preview: map[string]any{"before": prior.Embeddings, "after": embeddings, "effect": effect}, Apply: func(context.Context) (any, error) {
 			err := c.settings.Update(func(current *config.Settings) error {
-				if embeddings.CloudUploadApproved && current.LocalOnly() {
-					return errLocalInference
-				}
 				if current.Embeddings != prior.Embeddings {
 					return errors.New("retrieval settings changed; inspect settings and try again")
 				}
@@ -92,7 +96,7 @@ func (c hotCrossBunsAppController) prepareSettings(ctx context.Context, change w
 			return workrun.AppMutation{}, err
 		}
 		if !knownAppModel(prior, next) {
-			return workrun.AppMutation{}, errors.New("choose an existing provider/model from hot_cross_buns_app_inspect models; configure new providers and downloads in Models")
+			return workrun.AppMutation{}, errors.New("choose an existing provider/model from hot_cross_buns_app_inspect models; configure new providers in Models")
 		}
 		return workrun.AppMutation{Summary: "Default model saved for future requests: " + next.Provider + "/" + next.Model + ". Running, queued and reviewed requests retain their captured model.", Preview: map[string]any{"setting": "model", "before": prior.Defaults, "after": next, "effect": modelDefaultsEffect}, Apply: func(ctx context.Context) (any, error) {
 			err := c.settings.Update(func(current *config.Settings) error {

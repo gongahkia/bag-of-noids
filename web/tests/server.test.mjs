@@ -485,24 +485,6 @@ test('manual memory creation uses the real store and keeps type icons and revisi
   } finally { live.close(); await app.close(); }
 });
 
-test('local model inspection uses typed provider status while runtime mutations remain unavailable', { timeout: 20000 }, async () => {
-  const app = await fixture({ startInSide: true }), live = await stream(app.url);
-  const action = async body => {
-    const response = await fetch(app.url + '/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: app.url }, body: JSON.stringify(body) });
-    return { status: response.status, value: await response.json() };
-  };
-  try {
-    const { context } = await live.until(s => s.connection === 'connected', 'connection');
-    const status = await action({ op: 'local-models', context, action: 'local_status' });
-    assert.equal(status.status, 200);
-    assert.ok(Array.isArray(status.value.local?.catalog), JSON.stringify(status.value));
-    assert.equal(status.value.changed, false);
-    assert.equal((await action({ op: 'local-models', context, action: 'local_start' })).status, 400);
-    assert.equal((await action({ op: 'local-models', context, action: 'local_select', model_id: 'invented' })).status, 400);
-    assert.equal(app.payloads.length, 0);
-  } finally { live.close(); await app.close(); }
-});
-
 test('retained chat search and rename keep exact selections, reject stale names, and do no model work', { timeout: 20000 }, async () => {
   const app = await fixture({ chatCount: 5 }); const live = await stream(app.url);
   const action = async body => {

@@ -224,7 +224,5 @@ quality unverified for the tested account. Broad live vendor and server/model
 compatibility, distributed crash recovery, and semantic memory accuracy also
 need separate runs. Select and budget live tasks using the
 [Work evaluation](WORK_EVALUATION.md).
-See [local-model release checks](verification/local-model-evaluation.md) for
-reproducible local inference, retrieval and mixed-provider team evaluations.
 MCP sampling, elicitation, subscriptions and resumable streams remain outside the
 implemented subset; they are not implicitly enabled by resource/prompt support.
