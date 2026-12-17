@@ -104,6 +104,96 @@ From comparing the code with the agreed scope on 17 December 2026:
 - Correcting a follow-up and routine offers are built; spotting routines is
   guidance-driven (`workrun.RoutineGuidance`).
 
+## 4. Proposed, not agreed: a local voice that sounds human (Caramel-2)
+
+Added 17 December 2026 at the owner's request, to be built later. Spoken
+replies today use either the browser's local system voices
+(`web/public/voice-playback.mjs`, `speechSynthesis`, which sounds robotic)
+or ElevenLabs, which is cloud-based and needs a key
+(`web/elevenlabs.mjs`, `voice.speak` in `web/server.mjs`). Caramel-2 would
+add a third choice: a natural-sounding voice that needs no key, keeps the
+reply text on the laptop and works offline. It is local inference like
+Whisper, so it fits the "key-free voice" direction. It does not bring back
+the removed local chat models.
+
+What Caramel-2 is. These facts come from the
+[repo](https://github.com/naklecha/caramel-2),
+[model card](https://huggingface.co/naklecha/caramel-2) and
+[launch post](https://cloudy.so/caramel) of 15 December 2026, and have not
+been checked here:
+
+- A 1.1B-parameter text-to-speech model under Apache-2.0. It is English
+  only and has two voices, `caramel-2-female` and `caramel-2-male`. It
+  supports tones (normal, thinking, happy, excited, serious, shout) and
+  pause tags `<p:200>`, `<p:500>` and `<p:900>`. It cannot clone voices.
+- It runs on Apple Silicon only, through MLX and Python 3.12 (one file,
+  `caramel.py`). Setup needs `uv` and `ffmpeg`. The download is about
+  2.4 GB of weights, it needs about 4 GB of disk and it peaks at about
+  5.3 GB of memory. It has not been tested on Intel, Linux or Windows.
+- It has no HTTP server, only a CLI and a Gradio-style page in `web.py`.
+  In Python, `CaramelEngine.generate(text, voice=, style=)` writes a WAV,
+  and `CaramelEngine.stream(text, voice)` yields chunks of 48 kHz mono
+  audio. The first audio arrives in about 0.2 s on an M3 Pro. One take
+  runs at roughly real time. Its word error rate rises on numbers and
+  letters (about 10%) and on long replies (about 8.5%).
+
+How to build it, following the Whisper pattern in
+[LOCAL-VOICE.md](LOCAL-VOICE.md):
+
+1. **Opt in, and never download on its own.** In Settings → Voice, add
+   "Spoken replies: Caramel-2 · on this laptop (Apple Silicon)" next to
+   "System voice" and "ElevenLabs". Do not bundle Python. Detect a
+   user-installed Caramel-2 checkout, found through
+   `HOT_CROSS_BUNS_CARAMEL_DIR` or a path chosen in Settings, and check
+   for its `.venv/bin/python` and `weights/`. When something is missing,
+   show the setup steps rather than running them. Offer a weights
+   download only from a pinned Hugging Face revision with sizes and
+   SHA-256 values, as `internal/speech/local_models.go` does. Off Apple
+   Silicon, or with less than about 8 GB of memory, report "unsupported";
+   do not fail at play time.
+2. **A long-running helper, not one process per reply.** Loading the
+   model costs seconds and about 5 GB of memory, so a process per reply
+   would be too slow. Add `internal/speech/caramel.go`, which starts a
+   small Python sidecar that HCB ships (for example
+   `scripts/caramel-sidecar.py`) on first use. It loads `CaramelEngine`
+   once and reads JSON lines on stdin (`{id, text, voice, tone}`). On
+   stdout it writes framed PCM chunks, or it writes them to a 127.0.0.1
+   socket with a per-launch token. Use fixed argv and no shell, pass no
+   credentials in the environment, and cap text length. Stop the sidecar
+   after an idle timeout such as 5 minutes to free the memory, and stop it
+   when the server stops. Allow one generation at a time, and make it
+   cancellable, because barge-in has to stop the current reply.
+3. **Stream to the browser.** Add a same-origin endpoint next to the
+   ElevenLabs speak path in `web/server.mjs` that streams PCM or WAV
+   chunks. In `voice-playback.mjs`, play those chunks through Web Audio as
+   a third backend behind the same `speak` and `stopSpeaking` interface,
+   so the turn loop, barge-in, review pause and the popup
+   (`voice-popup.mjs`, `voice-realtime.mjs`) stay unchanged. Split the
+   text by sentence as the code does now, so the first sentence can play
+   while the rest are generated.
+4. **Clean the text for speech.** Run `voiceText` first, then spell out
+   numbers, dates, times and acronyms, because those are where Caramel-2
+   makes the most mistakes. Optionally map a reply's mood to a `tone` and
+   paragraph breaks to `<p:500>`. Keep each sentence short.
+5. **Fall back without surprises.** If Caramel-2 fails or is not ready,
+   say so once and use the system voice, which is local, never ElevenLabs.
+   The reply always stays in the chat.
+6. **Tests.** Write Go tests for detection, the sidecar protocol, the
+   idle stop, cancellation, output limits and the absence of credentials,
+   using a fake sidecar script. Write web tests for the new playback
+   backend with synthetic PCM, and for barge-in during Caramel playback.
+   Add an opt-in native test, gated by `HOT_CROSS_BUNS_NATIVE_CARAMEL_TEST=1`,
+   that speaks one sentence and checks the time to first audio. Record
+   `third_party/caramel` licence and NOTICE provenance, as for Whisper.
+   Add a `docs/LOCAL-VOICE.md` section on what was and was not checked:
+   how it sounds, memory use while a coding agent runs, and a real
+   microphone with barge-in.
+
+Open questions for the owner: is about 5 GB of memory acceptable alongside
+the tests on this machine; should Caramel-2 become the default spoken
+voice when it is installed; and are English only and Apple Silicon only
+acceptable limits.
+
 ## Machine notes
 
 - The memory-guard scripts used on the old laptop lived in a temporary
