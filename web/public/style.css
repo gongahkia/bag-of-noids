@@ -1244,3 +1244,8 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .phone-share { display: block !important; padding: .5rem .7rem; border: 1px dashed var(--line); border-radius: .5rem; }
 .phone-share p { margin: .2rem 0; }
 .phone-share-key { overflow-wrap: anywhere; user-select: all; }
+
+/* Coding subscriptions in Models → Coding agents (models-view.mjs). */
+.subscription-list { display: grid; gap: .4rem; margin: .4rem 0 .8rem; }
+.subscription-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .6rem; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 8px; }
+.subscription-text { display: grid; gap: .1rem; min-width: 0; }

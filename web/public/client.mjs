@@ -1148,6 +1148,7 @@ async function showModels(initialTab) {
       input.setSelectionRange(prefix.length, input.value.length);
     },
     providers:(provider,model)=>void execute(()=>showProviderSetup(provider,model)),
+    subscriptions:{list:()=>call({op:'coding-clis',context}),signIn:kind=>call({op:'coding-clis',action:'sign-in',kind,context})},
     assign:body=>call({op:'providers',context,...body})});
   modelDashboard=view;openDetail('Models',view.element);await view.load();
 }

@@ -3,7 +3,40 @@ import { brandIcon, providerBrand, providerLabel, specialistBrand } from './bran
 import { viewTransition } from './surface-motion.mjs';
 import { icon } from './icons.mjs';
 
-export function modelsView({ state, request, choose, providers, assign, composeTeam, voice, initialTab = 'orchestrator' }) {
+export function modelsView({ state, request, choose, providers, assign, composeTeam, voice, subscriptions, initialTab = 'orchestrator' }) {
+  // Coding subscriptions this computer is signed in to (web/coding-clis.mjs).
+  let subs, subsTimer, subsIssue = '', subsLoading = false;
+  async function loadSubs() {
+    if (!subscriptions || subsLoading) return;
+    clearTimeout(subsTimer); subsLoading = true;
+    try { subs = (await subscriptions.list()).tools || []; subsIssue = ''; } catch (error) { subsIssue = error.message; } finally { subsLoading = false; }
+    if (subs?.some(tool => tool.signing_in)) subsTimer = setTimeout(() => { if (root.isConnected) void loadSubs(); }, 3000);
+    if (selected === 'cli') render();
+  }
+  function subscriptionSection() {
+    const section = element('section', undefined, 'subscription-list');
+    section.setAttribute('aria-label', 'Coding subscriptions');
+    if (!subs) { if (!subsIssue) queueMicrotask(() => void loadSubs()); section.append(element('p', subsIssue || 'Checking which subscriptions are signed in…', 'hint')); return section; }
+    for (const tool of subs) {
+      const row = element('div', undefined, 'subscription-row');
+      const status = tool.signed_in ? 'Signed in' : tool.signing_in ? 'Waiting for you to finish signing in…' : tool.installed ? 'Not signed in' : 'Not installed';
+      const text = element('div', undefined, 'subscription-text');
+      text.append(element('strong', tool.name), element('span', status + ' · ' + tool.plan, 'hint'));
+      row.append(text);
+      if (tool.installed && !tool.signed_in) {
+        const signIn = button(tool.signing_in ? 'Open sign-in again' : 'Sign in', async () => {
+          signIn.disabled = true; notice.hidden = true;
+          try { const result = await subscriptions.signIn(tool.kind); notice.textContent = result.how; notice.hidden = false; await loadSubs(); }
+          catch (error) { notice.textContent = error.message; notice.hidden = false; signIn.disabled = false; }
+        });
+        signIn.setAttribute('aria-label', 'Sign in to ' + tool.name);
+        row.append(signIn);
+      }
+      section.append(row);
+    }
+    if (subsIssue) section.append(element('p', subsIssue, 'hint'));
+    return section;
+  }
   const root = element('section', undefined, 'models-dashboard');
   const overview = element('details', undefined, 'models-overview');
   const currentModel = element('summary');
@@ -223,8 +256,9 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       if (!cli && composeTeam) body.append(teamPicker());
       if(!inventory)body.append(element('p','Loading model assignments…','hint'));
       else if(!agents.length)body.append(element('p',cli?'No coding agents set up yet.':'No helpers available.','hint'));
+      if(cli&&subscriptions)body.append(subscriptionSection());
       for(const agent of agents)body.append(agentRow(agent));
-      if(cli)body.append(element('p','Sign-in and the installed version are checked when a task starts.','hint'));
+      if(cli)body.append(element('p','Sign-in is checked here; the installed version is checked when a task starts.','hint'));
     }
   }
   async function selectModel(model) { if(busy)return;busy=true;notice.hidden=true;render();try{await choose(model); }catch(error){notice.textContent=error.message;notice.hidden=false;}finally{busy=false;render();} }
@@ -236,6 +270,7 @@ export function modelsView({ state, request, choose, providers, assign, composeT
   }
   async function load() {
     if (selected === 'voice') return voice.load();
+    if (selected === 'cli') void loadSubs();
     if (loadingInventory) return;
     loadingInventory = true;
     notice.hidden = true;

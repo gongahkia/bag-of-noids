@@ -38,6 +38,7 @@ import { phoneAccess, pairableOrigin } from './phone.mjs';
 import { noticeURL, sendPush, validSubscription, vapidKeys } from './push.mjs';
 import { watchPhoneOutbox } from './phone-outbox.mjs';
 import { draftVersions } from './public/draft-merge.mjs';
+import { codingClis } from './coding-clis.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
 
 import brandCatalog from "../internal/branding/catalog.json" with { type: "json" };
@@ -277,6 +278,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // connects and every few minutes on their own, so a new one shows in an
   // open page at once and a paired phone hears about it (one notification
   // per check that finds something new).
+  const clis = options.codingClis || codingClis({ env: options.env ?? process.env });
   const raised = followups({ read: options.readOverview ?? (() => readOverview(host)),
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
     announce: items => notifyPhones(followupNotice(items)) });
@@ -830,6 +832,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         return hooks.manage(body);
       case "providers":
         return providers(body);
+      case 'coding-clis':
+        // Which coding subscriptions are signed in; Sign in starts the tool's own flow.
+        if (body.action === 'sign-in') return clis.signIn(body.kind);
+        return { tools: await clis.list() };
       case "save":
       case "remove-file": {
         const saved = await draft();
@@ -1077,7 +1083,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its

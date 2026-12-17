@@ -58,3 +58,13 @@ triggers are replaced by a schedule made in the chat that reads Gmail through
 the subscription. The connector package's Google HTTP client code is still
 present and unused by the app; removing it is a follow-up. Mac Calendar is
 deliberately not supported (too Mac-specific).
+
+## Coding subscriptions
+
+Models → Coding agents lists Codex, Claude Code and Pi with whether each is
+installed and signed in (`web/coding-clis.mjs`). Detection reads status only,
+never tokens: `codex login status`, `claude auth status`, and whether Pi's
+`~/.pi/agent/auth.json` holds a sign-in. "Sign in" starts the tool's own
+sign-in: Codex opens the browser; Claude Code and Pi open a Terminal window.
+HCB never sees a password. The page re-checks every few seconds while a
+sign-in is under way. Laptop only (op `coding-clis`).
