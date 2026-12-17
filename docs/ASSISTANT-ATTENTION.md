@@ -14,3 +14,14 @@ each item with that, so stopping something is one more message. Nothing is
 read from accounts for this answer.
 
 Test: `TestLookingAfterListsEverythingInOneRead`.
+
+## Calendar clashes
+
+Spotting clashes is judgment, not a fixed check. Whenever the assistant reads
+your calendar anyway (a brief, a scheduled check, an answer, a new invite) it
+points out events that overlap or leave no time between them, unless your
+saved preferences say otherwise. It does not run calendar checks only to hunt
+for clashes. The guidance is `workrun.ClashGuidance`, in every Work run and
+every scheduled check.
+
+Test: `TestWorkGuidanceRaisesCalendarClashes` (internal/workrun).

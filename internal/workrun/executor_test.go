@@ -812,3 +812,10 @@ func TestExecutorConnectedRequestNeedsNoInventedOutputFile(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkGuidanceRaisesCalendarClashes(t *testing.T) {
+	if !strings.Contains(compactWorkGuidance, "Calendar clashes are very helpful") {
+		t.Error("work guidance misses calendar clashes")
+	}
+}
+

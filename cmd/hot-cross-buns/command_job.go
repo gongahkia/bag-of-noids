@@ -788,6 +788,9 @@ func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workru
 	if err := addReviewedScheduledFeedback(stateDir, definition, &request, time.Now()); err != nil {
 		return request, err
 	}
+	// Clash-spotting is judgment applied when the calendar is read anyway.
+	request.System += "\n" + workrun.ClashGuidance
+
 	if definition.PersonalContext {
 		if err := addPreviousScheduledResult(stateDir, definition, &request); err != nil {
 			return request, err
