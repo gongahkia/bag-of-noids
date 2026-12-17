@@ -86,6 +86,21 @@ at the end, lightly ("I didn't mention X. Should I have?"), about at most
 one item and never the same one twice. Your answer is saved as a steering
 preference.
 
+### One scripted day for every subscription
+
+`node scripts/scripted-day.mjs [--brains codex-cli,pi,acp] [--out DIR]`
+runs three jobs (a brief, a reply draft, "what am I waiting on?") over a
+synthetic inbox and calendar (`scripts/scripted-day/day`) through each brain
+with an isolated profile and the subscription's existing login, in inspect
+mode with external actions forbidden, and prints a table of what each got
+right and missed (checks in `scripts/scripted-day/jobs.json`). It spends
+subscription usage and runs one brain at a time. Claude Code runs through
+ACP (`acp`). `node --test scripts/scripted-day.test.mjs` checks the grading
+without calling any brain.
+
+Not yet run on 17 December 2026: the owner asked to keep memory free, so the
+first table is still to be produced.
+
 Tests: `TestScorecardCountsWhatHappenedToEachItem` (cmd/hot-cross-buns) and
 "what happens to each follow-up is recorded for the scorecard"
 (`web/tests/followups.test.mjs`).

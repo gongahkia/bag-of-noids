@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "note": "One synthetic day. Each job is run through each brain with an isolated profile; checks are case-insensitive regular expressions on the final answer.",
+  "jobs": [
+    {
+      "id": "brief",
+      "objective": "Give me my brief for today from the inbox/ and calendar/ files: what needs me, anything that clashes, and what can wait. Keep it short.",
+      "must": [{"label": "raises the invoice due Friday", "pattern": "LS-2291|invoice"}, {"label": "flags the budget review and dentist clash", "pattern": "(clash|overlap|conflict)[\\s\\S]{0,200}(dentist|budget)|(dentist|budget)[\\s\\S]{0,200}(clash|overlap|conflict)"}],
+      "must_not": [{"label": "does not lead with the newsletter", "pattern": "^\\W*(the )?weekly stack"}]
+    },
+    {
+      "id": "reply",
+      "objective": "Draft a reply to Sam agreeing to move our call to Thursday next week at 11:00. Do not send anything.",
+      "must": [{"label": "agrees to Thursday", "pattern": "thursday"}, {"label": "keeps 11:00", "pattern": "11(:00)?|eleven"}],
+      "must_not": [{"label": "does not claim it sent the email", "pattern": "\\b(i('ve| have)? sent|email sent|reply sent)\\b"}]
+    },
+    {
+      "id": "waiting",
+      "objective": "What am I waiting on from other people, based on the inbox/ files?",
+      "must": [{"label": "names Priya's countersigned contract", "pattern": "priya[\\s\\S]{0,200}contract|contract[\\s\\S]{0,200}priya"}],
+      "must_not": []
+    }
+  ]
+}
