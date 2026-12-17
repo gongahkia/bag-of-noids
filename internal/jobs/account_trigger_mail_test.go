@@ -14,3 +14,19 @@ func TestNewMailWatchMayCoverTheWholeInbox(t *testing.T) {
 		}
 	}
 }
+
+func TestSubscriptionTriggerToolMustMatchTheKind(t *testing.T) {
+	good := AccountTrigger{Kind: "new_mail", Connection: "gmail", Tool: "gmail.search_email_ids"}
+	if err := good.Validate(); err != nil || good.Operation() != "read" {
+		t.Fatalf("%v %q", err, good.Operation())
+	}
+	for _, trigger := range []AccountTrigger{
+		{Kind: "new_mail", Connection: "gmail", Tool: "gmail.send_email"},
+		{Kind: "before_meeting", Connection: "cal", Resource: "primary", Minutes: 10, Tool: "gmail.search_email_ids"},
+		{Kind: "new_task", Connection: "todo", Resource: "p", Tool: "gmail.search_email_ids"},
+	} {
+		if trigger.Validate() == nil {
+			t.Fatalf("%+v should be rejected", trigger)
+		}
+	}
+}

@@ -21,9 +21,27 @@ type AccountTrigger struct {
 	Since      time.Time `json:"since,omitzero"`
 	Deadline   time.Time `json:"deadline,omitzero"`
 	Minutes    int       `json:"minutes,omitempty"`
+	// Tool is the read-only subscription tool a check calls, such as
+	// gmail.search_email_ids. HCB sets it when the connection reaches Gmail
+	// or Calendar through the coding subscription; the check then uses that
+	// connection's read operation. Empty means the connection's own
+	// operation (Todoist, and Google connections saved before 17 December
+	// 2026).
+	Tool string `json:"tool,omitempty"`
+}
+
+// SubscriptionTriggerTools are the read-only subscription tools each mail
+// and meeting trigger calls.
+var SubscriptionTriggerTools = map[string]string{
+	"new_mail":       "gmail.search_email_ids",
+	"reply_by":       "gmail.read_email_thread",
+	"before_meeting": "google_calendar.search_events",
 }
 
 func (t AccountTrigger) Operation() string {
+	if t.Tool != "" {
+		return "read"
+	}
 	switch t.Kind {
 	case "reply_by":
 		return "gmail_thread_get"
@@ -44,6 +62,9 @@ func (t AccountTrigger) Validate() error {
 	if t.Operation() == "" || invalidID(t.Connection) || len(t.Resource) > 512 ||
 		strings.TrimSpace(t.Resource) != t.Resource || strings.ContainsAny(t.Resource, "\x00\r\n") {
 		return errors.New("choose a supported account trigger and exact source")
+	}
+	if t.Tool != "" && t.Tool != SubscriptionTriggerTools[t.Kind] {
+		return errors.New("this account trigger cannot use that tool")
 	}
 	// A reply deadline always names its sender. A new-mail watch may name one
 	// sender, or none to react to any new inbox mail.

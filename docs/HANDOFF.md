@@ -47,23 +47,38 @@ after the 13 items (the owner asked to keep memory free). Do this first:
 
 From comparing the code with the agreed scope on 17 December 2026:
 
-1. **Gmail-triggered checks are broken (regression).** `new_mail`,
-   `reply_by` and `before_meeting` account triggers
-   (`cmd/hot-cross-buns/job_account_trigger.go`, `internal/jobs/account_trigger.go`)
-   still require a `KindGoogle` connection, which is retired. Make them work
-   on `KindSubscription` connections: use the subscription `read`
-   operation with a read-only tool chosen from the service's tool list
-   (for example a Gmail search tool with a query such as `in:inbox
-   after:<unix>`, a thread read for `reply_by`, a Calendar events tool with
-   a time window), and pull item IDs out of the result generically. First
-   list the real tool names and input schemas from Codex (`codex app-server
-   --stdio`, `initialize` with `capabilities.experimentalApi`, then
-   `mcpServerStatus/list` with `serverName: codex_apps`); the setup check
-   already uses `gmail.get_profile`, `gmail.list_labels`,
-   `google_calendar.get_profile`, `google_calendar.list_calendars`. Sending
-   mail already works through the subscription connector's `action`
-   operation (it waits for exact approval); Gmail attachments were not
-   checked.
+1. **Gmail-triggered checks: rebuilt on the subscription, not yet run.**
+   Done 17 December 2026. `new_mail`, `reply_by` and `before_meeting` now
+   bind to the subscription's Gmail or Google Calendar connection.
+   `bindAccountTriggerSource` in `job_account_trigger.go` records one
+   read-only tool on the trigger (`AccountTrigger.Tool`, from
+   `jobs.SubscriptionTriggerTools`): `gmail.search_email_ids`
+   (`in:inbox after:<unix>`, `max_results`, `next_page_token`),
+   `gmail.read_email_thread` (`thread_id`, `max_messages`) and
+   `google_calendar.search_events` (`calendar_id`, `time_min`, `time_max`).
+   The check then uses the connection's `read` operation, so the reviewed
+   scope is `read`. A Google connection saved before the change gets the
+   removal notice. Todoist `new_task` is unchanged. These tool names and
+   input schemas come from Codex 0.178.0 (`mcpServerStatus/list`).
+   Their result format could not be seen, because Gmail and Calendar are
+   not connected in this machine's Codex (`USER_NOT_LOGGED_IN`). So
+   `job_account_trigger_subscription.go` reads the common layouts and
+   fails closed: a result it can't read is an error, never "nothing new".
+   Still to do:
+   - Run the new tests: `job_account_trigger_subscription_test.go` and
+     the addition to `internal/jobs/account_trigger_mail_test.go`. They
+     compile (`go vet`) but have not been run.
+   - Connect Gmail and Calendar in Codex, then make one real call to each
+     tool. If the result layout differs, adjust the readers.
+   - HCB's own Codex bridge (`cliagent.CodexModel.ConnectorTools`) got
+     `EOF` when called from a standalone program on this machine, though
+     running `codex app-server` directly with the same flags works. Check
+     whether `setup check` works on a fixture profile; if it fails, read
+     the sandboxed CLI's stderr in `openArgs`/`prepareCLI`.
+   - Each subscription read starts Codex, so the check's read timeout is
+     now 3 minutes, against 20 seconds before. A 5-minute schedule with
+     several pages may be slow; consider caching one app-server session
+     per check.
 2. **Connector self-test before a scheduled brief.** `checkSubscriptionConnectors`
    runs at `setup check` and in the setup checklist only. Run it before a
    brief (`command_job.go`, `preparedJobWorkRequest`); if it fails, say
@@ -97,8 +112,9 @@ From comparing the code with the agreed scope on 17 December 2026:
 ## 3. Other open items
 
 - Calendar isn't connected on the owner's Codex, so its live check skips.
-- Unused Google HTTP code remains in `internal/connector`; remove once the
-  triggers above no longer need it.
+- Unused Google HTTP code remains in `internal/connector`. The account
+  triggers no longer need it, so it can go once the old route's tests
+  (section 1) are settled.
 - Checks on a real phone over Tailscale (send later, push, the Shortcut,
   draft sync, phone voice).
 - Correcting a follow-up and routine offers are built; spotting routines is

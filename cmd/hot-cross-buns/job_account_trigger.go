@@ -39,6 +39,21 @@ func (c hotCrossBunsAppController) bindAccountTrigger(next *jobs.Definition, v *
 			v.Artifact = &path
 		}
 	}
+	settings, err := c.settings.Load()
+	if err != nil {
+		return err
+	}
+	registry, err := connector.NewRegistry(settings.Connectors)
+	if err != nil {
+		return err
+	}
+	descriptor, found := registry.Get(trigger.Connection)
+	if !found {
+		return errors.New("use Gmail for mail, Google Calendar for meetings, or Todoist for new tasks")
+	}
+	if err := bindAccountTriggerSource(trigger, descriptor); err != nil {
+		return err
+	}
 	next.AccountTrigger = trigger
 	next.RunAt, next.Trigger, next.Missed = time.Time{}, nil, "run_once"
 	if next.Schedule == "" && v.Cron == nil {
@@ -62,19 +77,35 @@ func (c hotCrossBunsAppController) bindAccountTrigger(next *jobs.Definition, v *
 		operations[trigger.Connection] = append(slices.Clone(operations[trigger.Connection]), trigger.Operation())
 	}
 	v.ConnectorIDs, v.ReadOperations = &sources, &operations
-	settings, err := c.settings.Load()
-	if err != nil {
-		return err
+	return nil
+}
+
+// bindAccountTriggerSource checks the connection fits the trigger. Mail and
+// meetings come through the coding subscription's Gmail and Google Calendar,
+// read with the one read-only tool each trigger needs; new tasks come from
+// Todoist.
+func bindAccountTriggerSource(trigger *jobs.AccountTrigger, descriptor connector.Descriptor) error {
+	if trigger.Kind == "new_task" {
+		if descriptor.Kind != connector.KindTodoist {
+			return errors.New("use Todoist for new tasks")
+		}
+		trigger.Tool = ""
+		return nil
 	}
-	registry, err := connector.NewRegistry(settings.Connectors)
-	if err != nil {
-		return err
+	if descriptor.Kind == connector.KindGoogle {
+		return errors.New(connector.GoogleRouteRemovedNotice)
 	}
-	descriptor, found := registry.Get(trigger.Connection)
-	if !found || trigger.Kind == "new_task" && descriptor.Kind != connector.KindTodoist ||
-		trigger.Kind != "new_task" && descriptor.Kind != connector.KindGoogle {
-		return errors.New("use Gmail for mail, Google Calendar for meetings, or Todoist for new tasks")
+	want, label := "gmail", "Gmail"
+	if trigger.Kind == "before_meeting" {
+		want, label = "google_calendar", "Google Calendar"
 	}
+	if descriptor.Kind != connector.KindSubscription {
+		return fmt.Errorf("use your subscription's %s for this check (Connections → Use your subscription's Gmail and Calendar)", label)
+	}
+	if _, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource); err != nil || namespace != want {
+		return fmt.Errorf("use your subscription's %s for this check, not %s", label, descriptor.Name)
+	}
+	trigger.Tool = jobs.SubscriptionTriggerTools[trigger.Kind]
 	return nil
 }
 
@@ -121,10 +152,21 @@ func prepareAccountEvent(ctx context.Context, store jobs.Store, d *jobs.Definiti
 			break
 		}
 	}
-	readCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	// A subscription read starts the coding CLI for each call, which takes
+	// longer than a direct API request.
+	timeout := 20 * time.Second
+	if t.Tool != "" {
+		timeout = 3 * time.Minute
+	}
+	readCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	read := func(args map[string]any) (json.RawMessage, error) {
-		raw, _ := json.Marshal(args)
+		var raw []byte
+		if t.Tool != "" {
+			raw, _ = json.Marshal(map[string]any{"tool": t.Tool, "arguments": args})
+		} else {
+			raw, _ = json.Marshal(args)
+		}
 		result, err := runtime.Invoke(readCtx, action.Inspect, t.Connection, t.Operation(), raw)
 		return result.Data, err
 	}
@@ -149,48 +191,37 @@ func prepareAccountEvent(ctx context.Context, store jobs.Store, d *jobs.Definiti
 
 func observeAccountTrigger(t *jobs.AccountTrigger, created, now time.Time, previous *jobs.Attempt, read func(map[string]any) (json.RawMessage, error)) (accountObservation, error) {
 	if t.Kind == "reply_by" {
-		raw, err := read(map[string]any{"resource_id": t.Resource})
-		if err != nil {
-			return accountObservation{}, err
-		}
-		var thread struct {
-			Messages []struct {
-				InternalDate string   `json:"internalDate"`
-				LabelIDs     []string `json:"labelIds"`
-				Payload      struct {
-					Headers []struct{ Name, Value string }
-				}
+		var messages []threadMessage
+		if t.Tool != "" {
+			raw, err := read(map[string]any{"thread_id": t.Resource, "max_messages": 100})
+			if err != nil {
+				return accountObservation{}, err
+			}
+			if messages, err = subscriptionThreadMessages(raw); err != nil {
+				return accountObservation{}, err
+			}
+		} else {
+			raw, err := read(map[string]any{"resource_id": t.Resource})
+			if err != nil {
+				return accountObservation{}, err
+			}
+			if messages, err = gmailAPIThreadMessages(raw); err != nil {
+				return accountObservation{}, err
 			}
 		}
-		if json.Unmarshal(raw, &thread) != nil || len(thread.Messages) == 0 {
-			return accountObservation{}, errors.New("the reviewed thread returned no readable messages")
-		}
-		for _, message := range thread.Messages {
-			if slices.Contains(message.LabelIDs, "DRAFT") {
+		for _, message := range messages {
+			if message.draft || !message.at.After(t.Since) {
 				continue
 			}
-			millis, err := strconv.ParseInt(message.InternalDate, 10, 64)
-			if err != nil || millis <= 0 {
-				return accountObservation{}, errors.New("the thread omitted a reliable message timestamp")
-			}
-			if !time.UnixMilli(millis).After(t.Since) {
-				continue
-			}
-			hasSender := false
-			for _, header := range message.Payload.Headers {
-				if strings.EqualFold(header.Name, "From") {
-					from, err := mail.ParseAddress(header.Value)
-					if err != nil {
-						return accountObservation{}, errors.New("the thread returned an unreadable reply sender")
-					}
-					hasSender = true
-					if strings.EqualFold(from.Address, t.Sender) {
-						return accountObservation{finished: true}, nil
-					}
-				}
-			}
-			if !hasSender {
+			if message.from == "" {
 				return accountObservation{}, errors.New("the thread omitted a reply sender")
+			}
+			from, err := mail.ParseAddress(message.from)
+			if err != nil {
+				return accountObservation{}, errors.New("the thread returned an unreadable reply sender")
+			}
+			if strings.EqualFold(from.Address, t.Sender) {
+				return accountObservation{finished: true}, nil
 			}
 		}
 		if !now.Before(t.Deadline) {
@@ -199,6 +230,10 @@ func observeAccountTrigger(t *jobs.AccountTrigger, created, now time.Time, previ
 		return accountObservation{}, nil
 	}
 	args := map[string]any{"limit": 100}
+	cursorKey := "cursor"
+	if t.Tool != "" {
+		args, cursorKey = map[string]any{"max_results": 100}, "next_page_token"
+	}
 	switch t.Kind {
 	case "new_mail":
 		// The connector supports an exact Gmail query. The saved address is
@@ -228,27 +263,15 @@ func observeAccountTrigger(t *jobs.AccountTrigger, created, now time.Time, previ
 		if err != nil {
 			return accountObservation{}, err
 		}
-		raw = bytes.TrimSpace(raw)
-		type item struct {
-			ID, Status, Summary, Content string
-			Start                        struct{ DateTime string }
+		var candidates []accountItem
+		var cursor string
+		if t.Tool != "" {
+			candidates, cursor, err = subscriptionPage(raw, t.Kind)
+		} else {
+			candidates, cursor, err = connectorPage(raw, t.Kind)
 		}
-		var decoded struct {
-			Messages, Items, Results []item
-			NextPageToken            string
-			NextCursor               string `json:"next_cursor"`
-		}
-		if json.Unmarshal(raw, &decoded) != nil || len(raw) == 0 || raw[0] != '{' {
-			return accountObservation{}, errors.New("the account source returned an unrecognized page")
-		}
-		candidates, cursor := decoded.Messages, decoded.NextPageToken
-		if t.Kind == "before_meeting" {
-			candidates = decoded.Items
-		} else if t.Kind == "new_task" {
-			if decoded.Results == nil {
-				return accountObservation{}, errors.New("Todoist did not return a project task list")
-			}
-			candidates, cursor = decoded.Results, decoded.NextCursor
+		if err != nil {
+			return accountObservation{}, err
 		}
 		for _, entry := range candidates {
 			key := entry.ID
@@ -306,12 +329,82 @@ func observeAccountTrigger(t *jobs.AccountTrigger, created, now time.Time, previ
 			data, _ := json.Marshal(map[string]any{"source": t.Connection, "kind": t.Kind, "resource": t.Resource, "ids": current, "read_bounds": args})
 			return accountObservation{ids: seen, recallTerms: strings.Join(labels, " "), payload: "Observed account items: " + string(data) + ". Read the exact items where the reviewed operations allow it and prepare the requested output."}, nil
 		}
-		if cursor == args["cursor"] {
+		if cursor == args[cursorKey] {
 			break
 		}
-		args["cursor"] = cursor
+		args[cursorKey] = cursor
 	}
 	return accountObservation{}, errors.New("the account returned more pages than this check can read; narrow the trigger")
+}
+
+type accountItem struct {
+	ID, Status, Summary, Content string
+	Start                        struct{ DateTime string }
+}
+
+// connectorPage reads one page from a connection's own list operation.
+func connectorPage(raw json.RawMessage, kind string) ([]accountItem, string, error) {
+	raw = bytes.TrimSpace(raw)
+	var decoded struct {
+		Messages, Items, Results []accountItem
+		NextPageToken            string
+		NextCursor               string `json:"next_cursor"`
+	}
+	if json.Unmarshal(raw, &decoded) != nil || len(raw) == 0 || raw[0] != '{' {
+		return nil, "", errors.New("the account source returned an unrecognized page")
+	}
+	switch kind {
+	case "before_meeting":
+		return decoded.Items, decoded.NextPageToken, nil
+	case "new_task":
+		if decoded.Results == nil {
+			return nil, "", errors.New("Todoist did not return a project task list")
+		}
+		return decoded.Results, decoded.NextCursor, nil
+	}
+	return decoded.Messages, decoded.NextPageToken, nil
+}
+
+type threadMessage struct {
+	at    time.Time
+	from  string
+	draft bool
+}
+
+// gmailAPIThreadMessages reads a thread in the Gmail API's own format.
+func gmailAPIThreadMessages(raw json.RawMessage) ([]threadMessage, error) {
+	var thread struct {
+		Messages []struct {
+			InternalDate string   `json:"internalDate"`
+			LabelIDs     []string `json:"labelIds"`
+			Payload      struct {
+				Headers []struct{ Name, Value string }
+			}
+		}
+	}
+	if json.Unmarshal(raw, &thread) != nil || len(thread.Messages) == 0 {
+		return nil, errors.New("the reviewed thread returned no readable messages")
+	}
+	out := make([]threadMessage, 0, len(thread.Messages))
+	for _, message := range thread.Messages {
+		if slices.Contains(message.LabelIDs, "DRAFT") {
+			out = append(out, threadMessage{draft: true})
+			continue
+		}
+		millis, err := strconv.ParseInt(message.InternalDate, 10, 64)
+		if err != nil || millis <= 0 {
+			return nil, errors.New("the thread omitted a reliable message timestamp")
+		}
+		entry := threadMessage{at: time.UnixMilli(millis)}
+		for _, header := range message.Payload.Headers {
+			if strings.EqualFold(header.Name, "From") {
+				entry.from = header.Value
+				break
+			}
+		}
+		out = append(out, entry)
+	}
+	return out, nil
 }
 
 func addAccountTriggerContext(request *workrun.Request, definition jobs.Definition) {
