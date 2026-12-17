@@ -62,7 +62,7 @@ func (g GenerateContent) Complete(ctx context.Context, turn agent.TurnRequest) (
 	started := time.Now()
 	response, err := g.client().Do(request)
 	if err != nil {
-		return agent.Turn{}, fmt.Errorf("request Gemini response: %w", err)
+		return agent.Turn{}, agent.InterruptedTransport(fmt.Errorf("request Gemini response: %w", err))
 	}
 	defer response.Body.Close()
 	contents, err := io.ReadAll(io.LimitReader(response.Body, maxResponseSize))

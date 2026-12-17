@@ -112,7 +112,7 @@ func (m Messages) do(ctx context.Context, turn agent.TurnRequest, stream bool) (
 	}
 	response, err := m.client().Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("request Anthropic response: %w", err)
+		return nil, agent.InterruptedTransport(fmt.Errorf("request Anthropic response: %w", err))
 	}
 	if response.Request == nil {
 		response.Request = request

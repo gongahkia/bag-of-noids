@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"syscall"
 	"time"
 )
 
@@ -165,4 +167,18 @@ func HTTPStatusErrorWithRetry(status int, err error, delay time.Duration) error 
 
 func formatTurnError(step int, err error) error {
 	return fmt.Errorf("model turn %d: %w", step, err)
+}
+
+// InterruptedTransport marks a request whose connection dropped before any
+// response arrived (EOF, reset, broken pipe) as transient, so the same
+// provider is retried within the usual bounded attempts. Refused
+// connections, timeouts and cancellations are left unchanged.
+func InterruptedTransport(err error) error {
+	if err == nil || IsTransient(err) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
+		return TransientError{Err: err}
+	}
+	return err
 }

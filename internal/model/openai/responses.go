@@ -71,7 +71,7 @@ func (r Responses) Complete(ctx context.Context, turn agent.TurnRequest) (result
 	defer func() { result.ObserveHTTP(started, headers) }()
 	response, err := r.client().Do(request)
 	if err != nil {
-		return agent.Turn{}, fmt.Errorf("request OpenAI response: %w", err)
+		return agent.Turn{}, agent.InterruptedTransport(fmt.Errorf("request OpenAI response: %w", err))
 	}
 	headers = time.Now()
 	defer response.Body.Close()
@@ -113,7 +113,7 @@ func (r Responses) CompleteStream(ctx context.Context, turn agent.TurnRequest, o
 	defer func() { result.ObserveHTTP(started, headers) }()
 	response, err := r.client().Do(request)
 	if err != nil {
-		return agent.Turn{}, fmt.Errorf("request OpenAI stream: %w", err)
+		return agent.Turn{}, agent.InterruptedTransport(fmt.Errorf("request OpenAI stream: %w", err))
 	}
 	headers = time.Now()
 	defer response.Body.Close()

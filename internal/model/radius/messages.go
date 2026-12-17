@@ -77,7 +77,7 @@ func (m Messages) complete(ctx context.Context, turn agent.TurnRequest, onDelta 
 	started := time.Now()
 	response, err := m.client().Do(request)
 	if err != nil {
-		return agent.Turn{}, fmt.Errorf("request Radius response: %w", err)
+		return agent.Turn{}, agent.InterruptedTransport(fmt.Errorf("request Radius response: %w", err))
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {

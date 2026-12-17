@@ -131,7 +131,7 @@ func (m Model) Complete(ctx context.Context, turn agent.TurnRequest) (result age
 	defer func() { timing.observe(ctx, &result, started, headers, bodyReceived, finalErr) }()
 	response, err := m.client().Do(request)
 	if err != nil {
-		return agent.Turn{}, fmt.Errorf("request %s response: %w", m.providerName(), err)
+		return agent.Turn{}, agent.InterruptedTransport(fmt.Errorf("request %s response: %w", m.providerName(), err))
 	}
 	headers = time.Now()
 	defer response.Body.Close()
