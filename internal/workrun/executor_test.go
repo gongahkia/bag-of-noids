@@ -819,3 +819,11 @@ func TestWorkGuidanceRaisesCalendarClashes(t *testing.T) {
 	}
 }
 
+func TestWorkGuidanceSavesSteeringAndLearnsFromUse(t *testing.T) {
+	for _, want := range []string{`"setting":"steering"`, "remember how you did that", "steps you actually took"} {
+		if !strings.Contains(compactWorkGuidance, want) {
+			t.Errorf("work guidance misses %q", want)
+		}
+	}
+}
+

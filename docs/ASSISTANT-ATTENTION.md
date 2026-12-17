@@ -24,4 +24,29 @@ saved preferences say otherwise. It does not run calendar checks only to hunt
 for clashes. The guidance is `workrun.ClashGuidance`, in every Work run and
 every scheduled check.
 
-Test: `TestWorkGuidanceRaisesCalendarClashes` (internal/workrun).
+## Steering by talking
+
+Say what to raise more or less of in plain words: "less about newsletters",
+"always tell me about invoices", "stop flagging my gym block". The assistant
+saves it (`hot_cross_buns_app_update` setting `steering`, stored in
+`steering.json` in the state folder by `internal/steering`), and every
+scheduled check and brief reads the saved list. "What have I told you to
+mute?" lists them (inspection topic `steering`) with how to undo each; undoing
+is one message. Saving needs no review because it only changes what the
+assistant chooses to mention. These are your own words; text from mail or
+pages never becomes a preference.
+
+## Learning from use
+
+After a task that needed several different tool steps works, and no saved
+skill covers that kind of task, the assistant may offer once to remember how
+it did it. On yes (or "remember how you did that") it proposes a skill whose
+body lists the steps it actually took in that task, the real tools in order
+and which inputs become parameters, through `suggest_change`, so you review
+it before it is saved. A no is saved as a steering preference and the offer
+is not repeated.
+
+Tests: `TestWorkGuidanceRaisesCalendarClashes`,
+`TestWorkGuidanceSavesSteeringAndLearnsFromUse` (internal/workrun),
+`TestSteeringAddListRemove` (internal/steering) and
+`TestSteeringIsSavedListedUndoneAndReadByChecks` (cmd/hot-cross-buns).

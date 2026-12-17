@@ -790,7 +790,10 @@ func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workru
 	}
 	// Clash-spotting is judgment applied when the calendar is read anyway.
 	request.System += "\n" + workrun.ClashGuidance
-
+	// The person's own words about what to raise steer every check.
+	if guidance := steeringGuidance(stateDir); guidance != "" {
+		request.System += "\n" + guidance
+	}
 	if definition.PersonalContext {
 		if err := addPreviousScheduledResult(stateDir, definition, &request); err != nil {
 			return request, err

@@ -54,6 +54,8 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 		return c.inspectFollowups(query)
 	case "looking_after":
 		return c.inspectLookingAfter(ctx, query)
+	case "steering":
+		return c.inspectSteering()
 	case "terminal":
 		return map[string]any{"preferences": settings.TerminalPreferences(), "imported": settings.TUI.Preferences != nil, "scope": "Terminal appearance and navigation only. Task scope, permissions, accounts, models and drafts are unchanged."}, nil
 	case "settings":
@@ -173,6 +175,9 @@ func (c hotCrossBunsAppController) Prepare(ctx context.Context, change workrun.A
 	}
 	if change.Setting == "routine" {
 		return c.prepareRoutine(change)
+	}
+	if change.Setting == "steering" {
+		return c.prepareSteering(change)
 	}
 	if change.Setting == "schedule" {
 		return c.prepareSchedule(ctx, change)
