@@ -1287,3 +1287,19 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 /* Coding subscriptions in Models → Coding agents (models-view.mjs). */
 .voice-key { display: grid; gap: .35rem; margin-top: .6rem; }
 .voice-key input { width: 100%; }
+
+/* Settings › Secure Store (secure-store.mjs) */
+.secure-store { display: grid; gap: .8rem; }
+.secure-store-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.secure-store-head p { margin: 0; }
+.secure-store-add { background: var(--accent); color: #fff; border-radius: 999px; padding: .45rem 1.1rem; font-weight: 500; }
+.secure-store h3 { margin: .6rem 0 0; font-size: .85rem; font-weight: 500; color: var(--muted); }
+.secure-store-row small { font-variant-numeric: tabular-nums; }
+.secure-store-empty { margin: 0; padding: .9rem 1rem; color: var(--muted); font-size: .85rem; }
+.secure-store-status:empty { display: none; }
+.secure-store-status { color: #a33a2c; font-size: .85rem; margin: 0; }
+.secure-store-form { display: grid; gap: .75rem; }
+.secure-store-field { display: grid; gap: .3rem; font-size: .85rem; }
+.secure-store-field input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: #fff; }
+.secure-store-buttons { display: flex; gap: .5rem; justify-content: flex-end; align-items: center; }
+.secure-store-remove { color: #a33a2c; margin-right: auto; }

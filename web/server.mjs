@@ -40,6 +40,7 @@ import { noticeURL, sendPush, validSubscription, vapidKeys } from './push.mjs';
 import { watchPhoneOutbox } from './phone-outbox.mjs';
 import { draftVersions } from './public/draft-merge.mjs';
 import { secretStore } from './secrets.mjs';
+import { credentialStore } from './credentials.mjs';
 import { codingClis } from './coding-clis.mjs';
 import { runSetup, setupChecklist } from './setup-checklist.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
@@ -109,6 +110,7 @@ const assets = new Map([
   ["/streaming.mjs", ["streaming.mjs", "text/javascript; charset=utf-8"]],
   ["/reviews.mjs", ["reviews.mjs", "text/javascript; charset=utf-8"]],
   ["/views.mjs", ["views.mjs", "text/javascript; charset=utf-8"]],
+  ["/secure-store.mjs", ["secure-store.mjs", "text/javascript; charset=utf-8"]],
   ["/model-picker.mjs", ["model-picker.mjs", "text/javascript; charset=utf-8"]],
   ["/models-view.mjs", ["models-view.mjs", "text/javascript; charset=utf-8"]],
   ["/agent-activity.mjs", ["agent-activity.mjs", "text/javascript; charset=utf-8"]],
@@ -283,6 +285,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // open page at once and a paired phone hears about it (one notification
   // per check that finds something new).
   const secrets = options.secrets || secretStore(options.env ?? process.env);
+  // Saved sign-ins for browser use, in the Keychain (credentials.mjs).
+  const credentials = options.credentials || credentialStore(options.env ?? process.env);
+  void credentials.load().catch(() => {});
   const clis = options.codingClis || codingClis({ env: options.env ?? process.env });
   // The setup checklist raises the next missing setup step as a follow-up.
   // Tests that supply their own overview get it only by passing `setup`.
@@ -544,6 +549,18 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   }
   const mentions = workspaceMentions(host);
   const voiceControls = new Map();
+  async function manageCredentials(body) {
+    // Settings › Secure Store, laptop only. Replies carry sites and
+    // usernames, never a password.
+    const id = body.id === undefined ? undefined : typeof body.id === 'string' && /^[a-f0-9-]{36}$/.test(body.id) ? body.id : null;
+    if (id === null) throw new RequestError(400, 'Unknown sign-in.');
+    if (body.action === 'add') await credentials.add(body);
+    else if (body.action === 'update' && id) await credentials.update(id, body);
+    else if (body.action === 'remove' && id) await credentials.remove(id);
+    else if (body.action === 'details' && id) return credentials.details(id);
+    else if (body.action !== undefined && body.action !== 'list') throw new RequestError(400, 'Unknown Secure Store action.');
+    return credentials.list();
+  }
   async function action(body) {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "Choose a browser action.");
     const { context, op } = body;
@@ -621,6 +638,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       broadcast();
       return { look: avatar.current() };
     }
+    if (op === 'credentials') return manageCredentials(body);
     if (op === "background-service") return manageBackgroundService(body);
     if (op === "phone-access") return managePhoneAccess(body);
     if (op === "desktop-notifications") {
@@ -1137,7 +1155,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'setup']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'setup', 'credentials']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its

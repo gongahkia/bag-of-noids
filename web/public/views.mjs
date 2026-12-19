@@ -169,7 +169,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, scheduled = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications }) {
+export function settingsView({ state = {}, scheduled = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore }) {
   const root = element('section', undefined, 'settings-view');
   root.append(element('p', 'Your assistant, models, and local data.', 'hint'));
   const group = title => {
@@ -200,6 +200,8 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
     ['Access on this device', [
       ['Permissions', 'eye', 'Live filesystem access, saved folders, and app capabilities.', () => backend('/permissions')],
       ['Browser access', 'globe', 'Choose a private browser, allowed sites, and tabs for a task.', () => backend('/browser')],
+      // Laptop only: saved passwords stay in this Mac's Keychain (secure-store.mjs).
+      ...(secureStore ? [['Secure Store', 'shield-check', 'Passwords browser tasks can use to sign in, kept in this Mac’s Keychain.', secureStore]] : []),
       ['Computer access', 'cpu', 'Share an app for one task and pause for private takeover.', () => backend('/computer')],
     ]],
     ['Data', [

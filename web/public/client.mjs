@@ -37,6 +37,7 @@ import { agentEditFollower } from './agent-activity.mjs';
 import {contextMeter} from './context-meter.mjs';
 import { modelPicker } from './model-picker.mjs';
 import { modelsView } from './models-view.mjs';
+import { secureStoreView } from './secure-store.mjs';
 let modelDashboard;
 import { settingsView } from './views.mjs';
 import { liveEvents } from './live-events.mjs';
@@ -898,9 +899,13 @@ async function navigate(route, memoryOptions) {
       // through its private HTTPS address rather than the loopback one.
       reactionMode, setReactionMode, ...(location.hostname === '127.0.0.1' ? {
         backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
-        phoneAccess: body => call({ op: 'phone-access', ...body }) } : { phoneNotifications: true }),
+        phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => void execute(() => navigate('/secure-store')) } : { phoneNotifications: true }),
       navigate: route => void execute(() => navigate(route)), backend: route => void execute(() => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
     return;
+  }
+  if (route === '/secure-store') {
+    const view = secureStoreView({ request: body => call({ op: 'credentials', ...body }) });
+    openDetail('Secure Store', view.element); await view.load(); return;
   }
   if (route === '/voice') { await showModels('voice'); return; }
   if (route === '/introduction') { dialog.close(); intro.open(); return; }
