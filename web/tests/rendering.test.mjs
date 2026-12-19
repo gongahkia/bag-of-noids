@@ -197,21 +197,38 @@ test('local app links open on click in retained split tabs and cannot embed the 
   document.removeEventListener('open-local-app',onOpen);
 });
 
-test('model picker searches configured models, filters providers and sends supported effort choices with captured state',async()=>{
+test('model picker lists ready models without a search box, filters providers and sends supported effort choices with captured state',async()=>{
   const choices=[],pane=modelPicker({select:async(action,state)=>choices.push({action,id:state.composer.id}),local(){},providers(){}});document.body.append(pane.element);
   // jsdom does not implement showing a popover; expose it for keyboard checks.
   pane.element.removeAttribute('popover');
   const state={context:'conversation:one',provider:'openai',model:'one',composer:{id:'current',effort:'standard',models:[{provider:'openai',model:'one',label:'First model'},{provider:'gemini',model:'two',label:'Second model'},{provider:'openai',model:'blocked',label:'Unavailable model',unavailable:'Set up this provider'}]}};
   pane.update(state,true);
-  const search=pane.element.querySelector('input');search.value='Second';search.dispatchEvent(new window.Event('input'));assert.equal(pane.element.querySelectorAll('.model-menu-list button').length,1);
-  pane.element.querySelector('.model-menu-list button').click();await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(choices[0],{action:{action:'model',provider:'gemini',model:'two'},id:'current'});
-  search.value='';search.dispatchEvent(new window.Event('input'));
+  assert.equal(pane.element.querySelector('input'),null,'no search box');
+  assert.equal(pane.element.querySelector('.model-menu-footer'),null,'no footer bar');
   const providerFilter=pane.element.querySelector('[aria-label="Model providers"] button:last-child');providerFilter.focus();providerFilter.click();assert.equal(document.activeElement,pane.element.querySelector('[aria-label="Model providers"] [aria-pressed="true"]'));
-  pane.element.querySelector('[aria-label="All models"]').click();
+  assert.deepEqual([...pane.element.querySelectorAll('.model-menu-list button')].map(node=>node.textContent.includes('Second model')),[true]);
+  pane.element.querySelector('.model-menu-list button').click();await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(choices[0],{action:{action:'model',provider:'gemini',model:'two'},id:'current'});
+  pane.element.querySelector('[aria-label="All ready models"]').click();
   assert.equal([...pane.element.querySelectorAll('.model-menu-list button')].some(node=>node.textContent.includes('Unavailable')),false,'models that need setup stay out of the picker');
+  const chosen=pane.element.querySelector('.model-menu-list [aria-pressed="true"]');assert.match(chosen.textContent,/First model/);assert.ok(chosen.querySelector('svg'),'the selected model is ticked');
+  assert.match(pane.element.querySelector('.model-menu-effort h2').textContent,/Work effort\s*First model/);
   const high=[...pane.element.querySelectorAll('.model-menu-effort button')].find(node=>node.textContent.startsWith('High'));high.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(choices[1].action.effort,'high');
   pane.update({...state,composer:{...state.composer,disabled:'Work is running'}},true);assert.ok([...pane.element.querySelectorAll('.model-menu-choice')].every(node=>node.disabled));
   assert.match(pane.element.textContent,/Work is running/);pane.element.remove();
+});
+
+test('model picker shows four models with shortcuts and reveals the rest with Show more',async()=>{
+  const choices=[],pane=modelPicker({select:async action=>choices.push(action),providers(){}});document.body.append(pane.element);pane.element.removeAttribute('popover');
+  const models=Array.from({length:7},(_, index)=>({provider:'codex-cli',model:'m'+index,label:'Model '+index}));
+  pane.update({context:'conversation:one',provider:'codex-cli',model:'m6',composer:{id:'one',effort:'standard',models}},true);
+  const rows=()=>[...pane.element.querySelectorAll('.model-menu-list .model-menu-choice')];
+  assert.deepEqual(rows().map(node=>node.textContent.match(/Model \d/)[0]),['Model 0','Model 1','Model 2','Model 3','Model 6'],'the current choice stays in view');
+  assert.deepEqual(rows().map(node=>node.querySelector('.model-menu-key')?.textContent.slice(-1)||''),['1','2','3','4','']);
+  pane.element.querySelector('.model-menu-list button:nth-child(2)').dispatchEvent(new window.KeyboardEvent('keydown',{key:'3',metaKey:true,bubbles:true}));await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(choices[0],{action:'model',provider:'codex-cli',model:'m2'});
+  const more=[...pane.element.querySelectorAll('.model-menu-more')];assert.equal(more.length,1);assert.equal(more[0].textContent,'Show more');more[0].click();
+  assert.equal(rows().length,7);assert.equal(pane.element.querySelector('.model-menu-more').textContent,'Show less');
+  pane.element.remove();
 });
 
 test('model picker leaves out models waiting for approval and points to Models to review them',()=>{
@@ -220,10 +237,10 @@ test('model picker leaves out models waiting for approval and points to Models t
   pane.update({context:'conversation:one',provider:'codex-cli',model:'gpt-5.5',composer:{id:'one',effort:'standard',models}},true);
   assert.deepEqual([...pane.element.querySelectorAll('.model-menu-list button')].map(node=>node.textContent.includes('gpt-5.5')),[true]);
   assert.equal(pane.element.querySelectorAll('[aria-label="Model providers"] button').length,2);
-  assert.match(pane.element.querySelector('.model-menu-found').textContent,/2 models found on this computer/);
-  pane.element.querySelector('.model-menu-found button').click();assert.equal(reviewed,1);
+  const add=pane.element.querySelector('.model-provider-add');assert.match(add.getAttribute('aria-label'),/2 models found on this computer/);assert.ok(add.querySelector('.model-provider-dot'),'a dot marks models waiting for review');
+  add.click();assert.equal(reviewed,1);
   pane.update({context:'conversation:one',provider:'codex-cli',model:'gpt-5.5',composer:{id:'two',effort:'standard',models:models.slice(0,1)}},true);
-  assert.equal(pane.element.querySelector('.model-menu-found'),null);
+  assert.equal(pane.element.querySelector('.model-provider-dot'),null);
   pane.element.remove();
 });
 

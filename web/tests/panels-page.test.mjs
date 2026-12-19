@@ -34,10 +34,12 @@ test('settings panels and provider setup open in the full page', options, async 
     assert.ok(rows > 0, route + ' shows grouped setting rows');
     await page.locator('#back-detail').click();
   }
-  // Provider setup from the model picker: choose a provider and reach the
+  // Provider setup from the model picker: "+" opens Models, then choose a provider and reach the
   // review button, without saving anything.
   await page.locator('#model-picker').click();
-  await page.getByRole('button', { name: 'Set up a provider', exact: true }).click();
+  await page.locator('#model-menu .model-provider-add').click();
+  await page.locator('#detail[open] #detail-title').filter({ hasText: 'Models' }).waitFor();
+  await page.getByRole('button', { name: 'Provider setup', exact: true }).click();
   await page.locator('#detail[open] #detail-title').filter({ hasText: 'Provider setup' }).waitFor();
   assert.ok(await page.locator('#detail-body select option').count() > 0, 'providers are listed');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
