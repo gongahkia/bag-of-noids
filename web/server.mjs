@@ -109,6 +109,7 @@ const assets = new Map([
   ["/streaming.mjs", ["streaming.mjs", "text/javascript; charset=utf-8"]],
   ["/reviews.mjs", ["reviews.mjs", "text/javascript; charset=utf-8"]],
   ["/views.mjs", ["views.mjs", "text/javascript; charset=utf-8"]],
+  ["/settings-list.mjs", ["settings-list.mjs", "text/javascript; charset=utf-8"]],
   ["/model-picker.mjs", ["model-picker.mjs", "text/javascript; charset=utf-8"]],
   ["/models-view.mjs", ["models-view.mjs", "text/javascript; charset=utf-8"]],
   ["/agent-activity.mjs", ["agent-activity.mjs", "text/javascript; charset=utf-8"]],
