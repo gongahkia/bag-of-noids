@@ -38,7 +38,7 @@ import {contextMeter} from './context-meter.mjs';
 import { modelPicker } from './model-picker.mjs';
 import { modelsView } from './models-view.mjs';
 let modelDashboard;
-import { settingsView } from './views.mjs';
+import { settingsView, devicesView } from './views.mjs';
 import { liveEvents } from './live-events.mjs';
 import { eventEndpoint } from './event-hooks.mjs';
 import { transcriptFind } from './find.mjs';
@@ -891,7 +891,7 @@ async function navigate(route, memoryOptions) {
     const view = workspaceView({ source: snapshot.state?.source, request: body => call({ context, ...body }), selected: () => dialog.close() });
     openDetail('Workspace', view.element); await view.load(); return;
   }
-  if (['/settings', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
+  if (['/settings', '/devices', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
   if (route === '/settings') {
     openDetail('Settings', settingsView({ state: snapshot.state, scheduled: snapshot.scheduled,
       // Laptop-only settings are hidden on a paired phone, which reaches the app
@@ -900,6 +900,13 @@ async function navigate(route, memoryOptions) {
         backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
         phoneAccess: body => call({ op: 'phone-access', ...body }) } : { phoneNotifications: true }),
       navigate: route => void execute(() => navigate(route)), backend: route => void execute(() => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
+    return;
+  }
+  if (route === '/devices') {
+    openDetail('Devices', devicesView(body => call({ op: 'phone-access', ...body }), sharing ? { browser: { status: sharing.status, open: sharing.enter } } : {}));
+    // Devices opens from Settings, so its back button returns there.
+    $('back-detail').hidden = false; $('back-detail').title = 'Back to Settings';
+    $('back-detail').onclick = () => void execute(() => navigate('/settings'));
     return;
   }
   if (route === '/voice') { await showModels('voice'); return; }

@@ -6,7 +6,7 @@ needed.
 
 ## How it works
 
-- **Settings → This device → Your phone → Allow phone access** starts a
+- **Settings → Devices → Allow phone access** starts a
   second listener on `127.0.0.1:4318` (`web/phone.mjs`). It is off by default.
   The choice is saved in `<web user data>/phone-access.json` and restored on
   start.
@@ -114,8 +114,8 @@ deleted. iPhone Safari does not offer web apps in the Share sheet.
 **From another app (iPhone), with a Shortcut.** Since iPhone web apps are not
 in the Share sheet, an Apple Shortcut posts to the phone listener instead.
 
-1. On the laptop, open **Settings › Phones** and choose **Make a share key**
-   next to the paired iPhone. The key (it starts `hcbs_`) is shown once; copy
+1. On the laptop, open **Settings › Devices**, open the paired iPhone's row
+   and choose **Make a share key**. The key (it starts `hcbs_`) is shown once; copy
    it. Only its hash is kept in `phone-access.json`, and nothing logs it.
 2. On the iPhone, make a Shortcut and turn on **Show in Share Sheet**,
    receiving Text, URLs and Images.
@@ -298,7 +298,7 @@ share and a 14 MB camera photo, and `followups-page.test.mjs` covers the
 follow-up card. `phone-share.test.mjs` covers share keys (hash-only storage,
 replacement, stopping, removal, phone access off) and the share endpoint
 (text, plain text, links, a photo, refused cookie, refused other paths);
-`phone-share-page.test.mjs` covers making a key in Settings and shared text
+`phone-share-page.test.mjs` covers making a key in Settings › Devices and shared text
 joining unsaved typing in Chromium. A real Shortcut on an iPhone was not part
 of automated testing. A real
 Tailscale run needs Tailscale installed and was not part of automated testing.
