@@ -132,6 +132,7 @@ const assets = new Map([
   ["/surface-motion.mjs", ["surface-motion.mjs", "text/javascript; charset=utf-8"]],
   ["/scheduled.mjs", ["scheduled.mjs", "text/javascript; charset=utf-8"]],
   ["/review-queue.mjs", ["review-queue.mjs", "text/javascript; charset=utf-8"]],
+  ["/queue-panel.mjs", ["queue-panel.mjs", "text/javascript; charset=utf-8"]],
   ["/introduction.mjs", ["introduction.mjs", "text/javascript; charset=utf-8"]],
   ["/transcript.mjs", ["transcript.mjs", "text/javascript; charset=utf-8"]],
   ["/update-card.mjs", ["update-card.mjs", "text/javascript; charset=utf-8"]],

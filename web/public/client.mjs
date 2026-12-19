@@ -22,6 +22,7 @@ import { memoryPane } from "./memory.mjs";
 import { taskConversations, composerProgress, composerTask } from "./task-inspector.mjs";
 import { scheduledPane } from './scheduled.mjs';
 import { reviewQueue } from './review-queue.mjs';
+import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';
 import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
@@ -195,6 +196,9 @@ const progress = composerProgress({ approval: approvalReview.element, proposals:
   issue?.focus({ preventScroll: true });
 } });
 document.querySelector('.composer-wrap').prepend(progress.element);
+// Messages waiting behind the running reply sit directly above the message box.
+const queued = queuePanel({ act: (item, action, extra) => frame({ type: 'queue', queue: { id: item.id, request_id: crypto.randomUUID(), action, ...extra } }) });
+$('composer').before(queued.element);
 const inspector = technicalActivity({ request: () => call({ op: 'technical-activity' }), openChat: openTaskConversation,
   openOutput: (task, trigger) => browser.openTerminal(task, { context: snapshot.context, trigger }),
   openServer: (url, trigger) => browser.open(url, trigger),
@@ -1519,8 +1523,9 @@ function renderTranscript(state) {
 }
 function renderWork(state) {
   const context = snapshot.context;
+  queued.render(state.panel ? [] : state.queue || [], { idle: !state.running && !state.working, recovered: !!state.requests_recovered });
   const recovery = state.showRecovery && !state.running && !state.working && snapshot.connection === 'connected';
-  const key = JSON.stringify([context, state.running, state.cancelling, state.working, state.approval?.id, state.needsApproval, state.plans, recovery, state.queue?.map(item => [item.id, item.can_resume, item.interrupted]), state.requests_recovered, state.composer?.readiness, state.external, snapshot.connection]);
+  const key = JSON.stringify([context, state.running, state.cancelling, state.working, state.approval?.id, state.needsApproval, state.plans, recovery, state.composer?.readiness, state.external, snapshot.connection]);
   if (key === workKey) return;
   workKey = key;
   const nodes = [];
@@ -1531,27 +1536,6 @@ function renderWork(state) {
   }
   for (const plan of state.plans || []) if (plan.digest) nodes.push(button(plan.questions?.length ? 'Answer plan questions' : "Review plan", () => showPlan(plan, context, state.conversation_id)));
   if (recovery) nodes.push(button("Review recovery", () => void execute(() => showTaskDetails())));
-  if (state.queue?.length) nodes.push(button(state.queue.length + " queued", () => {
-    const queueAction = (item, action) => () => void execute(async () => {
-      await frame({ type: 'queue', queue: { id: item.id, request_id: crypto.randomUUID(), action } }, context);
-      dialog.close();
-    });
-    const idle = !state.running && !state.working;
-    const intro = state.requests_recovered
-      ? element('p', 'Hot Cross Buns restarted. These messages wait for you: send, resume or remove each one, and the queue continues on its own.', 'hint')
-      : undefined;
-    openDetail("Queued messages", ...(intro ? [intro] : []), ...state.queue.map(item => {
-      const row = element('section');
-      row.append(element("p", item.text));
-      if (item.interrupted) row.append(element('p', item.can_resume ? 'Interrupted · can resume from its checkpoint' : 'Interrupted · no safe checkpoint, so sending starts it again', 'hint'));
-      const actions = element('div', undefined, 'work-actions');
-      if (item.can_resume && idle) actions.append(button('Resume from checkpoint', queueAction(item, 'resume'), 'send approval-primary'));
-      if (idle) actions.append(button(item.interrupted ? 'Send again' : 'Send now', queueAction(item, 'run'), item.can_resume ? undefined : 'send approval-primary'));
-      actions.append(button('Remove', queueAction(item, 'remove')));
-      row.append(actions);
-      return row;
-    }));
-  }));
   if (["connector", "login"].includes(state.external) && !state.panel) nodes.push(button("Continue sign-in", () => void execute(() => call({ op: "continue-setup", context }))));
   if (nodes.length) {
     const region = element("div", undefined, "work-actions");

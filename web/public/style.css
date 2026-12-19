@@ -1287,3 +1287,45 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 /* Coding subscriptions in Models → Coding agents (models-view.mjs). */
 .voice-key { display: grid; gap: .35rem; margin-top: .6rem; }
 .voice-key input { width: 100%; }
+
+/* Messages queued behind the running reply (queue-panel.mjs): a grey bar above
+   the message box that opens upward into a card. */
+.queue-panel { position: relative; width: min(var(--measure), 100%); margin: 0 auto .45rem; font-size: .84rem; line-height: 1.45; }
+.queue-bar, .queue-head { display: flex; align-items: center; gap: .45rem; width: 100%; min-width: 0; text-align: left; color: #37352f; }
+.queue-bar { padding: .55rem .6rem .55rem .9rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--wash); transition: background-color 140ms ease-out; }
+.queue-bar:hover { background: color-mix(in srgb, var(--wash) 70%, #e9e8e4); }
+.queue-count { flex: none; }
+.queue-next { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+.queue-next-label { margin-inline-start: .15rem; }
+.queue-chevron { flex: none; margin-inline-start: auto; color: var(--muted); }
+.queue-card { border: 1px solid var(--line); border-radius: .7rem; background: var(--wash); padding: .2rem 0 .35rem; animation: queue-open 180ms cubic-bezier(.2,0,0,1); transform-origin: bottom; }
+@keyframes queue-open { from { opacity: 0; translate: 0 4px; } }
+.queue-head { padding: .4rem .6rem .45rem .9rem; border-radius: .7rem .7rem 0 0; }
+.queue-intro, .queue-issue { margin: 0 .9rem .4rem; font-size: .76rem; color: var(--muted); }
+.queue-issue { color: #9b4c3c; }
+.queue-list { list-style: none; margin: 0; padding: 0; max-height: min(18rem, 42dvh); overflow-y: auto; scrollbar-width: thin; }
+.queue-item { position: relative; display: flex; align-items: flex-start; gap: .2rem; padding: .55rem .45rem .55rem .9rem; border-top: 1px solid var(--line); background: var(--wash); }
+.queue-item[data-drop="before"] { box-shadow: inset 0 2px 0 var(--accent); }
+.queue-item[data-drop="after"] { box-shadow: inset 0 -2px 0 var(--accent); }
+.queue-dragging { z-index: 1; opacity: .92; box-shadow: 0 .3rem 1rem #37352f1a; border-radius: .45rem; }
+.queue-body { flex: 1; min-width: 0; display: grid; gap: .15rem; padding-block: .1rem; }
+.queue-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+.queue-note { font-size: .74rem; color: var(--muted); }
+.queue-handle, .queue-more { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; color: var(--muted); border-radius: .4rem; }
+.queue-handle { cursor: grab; touch-action: none; }
+.queue-dragging .queue-handle { cursor: grabbing; }
+.queue-handle:hover, .queue-more:hover, .queue-more[aria-expanded="true"] { background: color-mix(in srgb, var(--wash) 55%, #e3e2de); color: #37352f; }
+.queue-menu { position: absolute; z-index: 5; right: .45rem; display: grid; min-width: 11rem; padding: .3rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); box-shadow: 0 .3rem 1.2rem #37352f14; }
+.queue-menu button { text-align: left; padding: .35rem .6rem; font-size: .82rem; border-radius: .35rem; }
+.queue-menu button:hover, .queue-menu button:focus-visible { background: var(--wash); outline: none; }
+.queue-menu button:last-child { color: #9b4c3c; }
+.queue-editing { flex-wrap: wrap; gap: .4rem; padding-inline-end: .9rem; }
+.queue-edit { width: 100%; min-height: 4.2rem; resize: vertical; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); font-size: .84rem; line-height: 1.45; }
+.queue-edit-actions { display: flex; justify-content: flex-end; gap: .4rem; width: 100%; }
+.queue-edit-actions button { font-size: .8rem; }
+.queue-foot { display: flex; justify-content: flex-end; padding: .35rem .6rem 0; border-top: 1px solid var(--line); }
+.queue-clear { font-size: .8rem; color: var(--muted); }
+.queue-clear:hover { background: color-mix(in srgb, var(--wash) 55%, #e3e2de); color: #37352f; }
+.queue-panel[data-busy] .queue-card { cursor: progress; }
+@media (max-width: 520px) { .queue-panel { font-size: .82rem; } .queue-handle, .queue-more { width: 2.1rem; height: 2.1rem; } }
+@media (prefers-reduced-motion: reduce) { .queue-card { animation: none; } .queue-bar { transition: none; } }
