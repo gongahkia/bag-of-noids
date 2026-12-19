@@ -1,4 +1,4 @@
-// The bread in the top bar, in a real Chromium: it draws in 3D, opens the
+// The bread at the top of the chat, in a real Chromium: it draws in 3D, opens the
 // customizer, saves the look on the laptop, and shows it after a reload.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -119,7 +119,7 @@ test('the app, tab and notification icons become the bread', options, async t =>
 });
 
 
-test('the bread keeps its face in the middle and looks at the pointer', options, async t => {
+test('the bread sits in the middle, faces you and looks at the pointer', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
   const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-follow-'));
@@ -143,8 +143,9 @@ test('the bread keeps its face in the middle and looks at the pointer', options,
     }
   });
   for (const [name, face] of Object.entries(await page.evaluate(() => Object.fromEntries(Object.entries(window.testBreads).map(([name, bread]) => [name, bread.face]))))) {
-    // The circle centres the face; the preview shows the whole character, face in the middle across.
-    const centred = Math.abs(face.x - 0.5) < 0.03 && (name.endsWith('-preview') ? face.y > 0.15 && face.y < 0.6 : Math.abs(face.y - 0.5) < 0.03);
+    // The circle shows the whole bread head on in its middle, face near the
+    // centre; the preview shows the whole character, face in the middle across.
+    const centred = name.endsWith('-preview') ? Math.abs(face.x - 0.5) < 0.03 && face.y > 0.15 && face.y < 0.6 : Math.abs(face.x - 0.5) < 0.06 && face.y > 0.25 && face.y < 0.58;
     assert.ok(centred, `${name}: face at ${JSON.stringify(face)}`);
   }
   const gaze = () => page.evaluate(() => window.testBreads.loaf.gaze);
@@ -211,5 +212,50 @@ test('every extra draws on every kind of bread', options, async t => {
     return failures;
   });
   assert.deepEqual(failed, []);
+  assert.deepEqual(errors, []);
+});
+
+test('the bread floats at the top centre of the chat with its name', options, async t => {
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
+  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-perch-'));
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'], viewport: { width: 1200, height: 800 } });
+  t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const page = context.pages()[0], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(app.url);
+  await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });
+  const layout = () => page.evaluate(() => {
+    const box = id => document.getElementById(id).getBoundingClientRect();
+    const bread = box('bread-avatar'), name = box('bread-name'), paper = document.querySelector('.paper').getBoundingClientRect();
+    const menu = box('history-toggle'), actions = document.querySelector('.top-actions').getBoundingClientRect();
+    return { bread: [bread.left, bread.right, bread.width], name: [name.left, name.right, name.top, name.bottom], paper: [paper.left, paper.right],
+      title: box('title').top, menu: menu.right, actions: actions.left, text: document.getElementById('bread-name').textContent, menuText: document.getElementById('history-toggle').textContent.trim() };
+  });
+  for (const width of [1200, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => scrollTo(0, 0));
+    const at = await layout(), middle = (at.paper[0] + at.paper[1]) / 2;
+    // Centred over the conversation, its name under it, clear of the menu, the
+    // other top-bar buttons and the first line of the chat.
+    assert.ok(Math.abs((at.bread[0] + at.bread[1]) / 2 - middle) < 1, `${width}: ${JSON.stringify(at)}`);
+    assert.ok(Math.abs((at.name[0] + at.name[1]) / 2 - middle) < 1, `${width}: ${JSON.stringify(at)}`);
+    assert.ok(at.bread[2] >= (width > 520 ? 70 : 55), `${width}: ${JSON.stringify(at)}`);
+    assert.ok(at.menu < at.bread[0] && at.bread[1] < at.actions, `${width}: ${JSON.stringify(at)}`);
+    assert.ok(at.name[3] < at.title, `${width}: ${JSON.stringify(at)}`);
+    assert.equal(at.text, 'Hot Cross Buns');
+    assert.equal(at.menuText, '');
+  }
+  // It stays put as the chat scrolls under it, and still opens Your bread.
+  await page.setViewportSize({ width: 1200, height: 400 });
+  await page.evaluate(() => { document.querySelector('.paper').style.minHeight = '3000px'; scrollTo(0, 800); });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.bread-perch')).position), 'fixed');
+  await page.locator('#bread-avatar').click();
+  await page.locator('dialog.bread-customizer[open]').waitFor();
+  // A name given in Your bread shows under the bread.
+  await page.getByRole('textbox', { name: 'Name' }).fill('Sir Crumbs');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await until(async () => (await page.locator('#bread-name').textContent()) === 'Sir Crumbs');
+  assert.match(await page.locator('#bread-avatar').getAttribute('aria-label'), /^Sir Crumbs: /);
   assert.deepEqual(errors, []);
 });

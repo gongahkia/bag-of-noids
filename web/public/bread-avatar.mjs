@@ -1,5 +1,6 @@
-// The bread in the top bar: a round button showing Hot Cross Buns as a small
-// 3D bread that acts out what the app is doing. Clicking it opens the
+// The bread floating at the top centre of the conversation: a round button
+// with its name under it, showing a small 3D bread that acts out what the
+// app is doing. Clicking it opens the
 // customizer. The 3D code (/vendor/bread-entry.mjs, three.js) loads after the
 // page is up; until then, or without WebGL, the bread is an emoji.
 import { DEFAULT_LOOK, MOOD_LABELS, moodFor, normalLook } from './bread-look.mjs';
@@ -26,7 +27,7 @@ function showIconVersion(version) {
   }
 }
 
-export function breadAvatar({ button, save, onError }) {
+export function breadAvatar({ button, nameTag, save, onError }) {
   const fallback = document.createElement('span');
   fallback.className = 'bread-avatar-fallback'; fallback.textContent = '🍞'; fallback.setAttribute('aria-hidden', 'true');
   button.replaceChildren(fallback);
@@ -34,7 +35,8 @@ export function breadAvatar({ button, save, onError }) {
   let look = { ...DEFAULT_LOOK }, mood = 'idle', bread, module, loading, busySince = 0, finishedAt = 0, settle, iconTried = '';
 
   const label = () => {
-    const text = 'Hot Cross Buns: ' + MOOD_LABELS[mood] + '. Change your bread';
+    if (nameTag && nameTag.textContent !== look.name) nameTag.textContent = look.name;
+    const text = look.name + ': ' + MOOD_LABELS[mood] + '. Change your bread';
     button.setAttribute('aria-label', text); button.title = text;
     button.dataset.mood = mood;
   };
@@ -63,7 +65,7 @@ export function breadAvatar({ button, save, onError }) {
     if (!module) return;
     try {
       const saved = await module.openCustomizer({ mountBread: module.mountBread, look, save, motion: !reduced.matches });
-      if (saved) { look = normalLook(saved); bread?.setLook(look); }
+      if (saved) { look = normalLook(saved); bread?.setLook(look); label(); }
     } catch (error) { onError?.(error); }
   });
 

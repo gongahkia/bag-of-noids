@@ -17,11 +17,8 @@
 <body>
   <header class="top">
     <div class="top-nav">
-      <button id="bread-avatar" class="bread-avatar" type="button" aria-label="Hot Cross Buns. Change your bread"></button>
       <button id="back-to-chat" class="quiet icon-button" type="button" aria-label="Back to main chat" title="Back to main chat" data-ui-icon="chevron-left" hidden></button>
-      <button id="history-toggle" class="wordmark quiet" type="button" aria-expanded="false" aria-controls="history" popovertarget="history">
-        <span class="bread" aria-hidden="true">🍞</span> Hot Cross Buns
-      </button>
+      <button id="history-toggle" class="wordmark quiet icon-button" type="button" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="history" popovertarget="history" data-ui-icon="menu"></button>
     </div>
     <div class="top-actions"></div>
   </header>
@@ -35,6 +32,11 @@
     </div>
   </aside>
   <main id="main">
+    <!-- The bread floats at the top centre of the conversation (bread-avatar.mjs). -->
+    <div class="bread-perch">
+      <button id="bread-avatar" class="bread-avatar" type="button" aria-label="Hot Cross Buns. Change your bread"></button>
+      <span id="bread-name" class="bread-name" aria-hidden="true">Hot Cross Buns</span>
+    </div>
     <section class="paper" aria-label="Conversation">
       <h1 id="title">Hot Cross Buns</h1>
       <div id="transcript" role="region" aria-label="Messages"></div>

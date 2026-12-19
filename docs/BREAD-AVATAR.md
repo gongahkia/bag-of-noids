@@ -1,9 +1,11 @@
 # The bread
 
-Hot Cross Buns is shown as a small 3D bread in a circle at the top left of
-the app: on the desktop page, on a paired phone, and in the browser
-extension's side panel. It looks like the 🍞 emoji come to life: a square
-loaf turned a little so its crust shows, a face of two dots and a thin smile
+Hot Cross Buns is shown as a small 3D bread in a circle floating at the top
+centre of the conversation, its name in a pill under it, as Muse shows its
+character; the chat scrolls under it and fades out at the top. The menu is
+the ☰ button at the top left. The bread is on the desktop page, on a paired
+phone, and in the browser extension's side panel. It looks like the 🍞
+emoji come to life: a square loaf with a face of two dots and a thin smile
 on the cut end, and plain stick arms and legs. It acts out what the app is
 doing. Clicking it opens
 **Your bread**, where you can change how it looks. The idea follows the
@@ -23,11 +25,13 @@ that is yours to change.
   eyes, mouth and cheeks, and something on the bread itself (a bite,
   sprinkles, butter…).
 - **Arms and legs:** five colours or any colour.
+- **Name**, shown under the bread (24 characters, plain text; "Hot Cross
+  Buns" unless changed).
 
 **Describe it** takes words, such as "a sleepy croissant in a beret, holding
 coffee" or "pink toast with blue arms", and changes what they name, saying
 what it understood. A colour before "arms", "legs" or "sticks" colours the
-limbs; "no hat" takes the hat off. Every choice has its own list of words
+limbs; "no hat" takes the hat off; "called Pip" names it. Every choice has its own list of words
 (`web/public/bread-look.mjs`), and nothing is sent anywhere to read them.
 **Presets** are twenty named looks (Baker, Parisian, Pirate…). Typing sorts
 them by the words, best matches first; choosing one replaces the whole look.
@@ -108,9 +112,10 @@ The extras are drawn by `web/bread/extras.mjs`, which is given the bread,
 its face, the ends of the hands and feet, and a list to keep what it makes
 so it can be freed. A choice with no drawing draws nothing.
 
-The circle and the icons show the bread from the knees up, with the face in
-the middle. The **Your bread** preview shows all of it, centred, with the
-face in the middle across.
+The circle shows all of the bread, head on and small in its middle, with
+room round it to sway and wobble. The icons show it from the knees up with
+the face in the middle. The **Your bread** preview shows all of it, turned
+a little so its crust shows, with the face in the middle across.
 
 `web/bread/customizer.mjs` is the **Your bread** window. It brings its own
 styles and becomes a bottom sheet on narrow screens. Both modules are bundled:
@@ -126,7 +131,7 @@ Until the bundle loads, or without WebGL, the circle shows 🍞.
 
 ## Looking at you
 
-The face is the middle of the circle for every kind (see above).
+The bread is in the middle of the circle for every kind (see above).
 
 The bread turns toward the mouse wherever it is in the window, like a
 character watching the pointer: up to about 24° across and 14° up or down,

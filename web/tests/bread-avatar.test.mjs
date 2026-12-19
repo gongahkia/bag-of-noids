@@ -137,3 +137,17 @@ test('icons are kept for the current look and versioned for browsers', async t =
   await again.ready();
   assert.equal(again.icon().version, 1);
 });
+
+test('the bread has a name: plain, short, given in words, not part of its icons', () => {
+  assert.equal(normalLook({}).name, 'Hot Cross Buns');
+  assert.equal(normalLook({ name: '  <b>Pip</b>\n the   bun ' }).name, 'bPip/b the bun');
+  assert.equal(normalLook({ name: 'x'.repeat(40) }).name.length, 24);
+  assert.equal(normalLook({ name: '   ' }).name, 'Hot Cross Buns');
+  assert.equal(normalLook({ name: 7 }).name, 'Hot Cross Buns');
+  const { look, understood } = lookFromWords('a croissant called Sir Crumbs, holding coffee');
+  assert.equal(look.name, 'Sir Crumbs');
+  assert.equal(look.kind, 'croissant');
+  assert.equal(look.held, 'coffee');
+  assert.ok(understood.includes('Name: Sir Crumbs'));
+  assert.equal(lookKey({ ...DEFAULT_LOOK, name: 'Sir Crumbs' }), lookKey(DEFAULT_LOOK));
+});

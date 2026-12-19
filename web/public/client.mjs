@@ -1236,6 +1236,7 @@ const chips = sourceChips({ call, current: () => snapshot.context, browser,
 // The bread in the top bar (bread-avatar.mjs); its look is kept on the laptop.
 const avatar = breadAvatar({
   button: $('bread-avatar'),
+  nameTag: $('bread-name'),
   save: async look => (await call({ op: 'avatar', look })).look,
   onError: error => { issue = error.message; status(); },
 });

@@ -18,7 +18,7 @@ import {
   RepeatWrapping, SRGBColorSpace, ACESFilmicToneMapping, Color, MathUtils,
 } from 'three';
 
-import { MOODS, DEFAULT_LOOK, normalLook } from '../public/bread-look.mjs';
+import { MOODS, DEFAULT_LOOK, normalLook, lookKey } from '../public/bread-look.mjs';
 import { buildExtra } from './extras.mjs';
 export { KINDS, TEXTURES, COLORS, EXTRAS, EXTRA_SLOTS, LIMB_COLORS, PRESETS, MOODS, MOOD_LABELS, DEFAULT_LOOK, normalLook, lookKey, lookFromWords, rankPresets, moodFor } from '../public/bread-look.mjs';
 
@@ -433,24 +433,26 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     figure.add(dressed.head, dressed.limbs);
     // The laptop sits at its hands, whatever the bread's size.
     signs.laptop.position.copy(dressed.lap); signs.laptop.scale.setScalar(0.7); figure.add(signs.laptop);
-    // Turned a little, like the emoji, so the crust shows down one side.
-    figure.rotation.y = -0.35;
+    // The preview turns it a little, like the emoji, so the crust shows down
+    // one side; the circle shows it head on, looking at you.
+    figure.rotation.y = stage ? -0.35 : 0;
     holder.add(figure);
     holder.updateMatrixWorld(true);
-    // The circle and the icons show the bread from the knees up, with the
-    // face in the middle of the frame, as a character looking at you; the
-    // bread is fitted around it. The preview shows all of it.
+    // The circle shows the whole bread, small and in the middle, with room
+    // round it to sway; the icons show it from the knees up with the face in
+    // the middle. The preview shows all of it.
+    const circle = !stage;
     const box = new Box3().setFromObject(bread).union(new Box3().setFromObject(dressed.head));
-    if (stage && !still) box.union(new Box3().setFromObject(dressed.limbs));
+    if ((stage && !still) || circle) box.union(new Box3().setFromObject(dressed.limbs));
     const marks = [...dressed.eyes, dressed.mouth];
     const middle = marks.reduce((sum, mark) => sum.add(mark.getWorldPosition(new Vector3())), new Vector3()).divideScalar(marks.length);
     const center = box.getCenter(new Vector3());
     // The preview shows the whole character, so it is centred top to bottom
     // (the face still in the middle across); the circle centres the face.
     if (stage && !still) middle.y = center.y;
+    if (circle) { middle.x = center.x; middle.y = center.y; }
     const across = Math.max(box.max.x - middle.x, middle.x - box.min.x), up = Math.max(box.max.y - middle.y, middle.y - box.min.y);
-    // In the small circle, long breads may reach its edge so they read at a glance.
-    const fit = (stage ? 0.92 : 0.94) / Math.max(across * (stage ? 1 : 0.88), up * (stage ? 1.05 : 1.15));
+    const fit = circle ? 0.66 / Math.max(across, up) : 0.92 / Math.max(across, up * 1.05);
     holder.scale.setScalar(fit);
     // Put the face on the camera's line of sight.
     const z = (middle.z - center.z) * fit, toward = new Vector3(0, view.at - view.y, -view.distance).normalize();
@@ -503,7 +505,8 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     gaze.x += (gaze.aimX * weight - gaze.x) * pull; gaze.y += (gaze.aimY * weight - gaze.y) * pull;
     // Looking around on its own only while it is not looking at the pointer.
     const wander = motion ? Math.max(0, 1 - Math.hypot(gaze.x, gaze.y) * 2) : 0;
-    if (mood === 'idle') { y = breathe * 0.025; squash = 1 + breathe * 0.012; turn = Math.sin(t * 0.4) * 0.12 * wander; }
+    // Resting, it breathes and wobbles a little from side to side.
+    if (mood === 'idle') { y = breathe * 0.025; squash = 1 + breathe * 0.012; turn = Math.sin(t * 0.4) * 0.12 * wander; tilt = Math.sin(t * 1.3) * 0.05 * wander; }
     if (mood === 'thinking') { tilt = 0.16 + Math.sin(t * 1.3) * 0.04; turn = 0.2; y = Math.sin(t * 1.6) * 0.02; }
     if (mood === 'working') { forward = 0.16; y = Math.abs(Math.sin(t * 9)) * 0.025; squash = 1 - Math.abs(Math.sin(t * 9)) * 0.02; }
     if (mood === 'browsing') { turn = Math.sin(t * 1.4) * 0.45; y = breathe * 0.02; forward = 0.06; }
@@ -606,8 +609,9 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
       return { x: (middle.x + 1) / 2, y: (1 - middle.y) / 2 };
     },
     setLook(next) {
+      // The name is not drawn, so changing only the name does not rebuild.
       const normal = normalLook(next);
-      if (JSON.stringify(normal) !== JSON.stringify(currentLook)) build(normal);
+      if (lookKey(normal) !== lookKey(currentLook)) build(normal); else currentLook = normal;
     },
     setMood(next) {
       const value = MOODS.includes(next) ? next : 'idle';

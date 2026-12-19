@@ -139,7 +139,14 @@ export const DEFAULT_LOOK = Object.freeze({
   kind: 'loaf', color: '#e39a48', texture: 'soft',
   hat: 'none', eyewear: 'none', neck: 'none', held: 'none', feet: 'none',
   eyes: 'dots', mouth: 'smile', cheeks: 'none', marks: 'none', limbs: '#3b2a1e',
+  name: 'Hot Cross Buns',
 });
+// What the bread is called, shown under it: plain text, at most 24 characters.
+export const NAME_LENGTH = 24;
+export function normalName(name) {
+  const text = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim() : '';
+  return [...text].slice(0, NAME_LENGTH).join('').trim() || DEFAULT_LOOK.name;
+}
 
 // Looks named for a quick start. "Describe your bread" sorts them by the
 // words typed. Each is applied over the default look.
@@ -183,12 +190,14 @@ export function normalLook(look) {
     result[slot] = pick(EXTRAS[slot], wanted, DEFAULT_LOOK[slot]);
   }
   result.limbs = typeof value.limbs === 'string' && hex.test(value.limbs) ? value.limbs.toLowerCase() : DEFAULT_LOOK.limbs;
+  result.name = normalName(value.name);
   return result;
 }
 
-// A short, stable name for a look (for icon files and change checks).
+// A short, stable name for how a look is drawn (for icon files). The
+// bread's name is not drawn, so it is left out.
 export function lookKey(look) {
-  const value = normalLook(look), text = JSON.stringify(value);
+  const { name, ...value } = normalLook(look), text = JSON.stringify(value);
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619) >>> 0;
   return [value.kind, value.color.slice(1), value.texture, hash.toString(36)].join('-');
@@ -211,8 +220,16 @@ const has = (haystack, phrase) => phrase && haystack.includes(` ${String(phrase)
 // sticks; a colour on its own colours the crust; "no hat" takes it off.
 // Returns the new look and what was understood, for the page to say.
 export function lookFromWords(text, current = DEFAULT_LOOK) {
-  const words = tokens(text), look = { ...normalLook(current) }, understood = [], used = [];
-  if (!words.trim()) return { look, understood };
+  const look = { ...normalLook(current) }, understood = [], used = [];
+  // "called Pip", "named Sir Loaf": the rest of that phrase is its name.
+  const called = String(text || '').match(/\b(?:called|named|name is|name it)\s+["“']?([^,.;!?"”]{1,40})/i);
+  if (called) {
+    look.name = normalName(called[1]);
+    understood.push('Name: ' + look.name);
+    text = String(text).replace(called[0], ' ');
+  }
+  const words = tokens(text);
+  if (!words.trim()) return { look: normalLook(look), understood };
   const choose = (field, list, label) => {
     // The longest matching phrase wins ("hot cross" over "cross").
     let best, length = 0, phrase;

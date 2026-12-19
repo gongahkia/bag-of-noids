@@ -4,7 +4,7 @@
 // in words or started from a preset. Used by the web app and the browser
 // extension's side panel, so it brings its own small stylesheet (based on
 // the host page's colours where they exist).
-import { KINDS, TEXTURES, COLORS, EXTRAS, EXTRA_SLOTS, LIMB_COLORS, MOODS, MOOD_LABELS, DEFAULT_LOOK, normalLook, lookFromWords, rankPresets } from '../public/bread-look.mjs';
+import { KINDS, TEXTURES, COLORS, EXTRAS, EXTRA_SLOTS, LIMB_COLORS, MOODS, MOOD_LABELS, DEFAULT_LOOK, NAME_LENGTH, normalLook, lookFromWords, rankPresets } from '../public/bread-look.mjs';
 
 const STYLE = `
 .bread-customizer { border: 0; border-radius: 1rem; padding: 0; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem);
@@ -118,6 +118,12 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
     return fieldset;
   };
 
+  // What it is called, shown under the bread at the top of the chat.
+  const nameField = make(doc, 'input', { type: 'text', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
+  nameField.setAttribute('aria-label', 'Name');
+  nameField.addEventListener('input', () => { chosen = normalLook({ ...chosen, name: nameField.value }); });
+  groups.push(() => { if (doc.activeElement !== nameField && nameField.value !== chosen.name) nameField.value = chosen.name; });
+
   // Describe it in words, or start from a preset (sorted by those words).
   const describe = make(doc, 'input', { type: 'text', placeholder: 'e.g. sleepy croissant in a beret, holding coffee' });
   describe.setAttribute('aria-label', 'Describe your bread');
@@ -160,8 +166,9 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
     moods.append(button);
     return button;
   });
-  // `whole` replaces the look (a preset); otherwise the change is merged in.
-  const update = (change, whole = false) => { chosen = normalLook(whole ? change : { ...chosen, ...change }); preview?.setLook(chosen); refresh(); };
+  // `whole` replaces the look (a preset) but keeps the name; otherwise the
+  // change is merged in.
+  const update = (change, whole = false) => { chosen = normalLook(whole ? { ...change, name: chosen.name } : { ...chosen, ...change }); preview?.setLook(chosen); refresh(); };
   const refresh = () => {
     for (const applyGroup of groups) applyGroup();
     for (const button of moodButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mood));
@@ -173,6 +180,7 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
   form.append(
     make(doc, 'header', {}, make(doc, 'h2', { id: 'bread-customizer-title', textContent: 'Your bread' }), surprise),
     stage,
+    make(doc, 'fieldset', {}, make(doc, 'legend', { textContent: 'Name' }), make(doc, 'div', { className: 'bread-describe' }, nameField)),
     make(doc, 'fieldset', {}, make(doc, 'legend', { textContent: 'Describe it' }), make(doc, 'div', { className: 'bread-describe' }, describe, apply), understood),
     make(doc, 'fieldset', {}, make(doc, 'legend', { textContent: 'Presets' }), presets),
     choiceGroup('Bread', 'kind', KINDS),
