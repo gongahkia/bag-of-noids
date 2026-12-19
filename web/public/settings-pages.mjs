@@ -1,0 +1,185 @@
+// Permissions and Browser drawn as grouped settings lists. The backend sends
+// each page as rows (by label) and text blocks; these layouts only regroup
+// them. Every row the backend sends stays reachable: a row a layout does not
+// place is drawn under its own group at the end.
+import { element } from './text.mjs';
+import { icon } from './icons.mjs';
+import { settingsRow, settingsSection, rowAction, rowSelect, statusDot } from './settings-list.mjs';
+
+function rowsOf(panel) {
+  const rows = (panel.rows || []).map((row, index) => ({ ...row, index }));
+  const used = new Set();
+  const take = test => rows.filter(row => !used.has(row.index) && test(row)).map(row => { used.add(row.index); return row; });
+  const one = label => take(row => row.label === label)[0];
+  const lines = title => panel.blocks?.find(block => block.title === title)?.lines || [];
+  return { take, one, lines, rest: () => take(() => true) };
+}
+
+// Refresh and similar commands sit at the top right, then the page's lead.
+function page(panel, tools) {
+  const root = element('div', undefined, 'settings-view settings-panel');
+  const bar = element('div', undefined, 'settings-tools');
+  bar.append(...tools.filter(Boolean));
+  if (bar.childElementCount) root.append(bar);
+  if (panel.subtitle) root.append(element('p', panel.subtitle, 'hint'));
+  if (panel.notice) root.append(element('p', panel.notice, 'hint settings-notice'));
+  return root;
+}
+function tool(row, run, text = row?.label) {
+  if (!row) return;
+  const node = element('button', text, 'settings-action');
+  node.type = 'button'; node.dataset.label = row.label;
+  node.addEventListener('click', () => run(row));
+  return node;
+}
+// A note under a card, with any longer explanation folded away.
+function note(first, more = []) {
+  if (!first && !more.length) return;
+  const node = element('div', undefined, 'settings-note');
+  if (first) node.append(element('span', first));
+  if (more.length) {
+    const fold = element('details', undefined, 'settings-more');
+    fold.append(element('summary', 'How this works'), ...more.map(line => element('small', line, 'hint')));
+    node.append(fold);
+  }
+  return node;
+}
+// Rows no layout placed, under their own headings.
+function leftovers(root, rows, run) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.group || 'More')) groups.set(row.group || 'More', []);
+    groups.get(row.group || 'More').push(settingsRow({ glyph: row.icon, title: row.label, detail: row.detail || row.state_label || row.state, run: () => run(row), label: row.label }));
+  }
+  for (const [title, items] of groups) settingsSection(root, title, items);
+}
+const linkRow = (row, run, title, glyph) => row && settingsRow({ glyph, title, tone: 'link', run: () => run(row), label: row.label });
+const dangerRow = (row, run, title = row?.label, glyph) => row && settingsRow({ glyph, title, tone: 'danger', run: () => run(row), label: row.label });
+
+// Permissions: folders HCB may use, full access, schedule changes, what was
+// always allowed in a review, MCP servers, and the other permission pages.
+export function permissionsPage(panel, run) {
+  const { take, one, lines, rest } = rowsOf(panel);
+  const root = page(panel, [tool(one('Refresh'), run)]);
+  const filesystem = lines('Filesystem');
+  const folders = take(row => row.label.startsWith('Revoke ') && row.label !== 'Revoke all filesystem access');
+  settingsSection(root, 'Allowed folders', [
+    ...folders.map(row => settingsRow({ glyph: 'folder', title: row.label.slice('Revoke '.length), detail: row.detail,
+      trail: rowAction('Revoke', row.label, () => run(row), 'danger'), label: row.label })),
+    linkRow(one('Add folder permission'), run, 'Add folder', 'folder-plus'),
+    linkRow(one('Allow a scheduled task to read a folder'), run, 'Let a scheduled task read a folder', 'calendar-days'),
+  ], note(filesystem[1], filesystem.slice(2)));
+
+  const on = one('Turn full filesystem access off'), off = one('Enable full filesystem access');
+  settingsSection(root, 'All files', [
+    settingsRow({ glyph: 'hard-drive', title: 'Full filesystem access', detail: filesystem[0],
+      trail: on ? rowAction('Turn off', on.label, () => run(on), 'danger') : off ? rowAction('Turn on', off.label, () => run(off)) : undefined }),
+    dangerRow(one('Revoke all filesystem access'), run, 'Revoke all filesystem access', 'rotate-ccw'),
+  ], 'Without full access, HCB asks before using a folder that is not listed above.');
+
+  const always = one('Always allow scheduling'), ask = one('Ask before schedule changes');
+  const schedule = lines('Scheduled tasks');
+  if (always || ask) settingsSection(root, 'Scheduled tasks', [
+    settingsRow({ glyph: 'calendar-days', title: 'Schedule changes', detail: 'Create, edit, pause, resume and cancel saved tasks',
+      trail: rowSelect('Schedule changes', [['ask', 'Ask'], ['always', 'Always allow']], ask ? 'always' : 'ask',
+        value => run(value === 'always' ? always : ask)) }),
+  ], note(schedule[1] && schedule[1].split('. ')[0] + '.', schedule.slice(1)));
+
+  const allowed = take(row => row.label.startsWith('Ask again: '));
+  const allowedLines = lines('Allowed');
+  settingsSection(root, 'Always allowed', [
+    ...allowed.map(row => settingsRow({ glyph: 'check', title: row.label.slice('Ask again: '.length),
+      trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })),
+    allowed.length ? null : settingsRow({ glyph: 'check', title: 'Nothing yet', detail: 'Choose Always allow in a review to add one here.' }),
+    dangerRow(one('Ask again for everything in Allowed'), run, 'Ask again for everything', 'rotate-ccw'),
+  ], allowedLines[0]);
+
+  const servers = take(row => row.label.startsWith('Ask before calls to '));
+  const mcp = lines('MCP servers');
+  settingsSection(root, 'MCP servers', [
+    ...servers.map(row => {
+      const name = row.label.slice('Ask before calls to '.length);
+      return settingsRow({ glyph: 'code', title: name, detail: mcp.find(line => line.startsWith(name + ' · '))?.slice(name.length + 3),
+        trail: rowAction('Ask again', row.label, () => run(row)), label: row.label });
+    }),
+    servers.length ? null : settingsRow({ glyph: 'code', title: 'Every MCP call asks', detail: 'No server is always allowed.' }),
+  ], mcp[0]);
+
+  const glyphs = { 'Computer permissions': ['monitor', 'Computer'], 'Browser permissions': ['globe', 'Browser'], 'Connected account permissions': ['link', 'Connected accounts'] };
+  const other = take(row => row.group === 'Manage permissions');
+  if (other.length) settingsSection(root, 'Other permissions', other.map(row =>
+    settingsRow({ glyph: glyphs[row.label]?.[0] || row.icon, title: glyphs[row.label]?.[1] || row.label, detail: row.detail, run: () => run(row), label: row.label })));
+  leftovers(root, rest(), run);
+  return root;
+}
+
+// Browser: the extension and the private browser on this computer, then what
+// the open window may do, and the next task's browser.
+export function browserPage(panel, run, sharing) {
+  const { take, one, lines, rest } = rowsOf(panel);
+  const root = page(panel, [tool(one('All browsers'), run), tool(one('Refresh'), run)]);
+  const access = lines('Current access');
+  const value = prefix => access.find(line => line.startsWith(prefix))?.slice(prefix.length);
+  const setup = lines('Setup');
+  const browsers = [];
+  if (sharing) {
+    const extension = settingsRow({ glyph: 'puzzle', title: 'Hot Cross Buns extension', detail: 'Share tabs from your own Chromium through its side panel.',
+      run: sharing.enter, label: 'Share tabs with the browser extension' });
+    sharing.status?.().then(state => {
+      if (state.paired) extension.querySelector('small').replaceWith(statusDot(state.paused ? 'Connected · sharing paused' : 'Connected', state.paused ? 'paused' : 'on'));
+    }, () => {});
+    browsers.push(extension);
+  }
+  const install = one('Install browser'), open = one('Open private browser');
+  if (install || open) browsers.push(settingsRow({ glyph: 'app-window', title: 'Private browser',
+    detail: install ? setup[0] : 'A separate Chromium window with a temporary profile.',
+    trail: rowAction(install ? 'Install' : 'Open', (install || open).label, () => run(install || open)), label: (install || open).label }));
+  const known = new Set(['Resume agent access', 'Pause for private takeover', 'Use for next task', 'Add allowed site', 'Choose shared tab',
+    'Turn screenshots off', 'Allow screenshots', 'Stop browser', 'Revoke browser access', 'Clear next-task browser']);
+  for (const row of take(row => row.group === 'Browser window' && !known.has(row.label) && !row.label.startsWith('Remove '))) {
+    browsers.push(settingsRow({ glyph: 'app-window', title: 'Private window', detail: row.detail ? row.label + ' · ' + row.detail : row.label, run: () => run(row), label: row.label }));
+  }
+  const pause = one('Pause for private takeover'), resume = one('Resume agent access');
+  const agent = value('Agent access: ');
+  if (agent) browsers.push(settingsRow({ glyph: 'app-window', title: 'This browser window',
+    detail: statusDot('Agent access ' + agent.toLowerCase(), /paused/i.test(agent) ? 'paused' : 'on'),
+    trail: pause ? rowAction('Pause', pause.label, () => run(pause)) : resume ? rowAction('Resume', resume.label, () => run(resume)) : undefined }));
+  const stopped = [...lines('Browser unavailable'), ...lines('Browser stopped')];
+  settingsSection(root, 'Browsers on this device', browsers, note([...setup.slice(1), ...stopped].join(' ')));
+
+  if (access.length) {
+    const visual = one('Turn screenshots off') || one('Allow screenshots');
+    const shots = value('Model-visible screenshots: ') === 'true';
+    settingsSection(root, 'Shared tabs and screenshots', [
+      settingsRow({ glyph: 'camera', title: 'Screenshots to the model', detail: 'Page text stays readable while access is on.',
+        trail: visual ? rowSelect('Screenshots to the model', [['allow', 'Allow'], ['off', 'Off']], shots ? 'allow' : 'off', () => run(visual)) : shots ? 'Allow' : 'Off' }),
+      ...access.filter(line => line.startsWith('Selected tab: ')).map(line => {
+        const [id, title, url] = line.slice('Selected tab: '.length).split(' — ');
+        return settingsRow({ glyph: 'panel-top', title: title || id, detail: url || 'Shared tab' });
+      }),
+      linkRow(one('Choose shared tab'), run, 'Choose shared tab', 'plus'),
+    ], 'Only the tabs you choose are shared.');
+    const removals = take(row => row.label.startsWith('Remove '));
+    settingsSection(root, 'Allowed sites', [
+      ...access.filter(line => line.startsWith('Allowed site: ')).map(line => {
+        const site = line.slice('Allowed site: '.length), remove = removals.find(row => row.label === 'Remove ' + site);
+        return settingsRow({ glyph: 'globe', title: site, detail: 'The whole site, including what its pages load',
+          trail: remove ? rowAction('Remove', remove.label, () => run(remove), 'danger') : undefined });
+      }),
+      linkRow(one('Add allowed site'), run, 'Add allowed site', 'plus'),
+    ], access.at(-2));
+  }
+
+  const next = lines('Next task in this chat');
+  const use = one('Use for next task'), clear = one('Clear next-task browser');
+  const selected = next[0]?.match(/^Selected browser: (.*)$/)?.[1];
+  settingsSection(root, 'Next task in this chat', [
+    selected !== undefined ? settingsRow({ glyph: 'play', title: 'Selected browser', detail: next[1], trail: selected }) : null,
+    linkRow(use, run, 'Use this browser for the next task', 'play'),
+    dangerRow(clear, run, 'Clear next-task browser', 'x'),
+  ], selected === undefined ? next.join(' ') : undefined);
+  const stop = one('Stop browser') || one('Revoke browser access');
+  if (stop) settingsSection(root, '', [dangerRow(stop, run, stop.label, 'square')], access.at(-1));
+  leftovers(root, rest(), run);
+  return root;
+}

@@ -1,0 +1,109 @@
+// Permissions, Browser and Devices drawn as grouped settings lists, from
+// synthetic panels: every row stays reachable and runs its own action.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+const { window } = new JSDOM('');
+globalThis.document = window.document; globalThis.window = window;
+const result = await build({
+  stdin: { contents: 'export {permissionsPage, browserPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
+  bundle: true, write: false, platform: 'browser', format: 'esm',
+  plugins: [{ name: 'icons', setup(builder) {
+    builder.onResolve({ filter: /^\/vendor\/render-deps\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../render-deps.mjs', import.meta.url)) }));
+    builder.onResolve({ filter: /^\/vendor\/icons-entry\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../icons-entry.mjs', import.meta.url)) }));
+  } }],
+});
+const { permissionsPage, browserPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+
+const headings = root => [...root.querySelectorAll('h3')].map(node => node.textContent);
+const byText = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text || node.getAttribute('aria-label') === text);
+
+test('Permissions groups folders, full access, schedules, allowed items and MCP servers', () => {
+  const rows = ['Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Always allow scheduling', 'Add folder permission',
+    'Enable full filesystem access', 'Revoke /fixture/notes', 'Revoke all filesystem access', 'Computer permissions', 'Browser permissions',
+    'Connected account permissions', 'Refresh', 'Something new'].map(label => ({ label, ...(label.endsWith(' permissions') ? { group: 'Manage permissions' } : {}) }));
+  rows[5].detail = 'Read only';
+  const panel = { kind: 'permissions', title: 'Permissions', subtitle: 'Manage access.', rows, blocks: [
+    { title: 'Allowed', lines: ['Things you chose Always allow for.', 'Send email to fixture'] },
+    { title: 'Scheduled tasks', lines: ['Ask before each schedule change', 'Allow once approves only the exact proposed change. More.'] },
+    { title: 'Filesystem', lines: ['Ask when a folder is not already allowed', 'Allow once lasts for one task.', 'More detail.'] },
+    { title: 'MCP servers', lines: ['MCP calls ask.', 'fixture-mcp · /fixture/repo'] },
+  ] };
+  const ran = [];
+  const root = permissionsPage(panel, row => ran.push(row.label));
+  assert.deepEqual(headings(root), ['Allowed folders', 'All files', 'Scheduled tasks', 'Always allowed', 'MCP servers', 'Other permissions', 'More']);
+  assert.match(root.textContent, /\/fixture\/notesRead only/);
+  assert.match(root.textContent, /fixture-mcp\/fixture\/repo/);
+  byText(root, 'Revoke /fixture/notes').click();
+  byText(root, 'Add folder').click();
+  byText(root, 'Enable full filesystem access').click();
+  byText(root, 'Revoke all filesystem access').click();
+  byText(root, 'Ask again: Send email to fixture').click();
+  byText(root, 'Ask before calls to fixture-mcp').click();
+  byText(root, 'Connected accounts').click();
+  byText(root, 'Refresh').click();
+  byText(root, 'Something new').click();
+  const schedule = root.querySelector('select.settings-select');
+  assert.equal(schedule.value, 'ask');
+  schedule.value = 'always'; schedule.dispatchEvent(new window.Event('change'));
+  assert.deepEqual(ran, ['Revoke /fixture/notes', 'Add folder permission', 'Enable full filesystem access', 'Revoke all filesystem access',
+    'Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Connected account permissions', 'Refresh', 'Something new', 'Always allow scheduling']);
+  assert.ok(root.querySelector('.settings-row-danger'), 'destructive rows are red');
+  assert.ok(root.querySelectorAll('.settings-row').length >= 8);
+});
+
+test('Browser lists browsers on this device, then what an open window may do', async () => {
+  const labels = ['Pause for private takeover', 'Use for next task', 'Add allowed site', 'Choose shared tab', 'Turn screenshots off',
+    'Remove https://fixture.invalid', 'Stop browser', 'Clear next-task browser', 'Refresh', 'All browsers'];
+  const panel = { kind: 'browser', title: 'Browser', rows: labels.map(label => ({ label, group: label === 'Clear next-task browser' ? 'Next task in this chat' : 'Browser window' })), blocks: [
+    { title: 'Current access', lines: ['Agent access: Enabled', 'Model-visible screenshots: true', 'Selected tab: t1 — Fixture page — https://fixture.invalid/a',
+      'Allowed site: https://fixture.invalid', 'Sign in while paused.', 'Browser changes invalidate earlier grants.'] },
+    { title: 'Next task in this chat', lines: ['Selected browser: None', 'Consumed by one task.'] },
+  ] };
+  const ran = [], entered = [];
+  const root = browserPage(panel, row => ran.push(row.label), { enter: () => entered.push(true), status: async () => ({ paired: true }) });
+  await new Promise(resolve => setTimeout(resolve));
+  assert.deepEqual(headings(root), ['Browsers on this device', 'Shared tabs and screenshots', 'Allowed sites', 'Next task in this chat']);
+  assert.match(root.textContent, /Hot Cross Buns extensionConnected/);
+  assert.match(root.textContent, /Fixture pagehttps:\/\/fixture.invalid\/a/);
+  root.querySelector('[data-label="Share tabs with the browser extension"]').click();
+  for (const label of ['Pause for private takeover', 'Choose shared tab', 'Remove https://fixture.invalid', 'Add allowed site',
+    'Use this browser for the next task', 'Clear next-task browser', 'Stop browser', 'All browsers', 'Refresh']) byText(root, label).click();
+  const shots = root.querySelector('select.settings-select');
+  assert.equal(shots.value, 'allow');
+  shots.value = 'off'; shots.dispatchEvent(new window.Event('change'));
+  assert.equal(entered.length, 1);
+  assert.deepEqual(ran, ['Pause for private takeover', 'Choose shared tab', 'Remove https://fixture.invalid', 'Add allowed site', 'Use for next task',
+    'Clear next-task browser', 'Stop browser', 'All browsers', 'Refresh', 'Turn screenshots off']);
+});
+
+test('Browser without an open window offers install and keeps the next-task choice', () => {
+  const panel = { kind: 'browser', title: 'Browser', rows: [{ label: 'Install browser', group: 'Setup' }, { label: 'Clear next-task browser', group: 'Next task in this chat' }, { label: 'Refresh' }],
+    blocks: [{ title: 'Setup', lines: ['Install the browser once.', 'An update is available.'] }, { title: 'Next task in this chat', lines: ['Selected browser: None', 'Consumed by one task.'] }] };
+  const ran = [];
+  const root = browserPage(panel, row => ran.push(row.label));
+  assert.deepEqual(headings(root), ['Browsers on this device', 'Next task in this chat']);
+  byText(root, 'Install browser').click();
+  assert.deepEqual(ran, ['Install browser']);
+  assert.match(root.textContent, /An update is available/);
+});
+
+test('Devices shows this computer, then each paired phone with its actions', async () => {
+  const calls = [];
+  const request = async body => { calls.push(body); return { enabled: true, listening: 4318, port: 4318, devices: [{ id: 'p1', name: 'Fixture phone', created: '2026-12-01T00:00:00Z', seen: new Date(Date.now() - 30 * 60000).toISOString(), notifications: true, sharing: false }] }; };
+  const opened = [];
+  const view = devicesView(request, { navigator: { platform: 'MacIntel' }, browser: { status: async () => ({ paired: false }), open: () => opened.push(true) } });
+  await new Promise(resolve => setTimeout(resolve));
+  assert.deepEqual(headings(view), ['This device', 'Phones and computers']);
+  assert.match(view.textContent, /This computerActive · macOS/);
+  const phone = view.querySelector('details.settings-device');
+  assert.match(phone.querySelector('summary').textContent, /Fixture phoneUsed 30m ago · Phone · notifications on/);
+  byText(view, 'Make a share key for Fixture phone').click();
+  byText(view, 'Remove Fixture phone').click();
+  view.querySelector('[data-label="Browser extension"]').click();
+  assert.deepEqual(calls.map(call => call.action), ['status', 'share-key', 'remove']);
+  assert.equal(opened.length, 1);
+  assert.ok(byText(view, 'Pair a phone'));
+});
