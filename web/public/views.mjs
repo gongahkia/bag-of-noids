@@ -198,7 +198,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, scheduled = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore }) {
+export function settingsView({ state = {}, scheduled = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset }) {
   const root = element('section', undefined, 'settings-view');
   root.append(element('p', 'Your assistant, models, and local data.', 'hint'));
   const group = title => {
@@ -238,11 +238,18 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
       ['Usage & limits', 'chart-no-axes-combined', 'Provider usage and shared request limits.', () => backend('/usage')],
       ['Data & backups', 'folder-search', 'Retained data, exports, and restore reviews.', () => backend('/data')],
       ['Recovery', 'rotate-ccw', 'Review interrupted work and setup that needs attention.', () => backend('/recovery')],
+      // Permanent: each opens a review before anything is deleted.
+      ['Delete chats and memory', 'trash-2', 'Every chat and what Hot Cross Buns remembered from them. Scheduled tasks and settings stay.', () => backend('/data plan chats'), 'danger'],
+      ...(factoryReset ? [['Factory reset', 'rotate-ccw', 'Delete everything Hot Cross Buns keeps on this computer and start fresh.', factoryReset, 'danger']] : []),
     ]],
   ];
   for (const [name, links] of groups) {
     const box = group(name);
-    for (const item of links) box.append(action(...item));
+    for (const [label, glyph, description, run, tone] of links) {
+      const node = action(label, glyph, description, run);
+      if (tone) node.classList.add('settings-row-' + tone);
+      box.append(node);
+    }
   }
   if (backgroundService || desktopNotifications || phoneNotifications) {
     const box = group('This device');

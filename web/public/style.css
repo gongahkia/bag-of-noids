@@ -1357,6 +1357,18 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .secure-store-buttons { display: flex; gap: .5rem; justify-content: flex-end; align-items: center; }
 .secure-store-remove { color: #a33a2c; margin-right: auto; }
 
+/* Settings › Factory reset (reset-view.mjs) */
+.reset-view { display: grid; gap: .75rem; }
+.reset-view p { margin: 0; }
+.reset-list { margin: 0; padding-left: 1.2rem; display: grid; gap: .2rem; font-size: .9rem; }
+.reset-field { display: grid; gap: .3rem; font-size: .85rem; }
+.reset-field input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: #fff; letter-spacing: .04em; }
+.reset-button { justify-self: start; background: #c03b2b; color: #fff; border-radius: 999px; padding: .5rem 1.1rem; font-weight: 500; }
+.reset-button:disabled { opacity: .45; cursor: not-allowed; }
+.reset-status:empty { display: none; }
+.reset-status { color: #a33a2c; font-size: .85rem; }
+.reset-view.resetting .reset-status { color: var(--muted); }
+
 /* Messages queued behind the running reply (queue-panel.mjs): a grey bar above
    the message box that opens upward into a card. */
 .queue-panel { position: relative; width: min(var(--measure), 100%); margin: 0 auto .45rem; font-size: .84rem; line-height: 1.45; }

@@ -39,6 +39,7 @@ import {contextMeter} from './context-meter.mjs';
 import { modelPicker } from './model-picker.mjs';
 import { modelsView } from './models-view.mjs';
 import { secureStoreView } from './secure-store.mjs';
+import { resetView } from './reset-view.mjs';
 let modelDashboard;
 import { settingsView, devicesView } from './views.mjs';
 import { liveEvents } from './live-events.mjs';
@@ -903,9 +904,13 @@ async function navigate(route, memoryOptions) {
       // through its private HTTPS address rather than the loopback one.
       reactionMode, setReactionMode, ...(location.hostname === '127.0.0.1' ? {
         backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
-        phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => void execute(() => navigate('/secure-store')) } : { phoneNotifications: true }),
+        phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => void execute(() => navigate('/secure-store')),
+        factoryReset: () => void execute(() => navigate('/factory-reset')) } : { phoneNotifications: true }),
       navigate: route => void execute(() => navigate(route)), backend: route => void execute(() => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
     return;
+  }
+  if (route === '/factory-reset') {
+    openDetail('Factory reset', resetView({ request: body => call(body) }).element); return;
   }
   if (route === '/secure-store') {
     const view = secureStoreView({ request: body => call({ op: 'credentials', ...body }) });
@@ -1048,6 +1053,14 @@ function openNotice() {
   }).finally(() => { openedNotice = undefined; });
 }
 window.addEventListener('hashchange', openNotice);
+// Back from a factory reset (reset-view.mjs): say so if it stopped partway.
+if (location.hash === '#hcb-reset') {
+  window.history.replaceState(window.history.state, '', location.pathname + location.search);
+  void call({ op: 'factory-reset-result' }).then(answer => {
+    const result = answer?.result;
+    if (result && !result.ok) openDetail('Factory reset', element('p', 'The reset stopped: ' + result.error + ' Anything already deleted stays deleted; nothing more was.'));
+  }, () => {});
+}
 // A follow-up notification: the main chat, scrolled to its follow-ups.
 let followupsWanted = location.hash === '#hcb-followups';
 function openFollowups() {

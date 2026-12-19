@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startWeb } from "./server.mjs";
 import { desktopNotify } from "./notifications.mjs";
+import { factoryReset } from "./factory-reset.mjs";
 
 try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); }
 catch (error) { if (error.code !== 'ENOENT') throw new Error('Cannot load the local application environment.'); }
@@ -28,9 +29,28 @@ const notifications = process.platform === 'darwin' && existsSync(notifier) ? {
       'HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL', 'HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT'].filter(key => env[key]).map(key => [key, env[key]])),
   },
 } : undefined;
-let app;
+let app, resetResult, resetting = false;
+// A factory reset stops this server, deletes everything (factory-reset.mjs)
+// and starts a fresh one on the same port; the page learns how it went once.
+const startOptions = () => ({ binary, workspace, userData, notifications, desktopNotify, startScheduler: true, env,
+  factoryReset: () => void reset().catch(error => { console.error(error.message); process.exit(1); }),
+  resetResult: () => { const value = resetResult; resetResult = undefined; return value; } });
+async function reset() {
+  if (resetting) return;
+  resetting = true;
+  const bound = Number(new URL(app.url).port);
+  await app.close();
+  try { await factoryReset({ binary, workspace, userData, env }); resetResult = { ok: true }; }
+  catch (error) { resetResult = { ok: false, error: error.message }; console.error("Factory reset stopped:", error.message); }
+  for (let attempt = 0; ; attempt++) {
+    try { app = await startWeb(startOptions(), bound); break; }
+    catch (error) { if (error?.code !== "EADDRINUSE" || attempt >= 40) throw error; await new Promise(done => setTimeout(done, 250)); }
+  }
+  resetting = false;
+  console.log("Hot Cross Buns · " + app.url);
+}
 try {
-  app = await startWeb({ binary, workspace, userData, notifications, desktopNotify, startScheduler: true, env }, port);
+  app = await startWeb(startOptions(), port);
 } catch (error) {
   if (error?.code !== "EADDRINUSE") throw error;
   // The background service (make service-install) or another window already

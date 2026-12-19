@@ -111,6 +111,7 @@ const assets = new Map([
   ["/reviews.mjs", ["reviews.mjs", "text/javascript; charset=utf-8"]],
   ["/views.mjs", ["views.mjs", "text/javascript; charset=utf-8"]],
   ["/secure-store.mjs", ["secure-store.mjs", "text/javascript; charset=utf-8"]],
+  ["/reset-view.mjs", ["reset-view.mjs", "text/javascript; charset=utf-8"]],
   ["/settings-pages.mjs", ["settings-pages.mjs", "text/javascript; charset=utf-8"]],
   ["/settings-list.mjs", ["settings-list.mjs", "text/javascript; charset=utf-8"]],
   ["/model-picker.mjs", ["model-picker.mjs", "text/javascript; charset=utf-8"]],
@@ -149,7 +150,7 @@ const headers = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
-const routes = new Set(["/routines", "/extensions", "/hot-cross-buns", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/search"]);
+const routes = new Set(["/routines", "/extensions", "/hot-cross-buns", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
 const frames = new Set(["conversation", "composer", "panel", "task_plan", "sources", "dialogue_page", "queue", "update", "check"]);
 // Inline update and quiet-check feedback only; other check controls stay in their panels.
 const browserCheckActions = new Set(["quiet_review"]);
@@ -564,6 +565,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     else if (body.action !== undefined && body.action !== 'list') throw new RequestError(400, 'Unknown Secure Store action.');
     return credentials.list();
   }
+  let resetting = false;
   async function action(body) {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "Choose a browser action.");
     const { context, op } = body;
@@ -630,6 +632,18 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       catch (error) { console.error("Could not clear an admitted draft:", error.message); }
       return {};
     }
+    // Factory reset (factory-reset.mjs): answer first, then main.mjs stops
+    // this server, deletes everything and starts a fresh one.
+    if (op === "factory-reset") {
+      if (typeof options.factoryReset !== "function") throw new RequestError(409, "Factory reset isn’t available here.");
+      if (body.confirm !== "RESET") throw new RequestError(400, "Type RESET to confirm.");
+      const now = host.snapshot();
+      if (now.allChatsBusy || now.terminalBusy || resetting) throw new RequestError(409, "Hot Cross Buns is still working on something. Stop it, then reset.");
+      resetting = true;
+      setTimeout(() => void options.factoryReset(), 200);
+      return { resetting: true };
+    }
+    if (op === "factory-reset-result") return { result: options.resetResult?.() };
     if (op === "reconnect") {
       if (!host.backend?.closed) throw new RequestError(409, "The host is already connected.");
       await host.sessions.restart();
@@ -1158,7 +1172,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'setup', 'credentials']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'setup', 'credentials', 'factory-reset']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its
