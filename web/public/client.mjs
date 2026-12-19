@@ -15,6 +15,7 @@ import { responseInteractions, parseQuotedRequest } from "./response-actions.mjs
 import { chatControl } from './chat-controls.mjs';
 import { brandIcon, modelSource, setBrandIcon, providerBrand } from './brands.mjs';
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
+import { sendFlight } from './send-flight.mjs';
 import { displayCanvasRevision, element, prose, turn } from "./text.mjs";
 import { answerContextRun } from './answer-context.mjs';
 import { activityView } from "./activity.mjs";
@@ -66,6 +67,8 @@ animateSurfaceHeight($('history'));
 animateSurfaceHeight(dialog);
 const detailMotion = viewTransition(detail);
 const chatMotion = viewTransition(document.querySelector('.paper'));
+// The typed text flies from the box into its bubble (send-flight.mjs).
+const flight = sendFlight({ input: $('message'), transcript: $('transcript') });
 dialog.addEventListener('beforetoggle', event => {
   if (event.target === dialog && event.newState === 'closed') detailMotion.cancel();
 });
@@ -684,6 +687,7 @@ async function submitMessage() {
     }
     pending = next;
     remember(":pending", pending);
+    if (!control) flight.launch(next.text);
     try {
       await call({ op: "send", ...next, origin: pageId });
       acceptMessage(next.id);
@@ -696,6 +700,7 @@ async function submitMessage() {
     catch (error) {
       // An explicit backend rejection is shown by the matching admission result.
       // Transport failures retain the original message and ID for a manual retry.
+      flight.cancel();
       if (snapshot.state?.uploadResult?.request_id === next.id && snapshot.state.uploadResult.error) {
         pending = undefined; remember(":pending", null);
       }
@@ -1563,6 +1568,7 @@ function renderTranscript(state) {
   const focusAt = transcript.contains(active) && active !== transcript && focusPath(active, transcript);
   transcript.replaceChildren(...nodes);
   placeFollowups();
+  flight.rendered();
   if (focusAt) restoreFocus(transcript, focusAt);
   find.refresh(state.conversation_id || context);
   for (const complete of completions) requestAnimationFrame(complete);

@@ -89,6 +89,10 @@ details ul { color: var(--muted); }
 textarea { display: block; width: 100%; max-height: 12rem; min-height: 1.75rem; resize: none; border: 0; background: transparent; }
 #message { field-sizing: content; padding: .2rem .15rem; outline: none; }
 #message::placeholder { color: var(--muted); }
+/* Sending (send-flight.mjs): the text leaves the box and settles into its bubble. */
+#message.sending, .rich-composer.sending .cm-content { color: transparent; caret-color: transparent; }
+.send-flight { position: fixed; z-index: 60; margin: 0; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; will-change: left, top, width, transform; }
+.turn.user > .response-content.arriving { visibility: hidden; }
 .compose-actions { display: flex; justify-content: space-between; align-items: center; margin-top: .15rem; }
 .send { background: #37352f; color: #fff; font-size: .875rem; padding-inline: .8rem; }
 .send:hover:not(:disabled) { background: #55534e; }
