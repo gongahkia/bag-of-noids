@@ -231,6 +231,19 @@ test('model picker shows four models with shortcuts and reveals the rest with Sh
   pane.element.remove();
 });
 
+test('model picker sits above the composer and is never wider than it',()=>{
+  const pane=modelPicker({select:async()=>{},providers(){}});document.body.append(pane.element);pane.element.showPopover=()=>{};
+  const form=document.createElement('form'),trigger=document.createElement('button');form.append(trigger);document.body.append(form);
+  form.getBoundingClientRect=()=>({left:40,right:440,top:600,bottom:700,width:400,height:100});
+  const size=[window.innerWidth,window.innerHeight];Object.defineProperty(window,'innerWidth',{value:900,configurable:true});Object.defineProperty(window,'innerHeight',{value:800,configurable:true});
+  pane.update({context:'conversation:one',provider:'codex-cli',model:'gpt-5.5',composer:{id:'one',effort:'standard',models:[{provider:'codex-cli',model:'gpt-5.5',label:'gpt-5.5'}]}},true);
+  pane.open(trigger);
+  const style=pane.element.style;
+  assert.deepEqual(['--menu-right','--menu-bottom','--menu-room','--menu-height'].map(name=>style.getPropertyValue(name)),['460px','208px','400px','584px']);
+  Object.defineProperty(window,'innerWidth',{value:size[0],configurable:true});Object.defineProperty(window,'innerHeight',{value:size[1],configurable:true});
+  pane.element.remove();form.remove();
+});
+
 test('model picker leaves out models waiting for approval and points to Models to review them',()=>{
   let reviewed=0;const pane=modelPicker({select:async()=>{},providers(){},review(){reviewed++}});document.body.append(pane.element);pane.element.removeAttribute('popover');pane.element.hidePopover=()=>{};
   const models=[{provider:'codex-cli',model:'gpt-5.5',label:'gpt-5.5'},{provider:'acp',model:'opencode',label:'OpenCode',review:'pending'},{provider:'acp',model:'gemini',label:'Gemini CLI',review:'rejected'},{provider:'pi',model:'openai-codex/gpt-5.6-luna',label:'luna',review:'pending'}];

@@ -26,7 +26,7 @@ export function modelPicker({ select, providers, review }) {
   const dot = element('span', undefined, 'model-provider-dot'); dot.setAttribute('aria-hidden', 'true');
   side.append(rail, add); center.append(list); layout.append(side, center, reasoning); root.append(layout, feedback); animateSurfaceHeight(root);
   const motion = viewTransition(list);
-  let state, available = false, provider = '', expanded = false, busy = false, signature, returnFocus, shortcuts = [];
+  let state, available = false, provider = '', expanded = false, isOpen = false, busy = false, signature, returnFocus, shortcuts = [];
   const current = item => state.provider === item.provider && state.model === item.model;
   async function apply(action) {
     if (busy || !available || !state?.composer || state.composer.disabled) return;
@@ -84,6 +84,18 @@ export function modelPicker({ select, providers, review }) {
     }
     if (!['ArrowDown','ArrowUp'].includes(event.key)) return; const nodes = [...(reasoning.contains(event.target) ? reasoning : rail.contains(event.target) ? rail : list).querySelectorAll('button:not(:disabled)')]; if (!nodes.length) return; event.preventDefault(); const index = nodes.indexOf(document.activeElement); nodes[(index + (event.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length].focus();
   });
-  root.addEventListener('toggle', event => { if (event.newState === 'closed') { expanded = false; returnFocus?.setAttribute('aria-expanded','false'); returnFocus?.focus({preventScroll:true}); } });
-  return {element:root, update(value, enabled) { const next = JSON.stringify([value.context,value.composer,value.provider,value.model,enabled]); state = value; available = enabled; if (signature !== next) { signature = next; paint(); } }, open(trigger, effort = false) { returnFocus?.setAttribute('aria-expanded','false'); returnFocus = trigger; trigger?.setAttribute('aria-expanded','true'); expanded = false; root.showPopover(); paint(); ((effort ? reasoning : list).querySelector('button[aria-pressed="true"]') || list.querySelector('button:not(:disabled)'))?.focus(); }};
+  // Sit just above the composer, as wide as it at most, and no taller than
+  // the room above it, so the picker fits every window size.
+  function place() {
+    if (!isOpen || !returnFocus) return;
+    const anchor = returnFocus.closest('form') || returnFocus, rect = anchor.getBoundingClientRect(), gap = 8, edge = 8;
+    const { innerWidth, innerHeight } = window, width = Math.min(rect.width, innerWidth - edge * 2), right = Math.min(Math.max(edge, innerWidth - rect.right), innerWidth - edge - width);
+    root.style.setProperty('--menu-right', right + 'px');
+    root.style.setProperty('--menu-bottom', Math.max(edge, innerHeight - rect.top + gap) + 'px');
+    root.style.setProperty('--menu-room', width + 'px');
+    root.style.setProperty('--menu-height', Math.max(160, rect.top - gap - edge) + 'px');
+  }
+  globalThis.window?.addEventListener('resize', place); globalThis.window?.visualViewport?.addEventListener('resize', place);
+  root.addEventListener('toggle', event => { isOpen = event.newState === 'open'; if (isOpen) place(); if (event.newState === 'closed') { expanded = false; returnFocus?.setAttribute('aria-expanded','false'); returnFocus?.focus({preventScroll:true}); } });
+  return {element:root, update(value, enabled) { const next = JSON.stringify([value.context,value.composer,value.provider,value.model,enabled]); state = value; available = enabled; if (signature !== next) { signature = next; paint(); } }, open(trigger, effort = false) { returnFocus?.setAttribute('aria-expanded','false'); returnFocus = trigger; trigger?.setAttribute('aria-expanded','true'); expanded = false; root.showPopover(); isOpen = true; place(); paint(); ((effort ? reasoning : list).querySelector('button[aria-pressed="true"]') || list.querySelector('button:not(:disabled)'))?.focus(); }};
 }
