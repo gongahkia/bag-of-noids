@@ -7,13 +7,25 @@ import { realtimeVoice, realtimeVoiceAvailable } from './voice-realtime.mjs';
 
 const localProvider = 'whisper-local';
 const localModels = [
-  ['tiny', 'Whisper Tiny', 'Faster, lower accuracy'],
+  ['tiny', 'Whisper Tiny', 'Fastest, lower accuracy'],
   ['base', 'Whisper Base', 'Balanced'],
+  ['base.en', 'Whisper Base English', 'Balanced, English only'],
   ['small', 'Whisper Small', 'Higher capacity, more memory'],
+  ['small.en', 'Whisper Small English', 'Higher accuracy, English only'],
+  ['medium-q5_0', 'Whisper Medium', 'Compressed, accurate, slower'],
+  ['large-v3-turbo-q5_0', 'Whisper Large v3 Turbo', 'Compressed, best accuracy for its size'],
+  ['large-v3-turbo', 'Whisper Large v3 Turbo (full)', 'Full size, most memory'],
 ];
+// The first four local models show at once; the rest wait behind "Show more"
+// unless one of them is selected.
+const shownLocalModels = 4;
+// [provider, name, default model, where it is set up]
 const cloudProviders = [
   ['openai', 'OpenAI', 'gpt-transcribe'],
   ['gemini', 'Google Gemini', 'Configured Gemini default'],
+  ['groq', 'Groq', 'whisper-large-v3-turbo'],
+  ['mistral', 'Mistral Voxtral', 'voxtral-mini-latest'],
+  ['openai-compatible', 'Custom endpoint', 'Any OpenAI-compatible transcription service'],
 ];
 
 export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDraft, submit, closeSettings = () => {}, capture = captureSpeech, environment = globalThis, voiceKey }) {
@@ -45,6 +57,10 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const rows = element('div', undefined, 'models-catalog-results'); catalog.append(rows);
   rows.append(element('h4', 'On this computer'));
   const localRows = localModels.map(([id, name, description]) => modelRow(localProvider, id, name, description));
+  const moreLocal = element('button', undefined, 'quiet voice-more-models'); moreLocal.type = 'button';
+  let showAllLocal = false;
+  moreLocal.addEventListener('click', () => { showAllLocal = !showAllLocal; render(); });
+  rows.append(moreLocal);
   rows.append(element('h4', 'Cloud transcription'));
   const cloudRows = cloudProviders.map(([provider, name, description]) => modelRow(provider, '', name, description));
   const cloudModel = element('input'); cloudModel.type = 'text'; cloudModel.id = 'voice-cloud-model'; cloudModel.maxLength = 128;
@@ -119,6 +135,14 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     const locked = loading || downloading || !idle || starting;
     const localInventory = status?.local?.models || [];
     const cloud = cloudProviders.find(([provider]) => provider === status?.provider);
+    const selectedLater = local && localRows.findIndex(entry => entry.id === status.model) >= shownLocalModels;
+    localRows.forEach((entry, index) => {
+      const installed = localInventory.find(model => model.id === entry.id);
+      entry.row.hidden = index >= shownLocalModels && !showAllLocal && !selectedLater && !installed?.available;
+    });
+    const hiddenLocal = localRows.filter(entry => entry.row.hidden).length;
+    moreLocal.hidden = hiddenLocal === 0 && !showAllLocal;
+    moreLocal.textContent = showAllLocal ? 'Show fewer' : `Show ${hiddenLocal} more`;
     for (const entry of localRows) {
       const installed = localInventory.find(model => model.id === entry.id);
       const active = local && status.model === entry.id;
@@ -130,7 +154,8 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       renderRow(entry, active, locked, active && status.model ? status.model : entry.description);
     }
     cloudForm.hidden = !cloud;
-    cloudModel.placeholder = cloud?.[2] || '';
+    cloudModel.placeholder = cloud?.[0] === 'openai-compatible' ? 'Model ID, e.g. whisper-large-v3' : cloud?.[2] || '';
+    cloudLabel.textContent = cloud?.[0] === 'openai-compatible' ? 'Transcription model ID' : 'Cloud model ID (optional)';
     cloudModel.disabled = saveCloudModel.disabled = enabled.disabled = elevenToggle.disabled = locked || !status;
     const usesEleven = !!status?.preferences?.realtime;
     elevenNote.textContent = status?.realtime?.issue || 'Live conversation sends microphone audio and spoken replies to ElevenLabs. Speak during playback to interrupt.';
@@ -142,7 +167,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       ? !status.preferences.enabled || !status.realtime?.ready || !realtimeVoiceAvailable(environment)
       : !status?.ready || !browserReady() || !environment.speechSynthesis);
     conversation.lastChild.textContent = usesEleven ? 'Start live conversation' : 'Start voice conversation';
-    routing.textContent = local ? 'Whisper processes recordings on this device.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
+    routing.textContent = local ? 'Whisper processes recordings on this device.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
     const message = downloading ? 'Downloading the selected Whisper model…' : loading ? 'Checking voice settings…' : status?.issue || (status?.ready ? 'Ready for transcription.' : '');
     if (note.textContent !== message) note.textContent = message;
     routing.hidden = !routing.textContent;

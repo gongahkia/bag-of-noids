@@ -80,3 +80,37 @@ func TestDictationRejectsInvalidInputAndDoesNotEchoProviderErrors(t *testing.T) 
 		t.Fatalf("unsafe provider error: %v", err)
 	}
 }
+
+func TestOpenAIFormatServicesUseTheirOwnDefaultsAndCustomEndpointsNeedBoth(t *testing.T) {
+	var model string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/openai/v1/audio/transcriptions" || r.Header.Get("Authorization") != "Bearer test-key" {
+			t.Error("wrong transcription endpoint or credential", r.URL.Path)
+		}
+		if err := r.ParseMultipartForm(1024); err != nil {
+			t.Error(err)
+		}
+		model = r.FormValue("model")
+		io.WriteString(w, `{"text":"Hello there."}`)
+	}))
+	defer server.Close()
+	recording := Recording{MediaType: "audio/webm", Data: []byte("audio-fixture")}
+	for provider, want := range map[string]string{"groq": "whisper-large-v3-turbo", "mistral": "voxtral-mini-latest"} {
+		result, err := Transcribe(context.Background(), Config{Provider: provider, APIKey: "test-key", BaseURL: server.URL + "/openai/v1/chat/completions"}, recording)
+		if err != nil || result.Text != "Hello there." || model != want || result.Model != want {
+			t.Fatalf("%s: model=%q result=%#v %v", provider, model, result, err)
+		}
+	}
+	if _, err := Transcribe(context.Background(), Config{Provider: "openai-compatible", APIKey: "test-key", BaseURL: server.URL + "/openai/v1"}, recording); err == nil || !strings.Contains(err.Error(), "model ID") {
+		t.Fatal("a custom endpoint ran without a model ID", err)
+	}
+	if _, err := Transcribe(context.Background(), Config{Provider: "openai-compatible", APIKey: "test-key", Model: "whisper-large-v3"}, recording); err == nil || !strings.Contains(err.Error(), "address") {
+		t.Fatal("a custom endpoint ran without an address", err)
+	}
+	if result, err := Transcribe(context.Background(), Config{Provider: "openai-compatible", APIKey: "test-key", Model: "whisper-large-v3", BaseURL: server.URL + "/openai/v1"}, recording); err != nil || model != "whisper-large-v3" || result.Text != "Hello there." {
+		t.Fatal("custom endpoint", model, result, err)
+	}
+	if DefaultCloudModel("groq") != "whisper-large-v3-turbo" || DefaultCloudModel("openai-compatible") != "" {
+		t.Fatal("cloud defaults changed")
+	}
+}

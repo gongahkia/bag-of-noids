@@ -22,6 +22,25 @@ const MaxAudioBytes = 8 * 1024 * 1024
 const MaxTranscriptBytes = 32 * 1024
 const DefaultOpenAIModel = "gpt-transcribe"
 
+// OpenAI-format transcription: the same multipart /audio/transcriptions call
+// serves OpenAI, Groq, Mistral and any compatible endpoint the user set up in
+// Models. Defaults are each service's general-purpose transcription model.
+var openAIFormat = map[string]struct{ BaseURL, Model string }{
+	"openai":            {"https://api.openai.com/v1", DefaultOpenAIModel},
+	"groq":              {"https://api.groq.com/openai/v1", "whisper-large-v3-turbo"},
+	"mistral":           {"https://api.mistral.ai/v1", "voxtral-mini-latest"},
+	"openai-compatible": {"", ""},
+}
+
+// CloudProviders lists the cloud services dictation can use.
+func CloudProviders() []string {
+	return []string{"openai", "gemini", "groq", "mistral", "openai-compatible"}
+}
+
+// DefaultCloudModel is the model used when none is chosen, or "" when the
+// user must name one.
+func DefaultCloudModel(provider string) string { return openAIFormat[provider].Model }
+
 type Config struct {
 	Provider, Model, APIKey, BaseURL string
 	Client                           *http.Client
@@ -71,15 +90,22 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 	var request *http.Request
 	var err error
 	mime, _, _ := strings.Cut(recording.MediaType, ";")
-	switch config.Provider {
-	case "openai":
+	format, openAI := openAIFormat[config.Provider]
+	switch {
+	case openAI:
 		if config.Model == "" {
-			config.Model = DefaultOpenAIModel
+			config.Model = format.Model
+		}
+		if config.Model == "" {
+			return result, errors.New("enter the transcription model ID for your custom endpoint")
 		}
 		result.Model = config.Model
 		base := config.BaseURL
 		if base == "" {
-			base = "https://api.openai.com/v1"
+			base = format.BaseURL
+		}
+		if base == "" {
+			return result, errors.New("set your custom endpoint's address in Settings → Models first")
 		}
 		base = strings.TrimRight(base, "/")
 		for _, suffix := range []string{"/responses", "/chat/completions", "/audio/transcriptions"} {
@@ -113,7 +139,7 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 		}
 		request.Header.Set("Authorization", "Bearer "+config.APIKey)
 		request.Header.Set("Content-Type", writer.FormDataContentType())
-	case "gemini":
+	case config.Provider == "gemini":
 		if config.Model == "" {
 			return result, errors.New("select a Gemini voice model")
 		}
@@ -133,7 +159,7 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 		request.Header.Set("x-goog-api-key", config.APIKey)
 		request.Header.Set("Content-Type", "application/json")
 	default:
-		return result, errors.New("voice transcription supports Gemini or OpenAI; select a voice provider in chat or Voice settings")
+		return result, errors.New("choose a listed voice provider in Voice settings")
 	}
 	if request.URL.User != nil || request.URL.RawQuery != "" || request.URL.Fragment != "" || request.URL.Host == "" || (request.URL.Scheme != "https" && !(request.URL.Scheme == "http" && (request.URL.Hostname() == "127.0.0.1" || request.URL.Hostname() == "localhost" || request.URL.Hostname() == "::1"))) {
 		return result, errors.New("voice endpoint must use HTTPS or loopback HTTP without credentials or query parameters")
@@ -158,7 +184,7 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 	if len(data) > 256*1024 {
 		return result, errors.New("transcription response is too large")
 	}
-	if config.Provider == "openai" {
+	if openAI {
 		var value struct {
 			Text  string `json:"text"`
 			Usage struct {

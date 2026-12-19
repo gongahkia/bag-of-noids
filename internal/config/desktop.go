@@ -40,6 +40,10 @@ func (d DesktopSettings) SynthesisMode() string {
 	return d.MemorySynthesis
 }
 
+// LocalWhisperModels are the model IDs speech.LocalModels offers; a test
+// keeps the two lists equal.
+var LocalWhisperModels = []string{"tiny", "base", "base.en", "small", "small.en", "medium-q5_0", "large-v3-turbo-q5_0", "large-v3-turbo"}
+
 type VoiceSettings struct {
 	Enabled       bool    `json:"enabled"`
 	Realtime      bool    `json:"realtime,omitempty"`
@@ -220,14 +224,14 @@ func (d DesktopSettings) Validate() error {
 		seen[physical] = action
 	}
 	v := d.Voice
-	if !slices.Contains([]string{"", "gemini", "openai", "whisper-local"}, v.Provider) || len(v.Model) > 128 || strings.ContainsAny(v.Model, "/\\\r\n") || len(v.Language) > 35 || v.Rate < 0 || v.Rate > 2 || v.Rate > 0 && v.Rate < 0.5 {
+	if !slices.Contains([]string{"", "gemini", "openai", "groq", "mistral", "openai-compatible", "whisper-local"}, v.Provider) || len(v.Model) > 128 || strings.ContainsAny(v.Model, "/\\\r\n") || len(v.Language) > 35 || v.Rate < 0 || v.Rate > 2 || v.Rate > 0 && v.Rate < 0.5 {
 		return errors.New("invalid voice preferences")
 	}
 	if len(v.SystemVoice) > 256 || strings.ContainsAny(v.SystemVoice, "\x00\r\n") {
 		return errors.New("invalid system voice")
 	}
-	if v.Provider == "whisper-local" && !slices.Contains([]string{"", "tiny", "base", "small"}, v.Model) {
-		return errors.New("choose Tiny, Base or Small for local Whisper")
+	if v.Provider == "whisper-local" && !slices.Contains(LocalWhisperModels, v.Model) && v.Model != "" {
+		return errors.New("choose a listed local Whisper model")
 	}
 	if v.Language != "" && !regexp.MustCompile(`^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$`).MatchString(v.Language) {
 		return errors.New("voice language must be a language tag such as en or en-SG")

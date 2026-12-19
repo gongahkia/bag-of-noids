@@ -116,6 +116,28 @@ test('voice catalog manages local downloads and cloud defaults or custom models 
   assert.equal(captured(), 0);
 });
 
+test('more Whisper sizes wait behind Show more, and Groq, Mistral and a custom endpoint can be chosen', async () => {
+  const { view, calls } = fixture(); await turn();
+  const model = label => view.settings.querySelector(`button[aria-label="${label}"]`);
+  const action = label => [...view.settings.querySelectorAll('button')].find(button => button.textContent === label);
+  const row = label => model(label).closest('.orchestrator-model-row');
+  assert.equal(row('Use Whisper Small English').hidden, true);
+  assert.equal(row('Use Whisper Large v3 Turbo').hidden, true);
+  assert.ok(action('Show 4 more'));
+  action('Show 4 more').click(); await turn();
+  assert.equal(row('Use Whisper Large v3 Turbo').hidden, false);
+  model('Use Whisper Large v3 Turbo').click(); await turn();
+  assert.deepEqual(calls.at(-1).preferences, { enabled: false, provider: 'whisper-local', model: 'large-v3-turbo-q5_0' });
+  action('Show fewer').click(); await turn();
+  assert.equal(row('Selected Whisper Large v3 Turbo').hidden, false, 'the selected model stays in view');
+  for (const [name, provider] of [['Groq', 'groq'], ['Mistral Voxtral', 'mistral'], ['Custom endpoint', 'openai-compatible']]) {
+    model('Use ' + name).click(); await turn();
+    assert.equal(calls.at(-1).preferences.provider, provider);
+  }
+  assert.match(view.settings.textContent, /Transcription model ID/);
+  assert.match(view.settings.textContent, /custom endpoint set up in Models/);
+});
+
 test('composer microphone starts directly, meters real capture levels and finishes into an unsent draft', async () => {
   let finishTranscription;
   const transcribing = new Promise(resolve => { finishTranscription = resolve; });

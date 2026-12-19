@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"slices"
 	"syscall"
 	"time"
 
@@ -86,10 +87,10 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 				selected = settings.Defaults.Model
 			}
 			selected = model.EffectiveModel(model.Gemini, selected)
-		} else if provider == "openai" {
-			selected = speech.DefaultOpenAIModel
 		} else if provider == speech.LocalProvider {
 			selected = speech.DefaultLocalModel
+		} else {
+			selected = speech.DefaultCloudModel(provider)
 		}
 	}
 	status := desktopVoiceStatus{Provider: provider, Model: selected, Preferences: voice, MaxSeconds: 120, MaxAudioBytes: speech.MaxAudioBytes}
@@ -118,9 +119,13 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 		status.Route = fmt.Sprintf("%x", sha256.Sum256([]byte(status.Route+"\x00"+local.Binding(selected, executable))))
 		return speech.Config{Provider: provider, Model: selected, Local: &speech.LocalConfig{Store: local, Executable: executable}}, status, nil
 	}
-	if provider != "gemini" && provider != "openai" {
-		status.Issue = "Choose local Whisper, Gemini or OpenAI for dictation. Local Whisper does not require an API key."
+	if !slices.Contains(speech.CloudProviders(), provider) {
+		status.Issue = "Choose local Whisper or a listed cloud service for dictation. Local Whisper does not require an API key."
 		return speech.Config{}, status, nil
+	}
+	if provider == "openai-compatible" && (settings.ProviderEndpoint(provider) == "" || selected == "") {
+		status.Issue = "Set up your custom endpoint in Settings → Models, then enter its transcription model ID below."
+		return speech.Config{Provider: provider, Model: selected}, status, nil
 	}
 	credentials, err := auth.New(stateDir)
 	if err != nil {

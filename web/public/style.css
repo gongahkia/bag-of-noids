@@ -882,6 +882,8 @@ a.view-link small { display: block; color: var(--muted); }
 
 
 .voice-settings .voice-model-catalog .models-catalog-results { max-height: none; scrollbar-gutter: auto; }
+.voice-model-catalog .orchestrator-model-row[hidden] { display: none; }
+.voice-model-catalog .voice-more-models { justify-self: start; margin: .1rem 0 .4rem; padding-inline: .6rem; font-size: .85rem; }
 .voice-cloud-model { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .6rem; }
 #detail-body .voice-cloud-model label { grid-column: 1 / -1; margin: 0; }
 .voice-cloud-model button { min-height: 2.5rem; }
