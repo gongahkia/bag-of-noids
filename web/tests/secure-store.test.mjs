@@ -126,7 +126,9 @@ test('Secure Store adds, lists masked, edits and removes sign-ins on the laptop 
   assert.doesNotMatch(await events(app), /Synthetic-Pass/);
   const root = dirname(app.stateDir);
   for (const path of await files(root, join(root, 'secrets'))) {
-    assert.ok(!(await readFile(path)).includes(password), 'password written to ' + path.slice(root.length));
+    // Work-control files come and go while a task finishes; one gone since the listing held nothing.
+    const data = await readFile(path).catch(error => { if (error.code === 'ENOENT') return Buffer.alloc(0); throw error; });
+    assert.ok(!data.includes(password), 'password written to ' + path.slice(root.length));
   }
   await action({ op: 'credentials', action: 'remove', id: added.id });
   assert.deepEqual(await action({ op: 'credentials' }), { credentials: [] });
@@ -175,7 +177,9 @@ test('a browser task signs in only after approval, and the password never reache
   assert.doesNotMatch(JSON.stringify(app.payloads), /Synthetic-Pass|casey\.fixture/);
   const root = dirname(app.stateDir);
   for (const path of await files(root, join(root, 'secrets'))) {
-    assert.ok(!(await readFile(path)).includes(password), 'password written to ' + path.slice(root.length));
+    // Work-control files come and go while a task finishes; one gone since the listing held nothing.
+    const data = await readFile(path).catch(error => { if (error.code === 'ENOENT') return Buffer.alloc(0); throw error; });
+    assert.ok(!data.includes(password), 'password written to ' + path.slice(root.length));
   }
 });
 
