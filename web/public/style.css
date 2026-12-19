@@ -740,7 +740,7 @@ a.view-link small { display: block; color: var(--muted); }
 .models-catalog-results > h4:not(:first-child) { border-top: 1px solid var(--line); }
 .models-catalog-results > p { margin: .75rem .7rem; }
 .orchestrator-model-row { margin: .15rem 0; }
-.model-catalog-select {
+.model-catalog-select, .model-catalog-found {
   display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto; align-items: center; gap: .65rem;
   min-height: 3.65rem; width: 100%; padding: .45rem .6rem; border-radius: .65rem; text-align: left;
 }
@@ -755,6 +755,7 @@ a.view-link small { display: block; color: var(--muted); }
 .model-catalog-name strong { font-size: .9rem; font-weight: 600; }
 .model-catalog-name small, .model-catalog-action { font-size: .75rem; color: var(--muted); }
 #detail-body .model-catalog-provider { display: flex; align-items: center; gap: .35rem; }
+.voice-model-catalog .model-catalog-provider { white-space: pre-wrap; }
 .model-catalog-provider .brand-mark { width: .78rem; height: .78rem; flex-basis: .78rem; }
 .model-catalog-provider .brand-mark > :is(img, svg) { width: 100%; height: 100%; }
 .model-catalog-action { text-align: end; }
@@ -764,9 +765,11 @@ a.view-link small { display: block; color: var(--muted); }
 .models-catalog-results .model-detail-row > summary > svg, .models-overview > summary > svg { flex: none; color: var(--muted); }
 .models-catalog-results .model-detail-row[open] > summary > svg, .models-overview[open] > summary > svg { rotate: 180deg; }
 .model-detail-row { padding: .75rem 0; border-bottom: 1px solid var(--line); }
-.model-detail-row > summary { display: flex; align-items: center; gap: .65rem; }
+.model-detail-row > :is(summary, .model-detail-head) { display: flex; align-items: center; gap: .65rem; }
 .model-detail-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.model-detail-row summary strong, .model-detail-row summary small { display: block; }
+.model-detail-row :is(summary, .model-detail-head) strong, .model-detail-row :is(summary, .model-detail-head) small { display: block; }
+.model-detail-row .model-detail-head strong { font-size: .85rem; font-weight: 500; }
+.model-detail-row .model-detail-head small { font-size: .75rem; }
 .model-detail-row summary strong { font-size: .85rem; font-weight: 500; text-transform: capitalize; }
 .model-detail-row summary small { font-size: .75rem; }
 .model-detail-row .view-facts { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: .3rem 1rem; padding-top: .5rem; font-size: .8rem; }
@@ -803,6 +806,7 @@ a.view-link small { display: block; color: var(--muted); }
 .model-menu-effort-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .model-menu-effort > p { font-size: .73rem; margin: .8rem .55rem 0; }
 .models-found-actions { display: flex; gap: .25rem; align-items: center; }
+.model-catalog-found .model-catalog-mark { border-style: dashed; }
 .model-menu-feedback { padding: .3rem 1rem; margin: 0; }
 .model-menu button { transition: color 140ms ease-out, background-color 140ms ease-out; }
 @starting-style { .model-menu:popover-open { opacity: 0; translate: 0 5px; } }
@@ -1195,7 +1199,7 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .models-backups li > span { margin-right: .35rem; }
 .models-backups .icon-button { vertical-align: middle; }
 .orchestrator-model-row { display: flex; align-items: center; gap: .4rem; }
-.orchestrator-model-row > .model-catalog-select, .orchestrator-model-row > .model-catalog-name { flex: 1; min-width: 0; }
+.orchestrator-model-row > :is(.model-catalog-select, .model-catalog-found), .orchestrator-model-row > .model-catalog-name { flex: 1; min-width: 0; }
 .model-catalog-backup { flex: none; font-size: .8rem; color: var(--muted); }
 .model-catalog-backup[aria-pressed="true"] { color: inherit; }
 
@@ -1281,8 +1285,5 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .phone-share-key { overflow-wrap: anywhere; user-select: all; }
 
 /* Coding subscriptions in Models → Coding agents (models-view.mjs). */
-.subscription-list { display: grid; gap: .4rem; margin: .4rem 0 .8rem; }
-.subscription-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .6rem; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 8px; }
-.subscription-text { display: grid; gap: .1rem; min-width: 0; }
 .voice-key { display: grid; gap: .35rem; margin-top: .6rem; }
 .voice-key input { width: 100%; }

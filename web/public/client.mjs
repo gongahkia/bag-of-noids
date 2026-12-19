@@ -13,7 +13,7 @@ import { taskHandoff } from './task-handoff.mjs';
 import { voiceInput } from './voice.mjs';
 import { responseInteractions, parseQuotedRequest } from "./response-actions.mjs";
 import { chatControl } from './chat-controls.mjs';
-import { brandIcon, setBrandIcon, providerBrand } from './brands.mjs';
+import { brandIcon, modelSource, setBrandIcon, providerBrand } from './brands.mjs';
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 import { displayCanvasRevision, element, prose, turn } from "./text.mjs";
 import { answerContextRun } from './answer-context.mjs';
@@ -335,7 +335,8 @@ function controls() {
   const model = state?.composer?.models?.find(row => row.provider === state.provider && row.model === state.model);
   const modelLabel = model?.label || state?.model || "Choose model";
   $("model-label").textContent = modelLabel;
-  setBrandIcon($("model-brand"), providerBrand(state?.provider), "cpu");
+  const source = modelSource({ provider: state?.provider, model: state?.model, label: model?.label });
+  setBrandIcon($("model-brand"), source.brand, source.fallback);
   $("model-picker").setAttribute("aria-label", "Model · " + modelLabel);
   $("model-picker").title = state?.composer?.disabled || state?.composer?.readiness?.issue || modelLabel;
   $("model-picker").disabled = !enabled || !state?.composer || !!state.composer.disabled || !!state?.external;

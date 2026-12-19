@@ -1,5 +1,5 @@
 import { element } from './text.mjs';
-import { brandIcon, providerBrand, providerLabel, specialistBrand } from './brands.mjs';
+import { brandIcon, modelSource, providerBrand, providerLabel, specialistBrand } from './brands.mjs';
 import { viewTransition } from './surface-motion.mjs';
 import { icon } from './icons.mjs';
 
@@ -13,29 +13,35 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     if (subs?.some(tool => tool.signing_in)) subsTimer = setTimeout(() => { if (root.isConnected) void loadSubs(); }, 3000);
     if (selected === 'cli') render();
   }
-  function subscriptionSection() {
-    const section = element('section', undefined, 'subscription-list');
-    section.setAttribute('aria-label', 'Coding subscriptions');
-    if (!subs) { if (!subsIssue) queueMicrotask(() => void loadSubs()); section.append(element('p', subsIssue || 'Checking which subscriptions are signed in…', 'hint')); return section; }
-    for (const tool of subs) {
-      const row = element('div', undefined, 'subscription-row');
-      const status = tool.signed_in ? 'Signed in' : tool.signing_in ? 'Waiting for you to finish signing in…' : tool.installed ? 'Not signed in' : 'Not installed';
-      const text = element('div', undefined, 'subscription-text');
-      text.append(element('strong', tool.name), element('span', status + ' · ' + tool.plan, 'hint'));
-      row.append(text);
-      if (tool.installed && !tool.signed_in) {
-        const signIn = button(tool.signing_in ? 'Open sign-in again' : 'Sign in', async () => {
-          signIn.disabled = true; notice.hidden = true;
-          try { const result = await subscriptions.signIn(tool.kind); notice.textContent = result.how; notice.hidden = false; await loadSubs(); }
-          catch (error) { notice.textContent = error.message; notice.hidden = false; signIn.disabled = false; }
-        });
-        signIn.setAttribute('aria-label', 'Sign in to ' + tool.name);
-        row.append(signIn);
-      }
-      section.append(row);
+  const subscriptionBrands = { codex: 'codex', claude: 'claude-code', pi: 'pi' };
+  const subscriptionStatus = tool => (tool.signed_in ? 'Signed in' : tool.signing_in ? 'Waiting for you to finish signing in…' : tool.installed ? 'Not signed in' : 'Not installed') + ' · ' + tool.plan;
+  function signInButton(tool) {
+    if (!tool.installed || tool.signed_in) return [];
+    const signIn = button(tool.signing_in ? 'Open sign-in again' : 'Sign in', async event => {
+      event.preventDefault(); signIn.disabled = true; notice.hidden = true;
+      try { const result = await subscriptions.signIn(tool.kind); notice.textContent = result.how; notice.hidden = false; await loadSubs(); }
+      catch (error) { notice.textContent = error.message; notice.hidden = false; signIn.disabled = false; }
+    }, 'model-catalog-backup');
+    signIn.setAttribute('aria-label', 'Sign in to ' + tool.name);
+    return [signIn];
+  }
+  // Coding agents: one row per tool, in the same row style as everywhere
+  // else. A tool HCB also runs as an agent opens to that agent's details.
+  function codingAgentRows(agents) {
+    const rows = [], shown = new Set();
+    if (subscriptions && !subs) { if (!subsIssue) queueMicrotask(() => void loadSubs()); if (!subsIssue) rows.push(element('p', 'Checking which subscriptions are signed in…', 'hint')); }
+    for (const tool of subs || []) {
+      const agent = agents.find(item => item.name === tool.kind);
+      if (agent) { shown.add(agent); rows.push(agentRow(agent, tool)); continue; }
+      const row = element('div', undefined, 'model-detail-row'); row.dataset.subscription = tool.kind;
+      const head = element('div', undefined, 'model-detail-head');
+      const title = element('span', undefined, 'model-detail-label'); title.append(element('strong', tool.name), element('small', subscriptionStatus(tool), 'hint'));
+      head.append(brandIcon(subscriptionBrands[tool.kind] || '', 'bot'), title, ...signInButton(tool), element('span', 'Local CLI', 'hint'));
+      row.append(head); rows.push(row);
     }
-    if (subsIssue) section.append(element('p', subsIssue, 'hint'));
-    return section;
+    for (const agent of agents) if (!shown.has(agent)) rows.push(agentRow(agent));
+    if (subsIssue) rows.push(element('p', subsIssue, 'hint'));
+    return rows;
   }
   const root = element('section', undefined, 'models-dashboard');
   const overview = element('details', undefined, 'models-overview');
@@ -65,8 +71,9 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     if (active) row.dataset.selected = 'true';
     const name = element('span', undefined, 'model-catalog-name');
     const provider = element('small', undefined, 'model-catalog-provider');
-    provider.append(brandIcon(providerBrand(model.provider)), document.createTextNode(providerLabel(model.provider)));
-    name.append(element('strong', model.label || model.model), provider);
+    const source = modelSource(model);
+    provider.append(brandIcon(source.brand, source.fallback), document.createTextNode(source.provider));
+    name.append(element('strong', source.title), provider);
     if (model.unavailable) name.append(element('small', model.unavailable, 'hint'));
     const select = button(undefined, () => setup ? providers(model.provider, model.model) : void selectModel(model), 'model-catalog-select');
     select.disabled = busy || !setup && (active || !!model.unavailable || !!current.composer?.disabled);
@@ -102,8 +109,9 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     const row = element('div', undefined, 'orchestrator-model-row');
     const name = element('span', undefined, 'model-catalog-name');
     const provider = element('small', undefined, 'model-catalog-provider');
-    provider.append(brandIcon(providerBrand(model.provider)), document.createTextNode(providerLabel(model.provider)));
-    name.append(element('strong', model.label || model.model), provider);
+    const source = modelSource(model);
+    provider.append(brandIcon(source.brand, source.fallback), document.createTextNode(source.provider));
+    name.append(element('strong', source.title), provider);
     if (model.unavailable) name.append(element('small', model.unavailable, 'hint'));
     const title = (model.label || model.model) + ' · ' + providerLabel(model.provider);
     const actions = element('span', undefined, 'models-found-actions');
@@ -116,7 +124,11 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       reject.setAttribute('aria-label', 'Reject ' + title); reject.disabled = !ready;
       actions.append(reject);
     }
-    row.append(name, actions);
+    // Same layout as a configured model row: an empty mark, then the name.
+    const body = element('div', undefined, 'model-catalog-found');
+    const mark = element('span', undefined, 'model-catalog-mark'); mark.setAttribute('aria-hidden', 'true');
+    body.append(mark, name, actions);
+    row.append(body);
     return row;
   }
   async function saveAgentModels(model, approve) {
@@ -224,12 +236,12 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     if (!inventory) results.append(element('p', 'Loading provider catalog…', 'hint'));
     else if (!available.length && !providersList.length) results.append(element('p', 'No models or providers match your search.', 'hint'));
   }
-  function agentRow(agent) {
+  function agentRow(agent, tool) {
     const row=element('details',undefined,'model-detail-row'), summary=element('summary');row.dataset.agent=agent.kind+':'+agent.name;row.open=expanded.has(row.dataset.agent);
     const source=agent.inherits ? state() : agent;
-    const title=element('span',undefined,'model-detail-label');title.append(element('strong',agent.name.replaceAll('_',' ')),element('small',agent.inherits ? 'Uses the orchestrator model' : agent.model || 'CLI default','hint'));
+    const title=element('span',undefined,'model-detail-label');title.append(element('strong',tool?tool.name:agent.name.replaceAll('_',' ')),element('small',tool?subscriptionStatus(tool)+' · '+(agent.model||'CLI default'):agent.inherits ? 'Uses the orchestrator model' : agent.model || 'CLI default','hint'));
     const brand=agent.kind==='cli' ? specialistBrand('cli_'+agent.name) : providerBrand(source.provider);
-    summary.append(brandIcon(brand),title,element('span',agent.kind==='cli'?'Local CLI':'Native specialist','hint'));row.append(summary);
+    summary.append(brandIcon(brand,agent.kind==='cli'?'bot':'cpu'),title,...(tool?signInButton(tool):[]),element('span',agent.kind==='cli'?'Local CLI':'Native specialist','hint'));row.append(summary);
     row.append(facts([['Provider',source.provider ? providerLabel(source.provider) : 'CLI default'],['Model',source.model || 'CLI default'],['Authentication',agent.auth],['Continuation',agent.continuation],['Live guidance',agent.steering?'Supported':'Unavailable'],['Structured questions',agent.questions?'Supported':'Unavailable'],['Edits',agent.kind==='cli'?(agent.allow_edits?'Reviewable patches when task scope permits':'Read only'):(agent.name==='code'?'Isolated coding when enabled':'Read only')],['Step limit',agent.max_steps||undefined],['Timeout',agent.timeout_seconds?agent.timeout_seconds+' seconds':undefined]]));
     if(agent.kind!=='cli' && agent.name!=='code' && assign) {
       const form=element('form'), label=element('label','Model for this specialist'),select=element('select');select.setAttribute('aria-label','Model for '+agent.name.replaceAll('_',' '));
@@ -286,7 +298,8 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     const searchFocused = document.activeElement === search;
     for(const row of body.querySelectorAll('details[data-agent]')) { if(row.open)expanded.add(row.dataset.agent);else expanded.delete(row.dataset.agent); }
     const label = composer?.models?.find(model => model.provider === current.provider && model.model === current.model)?.label || current.model;
-    currentModel.replaceChildren(brandIcon(providerBrand(current.provider)), element('span', label || 'No model selected'),
+    const currentSource = modelSource({ provider: current.provider, model: current.model, label });
+    currentModel.replaceChildren(brandIcon(currentSource.brand, currentSource.fallback), element('span', label || 'No model selected'),
       element('small', 'Chat model', 'hint'), icon('chevron-down'));
     modelFacts.replaceChildren(...facts([['Provider',current.provider?providerLabel(current.provider):'Not configured'],['Processing',composer?.readiness?.processing?.description],['Access',composer?.readiness?.issue || 'Configured'],['Task length',composer?.budget?'Up to '+composer.budget.work_steps+' steps a task':undefined]]).childNodes);
     for(const [id,node] of buttons){node.setAttribute('aria-selected',String(selected===id));node.tabIndex=selected===id?0:-1;node.disabled=busy;}
@@ -311,9 +324,9 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       body.append(heading(cli?'Coding agents':'Helpers',cli?'Coding tools installed on this computer, such as Codex or Claude Code. They use their own sign-in and billing.':'Helpers take on parts of a task, such as research or files. They use the chat model unless you pick another.'));
       if (!cli && composeTeam) body.append(teamPicker());
       if(!inventory)body.append(element('p','Loading model assignments…','hint'));
-      else if(!agents.length)body.append(element('p',cli?'No coding agents set up yet.':'No helpers available.','hint'));
-      if(cli&&subscriptions)body.append(subscriptionSection());
-      for(const agent of agents)body.append(agentRow(agent));
+      else if(!agents.length&&!(cli&&subs?.length))body.append(element('p',cli?'No coding agents set up yet.':'No helpers available.','hint'));
+      if(cli)body.append(...codingAgentRows(agents));
+      else for(const agent of agents)body.append(agentRow(agent));
       if(cli)body.append(element('p','Sign-in is checked here; the installed version is checked when a task starts.','hint'));
     }
   }

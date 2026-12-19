@@ -1,5 +1,6 @@
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { brandIcon, brandLabel } from './brands.mjs';
 import { captureSpeech } from './voice-capture.mjs';
 import { voiceController } from './voice-controller.mjs';
 import { voicePlayback } from './voice-playback.mjs';
@@ -7,6 +8,11 @@ import { realtimeVoice, realtimeVoiceAvailable } from './voice-realtime.mjs';
 
 const localProvider = 'whisper-local';
 const appleProvider = 'apple-speech';
+// Each voice provider's logo and company, shown like the chat model rows.
+const voiceBrands = {
+  'whisper-local': 'openai', 'apple-speech': 'apple', parakeet: 'nvidia', openai: 'openai', gemini: 'gemini', groq: 'groq', mistral: 'mistral',
+  deepgram: 'deepgram', elevenlabs: 'elevenlabs', xai: 'xai', together: 'together', assemblyai: 'assemblyai', soniox: 'soniox', cartesia: 'cartesia',
+};
 const parakeetProvider = 'parakeet';
 const parakeetModels = [
   ['v3', 'Parakeet v3', '25 European languages · very accurate · about 470 MB'],
@@ -161,10 +167,14 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     const mark = element('span', undefined, 'model-catalog-mark'); mark.setAttribute('aria-hidden', 'true');
     const check = icon('check'), pending = icon('download'); mark.append(check, pending);
     const title = element('span', undefined, 'model-catalog-name');
-    const detail = element('small', description);
+    // One line under the name, like the chat model rows: logo, company, details.
+    const detail = element('span', description);
     detail.id = 'voice-model-description-' + (id || provider);
     select.setAttribute('aria-describedby', detail.id);
-    title.append(element('strong', name), detail);
+    const brand = voiceBrands[provider] || '';
+    const company = element('small', undefined, 'model-catalog-provider');
+    company.append(brandIcon(brand), document.createTextNode((brandLabel(brand) || 'Your endpoint') + ' · '), detail);
+    title.append(element('strong', name), company);
     const indicator = element('span', undefined, 'model-catalog-action');
     select.append(mark, title, indicator); row.append(select);
     return { row, select, check, pending, detail, indicator, provider, id, name, description };

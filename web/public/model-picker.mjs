@@ -1,6 +1,6 @@
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
-import { brandIcon, providerBrand, providerFallbackIcon, providerLabel } from './brands.mjs';
+import { brandIcon, modelSource, providerBrand, providerFallbackIcon, providerLabel } from './brands.mjs';
 import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
 
 const efforts = [['low','Low','Quick questions · up to 12 steps'],['standard','Standard','Most tasks · up to 24 steps'],['high','High','Long, careful tasks · up to 48 steps']];
@@ -61,7 +61,8 @@ export function modelPicker({ select, providers, review }) {
       const node = button('', () => void apply({action:'model',provider:item.provider,model:item.model}), 'quiet model-menu-choice'); node.disabled = disabled || !!item.unavailable; node.setAttribute('aria-pressed', String(chosen));
       const text = element('span'); text.append(element('span', item.label || item.model));
       if (item.unavailable) text.append(element('small', item.unavailable, 'hint'));
-      node.append(brandIcon(providerBrand(item.provider), providerFallbackIcon(item.provider)), text);
+      const source = modelSource(item);
+      node.append(brandIcon(source.brand, source.fallback), text);
       if (chosen) node.append(icon('check'));
       if (index < shortList) { const key = element('kbd', shortcutLabel(index), 'model-menu-key'); node.append(key); node.setAttribute('aria-keyshortcuts', (mac ? 'Meta+' : 'Control+') + (index + 1)); }
       return node;

@@ -629,5 +629,59 @@
     ],
     "searches": [],
     "specialists": []
+  },
+  {
+    "id": "apple",
+    "label": "Apple",
+    "file": "apple.png",
+    "providers": [],
+    "connectors": [],
+    "specialists": [],
+    "searches": []
+  },
+  {
+    "id": "elevenlabs",
+    "label": "ElevenLabs",
+    "file": "elevenlabs.png",
+    "providers": [],
+    "connectors": [],
+    "specialists": [],
+    "searches": []
+  },
+  {
+    "id": "deepgram",
+    "label": "Deepgram",
+    "file": "deepgram.png",
+    "providers": [],
+    "connectors": [],
+    "specialists": [],
+    "searches": []
+  },
+  {
+    "id": "assemblyai",
+    "label": "AssemblyAI",
+    "file": "assemblyai-color.png",
+    "providers": [],
+    "connectors": [],
+    "specialists": [],
+    "searches": []
+  },
+  {
+    "id": "soniox",
+    "label": "Soniox",
+    "file": "soniox.png",
+    "providers": [],
+    "connectors": [],
+    "specialists": [],
+    "searches": []
+  },
+  {
+    "id": "cartesia",
+    "label": "Cartesia",
+    "file": "cartesia.png",
+    "providers": [],
+    "connectors": [],
+    "specialists": [],
+    "searches": []
   }
 ]
