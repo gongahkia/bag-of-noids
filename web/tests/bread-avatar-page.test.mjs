@@ -44,13 +44,22 @@ test('the bread can be changed and every screen shows the saved look', options, 
   assert.equal(await dialog.getByRole('textbox', { name: 'Name' }).inputValue(), 'Hot Cross Buns');
   // No Save or Cancel: every change is saved as it is made.
   assert.deepEqual(await dialog.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), ['Surprise me', 'Close']);
+  assert.equal(await dialog.getByText('Saved', { exact: true }).count(), 0);
   for (const gone of ['Describe it', 'Presets', 'Try a mood', 'Loaf', 'Apply']) assert.equal(await dialog.getByText(gone, { exact: true }).count(), 0, gone);
   // A name saves shortly after typing stops, with the window still open.
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Pip');
   await until(async () => (await page.locator('#bread-name').textContent()) === 'Pip');
   assert.equal(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look.name, 'Pip');
   // Surprise me picks and saves a new look (some of these are sure to change) and keeps the name.
+  const undo = dialog.getByRole('button', { name: 'Undo the last new look' });
+  assert.equal(await undo.count(), 0);
   for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Surprise me' }).click();
+  // Undo appears after a new look and steps back one look at a time, saving each.
+  const fourth = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
+  await undo.click();
+  await until(async () => lookKey(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look) !== lookKey(fourth));
+  await dialog.getByRole('button', { name: 'Surprise me' }).click();
+  assert.equal(await undo.isVisible(), true);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'detached' });
   const saved = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;

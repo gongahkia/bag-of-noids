@@ -31,7 +31,9 @@ that is yours to change.
 **Your bread** has only the preview, the **Name**, and a dice button,
 **Surprise me**, that picks a random look with a few extras and keeps the
 name. Changes save as they are made: a new look at once, the name shortly
-after typing stops, and anything left when the window closes.
+after typing stops, and anything left when the window closes. After a new
+look, **Undo** appears beside the dice and stays until the window closes;
+each press goes back one look.
 
 Everything else is asked for in the chat: "make my bread a croissant in a
 beret", "give yourself sunglasses and blue arms", "take off your hat",

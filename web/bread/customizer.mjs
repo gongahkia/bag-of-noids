@@ -25,7 +25,13 @@ const STYLE = `
 .bread-customizer :is(.bread-surprise, .bread-close) svg { width: 1.1rem; height: 1.1rem; }
 .bread-customizer .bread-hint { margin: 0; font-size: .82rem; color: var(--muted, #706f6b); }
 .bread-customizer header > span { display: flex; gap: .4rem; }
-.bread-customizer .bread-status { margin: 0; font-size: .82rem; color: var(--muted, #706f6b); min-height: 1.2em; }
+.bread-customizer .bread-undo { font: inherit; font-size: .85rem; height: 2.2rem; padding: 0 .75rem; border-radius: .6rem; cursor: pointer;
+  border: 1px solid var(--line, #ddd); background: var(--wash, #f7f7f5); color: inherit; animation: bread-undo-in 160ms ease-out; }
+.bread-customizer .bread-undo:hover:not(:disabled) { background: var(--paper, #fff); }
+.bread-customizer .bread-undo:disabled { opacity: .5; cursor: default; }
+.bread-customizer .bread-undo[hidden] { display: none; }
+@keyframes bread-undo-in { from { opacity: 0; transform: translateX(.4rem); } }
+@media (prefers-reduced-motion: reduce) { .bread-customizer .bread-undo { animation: none; } }
 .bread-customizer .bread-issue { margin: 0; color: #a2422e; font-size: .85rem; }
 .bread-customizer .bread-issue:empty { display: none; }
 @media (max-width: 34rem) {
@@ -96,15 +102,15 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
   surprise.setAttribute('aria-label', 'Surprise me');
   const closeButton = make(doc, 'button', { type: 'button', className: 'bread-close', title: 'Close', innerHTML: CLOSE });
   closeButton.setAttribute('aria-label', 'Close');
-  const status = make(doc, 'p', { className: 'bread-status' });
-  status.setAttribute('role', 'status');
+  // Shown after the first new look, until the window closes: each press goes back one look.
+  const undo = make(doc, 'button', { type: 'button', className: 'bread-undo', textContent: 'Undo', hidden: true });
+  undo.setAttribute('aria-label', 'Undo the last new look');
   form.append(
-    make(doc, 'header', {}, make(doc, 'h2', { id: 'bread-customizer-title', textContent: 'Your bread' }), make(doc, 'span', {}, surprise, closeButton)),
+    make(doc, 'header', {}, make(doc, 'h2', { id: 'bread-customizer-title', textContent: 'Your bread' }), make(doc, 'span', {}, undo, surprise, closeButton)),
     stage,
     make(doc, 'label', { className: 'bread-name-field' }, 'Name', nameField),
     make(doc, 'p', { className: 'bread-hint', textContent: 'To change how it looks, ask Hot Cross Buns in the chat, such as “make my bread a croissant in a beret”.' }),
     issue,
-    status,
   );
   dialog.append(form);
   doc.body.append(dialog);
@@ -117,9 +123,8 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
       saving = saving.then(async () => {
         const next = chosen, key = JSON.stringify(next);
         if (key === stored) return;
-        status.textContent = 'Saving…';
-        try { result = normalLook(await save(next) ?? next); stored = key; issue.textContent = ''; status.textContent = 'Saved'; }
-        catch (error) { status.textContent = ''; issue.textContent = error?.message || 'Your bread was not saved. Try again.'; }
+        try { result = normalLook(await save(next) ?? next); stored = key; issue.textContent = ''; }
+        catch (error) { issue.textContent = error?.message || 'Your bread was not saved. Try again.'; }
       });
       return saving;
     };
@@ -127,7 +132,18 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
       chosen = normalLook({ ...chosen, name: nameField.value });
       clearTimeout(timer); timer = setTimeout(persist, 600);
     });
-    surprise.addEventListener('click', () => { chosen = normalLook({ ...randomLook(), name: chosen.name }); preview?.setLook(chosen); void persist(); });
+    // Looks before each new one, so Undo can step back through them; the name is kept as typed.
+    const earlier = [];
+    const show = next => { chosen = normalLook({ ...next, name: chosen.name }); preview?.setLook(chosen); void persist(); };
+    surprise.addEventListener('click', () => {
+      earlier.push(chosen); show(randomLook());
+      undo.hidden = false; undo.disabled = false;
+    });
+    undo.addEventListener('click', () => {
+      if (!earlier.length) return;
+      show(earlier.pop());
+      undo.disabled = !earlier.length;
+    });
     // Enter in the name field saves it now rather than closing the window.
     form.addEventListener('submit', event => { event.preventDefault(); void persist(); });
     let closing = false;
