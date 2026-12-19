@@ -146,6 +146,9 @@ func transcribeLocal(ctx context.Context, config Config, recording Recording) (R
 	if recording.Language != "" {
 		language = strings.ToLower(strings.Split(recording.Language, "-")[0])
 	}
+	if selected, err := store.model(config.Model); err == nil && selected.English {
+		language = "en"
+	}
 	if language != "auto" && (len(language) < 2 || len(language) > 3 || strings.IndexFunc(language, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0) {
 		return result, errors.New("unsupported local dictation language")
 	}

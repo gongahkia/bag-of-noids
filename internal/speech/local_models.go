@@ -29,13 +29,23 @@ type LocalModel struct {
 	Label     string `json:"label"`
 	Bytes     int64  `json:"bytes"`
 	SHA256    string `json:"-"`
+	English   bool   `json:"english_only,omitempty"`
 	Available bool   `json:"available"`
 }
 
+// All files come from the pinned revision above. The q5 files are compressed
+// copies that need far less memory for nearly the same accuracy; the .en
+// models only transcribe English but do it better at the same size. The
+// largest uncompressed models (about 3 GB) are left out on purpose.
 var whisperModels = []LocalModel{
 	{ID: "tiny", Label: "Tiny · faster, lower accuracy", Bytes: 77691713, SHA256: "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"},
 	{ID: "base", Label: "Base · balanced", Bytes: 147951465, SHA256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"},
+	{ID: "base.en", Label: "Base English · balanced, English only", Bytes: 147964211, SHA256: "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002", English: true},
 	{ID: "small", Label: "Small · higher capacity, more memory", Bytes: 487601967, SHA256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"},
+	{ID: "small.en", Label: "Small English · higher accuracy, English only", Bytes: 487614201, SHA256: "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d", English: true},
+	{ID: "medium-q5_0", Label: "Medium · compressed, accurate, slower", Bytes: 539212467, SHA256: "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f"},
+	{ID: "large-v3-turbo-q5_0", Label: "Large v3 Turbo · compressed, best accuracy for its size", Bytes: 574041195, SHA256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"},
+	{ID: "large-v3-turbo", Label: "Large v3 Turbo · full size, most memory", Bytes: 1624555275, SHA256: "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"},
 }
 
 func LocalModels() []LocalModel { return append([]LocalModel(nil), whisperModels...) }

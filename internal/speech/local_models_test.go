@@ -173,3 +173,19 @@ func TestLocalModelRejectsUntrustedRedirectAndCleansOnlyItsAbandonedChunks(t *te
 		t.Fatal(err)
 	}
 }
+
+func TestLocalCatalogIsPinnedAndMatchesTheSettingsList(t *testing.T) {
+	seen := map[string]bool{}
+	for _, m := range LocalModels() {
+		if seen[m.ID] || len(m.SHA256) != 64 || m.Bytes <= 0 || m.Bytes > 2_000_000_000 || strings.ContainsAny(m.ID, "/\\") {
+			t.Fatal("invalid catalog entry", m)
+		}
+		seen[m.ID] = true
+		if m.English != strings.HasSuffix(m.ID, ".en") {
+			t.Fatal("English-only flag does not match the model file", m.ID)
+		}
+	}
+	if !seen[DefaultLocalModel] {
+		t.Fatal("default model missing")
+	}
+}

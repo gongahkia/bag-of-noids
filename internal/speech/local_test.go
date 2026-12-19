@@ -65,6 +65,8 @@ func TestLocalSpeechHelperProcess(t *testing.T) {
 	case strings.Contains(args, "--language de"):
 		_, _ = os.Stderr.WriteString("private recording or runtime diagnostic")
 		os.Exit(6)
+	case strings.Contains(args, "ggml-tiny.en.bin") && strings.Contains(args, "--language en"):
+		_, _ = os.Stdout.WriteString("English-only fixture transcript.")
 	case strings.Contains(args, "--language es"):
 		time.Sleep(10 * time.Second)
 	default:
@@ -105,6 +107,16 @@ func TestLocalDictationNeedsNoAPIKeyAndDoesNotUseHTTP(t *testing.T) {
 		if failure == nil || strings.Contains(failure.Error(), "private recording") {
 			t.Fatalf("unsafe native failure for %s: %v", language, failure)
 		}
+	}
+	// An English-only model is always run in English, whatever the
+	// recording's language preference.
+	store.catalog = append(store.catalog, LocalModel{ID: "tiny.en", Label: "Test only", Bytes: store.catalog[0].Bytes, SHA256: store.catalog[0].SHA256, English: true})
+	if err := os.WriteFile(filepath.Join(store.directory, "ggml-tiny.en.bin"), model, 0600); err != nil {
+		t.Fatal(err)
+	}
+	english := Config{Provider: LocalProvider, Model: "tiny.en", Local: &LocalConfig{Store: store, Executable: wrapper}}
+	if result, err := Transcribe(context.Background(), english, Recording{MediaType: "audio/wav", Language: "fr", Data: localWAV()}); err != nil || result.Text != "English-only fixture transcript." {
+		t.Fatalf("English-only model was not run in English: %#v %v", result, err)
 	}
 	files, _ := os.ReadDir(store.directory)
 	for _, file := range files {

@@ -102,7 +102,7 @@ func TestDesktopLocalVoiceRequiresNoAPIKeyAndDoesNotTouchRemoteUsage(t *testing.
 	if err := json.Unmarshal(output.Bytes(), &status); err != nil {
 		t.Fatal(err)
 	}
-	if status.Provider != speech.LocalProvider || status.Model != "base" || status.Ready || status.Local == nil || status.Local.RuntimeReady || len(status.Local.Models) != 3 || status.Route == "" {
+	if status.Provider != speech.LocalProvider || status.Model != "base" || status.Ready || status.Local == nil || status.Local.RuntimeReady || len(status.Local.Models) != len(speech.LocalModels()) || status.Route == "" {
 		t.Fatalf("local status: %#v", status)
 	}
 	if strings.Contains(output.String(), root) || strings.Contains(output.String(), "no-such") {
