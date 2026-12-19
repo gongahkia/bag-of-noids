@@ -8,10 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
 )
 
 type HistoryFragment struct {
@@ -44,7 +48,16 @@ type historyCheck struct {
 	User      string   `json:"user,omitempty"`
 	Assistant string   `json:"assistant,omitempty"`
 	row       string
+	key       string
 }
+
+// A coding-agent command line takes about 15 seconds per call, so checks go
+// in larger groups and each call gets time to finish.
+const (
+	historyChecksPerCall = 12
+	historyCallTimeout   = 60 * time.Second
+	historyVerdictLimit  = 8192
+)
 
 func withdrawalDigest(scope string, rules []WithdrawalRule) string {
 	data, _ := json.Marshal(struct {
@@ -61,7 +74,8 @@ Reply ONLY with one JSON object {"verdicts":[{"id":"exact check ID","verdict":"c
 
 // ScreenHistory classifies only content about to be returned. It does not
 // rewrite transcripts, persist content or expose classifier context to the
-// foreground agent. Body and metadata dates have separate restoration barriers.
+// foreground agent. It keeps only digests of what it checked with their
+// verdicts, so unchanged history is not sent to the model on every turn. Body and metadata dates have separate restoration barriers.
 func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope string, fragments []HistoryFragment) (result HistoryScreen, finalErr error) {
 	result = HistoryScreen{Allowed: map[string]bool{}}
 	defer func() {
@@ -123,6 +137,28 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 		}
 	}
 	checks = eligible
+	// A check whose exact content was already judged under the same rules
+	// keeps its verdict, so old messages are not sent again on every turn.
+	known := s.historyVerdicts()
+	fresh := checks[:0]
+	for _, check := range checks {
+		key := historyVerdictKey(result.RuleToken, check)
+		switch known[key].Verdict {
+		case "clear":
+		case "blocked", "uncertain":
+			result.Allowed[check.row] = false
+		default:
+			check.key = key
+			fresh = append(fresh, check)
+		}
+	}
+	checks = fresh
+	learned := map[string]string{}
+	defer func() {
+		if finalErr == nil && len(learned) > 0 {
+			s.rememberHistoryVerdicts(learned)
+		}
+	}()
 	for len(checks) > 0 {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -130,7 +166,7 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 		if model == nil {
 			return result, fmt.Errorf("%w: history privacy comparison is unavailable; affected historical context was not returned", ErrHistoryUnscreened)
 		}
-		n := min(4, len(checks))
+		n := min(historyChecksPerCall, len(checks))
 		var payload []byte
 		for n > 0 {
 			payload, err = json.Marshal(checks[:n])
@@ -165,6 +201,7 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 			if verdicts[check.ID] != "clear" {
 				result.Allowed[check.row] = false
 			}
+			learned[check.key] = verdicts[check.ID]
 		}
 		checks = checks[n:]
 	}
@@ -190,7 +227,7 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 // restrictive verdict wins). Invented IDs, unknown fields, missing checks or
 // unknown verdicts are still refused.
 func askHistoryVerdicts(ctx context.Context, model agent.Model, payload []byte, checks []historyCheck) (map[string]string, bool, error) {
-	bounded, cancel := context.WithTimeout(ctx, 12*time.Second)
+	bounded, cancel := context.WithTimeout(ctx, historyCallTimeout)
 	defer cancel()
 	turn, err := model.Complete(bounded, agent.TurnRequest{System: historyPrivacyPrompt, Messages: []agent.Message{{Role: agent.RoleUser, Content: string(payload)}}})
 	if err == nil {
@@ -246,4 +283,81 @@ func askHistoryVerdicts(ctx context.Context, model agent.Model, payload []byte, 
 		return nil, true, errors.New("history privacy response omitted a check")
 	}
 	return verdicts, false, nil
+}
+
+type historyVerdict struct {
+	Verdict string `json:"verdict"`
+	At      int64  `json:"at"`
+}
+
+// historyVerdictKey names one check under one set of withdrawal rules. It is a
+// digest of the rules and the exact fields checked, so the cache holds no
+// message text, and any change to either asks the model again.
+func historyVerdictKey(ruleToken string, check historyCheck) string {
+	data, _ := json.Marshal(check)
+	digest := sha256.Sum256(append([]byte(ruleToken+"\x00"), data...))
+	return hex.EncodeToString(digest[:])
+}
+
+// Hidden and not .json, so it is never read as a memory record.
+func (s Store) historyVerdictPath() string { return filepath.Join(s.root, ".history-verdicts.cache") }
+
+// historyVerdicts reads remembered verdicts. A missing or unreadable cache is
+// empty: every check is then asked again, which is slower but never less safe.
+func (s Store) historyVerdicts() map[string]historyVerdict {
+	release, err := s.readLock()
+	if err != nil {
+		return nil
+	}
+	defer release()
+	data, err := os.ReadFile(s.historyVerdictPath())
+	if err != nil {
+		return nil
+	}
+	var known map[string]historyVerdict
+	if json.Unmarshal(data, &known) != nil {
+		return nil
+	}
+	return known
+}
+
+// rememberHistoryVerdicts keeps the newest verdicts, best effort.
+func (s Store) rememberHistoryVerdicts(learned map[string]string) {
+	release, err := s.lock()
+	if err != nil {
+		return
+	}
+	defer release()
+	known := map[string]historyVerdict{}
+	if data, err := os.ReadFile(s.historyVerdictPath()); err == nil {
+		_ = json.Unmarshal(data, &known)
+	}
+	now := s.clock().UnixNano()
+	for key, verdict := range learned {
+		known[key] = historyVerdict{Verdict: verdict, At: now}
+	}
+	if len(known) > historyVerdictLimit {
+		keys := make([]string, 0, len(known))
+		for key := range known {
+			keys = append(keys, key)
+		}
+		sort.Slice(keys, func(i, j int) bool { return known[keys[i]].At < known[keys[j]].At })
+		for _, key := range keys[:len(known)-historyVerdictLimit] {
+			delete(known, key)
+		}
+	}
+	data, err := json.Marshal(known)
+	if err != nil {
+		return
+	}
+	temp, err := os.CreateTemp(s.root, ".history-verdicts-*")
+	if err != nil {
+		return
+	}
+	defer os.Remove(temp.Name())
+	if _, err := temp.Write(data); err != nil || temp.Chmod(0600) != nil || temp.Close() != nil {
+		temp.Close()
+		return
+	}
+	_ = privatefs.Rename(temp.Name(), s.historyVerdictPath())
 }

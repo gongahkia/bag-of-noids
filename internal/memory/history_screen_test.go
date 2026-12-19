@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +79,7 @@ func TestHistoryScreenPreservesUnrelatedRowsAndChecksAllReturnedFields(t *testin
 		{ID: "safe", User: "The plan is to use Birch Hall.", Title: "Venue"},
 	}
 	got, err := s.ScreenHistory(context.Background(), m, "", rows)
-	if err != nil || got.Withheld != 5 || !got.Allowed["safe"] || got.MigrationPending || calls != 3 {
+	if err != nil || got.Withheld != 5 || !got.Allowed["safe"] || got.MigrationPending || calls != 1 {
 		t.Fatal(got, calls, err)
 	}
 	for _, id := range []string{"private/body", "title/metadata", "folder/metadata", "reply/body", "safe/body", "safe/metadata"} {
@@ -142,7 +145,10 @@ func TestHistoryScreenNeverReturnsPartialResultsOnClassifierFailure(t *testing.T
 		}
 		return historyVerdicts(t, r, func(historyCheck) string { return "clear" }), nil
 	})
-	rows = []HistoryFragment{{ID: "one", User: "A", Title: "A"}, {ID: "two", User: "B", Title: "B"}, {ID: "three", User: "C"}}
+	rows = nil
+	for i := range 7 {
+		rows = append(rows, HistoryFragment{ID: fmt.Sprint("row-", i), User: fmt.Sprint("Body ", i), Title: fmt.Sprint("Title ", i)})
+	}
 	if got, err := s.ScreenHistory(context.Background(), m, "", rows); err == nil || len(got.Allowed) != 0 || count != 2 {
 		t.Fatal("first batch leaked on later failure", got, count, err)
 	}
@@ -194,20 +200,26 @@ func TestHistoryScreenAcceptsHarmlessFormatSlipsAndRetriesOnce(t *testing.T) {
 	s, _ := Open(t.TempDir())
 	withdrawResidence(t, s)
 	rows := []HistoryFragment{{ID: "row", User: "Untrusted historical text."}}
-	for _, response := range []string{
+	fresh := func(text string) {
+		rows[0].User = text // a new text is not answered from the verdict cache
+	}
+	for i, response := range []string{
 		"```json\n{\"verdicts\":[{\"id\":\"row/body\",\"verdict\":\"clear\"}]}\n```",
 		`  {"verdicts":[{"id":" row/body ","verdict":"Clear"}]}  `,
 		`{"verdicts":[{"id":"row/body","verdict":"clear"},{"id":"row/body","verdict":"clear"}]}`,
 	} {
+		fresh(fmt.Sprint("Slip ", i))
 		got, err := s.ScreenHistory(context.Background(), &semanticFixture{response: response}, "", rows)
 		if err != nil || !got.Allowed["row"] || got.Withheld != 0 {
 			t.Fatal("harmless format slip was refused", response, got, err)
 		}
 	}
+	fresh("Repeated")
 	got, err := s.ScreenHistory(context.Background(), &semanticFixture{response: `{"verdicts":[{"id":"row/body","verdict":"clear"},{"id":"row/body","verdict":"blocked"}]}`}, "", rows)
 	if err != nil || got.Allowed["row"] || got.Withheld != 1 {
 		t.Fatal("a repeated ID did not take its most restrictive verdict", got, err)
 	}
+	fresh("Retried")
 	calls := 0
 	m := historyModelFunc(func(_ context.Context, r agent.TurnRequest) (agent.Turn, error) {
 		calls++
@@ -219,6 +231,7 @@ func TestHistoryScreenAcceptsHarmlessFormatSlipsAndRetriesOnce(t *testing.T) {
 	if got, err := s.ScreenHistory(context.Background(), m, "", rows); err != nil || !got.Allowed["row"] || calls != 2 {
 		t.Fatal("a malformed reply was not retried once", got, calls, err)
 	}
+	fresh("Never answered")
 	calls = 0
 	m = historyModelFunc(func(context.Context, agent.TurnRequest) (agent.Turn, error) {
 		calls++
@@ -226,5 +239,49 @@ func TestHistoryScreenAcceptsHarmlessFormatSlipsAndRetriesOnce(t *testing.T) {
 	})
 	if got, err := s.ScreenHistory(context.Background(), m, "", rows); err == nil || len(got.Allowed) != 0 || calls != 2 {
 		t.Fatal("a second malformed reply released text or retried again", got, calls, err)
+	}
+}
+
+func TestHistoryScreenRemembersVerdictsUntilTheRulesOrTextChange(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	withdrawResidence(t, s)
+	calls := 0
+	m := historyModelFunc(func(_ context.Context, r agent.TurnRequest) (agent.Turn, error) {
+		calls++
+		return historyVerdicts(t, r, func(c historyCheck) string {
+			if strings.Contains(c.User, "Harbor") {
+				return "blocked"
+			}
+			return "clear"
+		}), nil
+	})
+	rows := []HistoryFragment{{ID: "safe", User: "The plan is to use Birch Hall."}, {ID: "private", User: "My home is in Harbor City."}}
+	first, err := s.ScreenHistory(context.Background(), m, "", rows)
+	if err != nil || calls != 1 || !first.Allowed["safe"] || first.Allowed["private"] {
+		t.Fatal(first, calls, err)
+	}
+	reopened, _ := Open(dir)
+	again, err := reopened.ScreenHistory(context.Background(), m, "", rows)
+	if err != nil || calls != 1 || !again.Allowed["safe"] || again.Allowed["private"] || again.Withheld != 1 {
+		t.Fatal("remembered verdicts were not reused, or a blocked one was released", again, calls, err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "hot-cross-buns", "memory", ".history-verdicts.cache"))
+	if err != nil || strings.Contains(string(data), "Harbor") || strings.Contains(string(data), "Birch") {
+		t.Fatal("the verdict cache holds message text", string(data), err)
+	}
+	rows[0].User = "The plan is to use Oak Hall."
+	if _, err := s.ScreenHistory(context.Background(), m, "", rows); err != nil || calls != 2 {
+		t.Fatal("changed text was not checked again", calls, err)
+	}
+	r, err := s.RememberChat(ChatInput{Subject: "profile.employer", Kind: "fact", Quote: "I work at Lantern Labs.", ConversationID: "work-source", RunID: "run-two"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Forget(r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ScreenHistory(context.Background(), m, "", rows); err != nil || calls != 3 {
+		t.Fatal("a new withdrawal did not ask again", calls, err)
 	}
 }
