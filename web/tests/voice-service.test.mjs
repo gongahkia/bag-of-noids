@@ -134,7 +134,7 @@ test('live speech is scoped to the completed HCB reply and aborted when review s
   } finally { voice.close(); }
 });
 
-test('every voice provider Go accepts can be chosen, and Apple on-device shows live text', async () => {
+test('every voice provider Go accepts can be chosen, and on-device ones show live text', async () => {
   const source = await readFile(new URL('../../internal/config/desktop.go', import.meta.url), 'utf8');
   const go = JSON.parse('[' + source.match(/var VoiceProviders = \[\]string\{([^}]*)\}/)[1] + ']');
   assert.deepEqual([...VOICE_PROVIDERS].sort(), [...go].sort());
@@ -142,7 +142,9 @@ test('every voice provider Go accepts can be chosen, and Apple on-device shows l
   for (const provider of VOICE_PROVIDERS) await voice.action({ context: 'chat-a', action: 'configure', preferences: { enabled: false, provider, model: '' } });
   await assert.rejects(voice.action({ context: 'chat-a', action: 'configure', preferences: { enabled: false, provider: 'elsewhere', model: '' } }), /valid voice settings/);
   voice.close();
-  const apple = setup(undefined, { status: () => ({ ready: true, route: 'local-route', provider: 'apple-speech' }) });
-  assert.equal((await apple.grant()).preview, true);
-  apple.voice.close();
+  for (const provider of ['apple-speech', 'parakeet']) {
+    const local = setup(undefined, { status: () => ({ ready: true, route: 'local-route', provider }) });
+    assert.equal((await local.grant()).preview, true, provider);
+    local.voice.close();
+  }
 });

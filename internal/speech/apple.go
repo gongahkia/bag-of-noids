@@ -26,6 +26,7 @@ const AppleProvider = "apple-speech"
 const AppleModel = "on-device"
 
 const (
+	appleName           = "Apple on-device transcription"
 	appleTimeout        = 60 * time.Second
 	appleInstallTimeout = 15 * time.Minute
 )
@@ -48,21 +49,27 @@ func ResolveAppleRuntime() (string, error) {
 	if runtime.GOOS != "darwin" {
 		return "", errors.New("Apple on-device transcription is only on macOS")
 	}
-	path := strings.TrimSpace(os.Getenv("HOT_CROSS_BUNS_APPLE_SPEECH_BINARY"))
+	return resolveNativeHelper("HOT_CROSS_BUNS_APPLE_SPEECH_BINARY", "hcb-apple-speech", "build HCB with make on macOS 26 to use Apple on-device transcription")
+}
+
+// resolveNativeHelper finds a helper at the environment override or next to
+// the runtime executable. It runs nothing.
+func resolveNativeHelper(variable, name, missing string) (string, error) {
+	path := strings.TrimSpace(os.Getenv(variable))
 	if path == "" {
 		executable, err := os.Executable()
 		if err != nil {
-			return "", errors.New("Apple on-device transcription is unavailable")
+			return "", errors.New(missing)
 		}
-		path = filepath.Join(filepath.Dir(executable), "hcb-apple-speech")
+		path = filepath.Join(filepath.Dir(executable), name)
 	}
 	path, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", errors.New("build HCB with make on macOS 26 to use Apple on-device transcription")
+		return "", errors.New(missing)
 	}
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
-		return "", errors.New("the Apple on-device transcription helper must be an ordinary executable")
+		return "", errors.New("the " + name + " helper must be an ordinary executable")
 	}
 	return path, nil
 }
@@ -78,10 +85,12 @@ func appleArgs(action, language string) ([]string, error) {
 	return args, nil
 }
 
-func runApple(ctx context.Context, executable string, timeout time.Duration, input []byte, args ...string) ([]byte, error) {
+// runNativeSpeech runs an on-device speech helper (hcb-apple-speech or
+// hcb-parakeet) with no credentials in its environment. name prefixes errors.
+func runNativeSpeech(ctx context.Context, name, executable string, timeout time.Duration, input []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	working, err := os.MkdirTemp("", "hcb-apple-")
+	working, err := os.MkdirTemp("", "hcb-speech-")
 	if err != nil {
 		return nil, err
 	}
@@ -97,10 +106,10 @@ func runApple(ctx context.Context, executable string, timeout time.Duration, inp
 	command.Stdout, command.Stderr = stdout, stderr
 	err = command.Run()
 	if stdout.exceeded || stderr.exceeded {
-		return nil, errors.New("Apple on-device transcription exceeded its output limit")
+		return nil, errors.New(name + " exceeded its output limit")
 	}
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("Apple on-device transcription stopped: %w", ctx.Err())
+		return nil, fmt.Errorf("%s stopped: %w", name, ctx.Err())
 	}
 	if err != nil {
 		// The helper's stderr is one fixed line of its own; it never holds audio
@@ -109,7 +118,7 @@ func runApple(ctx context.Context, executable string, timeout time.Duration, inp
 		if reason == "" || len(reason) > 120 || strings.ContainsAny(reason, "\r\n\x1b") {
 			reason = "it could not transcribe this recording"
 		}
-		return nil, errors.New("Apple on-device transcription failed: " + reason)
+		return nil, errors.New(name + " failed: " + reason)
 	}
 	return stdout.buffer.Bytes(), nil
 }
@@ -120,7 +129,7 @@ func appleState(ctx context.Context, executable, language, action string, timeou
 	if err != nil {
 		return state, err
 	}
-	out, err := runApple(ctx, executable, timeout, nil, args...)
+	out, err := runNativeSpeech(ctx, appleName, executable, timeout, nil, args...)
 	if err != nil {
 		return state, err
 	}
@@ -154,7 +163,7 @@ func transcribeApple(ctx context.Context, config Config, recording Recording) (R
 	if err != nil {
 		return result, err
 	}
-	out, err := runApple(ctx, config.Apple.Executable, appleTimeout, recording.Data, args...)
+	out, err := runNativeSpeech(ctx, appleName, config.Apple.Executable, appleTimeout, recording.Data, args...)
 	if err != nil {
 		return result, err
 	}

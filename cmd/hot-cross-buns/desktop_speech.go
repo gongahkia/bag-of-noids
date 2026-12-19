@@ -37,17 +37,18 @@ type desktopLocalVoice struct {
 	Models       []speech.LocalModel `json:"models"`
 }
 type desktopVoiceStatus struct {
-	Local         *desktopLocalVoice   `json:"local,omitempty"`
-	Apple         *speech.AppleStatus  `json:"apple,omitempty"`
-	Route         string               `json:"route"`
-	Ready         bool                 `json:"ready"`
-	Issue         string               `json:"issue,omitempty"`
-	RealtimeIssue string               `json:"realtime_issue,omitempty"`
-	Provider      string               `json:"provider"`
-	Model         string               `json:"model"`
-	Preferences   config.VoiceSettings `json:"preferences"`
-	MaxSeconds    int                  `json:"max_seconds"`
-	MaxAudioBytes int                  `json:"max_audio_bytes"`
+	Local         *desktopLocalVoice     `json:"local,omitempty"`
+	Apple         *speech.AppleStatus    `json:"apple,omitempty"`
+	Parakeet      *speech.ParakeetStatus `json:"parakeet,omitempty"`
+	Route         string                 `json:"route"`
+	Ready         bool                   `json:"ready"`
+	Issue         string                 `json:"issue,omitempty"`
+	RealtimeIssue string                 `json:"realtime_issue,omitempty"`
+	Provider      string                 `json:"provider"`
+	Model         string                 `json:"model"`
+	Preferences   config.VoiceSettings   `json:"preferences"`
+	MaxSeconds    int                    `json:"max_seconds"`
+	MaxAudioBytes int                    `json:"max_audio_bytes"`
 }
 
 func voiceConfiguration(settings config.Settings, stateDir string) (speech.Config, desktopVoiceStatus, error) {
@@ -92,6 +93,8 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 			selected = speech.DefaultLocalModel
 		} else if provider == speech.AppleProvider {
 			selected = speech.AppleModel
+		} else if provider == speech.ParakeetProvider {
+			selected = speech.DefaultParakeetModel
 		} else {
 			selected = speech.DefaultCloudModel(provider)
 		}
@@ -149,6 +152,37 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 		}
 		status.Route = fmt.Sprintf("%x", sha256.Sum256([]byte(status.Route+"\x00"+executable+"\x00"+apple.Locale)))
 		backend.Apple = &speech.AppleConfig{Executable: executable}
+		return backend, status, nil
+	}
+	if provider == speech.ParakeetProvider {
+		backend := speech.Config{Provider: provider, Model: selected}
+		executable, err := speech.ResolveParakeetRuntime()
+		if err != nil {
+			status.Issue = err.Error()
+			return backend, status, nil
+		}
+		models, err := speech.ParakeetModelsDirectory(stateDir)
+		if err != nil {
+			return speech.Config{}, status, err
+		}
+		backend.Parakeet = &speech.ParakeetConfig{Executable: executable, Models: models}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		parakeet, err := speech.ParakeetSpeechStatus(ctx, *backend.Parakeet, selected)
+		if err != nil {
+			status.Issue = "Parakeet could not start on this Mac."
+			return backend, status, nil
+		}
+		status.Parakeet = &parakeet
+		switch {
+		case !parakeet.Available:
+			status.Issue = "Parakeet needs a Mac with Apple silicon."
+		case !parakeet.Installed:
+			status.Issue = "Download the selected Parakeet model below (about 470 MB). No API key is needed."
+		default:
+			status.Ready = true
+		}
+		status.Route = fmt.Sprintf("%x", sha256.Sum256([]byte(status.Route+"\x00"+executable+"\x00"+models)))
 		return backend, status, nil
 	}
 	if !slices.Contains(speech.CloudProviders(), provider) {
@@ -274,6 +308,19 @@ func runDesktopSpeech(in io.Reader, out io.Writer) error {
 		}
 		return json.NewEncoder(out).Encode(fresh)
 	}
+	if request.Action == "download" && status.Provider == speech.ParakeetProvider {
+		if request.Recording != nil || status.Parakeet == nil || !status.Parakeet.Available || backend.Parakeet == nil || request.Model != status.Model {
+			return errors.New("select a Parakeet model before downloading it")
+		}
+		if _, err := speech.InstallParakeet(ctx, *backend.Parakeet, request.Model); err != nil {
+			return err
+		}
+		_, fresh, err := voiceConfiguration(settings, root)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(fresh)
+	}
 	if request.Action == "download" {
 		if request.Recording != nil || status.Provider != speech.LocalProvider || status.Local == nil || !status.Local.Supported || request.Model != status.Model {
 			return errors.New("select the local Whisper model before downloading it")
@@ -300,7 +347,7 @@ func runDesktopSpeech(in io.Reader, out io.Writer) error {
 	if (request.Action != "transcribe" && request.Action != "preview") || request.Recording == nil {
 		return errors.New("unsupported voice action")
 	}
-	onDevice := status.Provider == speech.LocalProvider || status.Provider == speech.AppleProvider
+	onDevice := slices.Contains([]string{speech.LocalProvider, speech.AppleProvider, speech.ParakeetProvider}, status.Provider)
 	if request.Action == "preview" && !onDevice {
 		return errors.New("dictation preview requires on-device transcription")
 	}

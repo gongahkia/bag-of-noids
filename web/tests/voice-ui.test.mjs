@@ -17,10 +17,11 @@ const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function fixture({ enabled = false, transcribing } = {}) {
   const calls = [], appended = [], submitted = [];
-  let appleInstalled = false;
+  let appleInstalled = false, parakeetInstalled = false;
   let preferences = { enabled, provider: 'whisper-local', model: 'base' }, context = 'a', finish, rejectAudio, captured = 0, pendingStatus;
   const localModels = [{ id: 'tiny', bytes: 77691713, available: false }, { id: 'base', bytes: 147951465, available: true }];
   const status = () => ({ preferences, provider: preferences.provider,
+    ...(preferences.provider === 'parakeet' ? { parakeet: { available: true, installed: parakeetInstalled } } : {}),
     ...(preferences.provider === 'apple-speech' ? { apple: { available: true, supported: true, installed: appleInstalled, locale: 'en_SG' } } : {}),
     model: preferences.model || (preferences.provider === 'openai' ? 'gpt-transcribe' : 'gemini-default'),
     local: preferences.provider === 'whisper-local' ? { supported: true, models: localModels } : undefined,
@@ -35,7 +36,8 @@ function fixture({ enabled = false, transcribing } = {}) {
       const body = JSON.parse(request.body); calls.push(body);
       if (body.action === 'status' && pendingStatus) await pendingStatus;
       if (body.action === 'configure') preferences = body.preferences;
-      if (body.action === 'download' && preferences.provider === 'apple-speech') appleInstalled = true;
+      if (body.action === 'download' && preferences.provider === 'parakeet') parakeetInstalled = true;
+      else if (body.action === 'download' && preferences.provider === 'apple-speech') appleInstalled = true;
       else if (body.action === 'download') localModels.find(model => model.id === body.model).available = true;
       return { ok: true, json: async () => body.action === 'authorize' ? { grant: 'grant' } : status() };
     } };
@@ -154,6 +156,20 @@ test('Apple on-device transcription is listed first and offers its language down
   action('Download selected model').click(); await turn();
   assert.deepEqual(calls.at(-1), { context: 'a', action: 'download', model: 'on-device' });
   assert.match(model('Selected Apple on-device').textContent, /Installed/);
+  assert.equal(action('Download selected model').hidden, true);
+});
+
+test('Parakeet models can be chosen and downloaded on request', async () => {
+  const { view, calls } = fixture(); await turn();
+  const model = label => view.settings.querySelector(`button[aria-label="${label}"]`);
+  const action = label => [...view.settings.querySelectorAll('button')].find(button => button.textContent === label);
+  model('Use Parakeet v2').click(); await turn();
+  assert.deepEqual(calls.at(-1).preferences, { enabled: false, provider: 'parakeet', model: 'v2' });
+  assert.match(model('Selected Parakeet v2').textContent, /English only.*Download required/);
+  assert.match(view.settings.textContent, /Parakeet transcribes recordings on this device/);
+  action('Download selected model').click(); await turn();
+  assert.deepEqual(calls.at(-1), { context: 'a', action: 'download', model: 'v2' });
+  assert.match(model('Selected Parakeet v2').textContent, /Downloaded/);
   assert.equal(action('Download selected model').hidden, true);
 });
 

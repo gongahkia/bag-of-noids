@@ -6,9 +6,9 @@ import { activeVoiceControl } from './run-control.mjs';
 
 // Must match the providers Go accepts (internal/config/desktop.go); a test
 // checks the two lists agree.
-export const VOICE_PROVIDERS = ['whisper-local', 'apple-speech', 'openai', 'gemini', 'groq', 'mistral', 'openai-compatible'];
+export const VOICE_PROVIDERS = ['whisper-local', 'apple-speech', 'parakeet', 'openai', 'gemini', 'groq', 'mistral', 'openai-compatible'];
 // On-device providers are free and fast enough to show live text while recording.
-const ON_DEVICE_PROVIDERS = ['whisper-local', 'apple-speech'];
+const ON_DEVICE_PROVIDERS = ['whisper-local', 'apple-speech', 'parakeet'];
 
 // Audio grants belong to a backend instance as well as a conversation. They
 // expire and are consumed once; switching away invalidates outstanding work.

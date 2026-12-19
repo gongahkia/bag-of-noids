@@ -7,6 +7,11 @@ import { realtimeVoice, realtimeVoiceAvailable } from './voice-realtime.mjs';
 
 const localProvider = 'whisper-local';
 const appleProvider = 'apple-speech';
+const parakeetProvider = 'parakeet';
+const parakeetModels = [
+  ['v3', 'Parakeet v3', '25 European languages · very accurate · about 470 MB'],
+  ['v2', 'Parakeet v2', 'English only · very accurate · about 470 MB'],
+];
 const localModels = [
   ['tiny', 'Whisper Tiny', 'Fastest, lower accuracy'],
   ['base', 'Whisper Base', 'Balanced'],
@@ -58,6 +63,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const rows = element('div', undefined, 'models-catalog-results'); catalog.append(rows);
   rows.append(element('h4', 'On this computer'));
   const appleRow = modelRow(appleProvider, 'on-device', 'Apple on-device', 'Built into macOS 26 · fast, live text as you speak');
+  const parakeetRows = parakeetModels.map(([id, name, description]) => modelRow(parakeetProvider, id, name, description));
   const localRows = localModels.map(([id, name, description]) => modelRow(localProvider, id, name, description));
   const moreLocal = element('button', undefined, 'quiet voice-more-models'); moreLocal.type = 'button';
   let showAllLocal = false;
@@ -133,7 +139,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   }
   const browserReady = () => !!(environment.navigator?.mediaDevices?.getUserMedia && environment.MediaRecorder && environment.AudioContext && environment.OfflineAudioContext);
   function render() {
-    const idle = controller.state.phase === 'idle' && !realtime.state.live, local = status?.provider === localProvider, apple = status?.provider === appleProvider;
+    const idle = controller.state.phase === 'idle' && !realtime.state.live, local = status?.provider === localProvider, apple = status?.provider === appleProvider, parakeet = status?.provider === parakeetProvider;
     const locked = loading || downloading || !idle || starting;
     const localInventory = status?.local?.models || [];
     const cloud = cloudProviders.find(([provider]) => provider === status?.provider);
@@ -153,6 +159,10 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     }
     const appleState = status?.apple;
     renderRow(appleRow, apple, locked, [appleRow.description, apple && appleState ? appleState.installed ? 'Installed' : appleState.supported ? 'Download required' : 'Language not supported' : ''].filter(Boolean).join(' · '), apple && appleState?.supported && !appleState.installed);
+    for (const entry of parakeetRows) {
+      const active = parakeet && status.model === entry.id, state = active ? status.parakeet : undefined;
+      renderRow(entry, active, locked, [entry.description, state ? state.installed ? 'Downloaded' : 'Download required' : ''].filter(Boolean).join(' · '), !!state && state.available && !state.installed);
+    }
     for (const entry of cloudRows) {
       const active = status?.provider === entry.provider;
       renderRow(entry, active, locked, active && status.model ? status.model : entry.description);
@@ -164,7 +174,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     const usesEleven = !!status?.preferences?.realtime;
     elevenNote.textContent = status?.realtime?.issue || 'Live conversation sends microphone audio and spoken replies to ElevenLabs. Speak during playback to interrupt.';
     download.textContent = downloading ? 'Cancel download' : 'Download selected model';
-    const appleDownload = apple && !!appleState?.supported && !appleState.installed;
+    const appleDownload = apple && !!appleState?.supported && !appleState.installed || parakeet && !!status.parakeet?.available && !status.parakeet.installed;
     download.hidden = !downloading && !appleDownload && (!status?.local?.supported || !local || !!localInventory.find(row => row.id === status.model)?.available);
     download.disabled = !downloading && locked;
     refresh.disabled = locked;
@@ -172,8 +182,8 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       ? !status.preferences.enabled || !status.realtime?.ready || !realtimeVoiceAvailable(environment)
       : !status?.ready || !browserReady() || !environment.speechSynthesis);
     conversation.lastChild.textContent = usesEleven ? 'Start live conversation' : 'Start voice conversation';
-    routing.textContent = local ? 'Whisper processes recordings on this device.' : apple ? 'macOS transcribes recordings on this device. Nothing is sent anywhere.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
-    const message = downloading ? (apple ? 'Downloading Apple’s speech model…' : 'Downloading the selected Whisper model…') : loading ? 'Checking voice settings…' : status?.issue || (status?.ready ? 'Ready for transcription.' : '');
+    routing.textContent = local ? 'Whisper processes recordings on this device.' : apple ? 'macOS transcribes recordings on this device. Nothing is sent anywhere.' : parakeet ? 'Parakeet transcribes recordings on this device. Nothing is sent anywhere.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
+    const message = downloading ? (apple ? 'Downloading Apple’s speech model…' : parakeet ? 'Downloading Parakeet (about 470 MB)…' : 'Downloading the selected Whisper model…') : loading ? 'Checking voice settings…' : status?.issue || (status?.ready ? 'Ready for transcription.' : '');
     if (note.textContent !== message) note.textContent = message;
     routing.hidden = !routing.textContent;
     note.hidden = !note.textContent;

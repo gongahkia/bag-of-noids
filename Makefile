@@ -75,6 +75,20 @@ $(APPLE_SPEECH_EXECUTABLE): native/apple-speech/main.swift
 		&& codesign --force --sign - "$@" \
 		|| printf '%s\n' 'Skipped Apple on-device transcription: it needs the macOS 26 SDK.'
 
+# On-device Parakeet through FluidAudio, pinned in native/parakeet/Package.resolved.
+# Apple silicon only; elsewhere HCB simply does not offer Parakeet.
+PARAKEET_EXECUTABLE := runtime/hcb-parakeet
+ifeq ($(shell uname -m),arm64)
+build: $(PARAKEET_EXECUTABLE)
+endif
+
+$(PARAKEET_EXECUTABLE): native/parakeet/Package.swift native/parakeet/Package.resolved native/parakeet/Sources/hcb-parakeet/main.swift
+	@mkdir -p "$(dir $@)"
+	@swift build -c release --package-path native/parakeet \
+		&& cp native/parakeet/.build/release/hcb-parakeet "$@" \
+		&& codesign --force --sign - "$@" \
+		|| printf '%s\n' 'Skipped Parakeet: its Swift package did not build.'
+
 run-voice: build $(VOICE_EXECUTABLE)
 	node web/main.mjs --voice-popup
 else

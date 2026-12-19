@@ -36,7 +36,15 @@ func TestVoiceSettingsAcceptEveryListedModelAndCloudService(t *testing.T) {
 			t.Fatal("Apple on-device", model, err)
 		}
 	}
-	if !slices.Contains(config.VoiceProviders, speech.AppleProvider) || !slices.Contains(config.VoiceProviders, speech.LocalProvider) {
+	for _, model := range append([]string{""}, speech.ParakeetModels()...) {
+		if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: speech.ParakeetProvider, Model: model}}).Validate(); err != nil {
+			t.Fatal("Parakeet", model, err)
+		}
+	}
+	if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: speech.ParakeetProvider, Model: "v9"}}).Validate(); err == nil {
+		t.Fatal("an unlisted Parakeet model was accepted")
+	}
+	if !slices.Contains(config.VoiceProviders, speech.ParakeetProvider) || !slices.Contains(config.VoiceProviders, speech.AppleProvider) || !slices.Contains(config.VoiceProviders, speech.LocalProvider) {
 		t.Fatal("on-device providers missing from settings")
 	}
 	if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: speech.LocalProvider, Model: "large-v1"}}).Validate(); err == nil {

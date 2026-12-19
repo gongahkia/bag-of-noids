@@ -42,7 +42,7 @@ func (d DesktopSettings) SynthesisMode() string {
 
 // VoiceProviders are the dictation services settings accept. web/voice-service.mjs
 // keeps the same list, and a web test checks they agree.
-var VoiceProviders = []string{"whisper-local", "apple-speech", "openai", "gemini", "groq", "mistral", "openai-compatible"}
+var VoiceProviders = []string{"whisper-local", "apple-speech", "parakeet", "openai", "gemini", "groq", "mistral", "openai-compatible"}
 
 // LocalWhisperModels are the model IDs speech.LocalModels offers; a test
 // keeps the two lists equal.
@@ -233,6 +233,9 @@ func (d DesktopSettings) Validate() error {
 	}
 	if len(v.SystemVoice) > 256 || strings.ContainsAny(v.SystemVoice, "\x00\r\n") {
 		return errors.New("invalid system voice")
+	}
+	if v.Provider == "parakeet" && !slices.Contains([]string{"", "v3", "v2"}, v.Model) {
+		return errors.New("choose Parakeet v3 or v2")
 	}
 	if v.Provider == "apple-speech" && v.Model != "" && v.Model != "on-device" {
 		return errors.New("Apple on-device transcription has one model")

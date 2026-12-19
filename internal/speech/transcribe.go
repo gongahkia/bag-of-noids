@@ -46,6 +46,7 @@ type Config struct {
 	Client                           *http.Client
 	Local                            *LocalConfig
 	Apple                            *AppleConfig
+	Parakeet                         *ParakeetConfig
 }
 type Recording struct {
 	MediaType string `json:"media_type"`
@@ -84,6 +85,9 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 	}
 	if config.Provider == AppleProvider {
 		return transcribeApple(ctx, config, recording)
+	}
+	if config.Provider == ParakeetProvider {
+		return transcribeParakeet(ctx, config, recording)
 	}
 	if strings.TrimSpace(config.APIKey) == "" {
 		return result, errors.New("configure this voice provider's API key in Settings → Models first")
