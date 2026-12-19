@@ -193,5 +193,7 @@ export function browserSharing({ context, events, open, dialog }) {
   events.addEventListener('open', refresh);
   events.addEventListener('browser-link', refresh);
   countdown();
-  return { enter, route };
+  // The current connection, for the Devices page.
+  const status = () => request({ op: 'status' });
+  return { enter, route, status };
 }

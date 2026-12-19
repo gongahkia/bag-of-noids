@@ -1,5 +1,6 @@
 import { element, copyTextButton } from './text.mjs';
 import { icon } from './icons.mjs';
+import { settingsRow, settingsSection, statusDot, ago } from './settings-list.mjs';
 
 // One settings row with a switch: the label names the setting and the hint
 // below it says what it does now.
@@ -55,15 +56,35 @@ function notificationToggle(request) {
   return box;
 }
 
-export function phonePanel(request) {
-  const box = element('div', undefined, 'phone-access');
+// "Mac", "Windows" and so on for the computer this page runs on.
+function platformName(navigator = globalThis.navigator) {
+  const name = navigator?.userAgentData?.platform || navigator?.platform || '';
+  return /mac/i.test(name) ? 'macOS' : /win/i.test(name) ? 'Windows' : /linux/i.test(name) ? 'Linux' : name;
+}
+
+// Devices: this computer, then the phones and browsers paired with it. Each
+// paired phone opens in place to show its share key and Remove.
+export function devicesView(request, { browser, navigator } = {}) {
+  const box = element('div', undefined, 'settings-view phone-access');
   const { box: toggle, input, hint } = toggleRow('phone-toggle', 'Allow phone access');
+  toggle.querySelector('label').prepend(icon('link'));
   const steps = element('ol', undefined, 'phone-steps');
   const pairing = element('div', undefined, 'phone-pairing');
-  const devices = element('ul', undefined, 'phone-devices');
-  const group = element('div', undefined, 'settings-group');
-  group.append(toggle, steps, pairing);
-  box.append(element('h3', 'Phones'), group, devices);
+  const platform = platformName(navigator);
+  const here = settingsRow({ glyph: 'laptop', title: 'This computer', detail: statusDot(['Active', platform].filter(Boolean).join(' · ')) });
+  settingsSection(box, 'This device', [here, toggle, steps, pairing],
+    'Phones reach Hot Cross Buns privately through Tailscale. Only devices you pair here can use it.');
+  const devices = settingsSection(box, 'Phones and computers');
+  devices.classList.add('phone-devices');
+  const empty = element('p', 'No phones or browsers are paired yet.', 'settings-note');
+  devices.after(empty);
+  let browserRow;
+  if (browser) {
+    browserRow = settingsRow({ glyph: 'puzzle', title: 'Hot Cross Buns extension', detail: 'Checking…', run: browser.open, label: 'Browser extension' });
+    browser.status().then(state => {
+      browserRow.querySelector('small').replaceWith(state.paired ? statusDot(state.paused ? 'Connected · sharing paused' : 'Connected · Chromium', state.paused ? 'paused' : 'on') : element('small', 'Not connected. Get it and pair it in Browser sharing.'));
+    }, () => { browserRow.querySelector('small').textContent = 'Browser sharing is not available here.'; });
+  }
   const act = body => request(body).then(show, error => { hint.textContent = error.message; input.disabled = false; });
   function show(value) {
     input.checked = !!value.enabled; input.disabled = false;
@@ -73,34 +94,31 @@ export function phonePanel(request) {
     steps.replaceChildren();
     pairing.replaceChildren();
     devices.replaceChildren();
-    steps.hidden = pairing.hidden = devices.hidden = !value.enabled;
-    if (!value.enabled) return;
-    const command = element('code', `tailscale serve --bg ${value.listening || value.port}`);
-    const run = element('li');
-    run.append('On this laptop, run ', command, ' ', copyTextButton('Copy the Tailscale command', () => command));
-    steps.append(element('li', 'Install Tailscale on this laptop and your phone, and sign in to both with the same account.'), run,
-      element('li', 'On your phone, open the https://…ts.net address Tailscale prints, then pair below.'));
-    if (value.pairing) {
-      const code = element('p', undefined, 'phone-code');
-      code.append(element('span', 'Code: '), element('strong', value.pairing.code));
-      const minutes = Math.max(1, Math.round((value.pairing.expires - Date.now()) / 60000));
-      pairing.append(code, element('p', `Enter it on your phone within ${minutes} min. It works once.`, 'hint'));
-    } else {
-      const pair = element('button', 'Pair a phone', 'outline-button');
-      pair.type = 'button';
-      pair.addEventListener('click', () => { pair.disabled = true; act({ action: 'pair' }); });
-      pairing.append(pair);
+    steps.hidden = pairing.hidden = !value.enabled;
+    if (value.enabled) {
+      const command = element('code', `tailscale serve --bg ${value.listening || value.port}`);
+      const run = element('li');
+      run.append('On this laptop, run ', command, ' ', copyTextButton('Copy the Tailscale command', () => command));
+      steps.append(element('li', 'Install Tailscale on this laptop and your phone, and sign in to both with the same account.'), run,
+        element('li', 'On your phone, open the https://…ts.net address Tailscale prints, then pair below.'));
+      if (value.pairing) {
+        const code = element('p', undefined, 'phone-code');
+        code.append(element('span', 'Code: '), element('strong', value.pairing.code));
+        const minutes = Math.max(1, Math.round((value.pairing.expires - Date.now()) / 60000));
+        pairing.append(code, element('p', `Enter it on your phone within ${minutes} min. It works once.`, 'hint'));
+      }
     }
-    devices.hidden = !value.devices.length;
-    for (const device of value.devices) {
-      const item = element('li');
-      const seen = [device.seen ? 'Last used ' + new Date(device.seen).toLocaleDateString() : '', device.notifications ? 'notifications on' : ''].filter(Boolean).join(' · ');
-      const remove = element('button', 'Remove', 'settings-action');
+    for (const device of value.enabled ? value.devices : []) {
+      const item = element('details', undefined, 'settings-device');
+      const seen = [device.seen ? 'Used ' + ago(device.seen) : 'Paired', 'Phone', device.notifications ? 'notifications on' : '', device.sharing ? 'share key on' : ''].filter(Boolean).join(' · ');
+      const summary = element('summary', undefined, 'view-link settings-row');
+      const name = element('span', undefined, 'settings-text');
+      name.append(element('strong', device.name), element('small', seen, 'hint'));
+      summary.append(icon('smartphone'), name, icon('chevron-right'));
+      const remove = element('button', 'Remove', 'settings-action settings-action-danger');
       remove.type = 'button';
       remove.setAttribute('aria-label', 'Remove ' + device.name);
       remove.addEventListener('click', () => { remove.disabled = true; act({ action: 'remove', id: device.id }); });
-      const name = element('span', undefined, 'settings-text');
-      name.append(element('strong', device.name), element('small', seen || 'Paired', 'hint'));
       // A share key for an Apple Shortcut on this device (docs/PHONE-ACCESS.md).
       const share = element('button', device.sharing ? 'New share key' : 'Make a share key', 'settings-action');
       share.type = 'button';
@@ -116,18 +134,29 @@ export function phonePanel(request) {
         actions.append(stop);
       }
       actions.append(remove);
-      item.append(icon('smartphone'), name, actions);
-      devices.append(item);
+      const body = element('div', undefined, 'settings-device-body');
+      body.append(element('small', 'Paired ' + (device.created ? new Date(device.created).toLocaleDateString() : '') + '. A share key lets an Apple Shortcut on this phone add to your draft.', 'hint'), actions);
       if (value.share_key && value.share_device === device.id) {
         // Shown this once; only its hash is kept.
         const key = element('code', value.share_key, 'phone-share-key');
-        const shown = element('li', undefined, 'phone-share');
+        const shown = element('div', undefined, 'phone-share');
         const line = element('p');
         line.append(key, ' ', copyTextButton('Copy the share key', () => key));
         shown.append(line, element('p', `Paste it into the Hot Cross Buns Shortcut on ${device.name}. It is shown only now. It can add to your draft and nothing else; Stop sharing turns it off.`, 'hint'));
-        devices.append(shown);
+        body.append(shown);
+        item.open = true;
       }
+      item.append(summary, body);
+      devices.append(item);
     }
+    if (browserRow) devices.append(browserRow);
+    if (value.enabled && !value.pairing) {
+      const pair = settingsRow({ glyph: 'plus', title: 'Pair a phone', tone: 'link', run: () => { pair.disabled = true; act({ action: 'pair' }); } });
+      devices.append(pair);
+    }
+    devices.hidden = !devices.childElementCount;
+    devices.previousElementSibling.hidden = devices.hidden;
+    empty.hidden = !devices.hidden;
   }
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
   input.addEventListener('change', () => { input.disabled = true; act({ action: input.checked ? 'on' : 'off' }); });
@@ -203,6 +232,7 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
       // Laptop only: saved passwords stay in this Mac's Keychain (secure-store.mjs).
       ...(secureStore ? [['Secure Store', 'shield-check', 'Passwords browser tasks can use to sign in, kept in this Mac’s Keychain.', secureStore]] : []),
       ['Computer access', 'cpu', 'Share an app for one task and pause for private takeover.', () => backend('/computer')],
+      ...(phoneAccess ? [['Devices', 'smartphone', 'This computer, and the phones and browsers paired with it.', () => navigate('/devices')]] : []),
     ]],
     ['Data', [
       ['Usage & limits', 'chart-no-axes-combined', 'Provider usage and shared request limits.', () => backend('/usage')],
@@ -226,7 +256,6 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
     if (desktopNotifications) box.append(notificationToggle(desktopNotifications));
     if (phoneNotifications) box.append(phoneNotificationsPanel());
   }
-  if (phoneAccess) root.append(phonePanel(phoneAccess));
   if (setReactionMode) {
     const box = group('Conversation');
     const row = element('label', undefined, 'settings-toggle settings-choice');

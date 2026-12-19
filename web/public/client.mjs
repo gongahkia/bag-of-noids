@@ -39,7 +39,7 @@ import { modelPicker } from './model-picker.mjs';
 import { modelsView } from './models-view.mjs';
 import { secureStoreView } from './secure-store.mjs';
 let modelDashboard;
-import { settingsView } from './views.mjs';
+import { settingsView, devicesView } from './views.mjs';
 import { liveEvents } from './live-events.mjs';
 import { eventEndpoint } from './event-hooks.mjs';
 import { transcriptFind } from './find.mjs';
@@ -892,7 +892,7 @@ async function navigate(route, memoryOptions) {
     const view = workspaceView({ source: snapshot.state?.source, request: body => call({ context, ...body }), selected: () => dialog.close() });
     openDetail('Workspace', view.element); await view.load(); return;
   }
-  if (['/settings', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
+  if (['/settings', '/devices', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
   if (route === '/settings') {
     openDetail('Settings', settingsView({ state: snapshot.state, scheduled: snapshot.scheduled,
       // Laptop-only settings are hidden on a paired phone, which reaches the app
@@ -906,6 +906,13 @@ async function navigate(route, memoryOptions) {
   if (route === '/secure-store') {
     const view = secureStoreView({ request: body => call({ op: 'credentials', ...body }) });
     openDetail('Secure Store', view.element); await view.load(); return;
+  }
+  if (route === '/devices') {
+    openDetail('Devices', devicesView(body => call({ op: 'phone-access', ...body }), sharing ? { browser: { status: sharing.status, open: sharing.enter } } : {}));
+    // Devices opens from Settings, so its back button returns there.
+    $('back-detail').hidden = false; $('back-detail').title = 'Back to Settings';
+    $('back-detail').onclick = () => void execute(() => navigate('/settings'));
+    return;
   }
   if (route === '/voice') { await showModels('voice'); return; }
   if (route === '/introduction') { dialog.close(); intro.open(); return; }

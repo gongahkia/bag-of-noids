@@ -30,6 +30,8 @@ test('settings panels and provider setup open in the full page', options, async 
     }, route);
     assert.equal(answer, 'ok', route);
     await page.locator('#detail[open] #detail-title').filter({ hasText: title }).waitFor({ timeout: 30000 });
+    // "Loading connections" also matches the title, so wait for the rows.
+    await page.locator('#detail-body .settings-row').first().waitFor({ timeout: 30000 });
     const rows = await page.locator('#detail-body .settings-row').count();
     assert.ok(rows > 0, route + ' shows grouped setting rows');
     await page.locator('#back-detail').click();

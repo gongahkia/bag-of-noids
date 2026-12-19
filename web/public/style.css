@@ -1126,7 +1126,8 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-group .view-link { padding: .8rem 1rem; border-bottom: 0; }
 .settings-group .view-link:hover { background: #efeeeb; }
 .settings-group .view-link > .app-icon:first-child,
-.phone-devices li > .app-icon:first-child { box-sizing: content-box; width: 1rem; height: 1rem; padding: .45rem; border-radius: .55rem; background: var(--paper); color: #37352f; box-shadow: 0 0 0 1px var(--line); flex: none; }
+.phone-devices li > .app-icon:first-child,
+#detail-body .settings-group .settings-toggle > label > .app-icon:first-child { box-sizing: content-box; width: 1rem; height: 1rem; padding: .45rem; border-radius: .55rem; background: var(--paper); color: #37352f; box-shadow: 0 0 0 1px var(--line); flex: none; }
 .settings-group .view-link > .app-icon:last-child { color: var(--muted); }
 .settings-group .view-link strong { display: block; }
 .settings-group .view-link small { display: block; color: var(--muted); }
@@ -1189,6 +1190,58 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 #detail-body .settings-more > small { display: block; margin-top: .3rem; }
 .browser-menu { display: inline-flex; align-items: center; gap: .45rem; }
 .browser-menu > .app-icon { color: var(--muted); }
+/* Browser sharing in the app: its setup steps, skill sharing and pairing code
+   sit in the same rounded cards as the other settings pages. */
+#detail-body .hcb .hcb-setup > h2 { font-size: .8rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin: .4rem .25rem -.3rem; }
+#detail-body .hcb .hcb-setup > ol, #detail-body .hcb .hcb-skills, #detail-body .hcb .hcb-by-code { background: var(--wash); border: 0; border-radius: .9rem; }
+#detail-body .hcb .hcb-setup > ol { margin: 0; padding: .8rem 1rem .8rem 2.4rem; font-size: .88rem; }
+#detail-body .hcb .hcb-skills { padding: .8rem 1rem; margin: 0; }
+#detail-body .hcb .hcb-skills > p { color: var(--muted); font-size: .78rem; }
+#detail-body .hcb .hcb-skills > label { margin: 0; }
+#detail-body .hcb .hcb-by-code { padding: .2rem 1rem; }
+#detail-body .hcb .hcb-by-code[open] { padding-bottom: .8rem; }
+#detail-body .hcb .hcb-by-code > summary { color: var(--accent); font-size: .88rem; }
+
+/* Grouped settings rows (settings-list.mjs): Devices, Permissions and Browser. */
+.settings-group .settings-static { cursor: default; }
+.settings-group .settings-static:hover { background: none; }
+.settings-group .settings-row { min-height: 3.4rem; }
+.settings-group .settings-row .settings-text { gap: .1rem; }
+.settings-group .settings-row .settings-text > :is(strong, small) { overflow-wrap: anywhere; }
+.settings-row-link strong, #detail-body .settings-row-link > .app-icon:first-child { color: var(--accent); }
+.settings-row-danger strong { color: #c03b2b; }
+#detail-body .settings-row-danger > .app-icon:first-child { color: #c03b2b; }
+.settings-row-link, .settings-row-danger { min-height: 3rem; }
+.settings-note { margin: .45rem 1rem 0; font-size: .78rem; line-height: 1.45; color: var(--muted); }
+.settings-note + .settings-note { margin-top: .2rem; }
+.settings-action-danger { color: #c03b2b; }
+#detail-body .settings-row > .settings-action { flex: none; }
+#detail-body .settings-select { flex: none; width: auto; max-width: 12rem; margin: 0; padding: .3rem 1.35rem .3rem .55rem; border: 0; border-radius: .45rem; appearance: none; cursor: pointer;
+  color: var(--muted); font-size: .85rem; text-align: right;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23706f6b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .4rem center; }
+#detail-body .settings-select:hover:not(:disabled) { background-color: var(--paper); }
+.settings-status { display: inline-flex !important; align-items: center; gap: .35rem; }
+.settings-dot { width: .45rem; height: .45rem; border-radius: 50%; background: #9d9e94; flex: none; }
+.settings-status-on .settings-dot { background: #2f9e44; }
+.settings-status-paused .settings-dot { background: #d08c18; }
+/* A paired device opens in place to show what can be changed. */
+.settings-group details.settings-device > summary { list-style: none; cursor: pointer; }
+.settings-group details.settings-device > summary::-webkit-details-marker { display: none; }
+.settings-group details.settings-device > summary > .app-icon:last-child { transition: rotate 120ms ease-out; }
+.settings-group details.settings-device[open] > summary > .app-icon:last-child { rotate: 90deg; }
+.settings-device-body { display: grid; gap: .5rem; padding: 0 1rem .8rem 3.7rem; }
+.settings-device-body > small { font-size: .78rem; line-height: 1.45; }
+.settings-device-body .phone-device-actions { justify-content: flex-start; margin-left: -.4rem; }
+.settings-group .phone-steps { margin: 0; padding: .7rem 1rem .7rem 2.2rem; border-top: 1px solid var(--line); }
+.settings-group .phone-pairing { padding: .7rem 1rem; }
+.settings-group .phone-pairing:empty, .settings-group .phone-steps:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .settings-group details.settings-device > summary > .app-icon:last-child { transition: none; } }
+@media (max-width: 34rem) {
+  .settings-group .view-link { padding-inline: .85rem; gap: .7rem; }
+  .settings-device-body { padding-left: 1rem; }
+  #detail-body .settings-select { max-width: 9rem; }
+  .settings-row .settings-value { max-width: 45%; }
+}
 
 /* A browser review's full value, readable as the panel shows it. */
 .inline-approval .review-value { margin: .35rem 0; padding: .5rem .65rem; background: var(--wash); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; max-height: 10em; overflow: auto; font-size: .875rem; }

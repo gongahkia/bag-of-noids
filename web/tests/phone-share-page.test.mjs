@@ -30,6 +30,9 @@ test('Settings shows a share key once, and shared text joins what is being typed
   await page.keyboard.press('ControlOrMeta+k');
   await page.locator('dialog[open] input').fill('Settings');
   await page.getByRole('option', { name: /^Settings/ }).first().click();
+  // Devices lists the paired phone; its row opens to show the share key.
+  await page.getByRole('button', { name: /^Devices/ }).click();
+  await page.locator('#detail-body details.settings-device summary', { hasText: 'Test phone' }).click({ timeout: 30000 });
   const make = page.getByRole('button', { name: 'Make a share key for Test phone' });
   await make.waitFor({ timeout: 30000 });
   await make.click();
