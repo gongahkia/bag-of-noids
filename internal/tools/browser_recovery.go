@@ -40,7 +40,7 @@ func (r *BrowserRecovery) After(call agent.ToolCall, err error) {
 
 func (r *BrowserRecovery) Before(call agent.ToolCall) error {
 	switch call.Name {
-	case "browser_navigate", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_download", "browser_upload":
+	case "browser_navigate", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_download", "browser_upload", "browser_sign_in":
 		if r.pending[browserRecoveryTab(call)] {
 			return r.Check()
 		}

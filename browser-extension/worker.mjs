@@ -5,7 +5,7 @@ const groupTitle = '🍞';
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fault = message => { throw new Error(message); };
 const problem = code => Object.assign(new Error('Check the shared tabs and try again.'), { code });
-const mutations = new Set(['navigate', 'click', 'press', 'fill', 'select', 'download', 'upload']);
+const mutations = new Set(['navigate', 'click', 'press', 'fill', 'select', 'download', 'upload', 'sign_in']);
 let panel, peer, group, choices = [], view = {}, trouble = '', opening = false, connecting = false, activation = 0, focused;
 const defaultPort = 4317;
 
@@ -393,11 +393,25 @@ async function dispatch(current, command) {
   const performed = await run(item, method, params, key);
   required(current, key);
   if (method === 'download') return performed.result;
+  if (method === 'sign_in') return signedIn(current, item, key);
   if (!performed.acted) throw problem('uncertain');
   // Field operations observe the value after settling inside the document.
   if (!['fill', 'select', 'upload'].includes(method)) await wait(280);
   try { return await observe(current, item, key); }
   catch { throw problem('uncertain'); }
+}
+
+// After a sign-in the page usually moves on. A page that still shows a
+// private field (the next step of a two-step sign-in, a code) cannot be read,
+// so the reply says so instead of describing it.
+async function signedIn(current, item, key) {
+  await wait(1200);
+  try { return await observe(current, item, key); }
+  catch (error) {
+    if (error?.code !== 'private') throw problem('uncertain');
+    return { tab_id: item.id, url: item.url, title: '', elements: [], truncated: false,
+      text: 'The saved sign-in was filled and submitted. This page still shows a private field, such as a password or a code. Use browser_sign_in again for a password step, or pause for the user.' };
+  }
 }
 
 const reviewRef = review => review?.focus || review?.detail.split(' ')[0];

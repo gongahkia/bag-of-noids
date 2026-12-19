@@ -18,7 +18,7 @@ export function button(label, action, style) {
   return control;
 }
 
-const verbs = { click: 'Click', fill: 'Fill in', select: 'Choose', press: 'Press', download: 'Download',
+const verbs = { click: 'Click', fill: 'Fill in', select: 'Choose', press: 'Press', download: 'Download', sign_in: 'Sign in with your saved password',
   upload: 'Upload', navigate: 'Open', snapshot: 'Read page', screenshot: 'Capture visible page',
   resume: 'Resume', pause: 'Pause', share: 'Share tabs', stop: 'Stop', access: 'Update access' };
 const displaySite = url => { try { return new URL(url).host; } catch { return ''; } };

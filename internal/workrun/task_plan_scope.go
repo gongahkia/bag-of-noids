@@ -172,7 +172,7 @@ func planToolEffects(tool agent.Tool, call agent.ToolCall) ([]string, error) {
 		return []string{"read"}, nil
 	case "desktop_action", "desktop_activate", "computer_action":
 		return []string{"desktop"}, nil
-	case "browser_navigate", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_download", "browser_upload":
+	case "browser_navigate", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_download", "browser_upload", "browser_sign_in":
 		return []string{"browser"}, nil
 	case "delegate_agents":
 		if len(call.Arguments) > 128*1024 {

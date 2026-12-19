@@ -17,7 +17,7 @@ func TestBrowserSessionToolsExposeOnlyExplicitSession(t *testing.T) {
 	}
 	controller := &fakeBrowserController{session: selectedBrowserSession()}
 	surface := BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller})
-	if len(surface) != 10 || surface[0].Definition().Name != "browser_tabs" || surface[2].Definition().Name != "browser_screenshot" {
+	if len(surface) != 11 || surface[0].Definition().Name != "browser_tabs" || surface[2].Definition().Name != "browser_screenshot" {
 		t.Fatalf("browser session surface = %#v", surface)
 	}
 }
@@ -148,7 +148,7 @@ func (f *fakeBrowserController) Upload(context.Context, string, string, string, 
 func TestTextOnlyBrowserSurfaceRetainsReferencesAndReviewsWithoutImages(t *testing.T) {
 	controller := &fakeBrowserController{session: selectedBrowserSession()}
 	surface := BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller, TextOnly: true})
-	if len(surface) != 9 {
+	if len(surface) != 10 {
 		t.Fatalf("text browser tool count: %d", len(surface))
 	}
 	names := map[string]bool{}
@@ -282,5 +282,64 @@ func TestBrowserReviewShowsCompleteValueAndOmitsItFromActivity(t *testing.T) {
 	}
 	if _, err := toolNamed(t, surface, "browser_navigate").Execute(t.Context(), json.RawMessage(`{"tab_id":"tab-1","url":"https://example.test/callback?code=fixture-1"}`)); err == nil || len(approvals) != 1 {
 		t.Fatal("an authorization code entered the approval channel")
+	}
+}
+
+// signingBrowser stands in for the paired extension's controller. Its
+// sign-in gets only the session and tab: the password is added later by the
+// local web host, so nothing here can carry it.
+type signingBrowser struct {
+	fakeBrowserController
+	signedTab string
+}
+
+func (f *signingBrowser) SignIn(_ context.Context, _ string, tabID string) (hotcrossbunsbrowser.Snapshot, error) {
+	f.signedTab = tabID
+	return f.snapshot, nil
+}
+
+func TestBrowserSignInAsksFirstAndNeverCarriesThePassword(t *testing.T) {
+	controller := &signingBrowser{fakeBrowserController: fakeBrowserController{session: selectedBrowserSession(), snapshot: hotcrossbunsbrowser.Snapshot{TabID: "tab-1", URL: "https://example.test:443", Text: "Your orders"}}}
+	controller.session.Mode = hotcrossbunsbrowser.ModeExtension
+	var approvals [][]string
+	decision := CommandDeny
+	surface := BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller, Policy: CommandPolicy{
+		Approve: func(_ context.Context, argv []string) (CommandDecision, error) {
+			approvals = append(approvals, append([]string(nil), argv...))
+			return decision, nil
+		},
+	}})
+	signIn := toolNamed(t, surface, "browser_sign_in")
+	if strings.Contains(string(signIn.Definition().Parameters), "password\"") || strings.Contains(string(signIn.Definition().Parameters), "username") {
+		t.Fatalf("sign-in accepts credentials from the model: %s", signIn.Definition().Parameters)
+	}
+	if _, err := signIn.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1","password":"x"}`)); err == nil {
+		t.Fatal("sign-in accepted a model-supplied password")
+	}
+	if _, err := signIn.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); err == nil || controller.signedTab != "" {
+		t.Fatalf("declined sign-in ran: %v", err)
+	}
+	decision = CommandAllowOnce
+	result, err := signIn.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`))
+	if err != nil || controller.signedTab != "tab-1" || !strings.Contains(result.Content, "Your orders") {
+		t.Fatalf("sign-in = %#v, %v", result, err)
+	}
+	if len(approvals) != 2 || strings.Join(approvals[1], " ") != "browser sign_in browser-1234567890 tab-1 saved" {
+		t.Fatalf("approvals = %#v", approvals)
+	}
+
+	// A browser HCB launched itself, or a controller without sign-in, refuses before asking.
+	controller.session.Mode = hotcrossbunsbrowser.ModeManaged
+	if _, err := signIn.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); !errors.Is(err, hotcrossbunsbrowser.ErrSignInUnavailable) {
+		t.Fatalf("managed sign-in error = %v", err)
+	}
+	plain := &fakeBrowserController{session: controller.session}
+	plain.session.Mode = hotcrossbunsbrowser.ModeExtension
+	other := toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: plain.session.ID, Controller: plain, Policy: CommandPolicy{Approve: allowOnce}}), "browser_sign_in")
+	if _, err := other.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); !errors.Is(err, hotcrossbunsbrowser.ErrSignInUnavailable) {
+		t.Fatalf("plain controller sign-in error = %v", err)
+	}
+	if len(approvals) != 2 {
+		t.Fatalf("asked before refusing: %#v", approvals)
 	}
 }

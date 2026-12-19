@@ -7,7 +7,7 @@ import { browserSkills } from './browser-skills.mjs';
 import { transcriptItems } from './public/transcript.mjs';
 import { helper } from '../app-host/src/native.mjs';
 
-const actions = new Set(['navigate', 'click', 'select', 'fill', 'press', 'upload', 'download']);
+const actions = new Set(['navigate', 'click', 'select', 'fill', 'press', 'upload', 'download', 'sign_in']);
 const allowed = new Set([...actions, 'access', 'snapshot', 'screenshot']);
 const problems = {
   stale: 'The page changed. Check the current page before continuing.',
@@ -17,6 +17,7 @@ const problems = {
   choice: 'No single available option matches. Check the choices on this page.',
   paused: 'You took over. Resume when you are ready.',
   timeout: 'The page did not settle. Check the result before continuing.',
+  signin: 'No saved password for this site, or the page is not secure. Sign in yourself or add it in Settings › Secure Store.',
   uncertain: 'The action may have happened. Verify it before continuing.',
 };
 const disconnected = 'Browser disconnected. Verify any pending action before starting again.';
@@ -67,7 +68,10 @@ function chatView(binding) {
 
 // One connection can see one conversation. No bearer tokens, page content,
 // form values or absolute paths go into activity history or the event stream.
-export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange, avatar, setAvatar }) {
+// A sign-in (sign_in) reaches the extension with the saved username and
+// password for the tab's exact site, read from the Keychain at that moment.
+// It is never kept in pending commands, history, status or the Go process.
+export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange, avatar, setAvatar, credentials }) {
   let offer, asking, peer, controller, polling, wake, picture, issue = '', version = 0;
   const history = [];
   const children = new Set();
@@ -98,14 +102,16 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const ref = activation ? elements?.find(item => item.focused)?.ref : detail.split(' ')[0];
       const target = ref && elements?.find(item => item.ref === ref)?.name;
       const needsTarget = activation || ['click', 'fill', 'select', 'upload', 'download'].includes(action);
+      // A sign-in names the saved account, masked. Without one it cannot run.
+      const account = action === 'sign_in' ? credentials?.accountFor(site) : undefined;
       const upload = action === 'upload' && detail.split(' upload=')[1];
       const unknownFile = action === 'upload' && !session.allowed_uploads?.some(file => file.id === upload);
-      const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target || unknownFile;
+      const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target || unknownFile || action === 'sign_in' && !account;
       // A fill or option review can cover the rest of this page's form.
       return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined, page: !!item.remember && ['fill', 'select'].includes(action),
         // Go has bounded and screened the proposed effect. Its exact text is
         // needed for this decision only. History records just the operation.
-        target: safeText(target || ''), detail } };
+        target: account ? 'as ' + account.username : safeText(target || ''), detail } };
     }
   }
   function skillQuestion(binding) {
@@ -295,11 +301,28 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       if (pending && !pending.delivered) {
         pending.delivered = true;
         command = { ...pending.command, session: current().id };
+        if (command.method === 'sign_in') command = await withSignIn(controller, pending, command);
       }
       return { view: status(true), command };
     } finally {
       if (polling === ticket) polling = wake = undefined;
     }
+  }
+  // The page code checks the site and HTTPS again before it types anything.
+  async function withSignIn(c, pending, command) {
+    const site = c.session.selected_tabs.find(tab => tab.id === command.params?.tab_id)?.url;
+    const saved = site && await credentials?.signInFor(site).catch(() => null);
+    if (c === controller && c.pending === pending && saved) {
+      return { ...command, params: { tab_id: command.params.tab_id, credential: { site: saved.site, username: saved.username, password: saved.password } } };
+    }
+    if (c === controller && c.pending === pending) {
+      clearTimeout(pending.timer);
+      c.pending = undefined;
+      issue = problems.signin;
+      c.child.stdin.write(JSON.stringify({ id: command.id, error: 'signin' }) + '\n');
+      record('sign_in', command.params?.tab_id, 'blocked');
+    }
+    return undefined;
   }
   function reply(body) {
     const c = controller, pending = c?.pending;

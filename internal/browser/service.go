@@ -239,7 +239,7 @@ func (service *Service) handle(ctx context.Context, request rpcRequest) rpcRespo
 	// admitted before a takeover may finish; once pause is acknowledged, no agent
 	// reads/actions can reach the driver until an explicit local resume.
 	switch request.Method {
-	case "tabs", "snapshot", "screenshot", "navigate", "click", "fill", "select", "press", "download", "upload":
+	case "tabs", "snapshot", "screenshot", "navigate", "click", "fill", "select", "press", "download", "upload", "sign_in":
 		session, err := service.store.Get(service.sessionID)
 		if err != nil {
 			response.Error = err.Error()
@@ -375,6 +375,24 @@ func (service *Service) handle(ctx context.Context, request rpcRequest) rpcRespo
 		}
 	case "click", "fill", "select", "press", "download", "upload":
 		result, err = service.action(ctx, request.Method, request.Params)
+	case "sign_in":
+		// Only the paired extension can sign in: the local web host adds the
+		// saved password there, so it never passes through this process.
+		var parameters struct {
+			TabID string `json:"tab_id"`
+		}
+		err = decodeParams(request.Params, &parameters)
+		if err == nil {
+			err = service.requireSelected(parameters.TabID)
+		}
+		if err == nil && !paired {
+			err = ErrSignInUnavailable
+		}
+		if err == nil {
+			var view Snapshot
+			err = linked.call(ctx, "sign_in", map[string]string{"tab_id": parameters.TabID}, &view)
+			result = view
+		}
 	case "stop":
 		result, err = service.store.Stop(service.sessionID)
 		if err == nil {

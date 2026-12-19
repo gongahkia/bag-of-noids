@@ -49,6 +49,7 @@ func BrowserSessionTools(options BrowserSessionOptions) []agent.Tool {
 		browserPressTool{shared},
 		browserDownloadTool{shared},
 		browserUploadTool{shared},
+		browserSignInTool{shared},
 	}
 	if options.TextOnly {
 		return append(surface[:2], surface[3:]...)
@@ -72,6 +73,7 @@ type browserSelectTool struct{ browserSessionTool }
 type browserPressTool struct{ browserSessionTool }
 type browserDownloadTool struct{ browserSessionTool }
 type browserUploadTool struct{ browserSessionTool }
+type browserSignInTool struct{ browserSessionTool }
 
 func (browserTabsTool) Definition() agent.ToolDefinition {
 	return agent.ToolDefinition{Name: "browser_tabs", Description: "List only the tabs shared for this browser task and any registered upload names and opaque upload_id values. File paths and unselected tabs stay private.", Parameters: schema(`{"type":"object","additionalProperties":false}`)}
@@ -357,6 +359,38 @@ func (tool browserUploadTool) Execute(ctx context.Context, raw json.RawMessage) 
 		return agent.ToolResult{}, err
 	}
 	snapshot, err := tool.controller.Upload(ctx, tool.sessionID, arguments.TabID, arguments.Ref, arguments.UploadID)
+	if err != nil {
+		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
+	}
+	return browserSuccess(snapshot)
+}
+
+func (browserSignInTool) Definition() agent.ToolDefinition {
+	return agent.ToolDefinition{Name: "browser_sign_in", Description: "Sign in on a shared tab's sign-in page with the username and password the user saved for that exact site in Hot Cross Buns (Settings > Secure Store). Use it when a page asks for a username or password: you never see or type the password. Hot Cross Buns fills the visible sign-in fields and submits that form, only over HTTPS on the saved site. It always requires fresh user approval. If no password is saved for the site, pause for the user to sign in.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128}}}`)}
+}
+
+func (tool browserSignInTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
+	arguments, err := browserTabArguments(raw)
+	if err != nil {
+		return agent.ToolResult{}, err
+	}
+	signer, ok := tool.controller.(hotcrossbunsbrowser.SignInController)
+	if !ok {
+		return agent.ToolResult{}, hotcrossbunsbrowser.ErrSignInUnavailable
+	}
+	session, err := tool.controller.Session(ctx, tool.sessionID)
+	if err != nil {
+		return agent.ToolResult{}, err
+	}
+	if session.Mode != hotcrossbunsbrowser.ModeExtension {
+		return agent.ToolResult{}, hotcrossbunsbrowser.ErrSignInUnavailable
+	}
+	// The review names the site and the saved account; the password is
+	// added by the local web host when the extension receives the command.
+	if err := tool.approve(ctx, "sign_in", arguments.TabID, "saved"); err != nil {
+		return agent.ToolResult{}, err
+	}
+	snapshot, err := signer.SignIn(ctx, tool.sessionID, arguments.TabID)
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}

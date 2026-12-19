@@ -477,6 +477,50 @@
     return { acted: true };
   }
 
+  // Types a saved sign-in into this page's visible sign-in form and submits
+  // it. Only on HTTPS, on the saved site or one of its subdomains, and only
+  // into a form that posts to this same origin. The password stays in this
+  // document; nothing about it is returned.
+  function signIn(saved) {
+    if (!saved || typeof saved.site !== 'string' || typeof saved.username !== 'string' || typeof saved.password !== 'string') return { error: 'signin' };
+    const host = location.hostname.toLowerCase().replace(/\.$/, '');
+    if (location.protocol !== 'https:' || !saved.site || host !== saved.site && !host.endsWith('.' + saved.site)) return { error: 'signin' };
+    const usable = el => visible(el) && !el.disabled && !el.readOnly && !el.closest('[data-private]');
+    const inputs = [...document.querySelectorAll('input')].filter(usable);
+    const passwords = inputs.filter(el => el.type === 'password' && !/new-password/i.test(el.autocomplete));
+    // Two password fields mean a sign-up or a change of password, not a sign-in.
+    if (passwords.length > 1) return { error: 'blocked' };
+    const password = passwords[0];
+    const form = password?.form;
+    const named = el => /username|email|login|user[-_ ]?id|account/i.test([el.autocomplete, el.name, el.id, el.getAttribute('aria-label'), el.placeholder].join(' '));
+    const textual = el => el.matches('input:not([type]),input:is([type=text],[type=email],[type=tel])');
+    const candidates = inputs.filter(el => textual(el) && (!password || el.form === form) &&
+      (!password || el.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const user = candidates.find(el => /\b(username|email)\b/i.test(el.autocomplete)) || candidates.filter(named).at(-1) ||
+      (password ? candidates.at(-1) : undefined);
+    if (!password && !user) return { error: 'blocked' };
+    const target = (password || user).form;
+    const base = document.querySelector('base[target]')?.target || '_self';
+    if (target && (!inScope(target.action) || (target.target || base).toLowerCase() !== '_self')) return { error: 'blocked' };
+    const put = (el, value) => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      el.focus();
+      proto.set.call(el, value);
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return el.value === value;
+    };
+    if (user && saved.username && !put(user, saved.username)) return { error: 'uncertain' };
+    if (password && !put(password, saved.password)) return { error: 'uncertain' };
+    // Submit the way a person would: the form's own submit button, else the form.
+    const submit = target && [...target.querySelectorAll('button:not([type]),button[type=submit],input[type=submit]')].find(el => visible(el) && !el.disabled);
+    if (submit) {
+      if (submit.hasAttribute('formaction') && !inScope(submit.formAction)) return { error: 'blocked' };
+      submit.click();
+    } else if (target) target.requestSubmit();
+    return { acted: true };
+  }
+
   globalThis.hcbPage = async ({ op, key, site, params = {}, expires }) => {
     if (op === 'off') { disable(); return { ok: true }; }
     if (!Number.isFinite(expires) || Date.now() >= expires) return { error: 'timeout' };
@@ -492,6 +536,13 @@
     if (op === 'clear') { clearMarker(); return { ok: true }; }
     if (op === 'presence') { present(params.text); return { ok: true }; }
     if (op === 'captured') { restoreLayers(); return { ok: true }; }
+    // A sign-in page is private by design, so it is not read first: the
+    // approved sign-in checks the site itself.
+    if (op === 'sign_in') {
+      refs.clear();
+      observed = undefined;
+      return signIn(params.credential);
+    }
     const roots = rootsFor(document);
     if (privatePage(roots, op === 'capture')) return { error: 'private' };
     if (op === 'snapshot') return snapshot(params.tab_id, roots);

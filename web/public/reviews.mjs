@@ -101,7 +101,7 @@ export function alwaysScope(review) {
 
 const browserTitles = { click: 'Click on a shared tab', fill: 'Fill in a field on a shared tab', select: 'Choose an option on a shared tab',
   press: 'Press a key on a shared tab', download: 'Download from a shared tab', upload: 'Upload a file to a shared tab',
-  navigate: 'Open a page in a shared tab', screenshot: 'Capture a shared tab', snapshot: 'Read a shared tab' };
+  navigate: 'Open a page in a shared tab', sign_in: 'Sign in on a shared tab with your saved password', screenshot: 'Capture a shared tab', snapshot: 'Read a shared tab' };
 
 // Browser reviews arrive as the exact command HCB will run:
 // ['browser', action, session, tab, detail]. Show the action and its full

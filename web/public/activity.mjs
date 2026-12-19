@@ -23,7 +23,7 @@ const toolNames = {
   git_status: 'Checking changes', git_diff: 'Reviewing changes', list_input_files: 'Checking attachments',
   skill_list: 'Looking up skills', skill_read: 'Reading a skill', skill_prepare: 'Preparing a skill',
   browser_navigate: 'Opening a page', browser_snapshot: 'Reading the page', browser_click: 'Clicking',
-  browser_fill: 'Filling in a field', browser_screenshot: 'Taking a screenshot',
+  browser_fill: 'Filling in a field', browser_screenshot: 'Taking a screenshot', browser_sign_in: 'Signing in',
   desktop_screenshot: 'Looking at the screen', desktop_click: 'Clicking', desktop_type: 'Typing',
 };
 export function toolLabel(name, state) {

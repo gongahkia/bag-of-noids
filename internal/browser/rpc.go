@@ -157,6 +157,16 @@ func (client *Client) Fill(ctx context.Context, _ string, tabID, ref, value stri
 	return result, err
 }
 
+// SignIn asks the paired extension to fill and submit the saved sign-in for
+// the tab's site. The request carries only the tab.
+func (client *Client) SignIn(ctx context.Context, _ string, tabID string) (Snapshot, error) {
+	var result Snapshot
+	err := client.call(ctx, "sign_in", struct {
+		TabID string `json:"tab_id"`
+	}{tabID}, &result)
+	return result, err
+}
+
 func (client *Client) Select(ctx context.Context, _ string, tabID, ref, value string) (Snapshot, error) {
 	var result Snapshot
 	err := client.call(ctx, "select", struct {

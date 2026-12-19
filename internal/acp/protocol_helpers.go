@@ -102,7 +102,7 @@ func acpToolKind(name string) string {
 		return "search"
 	case "write_file", "apply_patch":
 		return "edit"
-	case "run_command", "terminal_start", "terminal_write", "terminal_stop", "browser_navigate", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_download", "browser_upload", "browser_act":
+	case "run_command", "terminal_start", "terminal_write", "terminal_stop", "browser_navigate", "browser_click", "browser_fill", "browser_select", "browser_press", "browser_download", "browser_upload", "browser_sign_in", "browser_act":
 		return "execute"
 	default:
 		return "other"
