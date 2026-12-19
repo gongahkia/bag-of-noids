@@ -408,7 +408,7 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
   const character = new Group(); scene.add(character);
   const lean = new Group(); character.add(lean);
   const extras = []; const signs = props(extras); scene.add(signs.group);
-  let own = [], maps = [], parts, currentLook, currentMood = MOODS.includes(mood) ? mood : 'idle';
+  let parts, currentLook, currentMood = MOODS.includes(mood) ? mood : 'idle';
   let changedAt = performance.now(), frame = 0, last = 0, disposed = false, nextBlink = 1.5, blinkUntil = 0;
   const pose = { y: 0, tilt: 0, turn: 0, squash: 1, lean: 0 };
   // Where the bread is looking: -1..1 across and down, eased toward the pointer.
@@ -417,11 +417,12 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
   const view = stage ? { y: 0.9, distance: 5.4, at: 0.05 } : { y: 0.55, distance: 4.7, at: 0.02 };
   const stopWatching = motion && !still ? watchPointer() : () => {};
 
-  function build(next) {
-    for (const item of own) item.dispose?.();
-    for (const map of maps) map.dispose();
-    own = []; maps = [];
-    lean.clear();
+  // A changed look is built apart and its shaders compiled in the background
+  // before it is shown, so the page does not stall on a new kind of material;
+  // until then the old look stays. The first look is shown at once.
+  let builds = 0;
+  function build(next, soon = false) {
+    const token = ++builds, own = [], maps = [];
     currentLook = normalLook(next);
     const crust = crustMaterial(currentLook, maps), crumb = crumbMaterial(currentLook, maps);
     own.push(crust, crumb);
@@ -458,10 +459,19 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     const z = (middle.z - center.z) * fit, toward = new Vector3(0, view.at - view.y, -view.distance).normalize();
     const y = view.y + toward.y * (z - view.distance) / toward.z;
     holder.position.set(-middle.x * fit, y - middle.y * fit, -center.z * fit);
-    lean.add(holder);
-    parts = { bread, ...dressed };
-    draw();
+    const show = () => {
+      if (disposed || token !== builds) { for (const item of own) item.dispose?.(); for (const map of maps) map.dispose(); return; }
+      for (const item of shown.own) item.dispose?.();
+      for (const map of shown.maps) map.dispose();
+      shown = { own, maps };
+      lean.clear(); lean.add(holder);
+      parts = { bread, ...dressed };
+      draw();
+    };
+    if (soon && renderer.compileAsync) renderer.compileAsync(holder, camera, scene).then(show, show);
+    else show();
   }
+  let shown = { own: [], maps: [] };
 
   function resize() {
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
@@ -611,7 +621,7 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
     setLook(next) {
       // The name is not drawn, so changing only the name does not rebuild.
       const normal = normalLook(next);
-      if (lookKey(normal) !== lookKey(currentLook)) build(normal); else currentLook = normal;
+      if (lookKey(normal) !== lookKey(currentLook)) build(normal, motion && !still); else currentLook = normal;
     },
     setMood(next) {
       const value = MOODS.includes(next) ? next : 'idle';
@@ -624,8 +634,8 @@ export function mountBread(canvas, { look = DEFAULT_LOOK, mood = 'idle', stage =
       stopWatching();
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
-      for (const item of [...own, ...extras]) item.dispose?.();
-      for (const map of maps) map.dispose();
+      for (const item of [...shown.own, ...extras]) item.dispose?.();
+      for (const map of shown.maps) map.dispose();
       renderer.dispose();
       renderer.forceContextLoss?.();
     },
