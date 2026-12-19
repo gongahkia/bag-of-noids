@@ -40,6 +40,10 @@ func (d DesktopSettings) SynthesisMode() string {
 	return d.MemorySynthesis
 }
 
+// VoiceProviders are the dictation services settings accept. web/voice-service.mjs
+// keeps the same list, and a web test checks they agree.
+var VoiceProviders = []string{"whisper-local", "apple-speech", "openai", "gemini", "groq", "mistral", "openai-compatible"}
+
 // LocalWhisperModels are the model IDs speech.LocalModels offers; a test
 // keeps the two lists equal.
 var LocalWhisperModels = []string{"tiny", "base", "base.en", "small", "small.en", "medium-q5_0", "large-v3-turbo-q5_0", "large-v3-turbo"}
@@ -224,11 +228,14 @@ func (d DesktopSettings) Validate() error {
 		seen[physical] = action
 	}
 	v := d.Voice
-	if !slices.Contains([]string{"", "gemini", "openai", "groq", "mistral", "openai-compatible", "whisper-local"}, v.Provider) || len(v.Model) > 128 || strings.ContainsAny(v.Model, "/\\\r\n") || len(v.Language) > 35 || v.Rate < 0 || v.Rate > 2 || v.Rate > 0 && v.Rate < 0.5 {
+	if v.Provider != "" && !slices.Contains(VoiceProviders, v.Provider) || len(v.Model) > 128 || strings.ContainsAny(v.Model, "/\\\r\n") || len(v.Language) > 35 || v.Rate < 0 || v.Rate > 2 || v.Rate > 0 && v.Rate < 0.5 {
 		return errors.New("invalid voice preferences")
 	}
 	if len(v.SystemVoice) > 256 || strings.ContainsAny(v.SystemVoice, "\x00\r\n") {
 		return errors.New("invalid system voice")
+	}
+	if v.Provider == "apple-speech" && v.Model != "" && v.Model != "on-device" {
+		return errors.New("Apple on-device transcription has one model")
 	}
 	if v.Provider == "whisper-local" && !slices.Contains(LocalWhisperModels, v.Model) && v.Model != "" {
 		return errors.New("choose a listed local Whisper model")

@@ -17,9 +17,11 @@ const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function fixture({ enabled = false, transcribing } = {}) {
   const calls = [], appended = [], submitted = [];
+  let appleInstalled = false;
   let preferences = { enabled, provider: 'whisper-local', model: 'base' }, context = 'a', finish, rejectAudio, captured = 0, pendingStatus;
   const localModels = [{ id: 'tiny', bytes: 77691713, available: false }, { id: 'base', bytes: 147951465, available: true }];
   const status = () => ({ preferences, provider: preferences.provider,
+    ...(preferences.provider === 'apple-speech' ? { apple: { available: true, supported: true, installed: appleInstalled, locale: 'en_SG' } } : {}),
     model: preferences.model || (preferences.provider === 'openai' ? 'gpt-transcribe' : 'gemini-default'),
     local: preferences.provider === 'whisper-local' ? { supported: true, models: localModels } : undefined,
     ready: preferences.enabled, route: JSON.stringify(preferences) });
@@ -33,7 +35,8 @@ function fixture({ enabled = false, transcribing } = {}) {
       const body = JSON.parse(request.body); calls.push(body);
       if (body.action === 'status' && pendingStatus) await pendingStatus;
       if (body.action === 'configure') preferences = body.preferences;
-      if (body.action === 'download') localModels.find(model => model.id === body.model).available = true;
+      if (body.action === 'download' && preferences.provider === 'apple-speech') appleInstalled = true;
+      else if (body.action === 'download') localModels.find(model => model.id === body.model).available = true;
       return { ok: true, json: async () => body.action === 'authorize' ? { grant: 'grant' } : status() };
     } };
   const view = voiceInput({ environment, capture: async ({ onLevel }) => {
@@ -136,6 +139,22 @@ test('more Whisper sizes wait behind Show more, and Groq, Mistral and a custom e
   }
   assert.match(view.settings.textContent, /Transcription model ID/);
   assert.match(view.settings.textContent, /custom endpoint set up in Models/);
+});
+
+test('Apple on-device transcription is listed first and offers its language download only when needed', async () => {
+  const { view, calls } = fixture(); await turn();
+  const model = label => view.settings.querySelector(`button[aria-label="${label}"]`);
+  const action = label => [...view.settings.querySelectorAll('button')].find(button => button.textContent === label);
+  const first = view.settings.querySelector('.voice-model-catalog .orchestrator-model-row button');
+  assert.equal(first.getAttribute('aria-label'), 'Use Apple on-device');
+  model('Use Apple on-device').click(); await turn();
+  assert.deepEqual(calls.at(-1).preferences, { enabled: false, provider: 'apple-speech', model: 'on-device' });
+  assert.match(model('Selected Apple on-device').textContent, /Download required/);
+  assert.match(view.settings.textContent, /Nothing is sent anywhere/);
+  action('Download selected model').click(); await turn();
+  assert.deepEqual(calls.at(-1), { context: 'a', action: 'download', model: 'on-device' });
+  assert.match(model('Selected Apple on-device').textContent, /Installed/);
+  assert.equal(action('Download selected model').hidden, true);
 });
 
 test('composer microphone starts directly, meters real capture levels and finishes into an unsent draft', async () => {

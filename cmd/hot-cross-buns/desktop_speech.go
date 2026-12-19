@@ -38,6 +38,7 @@ type desktopLocalVoice struct {
 }
 type desktopVoiceStatus struct {
 	Local         *desktopLocalVoice   `json:"local,omitempty"`
+	Apple         *speech.AppleStatus  `json:"apple,omitempty"`
 	Route         string               `json:"route"`
 	Ready         bool                 `json:"ready"`
 	Issue         string               `json:"issue,omitempty"`
@@ -89,6 +90,8 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 			selected = model.EffectiveModel(model.Gemini, selected)
 		} else if provider == speech.LocalProvider {
 			selected = speech.DefaultLocalModel
+		} else if provider == speech.AppleProvider {
+			selected = speech.AppleModel
 		} else {
 			selected = speech.DefaultCloudModel(provider)
 		}
@@ -118,6 +121,35 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 		}
 		status.Route = fmt.Sprintf("%x", sha256.Sum256([]byte(status.Route+"\x00"+local.Binding(selected, executable))))
 		return speech.Config{Provider: provider, Model: selected, Local: &speech.LocalConfig{Store: local, Executable: executable}}, status, nil
+	}
+	if provider == speech.AppleProvider {
+		backend := speech.Config{Provider: provider, Model: selected}
+		executable, err := speech.ResolveAppleRuntime()
+		if err != nil {
+			status.Issue = err.Error()
+			return backend, status, nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		apple, err := speech.AppleSpeechStatus(ctx, executable, voice.Language)
+		if err != nil {
+			status.Issue = "Apple on-device transcription needs macOS 26 or later."
+			return backend, status, nil
+		}
+		status.Apple = &apple
+		switch {
+		case !apple.Available:
+			status.Issue = "This Mac does not offer on-device transcription."
+		case !apple.Supported:
+			status.Issue = "macOS cannot transcribe this language on device. Choose another language or model."
+		case !apple.Installed:
+			status.Issue = "Download Apple's speech model for this language below. No API key is needed."
+		default:
+			status.Ready = true
+		}
+		status.Route = fmt.Sprintf("%x", sha256.Sum256([]byte(status.Route+"\x00"+executable+"\x00"+apple.Locale)))
+		backend.Apple = &speech.AppleConfig{Executable: executable}
+		return backend, status, nil
 	}
 	if !slices.Contains(speech.CloudProviders(), provider) {
 		status.Issue = "Choose local Whisper or a listed cloud service for dictation. Local Whisper does not require an API key."
@@ -229,6 +261,19 @@ func runDesktopSpeech(in io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if request.Action == "download" && status.Provider == speech.AppleProvider {
+		if request.Recording != nil || status.Apple == nil || !status.Apple.Supported || backend.Apple == nil || request.Model != status.Model {
+			return errors.New("select Apple on-device transcription before downloading its model")
+		}
+		if _, err := speech.InstallAppleSpeech(ctx, backend.Apple.Executable, settings.Desktop.Voice.Language); err != nil {
+			return err
+		}
+		_, fresh, err := voiceConfiguration(settings, root)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(fresh)
+	}
 	if request.Action == "download" {
 		if request.Recording != nil || status.Provider != speech.LocalProvider || status.Local == nil || !status.Local.Supported || request.Model != status.Model {
 			return errors.New("select the local Whisper model before downloading it")
@@ -255,8 +300,9 @@ func runDesktopSpeech(in io.Reader, out io.Writer) error {
 	if (request.Action != "transcribe" && request.Action != "preview") || request.Recording == nil {
 		return errors.New("unsupported voice action")
 	}
-	if request.Action == "preview" && status.Provider != speech.LocalProvider {
-		return errors.New("dictation preview requires on-device Whisper")
+	onDevice := status.Provider == speech.LocalProvider || status.Provider == speech.AppleProvider
+	if request.Action == "preview" && !onDevice {
+		return errors.New("dictation preview requires on-device transcription")
 	}
 	if !status.Ready {
 		return errors.New(status.Issue)
@@ -268,7 +314,7 @@ func runDesktopSpeech(in io.Reader, out io.Writer) error {
 	if err := speech.ValidateRecording(*request.Recording); err != nil {
 		return err
 	}
-	if status.Provider == speech.LocalProvider {
+	if onDevice {
 		result, err := speech.Transcribe(ctx, backend, *request.Recording)
 		if err != nil {
 			return err

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { browserVoice } from '../voice-service.mjs';
+import { readFile } from 'node:fs/promises';
+import { browserVoice, VOICE_PROVIDERS } from '../voice-service.mjs';
 
 function setup(run, options = {}) {
   const host = new EventEmitter();
@@ -131,4 +132,17 @@ test('live speech is scoped to the completed HCB reply and aborted when review s
     assert.equal(spoken[0].signal.aborted, true);
     assert.throws(() => voice.checkLive(context, session), /Open a live voice session/);
   } finally { voice.close(); }
+});
+
+test('every voice provider Go accepts can be chosen, and Apple on-device shows live text', async () => {
+  const source = await readFile(new URL('../../internal/config/desktop.go', import.meta.url), 'utf8');
+  const go = JSON.parse('[' + source.match(/var VoiceProviders = \[\]string\{([^}]*)\}/)[1] + ']');
+  assert.deepEqual([...VOICE_PROVIDERS].sort(), [...go].sort());
+  const { voice } = setup();
+  for (const provider of VOICE_PROVIDERS) await voice.action({ context: 'chat-a', action: 'configure', preferences: { enabled: false, provider, model: '' } });
+  await assert.rejects(voice.action({ context: 'chat-a', action: 'configure', preferences: { enabled: false, provider: 'elsewhere', model: '' } }), /valid voice settings/);
+  voice.close();
+  const apple = setup(undefined, { status: () => ({ ready: true, route: 'local-route', provider: 'apple-speech' }) });
+  assert.equal((await apple.grant()).preview, true);
+  apple.voice.close();
 });

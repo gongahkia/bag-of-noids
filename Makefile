@@ -64,6 +64,17 @@ $(VOICE_EXECUTABLE): native/voice-popup/main.swift native/voice-popup/Info.plist
 	xcrun swiftc -O -target "$$(uname -m)-apple-macosx13.0" native/voice-popup/main.swift -o "$@"
 	@codesign --force --sign - "$(VOICE_APP)"
 
+# On-device transcription through macOS 26's SpeechAnalyzer. An older SDK
+# cannot build it; HCB then simply does not offer Apple on-device dictation.
+APPLE_SPEECH_EXECUTABLE := runtime/hcb-apple-speech
+build: $(APPLE_SPEECH_EXECUTABLE)
+
+$(APPLE_SPEECH_EXECUTABLE): native/apple-speech/main.swift
+	@mkdir -p "$(dir $@)"
+	@xcrun swiftc -O -parse-as-library -target "$$(uname -m)-apple-macosx26.0" native/apple-speech/main.swift -o "$@" \
+		&& codesign --force --sign - "$@" \
+		|| printf '%s\n' 'Skipped Apple on-device transcription: it needs the macOS 26 SDK.'
+
 run-voice: build $(VOICE_EXECUTABLE)
 	node web/main.mjs --voice-popup
 else

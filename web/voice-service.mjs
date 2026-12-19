@@ -4,6 +4,12 @@ import { defaultElevenVoice, elevenLabs, elevenSpeechLimit } from './elevenlabs.
 import { selectVoiceReply, voiceText } from './public/voice-reply.mjs';
 import { activeVoiceControl } from './run-control.mjs';
 
+// Must match the providers Go accepts (internal/config/desktop.go); a test
+// checks the two lists agree.
+export const VOICE_PROVIDERS = ['whisper-local', 'apple-speech', 'openai', 'gemini', 'groq', 'mistral', 'openai-compatible'];
+// On-device providers are free and fast enough to show live text while recording.
+const ON_DEVICE_PROVIDERS = ['whisper-local', 'apple-speech'];
+
 // Audio grants belong to a backend instance as well as a conversation. They
 // expire and are consumed once; switching away invalidates outstanding work.
 export function browserVoice(host, { run = runSpeechRequest, now = Date.now, eleven: fixed, secrets } = {}) {
@@ -115,13 +121,13 @@ export function browserVoice(host, { run = runSpeechRequest, now = Date.now, ele
         if (!status.ready) throw new Error(status.issue || 'Set up a voice provider first.');
         if (typeof body.route !== 'string' || body.route !== status.route) throw new Error('The voice destination changed. Review Voice settings before recording.');
         const id = randomUUID();
-        const preview = status.provider === 'whisper-local';
+        const preview = ON_DEVICE_PROVIDERS.includes(status.provider);
         grants.set(id, { context, owner, route: status.route, preview, expires: now() + 150000, controller: new AbortController() });
         return { grant: id, max_seconds: 120, max_audio_bytes: MAX_AUDIO_BYTES, ...(preview ? { preview } : {}) };
       }
       if (action === 'configure') {
         const p = body.preferences;
-        if (!p || typeof p !== 'object' || Array.isArray(p) || Object.keys(p).some(key => !['enabled', 'provider', 'model', 'language', 'realtime'].includes(key)) || (p.enabled !== undefined && typeof p.enabled !== 'boolean') || (p.realtime !== undefined && typeof p.realtime !== 'boolean') || !['whisper-local', 'openai', 'gemini'].includes(p.provider) || typeof p.model !== 'string' || p.model.length > 128 || typeof (p.language ?? '') !== 'string' || (p.language ?? '').length > 32) throw new Error('Choose valid voice settings.');
+        if (!p || typeof p !== 'object' || Array.isArray(p) || Object.keys(p).some(key => !['enabled', 'provider', 'model', 'language', 'realtime'].includes(key)) || (p.enabled !== undefined && typeof p.enabled !== 'boolean') || (p.realtime !== undefined && typeof p.realtime !== 'boolean') || !VOICE_PROVIDERS.includes(p.provider) || typeof p.model !== 'string' || p.model.length > 128 || typeof (p.language ?? '') !== 'string' || (p.language ?? '').length > 32) throw new Error('Choose valid voice settings.');
         if (configuring) throw new Error('Wait for the current voice settings change.');
         configuring = true;
         revision++;

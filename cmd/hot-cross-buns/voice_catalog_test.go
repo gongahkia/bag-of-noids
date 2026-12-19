@@ -24,9 +24,20 @@ func TestVoiceSettingsAcceptEveryListedModelAndCloudService(t *testing.T) {
 		}
 	}
 	for _, provider := range speech.CloudProviders() {
+		if !slices.Contains(config.VoiceProviders, provider) {
+			t.Fatal("settings do not list", provider)
+		}
 		if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: provider}}).Validate(); err != nil {
 			t.Fatal(provider, err)
 		}
+	}
+	for _, model := range []string{"", speech.AppleModel} {
+		if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: speech.AppleProvider, Model: model}}).Validate(); err != nil {
+			t.Fatal("Apple on-device", model, err)
+		}
+	}
+	if !slices.Contains(config.VoiceProviders, speech.AppleProvider) || !slices.Contains(config.VoiceProviders, speech.LocalProvider) {
+		t.Fatal("on-device providers missing from settings")
 	}
 	if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: speech.LocalProvider, Model: "large-v1"}}).Validate(); err == nil {
 		t.Fatal("an unlisted local model was accepted")
