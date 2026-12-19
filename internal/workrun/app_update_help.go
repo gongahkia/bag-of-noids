@@ -41,6 +41,8 @@ setting:connections value:{ids:[...]}. Select already configured accounts for fu
 		return `setting:terminal value:{theme,sidebarCollapsed,groupChatsByFolder}. Change only requested fields. Terminal preferences do not alter task/account scope. theme may be terminal|hot-cross-buns|light|contrast|mono.`
 	case "shortcuts":
 		return `setting:shortcuts value:{action,shortcut}. Use an inspected existing action; shortcut:default resets it. Reserved keys and platform resolution are host-validated.`
+	case "bread":
+		return `setting:bread value:{kind?,color?,texture?,hat?,eyewear?,neck?,held?,feet?,eyes?,mouth?,cheeks?,marks?,limbs?,name?}. Send only the fields that change, each as an id from the inspected options (colours and limbs may be any #rrggbb); none takes an extra off. Pick what best matches the person's description yourself, then reply briefly in your own words with what changed.`
 	case "voice":
 		return `setting:voice value:{enabled,spoken_replies,provider,model,language,rate}. Transcription is off by default. Inspect installed/configured voice choices; downloads and provider setup require their dedicated Models controls.`
 	default:

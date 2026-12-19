@@ -35,18 +35,23 @@ after typing stops, and anything left when the window closes. After a new
 look, **Undo** appears beside the dice and stays until the window closes;
 each press goes back one look.
 
-Everything else is asked for in the chat: "make my bread a croissant in a
-beret", "give yourself sunglasses and blue arms", "take off your hat",
-"dress my bread like a pirate", "call my bread Pip", "reset my bread". Hot
-Cross Buns changes the bread and answers in the chat with what it is now
-("Done! I’m now a croissant with a beret."). A colour before "arms", "legs"
-or "sticks" colours the limbs. "Like a pirate", "a party look" and the like
-put on one of twenty named looks (Baker, Parisian, Pirate…), keeping the
-name. Messages like these are matched in `web/public/chat-controls.mjs` and
-read by `breadChange` in `web/public/bread-look.mjs`, where every choice has
-its own list of words; they are answered on the laptop, without a model,
-and recorded in the chat like the other chat controls. Words it cannot place
-get a reply saying so, and nothing changes.
+Everything else is asked for in the chat, in any words: "make my bread a
+croissant in a beret", "I want my guy to be a loaf with sunglasses", "dress
+yourself like a pirate". The page matches no wording itself. The model
+decides whether a message is about the bread and what it should look like:
+it reads the current look and every option it can be drawn with through the
+`bread` topic of `hot_cross_buns_app_inspect`, picks the kind, colour,
+texture, extras and name that fit, and saves them with setting `bread` of
+`hot_cross_buns_app_update` (`cmd/hot-cross-buns/work_app_bread.go`), with
+no review. It then answers in its own words, and says so when it used the
+closest option.
+
+The web server names the look file to the runtime in
+`HOT_CROSS_BUNS_BREAD_FILE` and writes `bread-options.json` beside it at
+start, from the lists in `web/public/bread-look.mjs`. The runtime accepts only
+ids from those lists, `#rrggbb` colours and a plain name of at most 24
+characters, and keeps the icon record in the file. The server watches the
+file and redraws the bread on every screen when it changes.
 
 The look is kept on the laptop in `<web user data>/avatar.json` (version 2),
 so every screen shows the same bread. Pages get it with the app state
@@ -169,9 +174,12 @@ change of look or mood instead of animating.
 ## Tests
 
 - `web/tests/bread-avatar.test.mjs`: look validation and old looks, every
-  choice and preset, describing in words, changes asked for in the chat and
-  which messages count as one, the name, mood rules, and saving across a
-  restart.
+  choice and preset, describing in words, no chat wording matched by the
+  page, the options file for the model and picking up its saved look, the
+  name, mood rules, and saving across a restart.
+- `cmd/hot-cross-buns/work_app_bread_test.go`: the bread topic, saving a look
+  the model chose while keeping the icon record, and refusing anything that
+  can't be drawn or a change from outside the app.
 - `web/tests/browser-link.test.mjs` ("the side panel shows the saved bread…"):
   the look in the extension's view, saving only once paired, and changes
   from the app reaching the panel.

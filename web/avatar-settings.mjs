@@ -8,7 +8,7 @@
 // served.
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { DEFAULT_LOOK, lookKey, normalLook } from './public/bread-look.mjs';
+import { DEFAULT_LOOK, lookKey, normalLook, KINDS, TEXTURES, COLORS, EXTRAS, LIMB_COLORS, NAME_LENGTH } from './public/bread-look.mjs';
 
 export { lookKey };
 export const ICON_SIZES = Object.freeze([512, 192, 32]);
@@ -31,6 +31,15 @@ async function writeAtomic(file, data, mode = 0o600) {
   await rename(temporary, file);
 }
 
+// Everything the bread can be drawn with, for the model (the bread topic of
+// the in-chat settings tool, work_app_bread.go), which picks the look itself.
+export function breadOptions() {
+  const list = rows => rows.map(([id, label]) => ({ id, label }));
+  return { kinds: list(KINDS), textures: list(TEXTURES), colors: list(COLORS), limbs: list(LIMB_COLORS),
+    extras: Object.fromEntries(Object.entries(EXTRAS).map(([slot, rows]) => [slot, list(rows)])),
+    default: { ...DEFAULT_LOOK }, name_length: NAME_LENGTH };
+}
+
 export function avatarSettings(file) {
   let look = { ...DEFAULT_LOOK }, icon = { for: '', version: 0 }, ready;
   const iconFile = size => join(dirname(file), `avatar-${size}.png`);
@@ -45,7 +54,16 @@ export function avatarSettings(file) {
     } catch {}
   };
   return {
-    ready() { return ready ||= load(); },
+    ready() { return ready ||= load().then(() => file ? writeAtomic(join(dirname(file), 'bread-options.json'), JSON.stringify(breadOptions())) : undefined).catch(() => {}); },
+    file,
+    // The model saved a new look to the file: read it again, and say whether
+    // the bread changed.
+    async reload() {
+      await (ready ||= load());
+      const before = lookKey(look) + '\n' + look.name;
+      await load();
+      return before !== lookKey(look) + '\n' + look.name;
+    },
     current() { return look; },
     // What the page needs to know: whether the icons show this look, and a
     // version to put in icon addresses so browsers fetch new ones.

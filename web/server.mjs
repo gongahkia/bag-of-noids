@@ -3,8 +3,8 @@ import { chatControl } from './public/chat-controls.mjs';
 import { validResponseQuote, quotedRequest } from "../app-host/src/response-reference.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFile, readFile, readdir } from "node:fs/promises";
-import { statSync } from "node:fs";
-import { dirname, join, isAbsolute } from 'node:path';
+import { statSync, watch } from "node:fs";
+import { dirname, join, isAbsolute, resolve, basename } from 'node:path';
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -367,7 +367,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
   }
   await Promise.all([buildBrowserDependencies(), avatar.ready()]);
-  const host = new Application({ ...options, env: { ...(options.env ?? process.env), HOT_CROSS_BUNS_UI_FRONTEND: 'web' } });
+  const host = new Application({ ...options, env: { ...(options.env ?? process.env), HOT_CROSS_BUNS_UI_FRONTEND: 'web',
+    // The model changes the bread through the in-chat settings tool, which
+    // writes this file (work_app_bread.go); the watcher below redraws it.
+    ...(avatar.file ? { HOT_CROSS_BUNS_BREAD_FILE: resolve(avatar.file) } : {}) } });
   let profile, notificationRegistration;
   const announcedReviews = new WeakMap();
   const runningOwners = new WeakSet();
@@ -390,6 +393,18 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     for (const stream of streams) if (stream.changes && stream.writableLength < 1024 * 1024) stream.write(frame);
   }
   let tail = Promise.resolve(), closing = false;
+  // The model saved a new look (work_app_bread.go): show it everywhere.
+  let breadWatch, breadTimer;
+  if (avatar.file) {
+    try {
+      breadWatch = watch(dirname(avatar.file), (event, name) => {
+        if (name && name !== basename(avatar.file)) return;
+        clearTimeout(breadTimer);
+        breadTimer = setTimeout(() => void avatar.reload().then(changed => { if (changed && !closing) { link.avatarChanged(); broadcast(); } }, () => {}), 80);
+      });
+      breadWatch.on('error', () => {});
+    } catch {}
+  }
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
   const admissions = new Map();
@@ -1460,7 +1475,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
-      clearInterval(ping); clearInterval(followupTimer); clearTimeout(frameTimer);
+      clearInterval(ping); clearInterval(followupTimer); breadWatch?.close(); clearTimeout(breadTimer); clearTimeout(frameTimer);
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();

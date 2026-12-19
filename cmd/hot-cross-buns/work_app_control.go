@@ -134,6 +134,8 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 	case "voice":
 		_, status, err := voiceConfiguration(settings, c.stateDir)
 		return status, err
+	case "bread":
+		return c.inspectBread()
 	default:
 		return nil, fmt.Errorf("unknown Hot Cross Buns app topic %q", query.Topic)
 	}
@@ -180,6 +182,9 @@ func (c hotCrossBunsAppController) inspectOutputs(id string) (any, error) {
 func (c hotCrossBunsAppController) Prepare(ctx context.Context, change workrun.AppChange) (workrun.AppMutation, error) {
 	if change.Setting == "snooze_update" {
 		return c.prepareSnooze(change)
+	}
+	if change.Setting == "bread" {
+		return c.prepareBread(change)
 	}
 	if change.Setting == "routine" {
 		return c.prepareRoutine(change)
