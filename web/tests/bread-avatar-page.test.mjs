@@ -182,3 +182,34 @@ test('the bread keeps its face in the middle and looks at the pointer', options,
   await page.evaluate(() => { for (const bread of [...Object.values(window.testBreads), window.stillBread]) bread.dispose(); });
   assert.deepEqual(errors, []);
 });
+
+test('every extra draws on every kind of bread', options, async t => {
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
+  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-extras-'));
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
+  t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const page = context.pages()[0], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(app.url);
+  await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });
+  const failed = await page.evaluate(async () => {
+    const module = await import('/vendor/bread-entry.mjs'), failures = [];
+    for (const [kind] of module.KINDS) {
+      for (const [slot] of module.EXTRA_SLOTS) {
+        for (const [id] of module.EXTRAS[slot]) {
+          // Each drawn on its own canvas and freed: Chromium keeps few WebGL contexts.
+          const canvas = document.createElement('canvas');
+          canvas.style.cssText = 'position:fixed;left:0;top:0;width:60px;height:60px';
+          document.body.append(canvas);
+          try { module.mountBread(canvas, { look: { kind, [slot]: id }, motion: false }).dispose(); }
+          catch (error) { failures.push(`${kind} ${slot}.${id}: ${error.message}`); }
+          canvas.remove();
+        }
+      }
+    }
+    return failures;
+  });
+  assert.deepEqual(failed, []);
+  assert.deepEqual(errors, []);
+});

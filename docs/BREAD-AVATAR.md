@@ -161,5 +161,5 @@ change of look or mood instead of animating.
 - With `HCB_BROWSER_EVAL_RUNTIME` set: `bread-avatar-page.test.mjs` (draws,
   describes in words, picks a preset, customizes, cancels, saves, reloads;
   the face's place for every kind; turns toward the pointer and back; faces
-  forward with reduced motion), and in `browser-extension.test.mjs`
+  forward with reduced motion; every extra drawn on every kind), and in `browser-extension.test.mjs`
   "the side panel shows the same bread as the app and can change it".
