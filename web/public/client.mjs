@@ -28,6 +28,7 @@ import { updateCard, quietCard } from './update-card.mjs';
 import { followupCard, askText, followupCorrection } from './followup-card.mjs';
 import { merge3, changed } from './draft-merge.mjs';
 import { breadAvatar } from './bread-avatar.mjs';
+import { breadChange } from './bread-look.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
 import { skillAnswer, skillQuestion } from './browser-activity.mjs';
@@ -699,6 +700,12 @@ async function submitMessage() {
 async function applyChatControl(control, context) {
   const activeTab = browser.editorState();
   switch (control.action) {
+    case 'bread': {
+      // Hot Cross Buns changes its bread and says what it changed to.
+      const { look, reply } = breadChange(control.text, snapshot.avatar);
+      if (look) await call({ op: 'avatar', look });
+      return reply;
+    }
     case 'page':
       if (control.route === '/recovery') await showTaskDetails(undefined, 'Recovery');
       else if (control.backend) await backendRoute(control.route);

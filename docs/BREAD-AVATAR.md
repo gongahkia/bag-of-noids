@@ -28,17 +28,22 @@ that is yours to change.
 - **Name**, shown under the bread (24 characters, plain text; "Hot Cross
   Buns" unless changed).
 
-**Describe it** takes words, such as "a sleepy croissant in a beret, holding
-coffee" or "pink toast with blue arms", and changes what they name, saying
-what it understood. A colour before "arms", "legs" or "sticks" colours the
-limbs; "no hat" takes the hat off; "called Pip" names it. Every choice has its own list of words
-(`web/public/bread-look.mjs`), and nothing is sent anywhere to read them.
-**Presets** are twenty named looks (Baker, Parisian, Pirate…). Typing sorts
-them by the words, best matches first; choosing one replaces the whole look.
-**Surprise me** picks a random look with a few extras.
+**Your bread** has only the preview, the **Name**, and a dice button,
+**Surprise me**, that picks a random look with a few extras and keeps the
+name. **Save** keeps it; **Cancel** or Escape discards it.
 
-**Try a mood** in the same window plays each animation without saving
-anything. **Save** keeps the look; **Cancel** or Escape discards it.
+Everything else is asked for in the chat: "make my bread a croissant in a
+beret", "give yourself sunglasses and blue arms", "take off your hat",
+"dress my bread like a pirate", "call my bread Pip", "reset my bread". Hot
+Cross Buns changes the bread and answers in the chat with what it is now
+("Done! I’m now a croissant with a beret."). A colour before "arms", "legs"
+or "sticks" colours the limbs. "Like a pirate", "a party look" and the like
+put on one of twenty named looks (Baker, Parisian, Pirate…), keeping the
+name. Messages like these are matched in `web/public/chat-controls.mjs` and
+read by `breadChange` in `web/public/bread-look.mjs`, where every choice has
+its own list of words; they are answered on the laptop, without a model,
+and recorded in the chat like the other chat controls. Words it cannot place
+get a reply saying so, and nothing changes.
 
 The look is kept on the laptop in `<web user data>/avatar.json` (version 2),
 so every screen shows the same bread. Pages get it with the app state
@@ -117,7 +122,10 @@ room round it to sway and wobble. The icons show it from the knees up with
 the face in the middle. The **Your bread** preview shows all of it, turned
 a little so its crust shows, with the face in the middle across.
 
-`web/bread/customizer.mjs` is the **Your bread** window. It brings its own
+`web/bread/customizer.mjs` is the **Your bread** window. A changed look is
+built apart and its shaders compiled in the background (`compileAsync`)
+before it is shown, so a new kind of material never stalls the page; the old
+look stays until then. It brings its own
 styles and becomes a bottom sheet on narrow screens. Both modules are bundled:
 
 - for the page, `.build/bread-entry.mjs`, served at `/vendor/bread-entry.mjs`
@@ -158,13 +166,15 @@ change of look or mood instead of animating.
 ## Tests
 
 - `web/tests/bread-avatar.test.mjs`: look validation and old looks, every
-  choice and preset, describing in words, sorting presets, mood rules, and
-  saving across a restart.
+  choice and preset, describing in words, changes asked for in the chat and
+  which messages count as one, the name, mood rules, and saving across a
+  restart.
 - `web/tests/browser-link.test.mjs` ("the side panel shows the saved bread…"):
   the look in the extension's view, saving only once paired, and changes
   from the app reaching the panel.
 - With `HCB_BROWSER_EVAL_RUNTIME` set: `bread-avatar-page.test.mjs` (draws,
-  describes in words, picks a preset, customizes, cancels, saves, reloads;
-  the face's place for every kind; turns toward the pointer and back; faces
+  the name and Surprise me, cancels, saves, a change asked for in the chat,
+  reloads; the bread's place for every kind; the floating circle and its
+  name at three widths; turns toward the pointer and back; faces
   forward with reduced motion; every extra drawn on every kind), and in `browser-extension.test.mjs`
   "the side panel shows the same bread as the app and can change it".

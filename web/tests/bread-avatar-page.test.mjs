@@ -39,52 +39,40 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await avatar.click();
   const dialog = page.getByRole('dialog', { name: 'Your bread' });
   await dialog.waitFor();
-  const pressed = name => dialog.getByRole('button', { name, exact: true }).getAttribute('aria-pressed');
-  assert.equal(await pressed('Loaf'), 'true');
-  // Described in words: what was understood is said, and the choices follow.
-  await dialog.getByLabel('Describe your bread').fill('a sleepy croissant in a beret, holding coffee');
-  await dialog.getByLabel('Describe your bread').press('Enter');
-  assert.match(await dialog.locator('.bread-understood').textContent(), /Bread: Croissant.*Hat: Beret.*Holding: Coffee/);
-  for (const name of ['Croissant', 'Beret', 'Coffee', 'Sleepy']) assert.equal(await pressed(name), 'true', name);
-  // Presets are sorted by those words, and replace the whole look.
-  await dialog.getByLabel('Describe your bread').fill('pirate');
-  assert.equal(await dialog.locator('.bread-presets button').first().textContent(), 'Pirate');
-  await dialog.getByRole('button', { name: 'Pirate', exact: true }).click();
-  for (const name of ['Eye patch', 'Bandana', 'Flag']) assert.equal(await pressed(name), 'true', name);
-  assert.equal(await pressed('Beret'), 'false');
-  await dialog.getByRole('button', { name: 'Croissant', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Ube', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Glazed', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Glasses', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Laptop', exact: true }).click();
-  assert.equal(await dialog.locator('.bread-mood').textContent(), 'Working on the laptop');
+  // Only its name and a new look at random are chosen here; the rest is asked for in the chat.
+  assert.equal(await dialog.getByRole('textbox').count(), 1);
+  assert.equal(await dialog.getByRole('textbox', { name: 'Name' }).inputValue(), 'Hot Cross Buns');
+  assert.deepEqual(await dialog.getByRole('button').allTextContents(), ['', 'Cancel', 'Save']);
+  for (const gone of ['Describe it', 'Presets', 'Try a mood', 'Loaf', 'Apply']) assert.equal(await dialog.getByText(gone, { exact: true }).count(), 0, gone);
   // Cancel keeps the old look.
+  await dialog.getByRole('button', { name: 'Surprise me' }).click();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await dialog.waitFor({ state: 'detached' });
   await avatar.click();
-  assert.equal(await pressed('Loaf'), 'true');
-  await dialog.getByRole('button', { name: 'Toast', exact: true }).click();
-  await dialog.getByLabel('Any colour').fill('#336699');
-  await dialog.getByRole('button', { name: 'Seeded', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Beret', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Sneakers', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Blueberry', exact: true }).click();
+  // Surprise me picks a new look (some of these are sure to change) and keeps the name.
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Pip');
+  for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Surprise me' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
+  const saved = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
+  assert.equal(saved.name, 'Pip');
+  assert.notEqual(lookKey(saved), lookKey(DEFAULT_LOOK));
+  await until(async () => (await page.locator('#bread-name').textContent()) === 'Pip');
 
-  const look = { ...DEFAULT_LOOK, kind: 'toast', color: '#336699', texture: 'seeded', hat: 'beret', feet: 'sneakers', limbs: '#3f6fb5' };
-  assert.deepEqual(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look, look);
+  // Asked for in the chat: Hot Cross Buns changes and says what it changed to.
+  await page.waitForFunction(() => document.body.dataset.connection === 'connected' && !!document.querySelector('.rich-composer') && !document.querySelector('#message').disabled, null, { timeout: 60000 });
+  await page.locator('.rich-composer').click();
+  await page.keyboard.type('Make my bread a croissant in a beret, holding coffee');
+  await page.locator('#send').click();
+  await until(async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look.kind === 'croissant');
+  const look = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
+  assert.deepEqual([look.kind, look.hat, look.held, look.name], ['croissant', 'beret', 'coffee', 'Pip']);
+  await page.getByText('Done! I’m now a croissant with a beret, holding a coffee.').waitFor({ timeout: 30000 });
   // Every screen gets the look with the app state.
   await page.reload();
   await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });
-  await avatar.click();
-  await dialog.waitFor();
-  assert.equal(await dialog.getByRole('button', { name: 'Toast', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await dialog.getByRole('button', { name: 'Beret', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await dialog.getByRole('button', { name: 'Sneakers', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await dialog.getByLabel('Any colour').inputValue(), '#336699');
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#bread-name').textContent(), 'Pip');
+  assert.equal(await page.evaluate(() => document.querySelector('#bread-avatar').getAttribute('aria-label')), 'Pip: Here. Change your bread');
   assert.deepEqual(errors, []);
 });
 

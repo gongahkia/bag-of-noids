@@ -316,3 +316,55 @@ export function moodFor({ connected = true, running = false, working = false, wa
   if (finishedAt && now - finishedAt < 4000) return 'happy';
   return 'idle';
 }
+
+// A change to the bread asked for in the chat ("make my bread a croissant in
+// a beret, called Pip"): the new look and what Hot Cross Buns says about it.
+// `look` is left out when nothing in the words could be changed.
+const WITH = {
+  Texture: label => 'a ' + label.toLowerCase() + ' crust', Colour: label => 'a ' + label + ' crust',
+  Hat: label => 'a ' + label.toLowerCase(), Eyewear: label => label.toLowerCase(), 'Round the neck': label => 'a ' + label.toLowerCase(),
+  Feet: label => label.toLowerCase(), Eyes: label => label.toLowerCase().replace(/ eyes$/, '') + ' eyes', Mouth: label => 'a ' + label.toLowerCase(),
+  Cheeks: label => label.toLowerCase(), 'On the bread': label => label.toLowerCase(), 'Arms and legs': label => label + ' arms and legs',
+};
+const NONE = { Hat: 'no hat', Eyewear: 'no eyewear', 'Round the neck': 'nothing round my neck', Holding: 'empty hands', Feet: 'bare feet', Cheeks: 'plain cheeks', 'On the bread': 'nothing on my crust' };
+// "Take off its hat", "remove the glasses": that extra goes.
+const TAKE_OFF = [['hat', /hats?|caps?/], ['eyewear', /glasses|sunglasses|eyewear|goggles|monocle|eye ?patch/], ['neck', /scarf|tie|bow tie|medal|necklace|pearls/],
+  ['held', /whatever (?:it|you)(?:['’]s| is) holding|what (?:it|you)(?:['’]s| is) holding/], ['feet', /shoes|boots|sneakers|socks|skates|slippers|flippers/], ['cheeks', /blush|freckles/]];
+const listed = parts => parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1);
+export function breadChange(text, current = DEFAULT_LOOK) {
+  const before = normalLook(current);
+  // The words that only point at the bread are not part of the change.
+  let said = String(text || '').replace(/\b(?:(?:my|the|your|our)\s+)?(?:bread|avatar|mascot|character|bun buddy)(?:['’]s)?\b|\byourself\b|\byour look\b/gi, ' ');
+  // "Call it Pip", "rename it to Pip", "name my bread Pip".
+  said = said.replace(/^\s*(?:please\s+)?(?:re)?(?:name|call)\s+(?:it\s+)?(?:to\s+)?(?=\S)/i, ' called ')
+    .replace(/\b(?:change|set|make)\s+(?:(?:your|its|the)\s+)?name\s+(?:to\s+)?(?=\S)/i, ' called ');
+  const words = tokens(said);
+  if (/\b(reset|back to (normal|default|the default)|default look|start over)\b/.test(words)) {
+    return { look: { ...DEFAULT_LOOK, name: before.name }, reply: 'Done! I’m back to the plain 🍞 loaf.' };
+  }
+  // A named look ("like a pirate", "dress up as a wizard", "a party look").
+  const best = rankPresets(said)[0], preset = () => ({ look: { ...best.look, name: before.name }, reply: 'Done! I’ve put on my ' + best.label + ' look.' });
+  if (best?.score >= 3 && /\b(like|as|look|style|outfit|theme|dress(ed)? up)\b/.test(words)) return preset();
+  for (const [slot, nouns] of TAKE_OFF) {
+    said = said.replace(new RegExp(`\\b(?:take off|remove|lose|drop|without|get rid of)\\s+(?:(?:the|its|his|her|your|my|that|those)\\s+)?(?:${nouns.source})\\b`, 'gi'), ` no ${slot} `);
+  }
+  const { look, understood } = lookFromWords(said, before);
+  if (!understood.length) {
+    if (best?.score > 0) return preset();
+    return { reply: 'I couldn’t tell what to change. Try something like “make my bread a croissant in a beret”, “give my bread sunglasses” or “call my bread Pip”.' };
+  }
+  const found = Object.fromEntries(understood.map(entry => entry.split(/: (.*)/s)));
+  const extras = [];
+  for (const [heading, label] of Object.entries(found)) {
+    if (heading === 'Bread' || heading === 'Name' || (heading === 'Holding' && label !== 'none')) continue;
+    extras.push(label === 'none' ? NONE[heading] || 'no ' + heading.toLowerCase() : (WITH[heading] || (value => value))(label));
+  }
+  let reply = found.Bread ? 'I’m now a ' + found.Bread.toLowerCase() : '';
+  if (extras.length) reply += (reply ? ' with ' : 'I now have ') + listed(extras);
+  if (found.Holding && found.Holding !== 'none') {
+    const item = (/^[aeiou]/i.test(found.Holding) ? 'an ' : 'a ') + found.Holding.toLowerCase();
+    reply += (reply ? ', holding ' : 'I’m now holding ') + item;
+  }
+  if (found.Name) reply += reply ? ', and my name is ' + found.Name : 'My name is now ' + found.Name;
+  return { look, reply: 'Done! ' + reply + '.' };
+}

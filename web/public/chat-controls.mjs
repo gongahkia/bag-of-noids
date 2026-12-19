@@ -74,6 +74,9 @@ export function chatControl(text) {
   }
   const reactions = /^set (?:quick acknowledgements|chat reactions) to (off|subtle|expressive)$/.exec(normalized);
   if (reactions) return { action: 'reactions', value: reactions[1] };
+  // Changing the bread ("make my bread a croissant in a beret", "give
+  // yourself sunglasses", "call my bread Pip"); bread-look.mjs reads the rest.
+  if (/^(?:make|change|turn|give|dress|put|rename|call|name|paint|colou?r|switch|update|style|take|remove|reset|i want|i['’]d like)\b(?! me\b)(?:\s+\S+){0,5}?\s+(?:(?:my|the|your) (?:bread|avatar|mascot)\b|yourself\b|your (?:look|outfit|hat|cap|glasses|sunglasses|scarf|tie|bow tie|shoes|boots|sneakers|socks|crust|arms|legs|name)\b)/.test(normalized)) return { action: 'bread', text: command };
 }
 
 function selector(value) {

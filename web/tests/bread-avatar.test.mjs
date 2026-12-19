@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { writeFile, mkdir } from 'node:fs/promises';
-import { DEFAULT_LOOK, EXTRAS, EXTRA_SLOTS, PRESETS, KINDS, TEXTURES, lookFromWords, moodFor, normalLook, rankPresets } from '../public/bread-look.mjs';
+import { DEFAULT_LOOK, EXTRAS, EXTRA_SLOTS, PRESETS, KINDS, TEXTURES, breadChange, lookFromWords, moodFor, normalLook, rankPresets } from '../public/bread-look.mjs';
+import { chatControl } from '../public/chat-controls.mjs';
 import { avatarSettings, ICON_SIZES, lookKey, validIcon } from '../avatar-settings.mjs';
 
 test('a look keeps only known kinds, textures, extras and plain colours', () => {
@@ -150,4 +151,38 @@ test('the bread has a name: plain, short, given in words, not part of its icons'
   assert.equal(look.held, 'coffee');
   assert.ok(understood.includes('Name: Sir Crumbs'));
   assert.equal(lookKey({ ...DEFAULT_LOOK, name: 'Sir Crumbs' }), lookKey(DEFAULT_LOOK));
+});
+
+test('the bread can be changed by asking in the chat', () => {
+  const before = { ...DEFAULT_LOOK, hat: 'beret', name: 'Pip' };
+  const change = text => breadChange(text, before);
+  let result = change('make my bread a croissant in a beret, called Sir Crumbs');
+  assert.deepEqual([result.look.kind, result.look.hat, result.look.name], ['croissant', 'beret', 'Sir Crumbs']);
+  assert.equal(result.reply, 'Done! I’m now a croissant with a beret, and my name is Sir Crumbs.');
+  // "my bread" does not itself pick the loaf.
+  result = change('give my bread sunglasses and blue arms');
+  assert.deepEqual([result.look.kind, result.look.eyewear], ['loaf', 'sunglasses']);
+  assert.notEqual(result.look.limbs, DEFAULT_LOOK.limbs);
+  assert.equal(result.reply, 'Done! I now have sunglasses and blue arms and legs.');
+  assert.equal(change('take off your hat').look.hat, 'none');
+  assert.equal(change('call my bread Bob').look.name, 'Bob');
+  assert.equal(change('rename my bread to Bob').look.name, 'Bob');
+  assert.equal(change('change your name to Bob').look.name, 'Bob');
+  // A named look, keeping the name; an extra that shares a word is still just the extra.
+  result = change('dress my bread like a pirate');
+  assert.deepEqual([result.look.eyewear, result.look.neck, result.look.name], ['eyepatch', 'bandana', 'Pip']);
+  assert.equal(result.reply, 'Done! I’ve put on my Pirate look.');
+  assert.deepEqual([change('give yourself a party hat').look.hat, change('give yourself a party hat').look.kind], ['party', 'loaf']);
+  result = change('reset my bread');
+  assert.deepEqual(result.look, { ...DEFAULT_LOOK, name: 'Pip' });
+  result = change('make my bread fly');
+  assert.equal(result.look, undefined);
+  assert.match(result.reply, /couldn’t tell what to change/);
+});
+
+test('chat messages about the bread are handled as a bread change', () => {
+  for (const text of ['Make my bread a croissant', 'put a party hat on my bread', 'take off your hat', 'Could you give yourself sunglasses?', 'call my bread Pip', 'Change your look to a pirate', 'please reset my bread', 'I want my bread to be pink'])
+    assert.deepEqual(chatControl(text)?.action, 'bread', text);
+  for (const text of ['What can my bread wear?', 'Make a croissant recipe', 'tell me about bread', 'give me ideas for my avatar in Slack'])
+    assert.notEqual(chatControl(text)?.action, 'bread', text);
 });
