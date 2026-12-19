@@ -119,7 +119,7 @@ func dataCommand(args []string, out io.Writer) error {
 		return err
 	case "preview":
 		if len(args) < 2 || len(args) > 3 || (len(args) == 3 && args[2] != "--json") {
-			return errors.New("usage: hot-cross-buns data preview knowledge|history|snapshots|all [--json]")
+			return errors.New("usage: hot-cross-buns data preview knowledge|history|chats|snapshots|all [--json]")
 		}
 		p, err := s.PreviewDelete(ctx, args[1])
 		if err != nil {

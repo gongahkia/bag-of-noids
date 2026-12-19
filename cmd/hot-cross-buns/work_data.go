@@ -26,6 +26,10 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 	clearGoal := false
 	var removedConversations []string
 	var sourceMoves []workapp.SourceMove
+	// "/data plan chats" opens straight at that deletion review (Settings).
+	if action == "status" && len(args) == 2 && args[0] == "plan" && args[1] == "chats" {
+		action, args = "plan", args[1:]
+	}
 	switch action {
 	case "finish-restore-review":
 		path := filepath.Join(stateDir, "hot-cross-buns", "data-control", "restore-reviewed.json")
@@ -150,7 +154,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 			return workapp.ControlScreen{}, fmt.Errorf("removed %d files before stopping: %w; refresh and preview remaining data", count, err)
 		}
 		notice = fmt.Sprintf("Removed %d selected private files. Original projects and external copies were preserved.", count)
-		reset = p.Scope == "all" || p.Scope == "history"
+		reset = p.Scope == "all" || p.Scope == "history" || p.Scope == "chats"
 		clearGoal = p.Scope == "all"
 		if p.Scope == "retention" {
 			seen := map[string]bool{}
@@ -163,7 +167,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 			}
 		}
 	case "delete-options":
-		return workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "data", Title: "Choose private content to delete", Blocks: []uisnapshot.Block{{Lines: []string{"Each choice opens a file-count and scope review. Nothing is removed until you confirm that review.", "Deleting a saved fact alone does not erase it from prior transcripts. All retained Work and knowledge includes those local historical copies.", "Original external project files, exports, credentials, provider settings, browser profiles, and shared usage counters remain."}}}}, Actions: []workapp.ControlAction{{Key: "K", Label: "Saved knowledge and retrieval cache", Action: "plan", Args: []string{"knowledge"}}, {Key: "H", Label: "Work history, transcripts, and excerpts", Action: "plan", Args: []string{"history"}}, {Key: "S", Label: "Unused source snapshots", Action: "plan", Args: []string{"snapshots"}}, {Key: "A", Label: "All retained Work and knowledge", Action: "plan", Args: []string{"all"}}}}, nil
+		return workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "data", Title: "Choose private content to delete", Blocks: []uisnapshot.Block{{Lines: []string{"Each choice opens a file-count and scope review. Nothing is removed until you confirm that review.", "Deleting a saved fact alone does not erase it from prior transcripts. All retained Work and knowledge includes those local historical copies.", "Original external project files, exports, credentials, provider settings, browser profiles, and shared usage counters remain."}}}}, Actions: []workapp.ControlAction{{Key: "K", Label: "Saved knowledge and retrieval cache", Action: "plan", Args: []string{"knowledge"}}, {Key: "H", Label: "Work history, transcripts, and excerpts", Action: "plan", Args: []string{"history"}}, {Key: "C", Label: "All chats and memory", Action: "plan", Args: []string{"chats"}}, {Key: "S", Label: "Unused source snapshots", Action: "plan", Args: []string{"snapshots"}}, {Key: "A", Label: "All retained Work and knowledge", Action: "plan", Args: []string{"all"}}}}, nil
 	}
 	view, err := s.Inventory(ctx)
 	if err != nil {

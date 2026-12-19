@@ -82,6 +82,8 @@ func run(args []string, out io.Writer) error {
 		return setupCommand(args[1:], out)
 	case "data":
 		return dataCommand(args[1:], out)
+	case "factory-reset":
+		return factoryResetCommand(args[1:], out)
 	case "usage":
 		return usageCommand(args[1:], out)
 	case "config", "-c":

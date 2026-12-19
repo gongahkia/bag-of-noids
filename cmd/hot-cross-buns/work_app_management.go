@@ -204,8 +204,8 @@ func (c hotCrossBunsAppController) prepareDataAction(change workrun.AppChange) (
 			return store.Export(ctx, v.Path)
 		}}, nil
 	}
-	if v.Action == "delete" && !slices.Contains([]string{"knowledge", "history", "snapshots", "all"}, v.Scope) {
-		return workrun.AppMutation{}, errors.New("delete requires scope knowledge, history, snapshots or all")
+	if v.Action == "delete" && !slices.Contains([]string{"knowledge", "history", "chats", "snapshots", "all"}, v.Scope) {
+		return workrun.AppMutation{}, errors.New("delete requires scope knowledge, history, chats, snapshots or all")
 	}
 	return workrun.AppMutation{AfterRun: true, Summary: "Opened the data review. No content has been deleted, restored or relinked.", Preview: map[string]any{"action": v.Action, "scope": v.Scope, "effect": "Opens the canonical data review after this reply; final confirmation remains in the review screen."}, Apply: func(ctx context.Context) (any, error) {
 		action := "status"

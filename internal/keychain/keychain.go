@@ -129,3 +129,38 @@ func ForProcess() Backend {
 	}
 	return nil
 }
+
+// Clear deletes every secret Hot Cross Buns saved for its connections (the
+// factory reset): each Keychain item under this service, or each file of a
+// test folder. Subfolders of a test folder belong to other stores and stay.
+func Clear(backend Backend) error {
+	switch b := backend.(type) {
+	case system:
+		// Each call deletes one matching item; stop when none is left.
+		for range 10000 {
+			if exec.Command("/usr/bin/security", "delete-generic-password", "-s", service).Run() != nil {
+				return nil
+			}
+		}
+		return errors.New("could not clear saved connection keys")
+	case directory:
+		entries, err := os.ReadDir(string(b))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if entry.Type().IsRegular() {
+				if err := os.Remove(filepath.Join(string(b), entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+		}
+		return nil
+	case nil:
+		return nil
+	}
+	return errors.New("unknown secret store")
+}

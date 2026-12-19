@@ -193,8 +193,23 @@ func roots(scope string) ([]string, error) {
 	if group, ok := content[scope]; ok {
 		return append([]string(nil), group...), nil
 	}
+	// Chats and memory: every transcript and everything learned from them,
+	// together, so no earlier copy of a remembered fact is left behind.
+	// Scheduled tasks, snapshots and settings stay.
+	if scope == "chats" {
+		seen := map[string]bool{}
+		var paths []string
+		for _, path := range append(append([]string(nil), content["history"]...), content["knowledge"]...) {
+			if !seen[path] {
+				seen[path] = true
+				paths = append(paths, path)
+			}
+		}
+		sort.Strings(paths)
+		return paths, nil
+	}
 	if scope != "all" && scope != "retention" {
-		return nil, errors.New("scope must be knowledge, history, snapshots, or all")
+		return nil, errors.New("scope must be knowledge, history, chats, snapshots, or all")
 	}
 	var paths []string
 	for _, group := range content {
@@ -348,6 +363,9 @@ func (s Store) PreviewDelete(ctx context.Context, scope string) (Plan, error) {
 	if scope == "history" {
 		p.Notes = append(p.Notes, "Saved facts and source snapshots remain. Goal and job conversation links will be cleared so future work starts a fresh conversation. Retained attachment copies, file versions, file edit drafts and connected request receipts are deleted too; original local files and external exports remain. Deleting receipts does not undo external effects; verify any unconfirmed requests before removing them.")
 	}
+	if scope == "chats" {
+		p.Notes = append(p.Notes, "Every chat, its attachments and Work results, and everything Hot Cross Buns has remembered or learned from them are deleted together. Scheduled tasks stay and start a fresh conversation next time they run; connections, settings, saved passwords and source snapshots stay. Deleting receipts does not undo external effects.")
+	}
 	if scope == "snapshots" {
 		p.Notes = append(p.Notes, "Referenced snapshots are protected. Use all private content to delete snapshots and the retained Work that refers to them.")
 	}
@@ -429,7 +447,7 @@ func (s Store) applyLocked(ctx context.Context, id string) (int, error) {
 			removed++
 		}
 	}
-	if p.Scope == "history" {
+	if p.Scope == "history" || p.Scope == "chats" {
 		if err = s.clearConversationLinks(nil); err != nil {
 			return removed, err
 		}
