@@ -455,18 +455,21 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 }
 @media (prefers-reduced-motion: reduce) { .composer-progress::details-content, .review-queue::details-content { transition: none; } .composer-progress .task-check { animation: none !important; } }
 
-.inline-approval { border-top: 1px solid var(--line); margin-top: .25rem; padding: .3rem .1rem 0; font-size: .78rem; overflow-wrap: anywhere; }
-.inline-approval-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .1rem .5rem; }
-.inline-approval-toggle { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; min-width: 0; padding-inline: .25rem; font-size: inherit; font-weight: 600; color: inherit; }
+.inline-approval { margin-top: .35rem; overflow-wrap: anywhere; }
+.inline-approval-header { display: flex; align-items: center; min-width: 0; }
+.inline-approval-toggle { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; padding: 0; text-align: left; color: #37352f; }
+.inline-approval-toggle > .disclosure-icon { width: .9rem; height: .9rem; color: var(--muted); flex: none; }
 .inline-approval-toggle[aria-expanded="true"] > .disclosure-icon { rotate: 90deg; }
-.inline-approval-actions { display: flex; flex-wrap: wrap; gap: .2rem; }
-.inline-approval-actions .icon-button { width: 2.5rem; height: 2.5rem; }
+.inline-approval-scope { margin: 0; }
+.inline-approval-rule { margin: 0; font-size: .82rem; }
+/* The choices are the card's text buttons: the suggested one in dark text, the rest muted. */
+.inline-approval-actions .approval-choice { min-height: 2.25rem; padding: 0 .55rem; font-size: .875rem; font-weight: 500; }
+.inline-approval-actions .approval-choice:first-child { margin-left: -.55rem; }
+.inline-approval-actions .approval-primary { background: transparent; color: #37352f; font-weight: 600; }
+.inline-approval-actions .approval-primary:hover:not(:disabled) { background: var(--paper); }
+.inline-approval-actions .icon-button { width: 2.25rem; height: 2.25rem; }
 .inline-approval-actions .icon-button svg { width: 1rem; height: 1rem; }
-.inline-approval-scope { margin: 0 .25rem .3rem; color: var(--muted); }
-.inline-approval-actions .approval-choice { min-height: 2.5rem; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--line); font-size: .82rem; font-weight: 600; }
-.inline-approval-rule { margin: 0 .25rem .3rem; }
-.inline-approval .link-button { background: none; border: 0; padding: 0 .25rem; color: var(--muted); text-decoration: underline; font-size: .75rem; cursor: pointer; }
-@media (max-width: 640px) { .inline-approval-actions { width: 100%; } .inline-approval-actions .approval-choice { flex: 1 1 auto; } }
+.inline-approval .link-button { justify-self: start; background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: .78rem; cursor: pointer; }
 .inline-approval-details { max-height: min(16rem, 30dvh); overflow: auto; scrollbar-width: thin; padding: .15rem .25rem .25rem; }
 .inline-approval-details p { margin: .4rem 0; }
 .inline-approval-details h3 { font-size: inherit; }

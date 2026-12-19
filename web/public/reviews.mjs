@@ -116,10 +116,12 @@ export function browserReview(preview) {
 }
 
 export function inlineApproval({ choose, correct }) {
-  const root = element('section', undefined, 'inline-approval');
+  // Drawn as the shared card (card.mjs styles): title, text, then the choices
+  // along the bottom, like the follow-up cards.
+  const root = element('section', undefined, 'inline-approval info-card');
   root.hidden = true;
   const header = element('div', undefined, 'inline-approval-header');
-  const toggle = element('button', undefined, 'quiet inline-approval-toggle');
+  const toggle = element('button', undefined, 'inline-approval-toggle info-card-title');
   toggle.type = 'button';
   const title = element('span');
   title.id = 'inline-approval-title';
@@ -127,11 +129,11 @@ export function inlineApproval({ choose, correct }) {
   const chevron = icon('chevron-right');
   chevron.classList.add('disclosure-icon');
   toggle.append(chevron, title);
-  const actions = element('div', undefined, 'inline-approval-actions');
+  const actions = element('div', undefined, 'inline-approval-actions info-card-actions');
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Approval choices');
-  header.append(toggle, actions);
-  const scope = element('p', undefined, 'inline-approval-scope');
+  header.append(toggle);
+  const scope = element('p', undefined, 'inline-approval-scope info-card-body');
   scope.id = 'inline-approval-scope';
   actions.setAttribute('aria-describedby', scope.id);
   const details = element('div', undefined, 'inline-approval-details');
@@ -141,7 +143,9 @@ export function inlineApproval({ choose, correct }) {
   toggle.setAttribute('aria-controls', details.id);
   const rule = element('p', undefined, 'inline-approval-rule hint');
   rule.hidden = true;
-  root.append(header, scope, rule, details);
+  const main = element('div', undefined, 'info-card-main');
+  main.append(header, scope, details, rule, actions);
+  root.append(main);
   let id, context;
   const corrections = [];
 
@@ -152,7 +156,7 @@ export function inlineApproval({ choose, correct }) {
   toggle.addEventListener('click', () => expand(details.hidden));
 
   function textButton(label, run, primary = false, description) {
-    const button = element('button', label, primary ? 'approval-choice approval-primary' : 'approval-choice');
+    const button = element('button', label, primary ? 'approval-choice approval-primary' : 'approval-choice quiet');
     button.type = 'button';
     if (description) button.title = description;
     button.addEventListener('click', run);
@@ -231,7 +235,7 @@ export function inlineApproval({ choose, correct }) {
       const fix = element('button', 'Request a correction instead', 'link-button');
       fix.type = 'button';
       fix.addEventListener('click', () => correct(review, owner));
-      rule.after(fix);
+      actions.after(fix);
       corrections.push(fix);
     }
     expand(!scope.textContent);
