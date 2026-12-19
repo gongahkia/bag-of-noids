@@ -31,6 +31,36 @@ function diagramRenderer() {
   return mermaid;
 }
 
+// The chat is rebuilt whenever it changes, so a diagram is drawn once and
+// kept by its source; redrawing every past diagram on each send was slow and
+// flashed Mermaid's drafts. Mermaid lays a draft out in the page to measure
+// it, so drafts go in a box off-screen that nobody sees.
+const diagrams = new Map();
+let diagramStage;
+function drawDiagram(source) {
+  const known = diagrams.get(source);
+  if (typeof known === "string") return Promise.resolve(known);
+  if (known) return known;
+  if (!diagramStage?.isConnected) {
+    diagramStage = element("div", undefined, "diagram-stage");
+    diagramStage.setAttribute("aria-hidden", "true");
+    diagramStage.style.cssText = "position:fixed;left:-10000px;top:0;width:1000px;visibility:hidden;pointer-events:none;contain:layout paint";
+    document.body.append(diagramStage);
+  }
+  const drawing = diagramRenderer().then(renderer => {
+    const stage = element("div");
+    diagramStage.append(stage);
+    return renderer.render("diagram-" + ++diagramId, source, stage).finally(() => stage.remove());
+  }).then(({ svg }) => {
+    diagrams.delete(source);
+    diagrams.set(source, svg);
+    if (diagrams.size > 64) diagrams.delete(diagrams.keys().next().value);
+    return svg;
+  }, error => { diagrams.delete(source); throw error; });
+  diagrams.set(source, drawing);
+  return drawing;
+}
+
 function previewFrame(source, language) {
   const frame = element("iframe");
   frame.className = language + "-preview";
@@ -184,14 +214,19 @@ function richBlock(code, language) {
   sourceDetails.append(sourceSummary, codeBlock(source, language));
   block.append(output, sourceDetails);
   if (language === "mermaid") {
-    output.textContent = "Rendering diagram…";
-    void diagramRenderer().then(renderer => renderer.render("diagram-" + ++diagramId, source)).then(({ svg }) => {
+    const show = svg => {
       output.replaceChildren(DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true }));
       output.setAttribute("aria-label", "Mermaid diagram");
-    }).catch(() => {
-      output.textContent = "This diagram could not be rendered. Check the source below.";
-      sourceDetails.open = true;
-    });
+    };
+    const drawn = diagrams.get(source);
+    if (typeof drawn === "string") show(drawn);
+    else {
+      output.textContent = "Rendering diagram…";
+      void drawDiagram(source).then(show).catch(() => {
+        output.textContent = "This diagram could not be rendered. Check the source below.";
+        sourceDetails.open = true;
+      });
+    }
   } else output.append(previewFrame(source, language));
   return block;
 }
