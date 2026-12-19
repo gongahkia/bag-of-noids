@@ -34,12 +34,12 @@ export const EXTRAS = Object.freeze({
     ['beret', 'Beret', ['french', 'artist', 'painter']],
     ['chef', 'Chef’s hat', ['chef', 'toque', 'cook', 'baker', 'kitchen']],
     ['beanie', 'Beanie', ['woolly hat', 'toque', 'winter hat', 'knit hat', 'cosy', 'cozy']],
-    ['cap', 'Cap', ['baseball cap', 'sporty', 'snapback']],
+    ['cap', 'Cap', ['baseball cap', 'sporty', 'snapback', 'hat']],
     ['top-hat', 'Top hat', ['fancy', 'gentleman', 'formal', 'magician', 'posh']],
     ['crown', 'Crown', ['king', 'queen', 'royal', 'royalty', 'regal']],
     ['party', 'Party hat', ['party', 'birthday', 'celebrate', 'celebration', 'cone hat']],
     ['flowers', 'Flower crown', ['flower', 'flowers', 'floral', 'garden', 'spring', 'daisy']],
-    ['bucket', 'Bucket hat', ['fishing', 'festival', 'summer hat']],
+    ['bucket', 'Bucket hat', ['fishing', 'festival', 'summer hat', 'cool hat']],
     ['cowboy', 'Cowboy hat', ['cowboy', 'cowgirl', 'western', 'yeehaw', 'ranch']],
     ['headphones', 'Headphones', ['music', 'dj', 'listening', 'headset', 'gamer']],
     ['halo', 'Halo', ['angel', 'angelic', 'saint', 'good']],
@@ -236,6 +236,8 @@ export function lookFromWords(text, current = DEFAULT_LOOK) {
     for (const [id, name, synonyms] of list) {
       for (const candidate of [name, ...(synonyms || []), id.replace(/-/g, ' ')]) {
         const value = String(candidate).toLowerCase().replace(/[’']/g, '');
+        // A word already part of a longer phrase ("cool" in "cool hat") is not read again.
+        if (used.some(phrase => phrase.length > value.length && has(` ${phrase} `, value))) continue;
         if (value.length > length && has(words, value)) { best = id; length = value.length; phrase = value; }
       }
     }

@@ -175,14 +175,18 @@ test('the bread can be changed by asking in the chat', () => {
   assert.deepEqual([change('give yourself a party hat').look.hat, change('give yourself a party hat').look.kind], ['party', 'loaf']);
   result = change('reset my bread');
   assert.deepEqual(result.look, { ...DEFAULT_LOOK, name: 'Pip' });
+  // "Cool" is a sunglasses word, but in "a cool hat" it only picks the hat.
+  result = change('give the crossaint a cool hat');
+  assert.deepEqual([result.look.hat, result.look.eyewear], ['bucket', 'none']);
+  assert.equal(change('give yourself a hat').look.hat, 'cap');
   result = change('make my bread fly');
   assert.equal(result.look, undefined);
   assert.match(result.reply, /couldn’t tell what to change/);
 });
 
 test('chat messages about the bread are handled as a bread change', () => {
-  for (const text of ['Make my bread a croissant', 'put a party hat on my bread', 'take off your hat', 'Could you give yourself sunglasses?', 'call my bread Pip', 'Change your look to a pirate', 'please reset my bread', 'I want my bread to be pink'])
+  for (const text of ['Make my bread a croissant', 'put a party hat on my bread', 'take off your hat', 'Could you give yourself sunglasses?', 'call my bread Pip', 'Change your look to a pirate', 'please reset my bread', 'I want my bread to be pink', 'give the crossaint a cool hat', 'give the croissant sunglasses', 'make my loaf blue'])
     assert.deepEqual(chatControl(text)?.action, 'bread', text);
-  for (const text of ['What can my bread wear?', 'Make a croissant recipe', 'tell me about bread', 'give me ideas for my avatar in Slack'])
+  for (const text of ['What can my bread wear?', 'Make a croissant recipe', 'tell me about bread', 'give me ideas for my avatar in Slack', 'make the croissant recipe vegan', 'give the toast more butter in this recipe'])
     assert.notEqual(chatControl(text)?.action, 'bread', text);
 });
