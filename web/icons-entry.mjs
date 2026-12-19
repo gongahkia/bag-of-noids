@@ -5,7 +5,7 @@ import {
   Lightbulb, ListChecks, BookOpen, Check, CircleDashed, CircleAlert, Pause,
   Square, WifiOff, Copy, LoaderCircle, Link, Bookmark, Settings, Eye, History,
   Quote, Reply, GitFork, Smile, Cpu, Trash2, RotateCcw, RefreshCw, Play, ArrowDown, ChevronUp, Power, Download, FolderCheck, ShieldCheck, Smartphone,
-  Camera, Menu, Star,
+  Camera, Menu, Star, Ellipsis,
 } from 'lucide';
 export { default as brandCatalog } from '../internal/branding/catalog.json' with { type: 'json' };
 import activityIcons from '../internal/workactivity/icon-names.json' with { type: 'json' };
@@ -25,7 +25,7 @@ const catalog = {
   square: Square, 'wifi-off': WifiOff, copy: Copy, 'loader-circle': LoaderCircle,
   link: Link, bookmark: Bookmark, settings: Settings, eye: Eye, history: History,
   power: Power, download: Download, cpu: Cpu, 'trash-2': Trash2, 'rotate-ccw': RotateCcw, 'refresh-cw': RefreshCw, play: Play, 'arrow-down': ArrowDown, 'chevron-up': ChevronUp, smartphone: Smartphone, star: Star,
-  camera: Camera, menu: Menu,
+  camera: Camera, menu: Menu, ellipsis: Ellipsis,
 };
 const aliases = { microsoft365: 'mail', linear: 'list-checks', todoist: 'list-checks', dropbox: 'folder-search', remote_mcp: 'code', http_json: 'code', send: 'arrow-up', close: 'x', chevron: 'chevron-down', helpers: 'workflow', file: 'file-text' };
 export const activityIconNames = Object.freeze(activityIcons);
