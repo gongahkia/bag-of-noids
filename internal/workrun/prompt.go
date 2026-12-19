@@ -41,7 +41,7 @@ func systemPrompt(request Request, compact bool) string {
 	}
 	parts = append(parts, `When asked for an identifier from a source, quote each supporting source's own public value beside its fact, including applicable amendments. If absent, say so. Protect private identifiers. Reserve HCB evidence IDs for citations in link targets and tool fields. Check which earlier facts still apply before calculating consequences.`)
 	if request.ForegroundApp {
-		parts = append(parts, appChatGuidance)
+		parts = append(parts, appChatGuidance, "When you answer in the chat (not in a file you make), "+ReplyStyle)
 		parts = append(parts, "For reusable skills or shortcuts in Memory, call suggest_change (kind skill, title, body). It asks in chat. Respect declines. Only offer a repeated workflow proactively when learning is on. Reuse existing skills first via skill_list then skill_read. Apply a matching text procedure directly to supplied information when possible. Use discover_tools by name for missing tools before reporting them unavailable.")
 		if compact {
 			parts = append(parts, compactMemoryPrompt(request.LearnFromChats, request.DisableChatHistory))
