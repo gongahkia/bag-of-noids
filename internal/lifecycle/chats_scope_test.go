@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,10 +16,14 @@ func TestChatsScopeDeletesChatsAndMemoryOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	removed := []string{"conversations/c1/transcript.jsonl", "memory/facts.json", "learnings/l.json", "work-history/w.json", "retrieval/index.json", "observations/o.json"}
+	removed := []string{"conversations/c1/transcript.jsonl", "memory/facts.json", "learnings/l.json", "traces/t.txt", "retrieval/index.json", "observations/o.json"}
 	kept := []string{"goals/g.json", "jobs/definitions/j.json", "snapshots/manifests/s.json", "usage/u.json"}
 	for _, path := range append(append([]string(nil), removed...), kept...) {
-		writeFixture(t, root, path, "synthetic")
+		text := "synthetic"
+		if strings.HasSuffix(path, ".json") {
+			text = "{}"
+		}
+		writeFixture(t, root, path, text)
 	}
 	p, err := s.PreviewDelete(context.Background(), "chats")
 	if err != nil {
