@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
@@ -49,5 +50,22 @@ func TestVoiceSettingsAcceptEveryListedModelAndCloudService(t *testing.T) {
 	}
 	if err := (config.DesktopSettings{Voice: config.VoiceSettings{Provider: speech.LocalProvider, Model: "large-v1"}}).Validate(); err == nil {
 		t.Fatal("an unlisted local model was accepted")
+	}
+}
+
+func TestSpeechOnlyServicesReadTheirKeyFromTheirOwnVariable(t *testing.T) {
+	t.Setenv("HOT_CROSS_BUNS_STATE_DIR", t.TempDir())
+	t.Setenv("HOT_CROSS_BUNS_CONFIG_DIR", t.TempDir())
+	settings := config.Default()
+	settings.Desktop.Voice = config.VoiceSettings{Enabled: true, Provider: "deepgram"}
+	t.Setenv("DEEPGRAM_API_KEY", "")
+	_, status, err := resolveVoiceConfiguration(settings, t.TempDir())
+	if err != nil || status.Ready || !strings.Contains(status.Issue, "Paste this service's API key") || status.Model != "nova-3" {
+		t.Fatalf("without a key: %#v %v", status, err)
+	}
+	t.Setenv("DEEPGRAM_API_KEY", "dg-test")
+	backend, status, err := resolveVoiceConfiguration(settings, t.TempDir())
+	if err != nil || !status.Ready || backend.APIKey != "dg-test" {
+		t.Fatalf("with a key: %#v %v", status, err)
 	}
 }

@@ -148,3 +148,24 @@ test('every voice provider Go accepts can be chosen, and on-device ones show liv
     local.voice.close();
   }
 });
+
+test('saved speech-only keys reach the Go helper as environment variables and never come back', async () => {
+  const store = new Map();
+  const secrets = { get: async name => store.get(name) ?? null, set: async (name, value) => { store.set(name, value); }, remove: async name => { store.delete(name); } };
+  const envs = [];
+  const host = new EventEmitter();
+  Object.assign(host, { context: 'chat-a', env: { PATH: '/bin' }, backend: { state: {}, refreshPreferences: async () => {} }, sessions: {}, mutable() {} });
+  const voice = browserVoice(host, { secrets, eleven: { status: { ready: false } }, run: async (_binary, _workspace, env) => { envs.push(env); return { ready: true, route: 'r' }; } });
+  await voice.saveSpeechKey('deepgram', 'dg-secret');
+  await voice.action({ context: 'chat-a', action: 'status' });
+  assert.equal(envs.at(-1).DEEPGRAM_API_KEY, 'dg-secret');
+  assert.equal(store.get('speech-deepgram'), 'dg-secret');
+  const status = await voice.keyStatus();
+  assert.equal(status.speech_keys.deepgram, 'saved');
+  assert.equal(JSON.stringify(status).includes('dg-secret'), false);
+  await assert.rejects(voice.saveSpeechKey('openai', 'x'), /listed transcription service/);
+  await voice.removeSpeechKey('deepgram');
+  await voice.action({ context: 'chat-a', action: 'status' });
+  assert.equal(envs.at(-1).DEEPGRAM_API_KEY, undefined);
+  voice.close();
+});

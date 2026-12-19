@@ -29,17 +29,23 @@ var openAIFormat = map[string]struct{ BaseURL, Model string }{
 	"openai":            {"https://api.openai.com/v1", DefaultOpenAIModel},
 	"groq":              {"https://api.groq.com/openai/v1", "whisper-large-v3-turbo"},
 	"mistral":           {"https://api.mistral.ai/v1", "voxtral-mini-latest"},
+	"together":          {"https://api.together.ai/v1", "openai/whisper-large-v3"},
 	"openai-compatible": {"", ""},
 }
 
 // CloudProviders lists the cloud services dictation can use.
 func CloudProviders() []string {
-	return []string{"openai", "gemini", "groq", "mistral", "openai-compatible"}
+	return []string{"openai", "gemini", "groq", "mistral", "together", "deepgram", "elevenlabs", "xai", "cartesia", "assemblyai", "soniox", "openai-compatible"}
 }
 
 // DefaultCloudModel is the model used when none is chosen, or "" when the
 // user must name one.
-func DefaultCloudModel(provider string) string { return openAIFormat[provider].Model }
+func DefaultCloudModel(provider string) string {
+	if service, ok := speechServices[provider]; ok {
+		return service.Model
+	}
+	return openAIFormat[provider].Model
+}
 
 type Config struct {
 	Provider, Model, APIKey, BaseURL string
@@ -92,8 +98,13 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 	if strings.TrimSpace(config.APIKey) == "" {
 		return result, errors.New("configure this voice provider's API key in Settings → Models first")
 	}
-	if len(config.Model) > 128 || strings.ContainsAny(config.Model, "/\\\r\n") {
+	// Model IDs such as openai/whisper-large-v3 may hold a slash; Gemini's
+	// goes into a URL path and is escaped there.
+	if len(config.Model) > 128 || strings.ContainsAny(config.Model, "\\\r\n?#") || strings.Contains(config.Model, "..") {
 		return result, errors.New("invalid transcription model")
+	}
+	if service, ok := speechServices[config.Provider]; ok {
+		return transcribeService(ctx, config, recording, service)
 	}
 	var request *http.Request
 	var err error
@@ -135,6 +146,11 @@ func Transcribe(ctx context.Context, config Config, recording Recording) (Result
 		}
 		if recording.Language != "" {
 			if err = writer.WriteField("language", strings.Split(recording.Language, "-")[0]); err != nil {
+				return result, err
+			}
+		} else if config.Provider == "together" {
+			// Together assumes English unless asked to detect.
+			if err = writer.WriteField("language", "auto"); err != nil {
 				return result, err
 			}
 		}

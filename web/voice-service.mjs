@@ -6,9 +6,19 @@ import { activeVoiceControl } from './run-control.mjs';
 
 // Must match the providers Go accepts (internal/config/desktop.go); a test
 // checks the two lists agree.
-export const VOICE_PROVIDERS = ['whisper-local', 'apple-speech', 'parakeet', 'openai', 'gemini', 'groq', 'mistral', 'openai-compatible'];
+export const VOICE_PROVIDERS = ['whisper-local', 'apple-speech', 'parakeet', 'openai', 'gemini', 'groq', 'mistral', 'together', 'deepgram', 'elevenlabs', 'xai', 'cartesia', 'assemblyai', 'soniox', 'openai-compatible'];
 // On-device providers are free and fast enough to show live text while recording.
 const ON_DEVICE_PROVIDERS = ['whisper-local', 'apple-speech', 'parakeet'];
+// Speech-only services have no place in Provider setup, so their keys are
+// saved here, in the Keychain, and reach the Go speech helper as these
+// environment variables. ElevenLabs shares the live-voice key.
+export const SPEECH_KEYS = {
+  elevenlabs: { secret: 'elevenlabs', env: 'ELEVENLABS_API_KEY' },
+  deepgram: { secret: 'speech-deepgram', env: 'DEEPGRAM_API_KEY' },
+  cartesia: { secret: 'speech-cartesia', env: 'CARTESIA_API_KEY' },
+  assemblyai: { secret: 'speech-assemblyai', env: 'ASSEMBLYAI_API_KEY' },
+  soniox: { secret: 'speech-soniox', env: 'SONIOX_API_KEY' },
+};
 
 // Audio grants belong to a backend instance as well as a conversation. They
 // expire and are consumed once; switching away invalidates outstanding work.
@@ -22,7 +32,18 @@ export function browserVoice(host, { run = runSpeechRequest, now = Date.now, ele
     const [key, voice] = await Promise.all([secrets.get('elevenlabs'), secrets.get('elevenlabs-voice')]);
     eleven = elevenLabs({ ...host.env, ...(key ? { ELEVENLABS_API_KEY: key, ELEVENLABS_VOICE_ID: voice || host.env?.ELEVENLABS_VOICE_ID || defaultElevenVoice } : {}) });
   };
-  const ready = reloadEleven().catch(() => {});
+  // Saved speech keys, loaded once and refreshed when one is saved or removed.
+  let speechEnv = {};
+  const reloadSpeechKeys = async () => {
+    if (!secrets) return;
+    const next = {};
+    for (const { secret, env } of Object.values(SPEECH_KEYS)) {
+      const value = await secrets.get(secret).catch(() => null);
+      if (value) next[env] = value;
+    }
+    speechEnv = next;
+  };
+  const ready = Promise.all([reloadEleven(), reloadSpeechKeys()]).catch(() => {});
   const grants = new Map();
   let closed = false, configuring = false, revision = 0, download, live;
   const current = grant => !closed && grant.owner === host.backend && grant.context === host.context && !host.sessions.switching && !host.backend?.closed && !host.backend?.state?.panel && !host.backend?.state?.external;
@@ -30,7 +51,7 @@ export function browserVoice(host, { run = runSpeechRequest, now = Date.now, ele
     host.mutable();
     if (closed || context !== host.context || host.sessions.switching || host.backend.state?.panel) throw new Error('Return to the original chat before using voice.');
   };
-  const call = (request, signal) => run(host.binary, host.workspace, host.env, request, signal);
+  const call = (request, signal) => run(host.binary, host.workspace, { ...host.env, ...speechEnv }, request, signal);
   const projection = ({ realtime_issue: issue, ...value }) => ({
     ...value, realtime: issue ? { ready: false, issue } : eleven.status,
   });
@@ -208,25 +229,44 @@ export function browserVoice(host, { run = runSpeechRequest, now = Date.now, ele
         return { context: grant.context, text: result.text };
       } finally { disconnected?.removeEventListener('abort', abort); grants.delete(id); }
     },
+    // Saving or removing a speech-only service's key (laptop only).
+    async saveSpeechKey(provider, key) {
+      const entry = SPEECH_KEYS[provider];
+      if (!entry || provider === 'elevenlabs') throw new Error('Choose a listed transcription service.');
+      if (!secrets) throw new Error('Saving keys is unavailable here.');
+      await secrets.set(entry.secret, key);
+      await reloadSpeechKeys(); revision++; changed();
+      return { saved: true };
+    },
+    async removeSpeechKey(provider) {
+      const entry = SPEECH_KEYS[provider];
+      if (!entry || provider === 'elevenlabs') throw new Error('Choose a listed transcription service.');
+      if (!secrets) return { saved: false };
+      await secrets.remove(entry.secret);
+      await reloadSpeechKeys(); revision++; changed();
+      return { saved: false };
+    },
     // Saving or removing the optional ElevenLabs key (laptop only).
     async saveKey(key, voice) {
       if (!secrets) throw new Error('Saving keys is unavailable here.');
       if (voice !== undefined && voice !== '' && !/^[a-zA-Z0-9]{1,64}$/.test(voice)) throw new Error('Paste an ElevenLabs voice ID (letters and digits).');
       await secrets.set('elevenlabs', key);
       if (voice) await secrets.set('elevenlabs-voice', voice); else await secrets.remove('elevenlabs-voice');
-      await reloadEleven(); changed();
+      await Promise.all([reloadEleven(), reloadSpeechKeys()]); revision++; changed();
       return { saved: true };
     },
     async removeKey() {
       if (!secrets) return { saved: false };
       endLive();
       await secrets.remove('elevenlabs'); await secrets.remove('elevenlabs-voice');
-      await reloadEleven(); changed();
+      await Promise.all([reloadEleven(), reloadSpeechKeys()]); revision++; changed();
       return { saved: false };
     },
     async keyStatus() {
       const saved = secrets ? !!(await secrets.get('elevenlabs')) : false;
-      return { eleven_key: saved ? 'saved' : host.env?.ELEVENLABS_API_KEY ? 'environment' : 'none' };
+      const speech = {};
+      for (const [provider, { env }] of Object.entries(SPEECH_KEYS)) speech[provider] = speechEnv[env] ? 'saved' : host.env?.[env] ? 'environment' : 'none';
+      return { eleven_key: saved ? 'saved' : host.env?.ELEVENLABS_API_KEY ? 'environment' : 'none', speech_keys: speech };
     },
     close() { closed = true; changed(); download?.controller.abort(); host.off('change', changed); },
   };

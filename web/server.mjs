@@ -884,6 +884,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         throw new RequestError(400, 'This setup step is unavailable.');
       }
       case 'voice-key':
+        if (body.provider !== undefined && (typeof body.provider !== 'string' || body.provider.length > 64)) throw new RequestError(400, 'Choose a listed transcription service.');
+        if (body.provider && body.action === 'save') return voice.saveSpeechKey(body.provider, body.key);
+        if (body.provider && body.action === 'remove') return voice.removeSpeechKey(body.provider);
         if (body.action === 'save') return voice.saveKey(body.key, body.voice);
         if (body.action === 'remove') return voice.removeKey();
         return voice.keyStatus();

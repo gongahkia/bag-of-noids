@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"runtime"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -206,7 +207,11 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 		key = credential.Key
 	}
 	if key == "" {
-		key = os.Getenv(model.APIKeyEnvironment(model.Provider(provider)))
+		if variable := speech.KeyEnvironment(provider); variable != "" {
+			key = strings.TrimSpace(os.Getenv(variable))
+		} else {
+			key = os.Getenv(model.APIKeyEnvironment(model.Provider(provider)))
+		}
 	}
 	status.Ready = key != ""
 	if status.Ready {
@@ -222,6 +227,9 @@ func resolveVoiceConfiguration(settings config.Settings, stateDir string) (speec
 	if !status.Ready {
 		if status.Issue == "" {
 			status.Issue = "Configure the " + provider + " API key in Settings → Models to use dictation."
+			if speech.KeyEnvironment(provider) != "" {
+				status.Issue = "Paste this service's API key below to use it for dictation."
+			}
 		}
 	}
 	return speech.Config{Provider: provider, Model: selected, APIKey: key, BaseURL: settings.ProviderEndpoint(provider)}, status, nil

@@ -15,7 +15,7 @@ const { outputFiles } = await build({ entryPoints: [fileURLToPath(new URL('../pu
 const { voiceInput } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function fixture({ enabled = false, transcribing } = {}) {
+function fixture({ enabled = false, transcribing, voiceKey } = {}) {
   const calls = [], appended = [], submitted = [];
   let appleInstalled = false, parakeetInstalled = false;
   let preferences = { enabled, provider: 'whisper-local', model: 'base' }, context = 'a', finish, rejectAudio, captured = 0, pendingStatus;
@@ -44,7 +44,7 @@ function fixture({ enabled = false, transcribing } = {}) {
   const view = voiceInput({ environment, capture: async ({ onLevel }) => {
     captured++; onLevel(.7);
     return { audio: new Promise((resolve, reject) => { finish = () => resolve(new Blob(['wav'])); rejectAudio = reject; }), stop: () => finish(), cancel: () => rejectAudio(new Error('Cancelled')) };
-  }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true) });
+  }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true), voiceKey });
   document.body.replaceChildren(view.trigger, view.settings, view.bar);
   view.update({ context, connected: true }, true);
   return { view, calls, appended, submitted, captured: () => captured, switchChat() { context = 'b'; view.update({ context, connected: true }, true); }, changeRoute() { preferences = { ...preferences, model: 'tiny' }; },
@@ -171,6 +171,40 @@ test('Parakeet models can be chosen and downloaded on request', async () => {
   assert.deepEqual(calls.at(-1), { context: 'a', action: 'download', model: 'v2' });
   assert.match(model('Selected Parakeet v2').textContent, /Downloaded/);
   assert.equal(action('Download selected model').hidden, true);
+});
+
+test('more cloud services wait behind Show more, and speech-only ones take their key in the Voice tab', async () => {
+  const keyCalls = [], saved = {};
+  const voiceKey = async body => {
+    keyCalls.push(body);
+    if (body.action === 'save') saved[body.provider] = 'saved';
+    if (body.action === 'remove') delete saved[body.provider];
+    return { eleven_key: 'none', speech_keys: { deepgram: saved.deepgram || 'none' } };
+  };
+  const { view, calls } = fixture({ voiceKey }); await turn(); await turn();
+  const model = label => view.settings.querySelector(`button[aria-label="${label}"]`);
+  const action = label => [...view.settings.querySelectorAll('button')].find(button => button.textContent === label);
+  const keyForm = view.settings.querySelector('#voice-service-key').closest('form');
+  assert.equal(model('Use Soniox').closest('.orchestrator-model-row').hidden, true);
+  action('Show 7 more').click(); await turn();
+  assert.equal(model('Use Soniox').closest('.orchestrator-model-row').hidden, false);
+  assert.equal(keyForm.hidden, true);
+  model('Use xAI Grok').click(); await turn();
+  assert.equal(calls.at(-1).preferences.provider, 'xai');
+  assert.equal(keyForm.hidden, true, 'xAI uses its Provider setup key');
+  model('Use Deepgram').click(); await turn();
+  assert.equal(calls.at(-1).preferences.provider, 'deepgram');
+  assert.equal(keyForm.hidden, false);
+  assert.match(keyForm.textContent, /Deepgram API key.*No key saved yet/);
+  assert.match(view.settings.textContent, /using the key you save here/);
+  view.settings.querySelector('#voice-service-key').value = 'dg-secret';
+  keyForm.requestSubmit(); await turn(); await turn();
+  assert.deepEqual(keyCalls.find(call => call.action === 'save'), { provider: 'deepgram', action: 'save', key: 'dg-secret' });
+  assert.equal(view.settings.querySelector('#voice-service-key').value, '');
+  assert.match(keyForm.textContent, /saved in the Keychain/);
+  assert.equal(view.settings.textContent.includes('dg-secret'), false);
+  action('Show fewer').click(); await turn();
+  assert.equal(model('Selected Deepgram').closest('.orchestrator-model-row').hidden, false, 'the selected service stays in view');
 });
 
 test('composer microphone starts directly, meters real capture levels and finishes into an unsent draft', async () => {

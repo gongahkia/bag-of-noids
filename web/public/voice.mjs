@@ -31,8 +31,19 @@ const cloudProviders = [
   ['gemini', 'Google Gemini', 'Configured Gemini default'],
   ['groq', 'Groq', 'whisper-large-v3-turbo'],
   ['mistral', 'Mistral Voxtral', 'voxtral-mini-latest'],
+  ['deepgram', 'Deepgram', 'nova-3 · about $0.26 an hour'],
+  ['elevenlabs', 'ElevenLabs Scribe', 'scribe_v2 · about $0.20 an hour'],
+  ['xai', 'xAI Grok', 'grok-voice-transcribe-2.0 · about $0.10 an hour'],
+  ['together', 'Together AI', 'openai/whisper-large-v3 · about $0.09 an hour'],
+  ['assemblyai', 'AssemblyAI', 'universal-2 · about $0.15 an hour'],
+  ['soniox', 'Soniox', 'stt-async-v6 · about $0.10 an hour'],
+  ['cartesia', 'Cartesia', 'ink-whisper'],
   ['openai-compatible', 'Custom endpoint', 'Any OpenAI-compatible transcription service'],
 ];
+const shownCloudProviders = 5;
+// Speech-only services take their key here (kept in the Keychain); the rest
+// use the key from Provider setup.
+const keyedHere = ['deepgram', 'assemblyai', 'soniox', 'cartesia'];
 
 export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDraft, submit, closeSettings = () => {}, capture = captureSpeech, environment = globalThis, voiceKey }) {
   const trigger = element('button', undefined, 'quiet icon-button'); trigger.type = 'button'; trigger.append(icon('mic'));
@@ -58,7 +69,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const keyAction = async body => { problem.textContent = ''; try { await voiceKey(body); keyInput.value = ''; showKey(await voiceKey({ action: 'status' })); void load(); } catch (error) { problem.textContent = error.message; } };
   keyForm.addEventListener('submit', event => { event.preventDefault(); if (keyInput.value.trim()) void keyAction({ action: 'save', key: keyInput.value, voice: voiceIdInput.value.trim() }); });
   removeKey.addEventListener('click', () => void keyAction({ action: 'remove' }));
-  if (voiceKey) voiceKey({ action: 'status' }).then(showKey, () => {});
+  if (voiceKey) voiceKey({ action: 'status' }).then(value => { showKey(value); speechKeys = value?.speech_keys || {}; render(); }, () => {});
   const catalog = element('div', undefined, 'models-catalog voice-model-catalog');
   const rows = element('div', undefined, 'models-catalog-results'); catalog.append(rows);
   rows.append(element('h4', 'On this computer'));
@@ -71,6 +82,27 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   rows.append(moreLocal);
   rows.append(element('h4', 'Cloud transcription'));
   const cloudRows = cloudProviders.map(([provider, name, description]) => modelRow(provider, '', name, description));
+  const moreCloud = element('button', undefined, 'quiet voice-more-models'); moreCloud.type = 'button';
+  let showAllCloud = false;
+  moreCloud.addEventListener('click', () => { showAllCloud = !showAllCloud; render(); });
+  rows.append(moreCloud);
+  // A key for the selected speech-only service.
+  const serviceKeyForm = element('form', undefined, 'voice-key'); serviceKeyForm.hidden = true;
+  const serviceKey = element('input'); serviceKey.type = 'password'; serviceKey.id = 'voice-service-key'; serviceKey.autocomplete = 'off'; serviceKey.maxLength = 512;
+  const serviceKeyLabel = element('label'); serviceKeyLabel.htmlFor = serviceKey.id;
+  const serviceKeyState = element('p', undefined, 'hint'); serviceKeyState.setAttribute('role', 'status');
+  const saveServiceKey = element('button', 'Save key', 'quiet'); saveServiceKey.type = 'submit';
+  const removeServiceKey = element('button', 'Remove key', 'quiet'); removeServiceKey.type = 'button';
+  const serviceKeyActions = element('div', undefined, 'voice-actions'); serviceKeyActions.append(saveServiceKey, removeServiceKey);
+  serviceKeyForm.append(serviceKeyLabel, serviceKey, serviceKeyActions, serviceKeyState);
+  let speechKeys = {};
+  const serviceKeyAction = async body => {
+    problem.textContent = '';
+    try { await voiceKey({ provider: status.provider, ...body }); serviceKey.value = ''; speechKeys = (await voiceKey({ action: 'status' }))?.speech_keys || {}; void load(); }
+    catch (error) { problem.textContent = error.message; }
+  };
+  serviceKeyForm.addEventListener('submit', event => { event.preventDefault(); if (serviceKey.value.trim() && status) void serviceKeyAction({ action: 'save', key: serviceKey.value }); });
+  removeServiceKey.addEventListener('click', () => { if (status) void serviceKeyAction({ action: 'remove' }); });
   const cloudModel = element('input'); cloudModel.type = 'text'; cloudModel.id = 'voice-cloud-model'; cloudModel.maxLength = 128;
   const cloudLabel = element('label', 'Cloud model ID (optional)'); cloudLabel.htmlFor = cloudModel.id;
   const cloudForm = element('form', undefined, 'voice-cloud-model');
@@ -89,7 +121,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const conversation = action('Start voice conversation', () => start(true)); conversation.prepend(icon('audio-lines'));
   const refresh = action('Check availability', () => load());
   const actions = element('div', undefined, 'voice-actions'); actions.append(download, refresh, conversation);
-  settings.append(element('h3', 'Voice', 'sr-only'), enabledLabel, catalog, routing, cloudForm, note, elevenLabel, elevenNote, keyForm, problem, actions,
+  settings.append(element('h3', 'Voice', 'sr-only'), enabledLabel, catalog, routing, serviceKeyForm, cloudForm, note, elevenLabel, elevenNote, keyForm, problem, actions,
     element('p', 'Dictation adds text to your draft. Voice conversations send spoken turns to this chat.', 'hint'));
   const bar = element('div', undefined, 'voice-bar'); bar.hidden = true;
   const spinner = icon('loader-circle'); spinner.classList.add('voice-spinner'); spinner.toggleAttribute('hidden', true);
@@ -163,9 +195,23 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       const active = parakeet && status.model === entry.id, state = active ? status.parakeet : undefined;
       renderRow(entry, active, locked, [entry.description, state ? state.installed ? 'Downloaded' : 'Download required' : ''].filter(Boolean).join(' · '), !!state && state.available && !state.installed);
     }
-    for (const entry of cloudRows) {
+    const cloudSelectedLater = cloudRows.findIndex(entry => entry.provider === status?.provider) >= shownCloudProviders;
+    cloudRows.forEach((entry, index) => {
       const active = status?.provider === entry.provider;
+      entry.row.hidden = index >= shownCloudProviders && !showAllCloud && !cloudSelectedLater;
       renderRow(entry, active, locked, active && status.model ? status.model : entry.description);
+    });
+    const hiddenCloud = cloudRows.filter(entry => entry.row.hidden).length;
+    moreCloud.hidden = hiddenCloud === 0 && !showAllCloud;
+    moreCloud.textContent = showAllCloud ? 'Show fewer' : `Show ${hiddenCloud} more`;
+    const keyed = !!cloud && keyedHere.includes(cloud[0]);
+    serviceKeyForm.hidden = !keyed || !voiceKey;
+    if (keyed) {
+      serviceKeyLabel.textContent = cloud[1] + ' API key';
+      const state = speechKeys[cloud[0]];
+      serviceKeyState.textContent = state === 'saved' ? 'A ' + cloud[1] + ' key is saved in the Keychain.' : state === 'environment' ? 'Using the key from the environment.' : 'No key saved yet.';
+      removeServiceKey.hidden = state !== 'saved';
+      serviceKey.disabled = saveServiceKey.disabled = removeServiceKey.disabled = locked;
     }
     cloudForm.hidden = !cloud;
     cloudModel.placeholder = cloud?.[0] === 'openai-compatible' ? 'Model ID, e.g. whisper-large-v3' : cloud?.[2] || '';
@@ -182,7 +228,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       ? !status.preferences.enabled || !status.realtime?.ready || !realtimeVoiceAvailable(environment)
       : !status?.ready || !browserReady() || !environment.speechSynthesis);
     conversation.lastChild.textContent = usesEleven ? 'Start live conversation' : 'Start voice conversation';
-    routing.textContent = local ? 'Whisper processes recordings on this device.' : apple ? 'macOS transcribes recordings on this device. Nothing is sent anywhere.' : parakeet ? 'Parakeet transcribes recordings on this device. Nothing is sent anywhere.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
+    routing.textContent = local ? 'Whisper processes recordings on this device.' : apple ? 'macOS transcribes recordings on this device. Nothing is sent anywhere.' : parakeet ? 'Parakeet transcribes recordings on this device. Nothing is sent anywhere.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud?.[0] === 'elevenlabs' ? 'Recordings are sent to ElevenLabs using the ElevenLabs key below.' : cloud && keyedHere.includes(cloud[0]) ? 'Recordings are sent to ' + cloud[1] + ' using the key you save here.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
     const message = downloading ? (apple ? 'Downloading Apple’s speech model…' : parakeet ? 'Downloading Parakeet (about 470 MB)…' : 'Downloading the selected Whisper model…') : loading ? 'Checking voice settings…' : status?.issue || (status?.ready ? 'Ready for transcription.' : '');
     if (note.textContent !== message) note.textContent = message;
     routing.hidden = !routing.textContent;
