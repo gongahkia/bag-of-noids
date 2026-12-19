@@ -1266,7 +1266,26 @@ const avatar = breadAvatar({
 });
 
 // Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs).
-let followupsKey;
+let followupsKey, followupsNode;
+// The card sits in the conversation at the moment this set of follow-ups was
+// first shown, so messages sent after it appear below it instead of above.
+// A changed set counts as raised now. Kept per browser, so a reload keeps it.
+function followupsShownAt() {
+  const items = snapshot.followups?.items || [];
+  if (!items.length) return 0;
+  const set = items.map(item => item.id).join(' ');
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('hcb:followups-shown') || 'null'); } catch {}
+  if (saved?.set === set && Number.isFinite(saved.at)) return saved.at;
+  const at = Date.now();
+  try { localStorage.setItem('hcb:followups-shown', JSON.stringify({ set, at })); } catch {}
+  return at;
+}
+function placeFollowups() {
+  const target = document.getElementById('followups-anchor') || $('followups');
+  if (followupsNode && followupsNode.parentNode !== target) target.replaceChildren(followupsNode);
+  if (!followupsNode) { $('followups').replaceChildren(); document.getElementById('followups-anchor')?.replaceChildren(); }
+}
 // Messages written on a phone while the laptop sleeps (send-later.mjs). They
 // wait in this browser and go out in order once the laptop answers, each with
 // the ID it was given when written. One that was being sent when the page
@@ -1410,7 +1429,10 @@ function renderFollowups() {
     }),
     overview: () => void execute(() => backendRoute('/overview')),
   });
-  slot.replaceChildren(...(card ? [card] : []));
+  slot.replaceChildren();
+  document.getElementById('followups-anchor')?.replaceChildren();
+  followupsNode = card;
+  placeFollowups();
 }
 
 function renderTranscript(state) {
@@ -1418,7 +1440,8 @@ function renderTranscript(state) {
   chips.reset(context);
   filePreviews.reset(context);
   const messages = state.messages || [], talks = state.dialogue || [], updates = state.updates || [], quiet = state.quiet || [];
-  const key = JSON.stringify([context, messages, talks, updates, quiet, state.peers, state.dialogueMore]);
+  const followupsAt = state.primary ? followupsShownAt() : 0;
+  const key = JSON.stringify([context, messages, talks, updates, quiet, state.peers, state.dialogueMore, followupsAt]);
   if (key === transcriptKey) return;
   transcriptKey = key;
   interaction.reset();
@@ -1430,8 +1453,13 @@ function renderTranscript(state) {
   const messageIndex = new Map(messages.map((message, index) => [message, index]));
   const nodes = [], completions = [];
   if (state.dialogueMore && talks[0]) nodes.push(button("Earlier messages", () => void execute(() => frame({ type: "dialogue_page", dialogue_before: talks[0].sequence }, context))));
-  let response;
-  for (const { type, value } of items) {
+  let response, anchored = !followupsAt;
+  for (const { type, value, at } of items) {
+    // Follow-ups shown before this message stay above it.
+    if (!anchored && at > followupsAt) {
+      anchored = true; response = undefined;
+      const anchor = element('div'); anchor.id = 'followups-anchor'; nodes.push(anchor);
+    }
     if (type === "talk") {
       response = undefined;
       const correction = correctionText(value.text);
@@ -1528,6 +1556,7 @@ function renderTranscript(state) {
   const transcript = $("transcript"), active = document.activeElement;
   const focusAt = transcript.contains(active) && active !== transcript && focusPath(active, transcript);
   transcript.replaceChildren(...nodes);
+  placeFollowups();
   if (focusAt) restoreFocus(transcript, focusAt);
   find.refresh(state.conversation_id || context);
   for (const complete of completions) requestAnimationFrame(complete);

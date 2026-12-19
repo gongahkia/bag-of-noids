@@ -336,7 +336,7 @@ const listed = parts => parts.length < 2 ? parts.join('') : parts.slice(0, -1).j
 export function breadChange(text, current = DEFAULT_LOOK) {
   const before = normalLook(current);
   // The words that only point at the bread are not part of the change.
-  let said = String(text || '').replace(/\b(?:(?:my|the|your|our)\s+)?(?:bread|avatar|mascot|character|bun buddy)(?:['’]s)?\b|\byourself\b|\byour look\b/gi, ' ');
+  let said = String(text || '').replace(/\b(?:(?:my|the|your|our)\s+)?(?:bread|avatar|mascot|character|bun buddy|(?:little )?guy|buddy)(?:['’]s)?\b|\byourself\b|\byour look\b/gi, ' ');
   // "Call it Pip", "rename it to Pip", "name my bread Pip".
   said = said.replace(/^\s*(?:please\s+)?(?:re)?(?:name|call)\s+(?:it\s+)?(?:to\s+)?(?=\S)/i, ' called ')
     .replace(/\b(?:change|set|make)\s+(?:(?:your|its|the)\s+)?name\s+(?:to\s+)?(?=\S)/i, ' called ');
