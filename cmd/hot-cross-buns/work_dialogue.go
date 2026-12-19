@@ -17,6 +17,7 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/connector"
 	"github.com/gongahkia/hot-cross-buns/internal/continuity"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
+	"github.com/gongahkia/hot-cross-buns/internal/memory"
 	"github.com/gongahkia/hot-cross-buns/internal/personalization"
 	"github.com/gongahkia/hot-cross-buns/internal/state"
 	sharedusage "github.com/gongahkia/hot-cross-buns/internal/usage"
@@ -354,6 +355,9 @@ func prepareDialogueContinuity(ctx context.Context, stateDir string, model agent
 		ConversationID: input.ConversationID, GoalID: input.GoalID, Query: text, BeforeSequence: input.BeforeSequence, BeforeTime: input.BeforeTime,
 		Excluded: input.RunOptions.ExcludedKnowledgeIDs, Main: main == input.ConversationID, ReferToChats: settings.Desktop.RefersToChats(), LearnFromChats: settings.Desktop.LearnsFromChats(),
 	})
+	if errors.Is(err, memory.ErrHistoryUnscreened) && ctx.Err() == nil {
+		result, err = historyWithheldContext(), nil
+	}
 	if err != nil {
 		return continuity.Context{}, err
 	}
@@ -505,4 +509,11 @@ func resolveDialogueExecutionScope(stateDir, source, conversation, text string, 
 		}
 	}
 	return &input, record, nil
+}
+
+// historyWithheldContext is the context for a turn whose past messages could
+// not be checked against what the user asked to forget. The reply goes ahead
+// without any of them instead of failing the message.
+func historyWithheldContext() continuity.Context {
+	return continuity.Context{Notices: []string{"Earlier messages could not be checked against what you asked to forget, so this reply does not use them. Ask the user to repeat anything it needs from before."}}
 }

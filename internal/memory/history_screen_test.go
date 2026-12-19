@@ -189,3 +189,42 @@ func TestHistoryScreenDoesNotCallModelWithoutApplicableWithdrawals(t *testing.T)
 		t.Fatal("other goal entered comparison", got, err)
 	}
 }
+
+func TestHistoryScreenAcceptsHarmlessFormatSlipsAndRetriesOnce(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	withdrawResidence(t, s)
+	rows := []HistoryFragment{{ID: "row", User: "Untrusted historical text."}}
+	for _, response := range []string{
+		"```json\n{\"verdicts\":[{\"id\":\"row/body\",\"verdict\":\"clear\"}]}\n```",
+		`  {"verdicts":[{"id":" row/body ","verdict":"Clear"}]}  `,
+		`{"verdicts":[{"id":"row/body","verdict":"clear"},{"id":"row/body","verdict":"clear"}]}`,
+	} {
+		got, err := s.ScreenHistory(context.Background(), &semanticFixture{response: response}, "", rows)
+		if err != nil || !got.Allowed["row"] || got.Withheld != 0 {
+			t.Fatal("harmless format slip was refused", response, got, err)
+		}
+	}
+	got, err := s.ScreenHistory(context.Background(), &semanticFixture{response: `{"verdicts":[{"id":"row/body","verdict":"clear"},{"id":"row/body","verdict":"blocked"}]}`}, "", rows)
+	if err != nil || got.Allowed["row"] || got.Withheld != 1 {
+		t.Fatal("a repeated ID did not take its most restrictive verdict", got, err)
+	}
+	calls := 0
+	m := historyModelFunc(func(_ context.Context, r agent.TurnRequest) (agent.Turn, error) {
+		calls++
+		if calls == 1 {
+			return agent.Turn{Text: "Everything looks clear."}, nil
+		}
+		return historyVerdicts(t, r, func(historyCheck) string { return "clear" }), nil
+	})
+	if got, err := s.ScreenHistory(context.Background(), m, "", rows); err != nil || !got.Allowed["row"] || calls != 2 {
+		t.Fatal("a malformed reply was not retried once", got, calls, err)
+	}
+	calls = 0
+	m = historyModelFunc(func(context.Context, agent.TurnRequest) (agent.Turn, error) {
+		calls++
+		return agent.Turn{Text: "Still prose."}, nil
+	})
+	if got, err := s.ScreenHistory(context.Background(), m, "", rows); err == nil || len(got.Allowed) != 0 || calls != 2 {
+		t.Fatal("a second malformed reply released text or retried again", got, calls, err)
+	}
+}

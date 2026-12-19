@@ -24,11 +24,15 @@ type testModel struct {
 	fail      bool
 	onSummary func()
 	block     string
+	garbled   bool
 }
 
 func (m *testModel) Complete(_ context.Context, r agent.TurnRequest) (agent.Turn, error) {
 	m.requests = append(m.requests, r)
 	if strings.Contains(r.System, "historical-context privacy filter") {
+		if m.garbled {
+			return agent.Turn{Text: "I checked them and they look fine."}, nil
+		}
 		var checks []struct{ ID, User, Assistant, Title, Folder string }
 		if err := json.Unmarshal([]byte(r.Messages[0].Content), &checks); err != nil {
 			return agent.Turn{}, err
@@ -467,4 +471,26 @@ func TestArchiveSummaryAllocationScalesBeyondTheCompatibilityView(t *testing.T) 
 func buildMaintained(ctx context.Context, root string, model agent.Model, options Options) (Context, error) {
 	options.maintain = true
 	return Build(ctx, root, model, options)
+}
+
+func TestUncheckableHistoryIsReportedAsUnscreenedWithoutReleasingIt(t *testing.T) {
+	root, _, chat := fixture(t, 16)
+	memories, err := memory.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := memories.RememberChat(memory.ChatInput{Subject: "profile.city", Kind: "fact", Quote: "I live in Harbor City.", ConversationID: chat.ID, RunID: "run-first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := memories.Forget(record.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := buildMaintained(context.Background(), root, &testModel{garbled: true}, Options{ConversationID: chat.ID, Query: "plans", Main: true})
+	if !errors.Is(err, memory.ErrHistoryUnscreened) {
+		t.Fatal("a privacy check that could not answer was not marked unscreened", err)
+	}
+	if data, _ := json.Marshal(got); len(got.Recent) != 0 || strings.Contains(string(data), "SAFFRON") {
+		t.Fatal("unchecked history was released", string(data))
+	}
 }

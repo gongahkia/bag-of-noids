@@ -1,7 +1,6 @@
 package memory
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -23,6 +23,11 @@ type HistoryFragment struct {
 	User       string    `json:"user"`
 	Assistant  string    `json:"assistant"`
 }
+
+// ErrHistoryUnscreened marks a privacy check that could not give usable
+// verdicts (the model was unavailable or kept breaking the reply format).
+// Nothing was released; a caller may go on without the history it asked for.
+var ErrHistoryUnscreened = errors.New("past messages could not be checked against what you asked to forget")
 
 type HistoryScreen struct {
 	Allowed          map[string]bool
@@ -123,7 +128,7 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 			return result, err
 		}
 		if model == nil {
-			return result, errors.New("history privacy comparison is unavailable; affected historical context was not returned")
+			return result, fmt.Errorf("%w: history privacy comparison is unavailable; affected historical context was not returned", ErrHistoryUnscreened)
 		}
 		n := min(4, len(checks))
 		var payload []byte
@@ -140,49 +145,25 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 		if n == 0 {
 			return result, errors.New("history privacy context exceeds its complete-comparison bound")
 		}
-		bounded, cancel := context.WithTimeout(ctx, 12*time.Second)
-		turn, callErr := model.Complete(bounded, agent.TurnRequest{System: historyPrivacyPrompt, Messages: []agent.Message{{Role: agent.RoleUser, Content: string(payload)}}})
-		if callErr == nil {
-			callErr = bounded.Err()
-		}
-		cancel()
-		if callErr != nil {
-			return result, fmt.Errorf("history privacy comparison did not complete: %w", callErr)
-		}
-		if len(turn.ToolCalls) != 0 || len(turn.Text) > 16*1024 {
-			return result, errors.New("invalid history privacy response")
-		}
-		var response struct {
-			Verdicts []struct {
-				ID      string `json:"id"`
-				Verdict string `json:"verdict"`
-			} `json:"verdicts"`
-		}
-		decoder := json.NewDecoder(bytes.NewBufferString(turn.Text))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&response); err != nil {
-			return result, err
-		}
-		if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
-			return result, errors.New("history privacy response must be one JSON object")
-		}
-		if len(response.Verdicts) != n {
-			return result, errors.New("history privacy response omitted a check")
-		}
-		seen := map[string]bool{}
-		for _, verdict := range response.Verdicts {
-			var row string
-			for _, check := range checks[:n] {
-				if check.ID == verdict.ID {
-					row = check.row
-				}
+		// A model sometimes slips on the reply's format. One more try costs
+		// little; a second slip still withholds everything (fail closed).
+		var verdicts map[string]string
+		for attempt := 0; ; attempt++ {
+			var malformed bool
+			verdicts, malformed, err = askHistoryVerdicts(ctx, model, payload, checks[:n])
+			if err == nil || !malformed || attempt == 1 {
+				break
 			}
-			if row == "" || seen[verdict.ID] || (verdict.Verdict != "clear" && verdict.Verdict != "blocked" && verdict.Verdict != "uncertain") {
-				return result, errors.New("history privacy response has an invalid or repeated verdict")
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return result, err
 			}
-			seen[verdict.ID] = true
-			if verdict.Verdict != "clear" {
-				result.Allowed[row] = false
+			return result, fmt.Errorf("%w: %w", ErrHistoryUnscreened, err)
+		}
+		for _, check := range checks[:n] {
+			if verdicts[check.ID] != "clear" {
+				result.Allowed[check.row] = false
 			}
 		}
 		checks = checks[n:]
@@ -200,4 +181,69 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 		}
 	}
 	return result, nil
+}
+
+// askHistoryVerdicts asks for one page of verdicts. malformed reports a reply
+// that arrived but did not follow the format, which is worth one retry.
+// Harmless slips are accepted: a Markdown code fence, surrounding space, a
+// verdict's letter case, and an ID repeated with the same verdict (the most
+// restrictive verdict wins). Invented IDs, unknown fields, missing checks or
+// unknown verdicts are still refused.
+func askHistoryVerdicts(ctx context.Context, model agent.Model, payload []byte, checks []historyCheck) (map[string]string, bool, error) {
+	bounded, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	turn, err := model.Complete(bounded, agent.TurnRequest{System: historyPrivacyPrompt, Messages: []agent.Message{{Role: agent.RoleUser, Content: string(payload)}}})
+	if err == nil {
+		err = bounded.Err()
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("history privacy comparison did not complete: %w", err)
+	}
+	if len(turn.ToolCalls) != 0 || len(turn.Text) > 16*1024 {
+		return nil, true, errors.New("invalid history privacy response")
+	}
+	text := strings.TrimSpace(turn.Text)
+	if fenced, ok := strings.CutPrefix(text, "```"); ok {
+		fenced = strings.TrimPrefix(strings.TrimPrefix(fenced, "json"), "JSON")
+		if body, ok := strings.CutSuffix(strings.TrimSpace(fenced), "```"); ok {
+			text = strings.TrimSpace(body)
+		}
+	}
+	var response struct {
+		Verdicts []struct {
+			ID      string `json:"id"`
+			Verdict string `json:"verdict"`
+		} `json:"verdicts"`
+	}
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&response); err != nil {
+		return nil, true, err
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return nil, true, errors.New("history privacy response must be one JSON object")
+	}
+	known := make(map[string]bool, len(checks))
+	for _, check := range checks {
+		known[check.ID] = true
+	}
+	rank := map[string]int{"clear": 0, "uncertain": 1, "blocked": 2}
+	verdicts := make(map[string]string, len(checks))
+	for _, v := range response.Verdicts {
+		id, verdict := strings.TrimSpace(v.ID), strings.ToLower(strings.TrimSpace(v.Verdict))
+		r, valid := rank[verdict]
+		if !known[id] || !valid {
+			return nil, true, errors.New("history privacy response has an invalid or repeated verdict")
+		}
+		if previous, seen := verdicts[id]; seen && previous != verdict {
+			if rank[previous] > r {
+				verdict = previous
+			}
+		}
+		verdicts[id] = verdict
+	}
+	if len(verdicts) != len(checks) {
+		return nil, true, errors.New("history privacy response omitted a check")
+	}
+	return verdicts, false, nil
 }
