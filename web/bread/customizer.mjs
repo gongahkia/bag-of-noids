@@ -19,14 +19,13 @@ const STYLE = `
 .bread-customizer .bread-name-field { display: grid; gap: .35rem; font-size: .78rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--muted, #706f6b); }
 .bread-customizer .bread-name-field input { font: inherit; font-size: .95rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: inherit;
   padding: .5rem .75rem; border-radius: .6rem; border: 1px solid var(--line, #ddd); background: var(--paper, #fff); }
-.bread-customizer .bread-surprise { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: .6rem; cursor: pointer;
+.bread-customizer :is(.bread-surprise, .bread-close) { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: .6rem; cursor: pointer;
   border: 1px solid var(--line, #ddd); background: var(--wash, #f7f7f5); color: inherit; }
-.bread-customizer .bread-surprise:hover { background: var(--paper, #fff); }
-.bread-customizer .bread-surprise svg { width: 1.1rem; height: 1.1rem; }
+.bread-customizer :is(.bread-surprise, .bread-close):hover { background: var(--paper, #fff); }
+.bread-customizer :is(.bread-surprise, .bread-close) svg { width: 1.1rem; height: 1.1rem; }
 .bread-customizer .bread-hint { margin: 0; font-size: .82rem; color: var(--muted, #706f6b); }
-.bread-customizer .bread-actions { display: flex; justify-content: flex-end; gap: .5rem; }
-.bread-customizer .bread-actions button { font: inherit; border-radius: .6rem; padding: .45rem 1rem; cursor: pointer; border: 1px solid var(--line, #ddd); background: var(--paper, #fff); color: inherit; }
-.bread-customizer .bread-actions .bread-save { background: var(--accent, #5f6b58); border-color: var(--accent, #5f6b58); color: #fff; }
+.bread-customizer header > span { display: flex; gap: .4rem; }
+.bread-customizer .bread-status { margin: 0; font-size: .82rem; color: var(--muted, #706f6b); min-height: 1.2em; }
 .bread-customizer .bread-issue { margin: 0; color: #a2422e; font-size: .85rem; }
 .bread-customizer .bread-issue:empty { display: none; }
 @media (max-width: 34rem) {
@@ -40,6 +39,9 @@ const STYLE = `
 `;
 // A pair of dice (Lucide's "dices"), drawn here so the extension needs no icon set.
 const DICE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>';
+
+// A cross (Lucide's "x"), to close the window.
+const CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
 // A look picked at random: any bread, colour and texture, a few extras.
 export function randomLook(random = Math.random) {
@@ -63,8 +65,10 @@ const make = (doc, tag, props = {}, ...children) => {
   return node;
 };
 
-// Opens the customizer. `save(look)` stores the chosen look and may throw a
-// readable error. Resolves with the saved look, or undefined when cancelled.
+// Opens the customizer. Every change is saved as it is made: a new look at
+// once, the name shortly after typing stops, and anything still unsaved when
+// the window closes. `save(look)` stores a look and may throw a readable
+// error. Resolves with the last saved look, or undefined if nothing was saved.
 export function openCustomizer({ mountBread, look, save, doc = globalThis.document, motion = true }) {
   ensureStyle(doc);
   let chosen = normalLook(look), preview;
@@ -86,38 +90,54 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
 
   // What it is called, shown under the bread at the top of the chat.
   const nameField = make(doc, 'input', { type: 'text', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
-  nameField.addEventListener('input', () => { chosen = normalLook({ ...chosen, name: nameField.value }); });
 
   // A new look at random; the name stays.
   const surprise = make(doc, 'button', { type: 'button', className: 'bread-surprise', title: 'Surprise me', innerHTML: DICE });
   surprise.setAttribute('aria-label', 'Surprise me');
-  surprise.addEventListener('click', () => { chosen = normalLook({ ...randomLook(), name: chosen.name }); preview?.setLook(chosen); });
-
-  const cancel = make(doc, 'button', { type: 'button', textContent: 'Cancel' });
-  const saveButton = make(doc, 'button', { type: 'submit', className: 'bread-save', textContent: 'Save' });
+  const closeButton = make(doc, 'button', { type: 'button', className: 'bread-close', title: 'Close', innerHTML: CLOSE });
+  closeButton.setAttribute('aria-label', 'Close');
+  const status = make(doc, 'p', { className: 'bread-status' });
+  status.setAttribute('role', 'status');
   form.append(
-    make(doc, 'header', {}, make(doc, 'h2', { id: 'bread-customizer-title', textContent: 'Your bread' }), surprise),
+    make(doc, 'header', {}, make(doc, 'h2', { id: 'bread-customizer-title', textContent: 'Your bread' }), make(doc, 'span', {}, surprise, closeButton)),
     stage,
     make(doc, 'label', { className: 'bread-name-field' }, 'Name', nameField),
     make(doc, 'p', { className: 'bread-hint', textContent: 'To change how it looks, ask Hot Cross Buns in the chat, such as “make my bread a croissant in a beret”.' }),
     issue,
-    make(doc, 'div', { className: 'bread-actions' }, cancel, saveButton),
+    status,
   );
   dialog.append(form);
   doc.body.append(dialog);
 
   return new Promise(resolve => {
-    let result;
-    const close = () => { preview?.dispose(); dialog.remove(); resolve(result); };
-    dialog.addEventListener('close', close, { once: true });
-    cancel.addEventListener('click', () => dialog.close());
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      saveButton.disabled = true; issue.textContent = '';
-      try { result = await save(chosen) ?? chosen; dialog.close(); }
-      catch (error) { issue.textContent = error?.message || 'Your bread was not saved. Try again.'; }
-      finally { saveButton.disabled = false; }
+    let result, stored = JSON.stringify(chosen), saving = Promise.resolve(), timer;
+    // Saves run one at a time, and only when the look differs from the last one stored.
+    const persist = () => {
+      clearTimeout(timer);
+      saving = saving.then(async () => {
+        const next = chosen, key = JSON.stringify(next);
+        if (key === stored) return;
+        status.textContent = 'Saving…';
+        try { result = normalLook(await save(next) ?? next); stored = key; issue.textContent = ''; status.textContent = 'Saved'; }
+        catch (error) { status.textContent = ''; issue.textContent = error?.message || 'Your bread was not saved. Try again.'; }
+      });
+      return saving;
+    };
+    nameField.addEventListener('input', () => {
+      chosen = normalLook({ ...chosen, name: nameField.value });
+      clearTimeout(timer); timer = setTimeout(persist, 600);
     });
+    surprise.addEventListener('click', () => { chosen = normalLook({ ...randomLook(), name: chosen.name }); preview?.setLook(chosen); void persist(); });
+    // Enter in the name field saves it now rather than closing the window.
+    form.addEventListener('submit', event => { event.preventDefault(); void persist(); });
+    let closing = false;
+    const finish = async () => {
+      if (closing) return; closing = true;
+      await persist();
+      preview?.dispose(); dialog.remove(); resolve(result);
+    };
+    closeButton.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => void finish(), { once: true });
     dialog.showModal();
     nameField.focus();
   });

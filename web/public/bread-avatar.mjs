@@ -64,8 +64,10 @@ export function breadAvatar({ button, nameTag, save, onError }) {
     await load();
     if (!module) return;
     try {
-      const saved = await module.openCustomizer({ mountBread: module.mountBread, look, save, motion: !reduced.matches });
-      if (saved) { look = normalLook(saved); bread?.setLook(look); label(); }
+      // Each change shows on the bread as soon as it is saved.
+      const show = saved => { look = normalLook(saved); bread?.setLook(look); label(); };
+      const saveAndShow = async next => { const saved = await save(next) ?? next; show(saved); return saved; };
+      await module.openCustomizer({ mountBread: module.mountBread, look, save: saveAndShow, motion: !reduced.matches });
     } catch (error) { onError?.(error); }
   });
 

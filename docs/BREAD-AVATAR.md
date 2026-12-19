@@ -30,7 +30,8 @@ that is yours to change.
 
 **Your bread** has only the preview, the **Name**, and a dice button,
 **Surprise me**, that picks a random look with a few extras and keeps the
-name. **Save** keeps it; **Cancel** or Escape discards it.
+name. Changes save as they are made: a new look at once, the name shortly
+after typing stops, and anything left when the window closes.
 
 Everything else is asked for in the chat: "make my bread a croissant in a
 beret", "give yourself sunglasses and blue arms", "take off your hat",

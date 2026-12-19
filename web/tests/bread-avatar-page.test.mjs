@@ -42,22 +42,20 @@ test('the bread can be changed and every screen shows the saved look', options, 
   // Only its name and a new look at random are chosen here; the rest is asked for in the chat.
   assert.equal(await dialog.getByRole('textbox').count(), 1);
   assert.equal(await dialog.getByRole('textbox', { name: 'Name' }).inputValue(), 'Hot Cross Buns');
-  assert.deepEqual(await dialog.getByRole('button').allTextContents(), ['', 'Cancel', 'Save']);
+  // No Save or Cancel: every change is saved as it is made.
+  assert.deepEqual(await dialog.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), ['Surprise me', 'Close']);
   for (const gone of ['Describe it', 'Presets', 'Try a mood', 'Loaf', 'Apply']) assert.equal(await dialog.getByText(gone, { exact: true }).count(), 0, gone);
-  // Cancel keeps the old look.
-  await dialog.getByRole('button', { name: 'Surprise me' }).click();
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await dialog.waitFor({ state: 'detached' });
-  await avatar.click();
-  // Surprise me picks a new look (some of these are sure to change) and keeps the name.
+  // A name saves shortly after typing stops, with the window still open.
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Pip');
+  await until(async () => (await page.locator('#bread-name').textContent()) === 'Pip');
+  assert.equal(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look.name, 'Pip');
+  // Surprise me picks and saves a new look (some of these are sure to change) and keeps the name.
   for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Surprise me' }).click();
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'detached' });
   const saved = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
   assert.equal(saved.name, 'Pip');
   assert.notEqual(lookKey(saved), lookKey(DEFAULT_LOOK));
-  await until(async () => (await page.locator('#bread-name').textContent()) === 'Pip');
 
   // Asked for in the chat: Hot Cross Buns changes and says what it changed to.
   await page.waitForFunction(() => document.body.dataset.connection === 'connected' && !!document.querySelector('.rich-composer') && !document.querySelector('#message').disabled, null, { timeout: 60000 });
@@ -241,8 +239,9 @@ test('the bread floats at the top centre of the chat with its name', options, as
   await page.locator('#bread-avatar').click();
   await page.locator('dialog.bread-customizer[open]').waitFor();
   // A name given in Your bread shows under the bread.
+  // A name typed just before closing is still saved.
   await page.getByRole('textbox', { name: 'Name' }).fill('Sir Crumbs');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.keyboard.press('Escape');
   await until(async () => (await page.locator('#bread-name').textContent()) === 'Sir Crumbs');
   assert.match(await page.locator('#bread-avatar').getAttribute('aria-label'), /^Sir Crumbs: /);
   assert.deepEqual(errors, []);
