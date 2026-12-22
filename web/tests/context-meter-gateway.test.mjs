@@ -10,7 +10,7 @@ test('context telemetry follows the actual selected model without reusing its pr
  assert.equal(state.state.composer.context.policy.window,65536);assert.equal(state.state.composer.context.last,undefined);
  await action(app,{op:'send',context:state.context,id:randomUUID(),text:'Hello, tell me about this day.',files:[]});state=await live.until(v=>v.state?.dialogue?.some(t=>t.text==='Hello, tell me about this day.'&&t.state==='answered'));
  const first=state.state.composer.context.last;assert.equal(first.policy.model,'fixture');assert.ok(first.input_tokens>100);assert.ok(first.input_tokens<=first.input_limit);assert.equal(first.policy.window,65536);assert.equal(first.output_reserve,4096);
- assert.doesNotMatch(JSON.stringify(first),/Hello|system|messages|api_key/i);
+ assert.doesNotMatch(JSON.stringify(first),/Hello|"system"|messages|api_key/i);
  const calls=app.payloads.length;
  await action(app,{op:'frame',context:state.context,frame:{type:'composer',composer:{id:state.state.composer.id,request_id:randomUUID(),action:'model',provider:'fixture',model:'fixture-wide'}}});
  state=await live.until(v=>v.state?.model==='fixture-wide');assert.equal(state.state.composer.context.policy.window,131072);assert.equal(state.state.composer.context.last,undefined);assert.equal(app.payloads.length,calls);

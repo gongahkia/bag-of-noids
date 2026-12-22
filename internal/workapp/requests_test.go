@@ -253,7 +253,7 @@ func TestMessageAdmissionDeduplicatesRetriesAndProtectsLiveOwner(t *testing.T) {
 	}
 	config.StartConversationID = m.conversation
 	other := New(config)
-	if !strings.Contains(other.requestsIssue, "another session") || len(other.queue) != 0 {
+	if other.requestsIssue != requestsBusyIssue || len(other.queue) != 0 {
 		t.Fatal("live work was treated as interrupted")
 	}
 	next, duplicate = other.SubmitText("Do not duplicate")

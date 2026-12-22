@@ -118,6 +118,7 @@ test('Plugins lists each one with a switch, and a plugin page shows its settings
     { label: 'Remove old-one', detail: 'Not running: damaged', group: 'Needs attention', identity: 'old-one' },
     { label: 'Refresh' },
   ] }, row => ran.push(row.label));
+  document.body.append(list); // a switch only reports changes once it is on the page
   assert.deepEqual(headings(list), ['Built in', 'Added by you', 'Needs attention']);
   const switches = [...list.querySelectorAll('input.switch')];
   assert.deepEqual(switches.map(node => node.checked), [true, false]);
@@ -134,6 +135,7 @@ test('Plugins lists each one with a switch, and a plugin page shows its settings
     { label: 'Switch on Tomorrow', group: 'Checks', identity: 'tomorrow', state: 'off', detail: 'Every day at 7:00 PM' },
     { label: 'Remove plugin' },
   ] }, row => ran.push(row.label));
+  document.body.append(detail);
   assert.deepEqual(headings(detail), ['Settings', 'Checks']);
   assert.match(detail.textContent, /CityFixtureville/);
   for (const node of detail.querySelectorAll('input.switch')) node.click();
