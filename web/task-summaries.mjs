@@ -7,6 +7,12 @@ function publicDetails(values) {
   return (values || []).filter(value => ['read_file', 'read_code', 'changed_file', 'searched', 'fetched', 'command', 'candidate', 'specialist'].includes(value.kind)).slice(0, 12)
     .map(value => Object.fromEntries(fields.filter(key => ['string', 'number', 'boolean'].includes(typeof value[key])).map(key => [key, value[key]])));
 }
+// The assistant's own to-do list (internal/workactivity/todo.go).
+function publicTodo(todo) {
+  const items = (Array.isArray(todo?.items) ? todo.items : []).slice(0, 12).filter(item => typeof item?.text === 'string' && item.text)
+    .map(item => ({ text: item.text.slice(0, 160), state: ['running', 'completed'].includes(item.state) ? item.state : 'pending' }));
+  return items.length ? { note: typeof todo.note === 'string' ? todo.note.slice(0, 160) : '', items } : undefined;
+}
 export function taskSummaries(host) {
   const visible = new Set(host.sessions.activity().map(item => item.id));
   const tasks = [];
@@ -34,6 +40,7 @@ export function taskSummaries(host) {
         state: entry.state, started_at: entry.started_at, finished_at: entry.finished_at, details: publicDetails(entry.details), partial: entry.partial === true,
       })),
       truncated: !!trace?.truncated,
+      todo: active || waiting ? publicTodo(trace?.todo) : undefined,
       plans: plans.slice(-4).map(plan => ({ id: plan.id, task: plan.task, phase: plan.phase, steps: (plan.steps || []).map(step => step.text) })),
     });
   }

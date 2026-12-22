@@ -177,6 +177,17 @@ export function composerTask(tasks, state) {
   };
 }
 
+const todoStates = { completed: ['check', 'Done'], running: ['loader-circle', 'Doing now'], pending: ['circle-dashed', 'To do'] };
+function todoList(todo) {
+  const list = element('ol', undefined, 'todo-list'); list.setAttribute('aria-label', 'To-do list');
+  for (const item of todo.items) {
+    const [glyph, status] = todoStates[item.state], row = element('li'); row.dataset.state = item.state;
+    const mark = element('span', undefined, 'todo-mark'); mark.setAttribute('aria-hidden', 'true'); mark.append(icon(glyph));
+    row.append(mark, element('span', item.text), element('span', status, 'sr-only')); list.append(row);
+  }
+  return list;
+}
+
 export function composerProgress({ openFailure, approval, proposals } = {}) {
   const container = element('div', undefined, 'composer-progress-card'); container.hidden = true;
   const root = element('details', undefined, 'composer-progress');
@@ -201,7 +212,7 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
     // the transcript. Failures, stops and pending proposals still show.
     const settled = task && !task.active && task.state === 'completed' && !needsApproval;
     // Before the first step, the transcript's own "Thinking" line is enough.
-    const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length;
+    const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length && !task.todo;
     container.hidden = (!task || settled || starting) && (!proposals || proposals.hidden);
     root.hidden = !task;
     if (!task) { stepRows.clear(); key = ''; rendering = ''; wasActive = false; body.replaceChildren(); return; }
@@ -212,12 +223,15 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
     wasActive = !!task.active;
     root.dataset.state = state;
     const current = groupedSteps(task.steps).findLast(step => step.state === 'running');
-    label.textContent = state === 'failed' ? task.dialogue_id ? 'Message failed' : 'Work failed'
+    const todo = task.active ? task.todo : undefined, done = todo?.items.filter(item => item.state === 'completed').length;
+    const doing = todo && (todo.items.find(item => item.state === 'running') || todo.items.find(item => item.state !== 'completed'));
+    label.textContent = state === 'running' && todo ? `${doing?.text || 'Finishing up'} · ${done} of ${todo.items.length}`
+      : state === 'failed' ? task.dialogue_id ? 'Message failed' : 'Work failed'
       : state === 'running' ? current?.text || (current?.tool && activityEntryLabel(current)) || 'Working on it' : labels[state] || 'Working on it';
     setIcon(mark, stepIcon(current, state));
     summary.querySelector(".brand-mark")?.remove();
     if (current?.brand) label.before(brandIcon(current.brand, "workflow"));
-    const contentKey = JSON.stringify([next, task.steps, task.plans, state, task.active, task.error, needsApproval]);
+    const contentKey = JSON.stringify([next, task.steps, task.plans, todo, state, task.active, task.error, needsApproval]);
     if (contentKey !== rendering) {
       rendering = contentKey;
       const focused = body.contains(document.activeElement) ? document.activeElement : null;
@@ -243,7 +257,17 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
         }
         contents.push(failure);
       }
-      if (list.childNodes.length) contents.push(list);
+      if (todo) {
+        // The assistant's own list comes first; the tools it used fold under it.
+        const open = body.querySelector('.todo-steps')?.open || false;
+        if (todo.note) contents.push(element('p', todo.note, 'todo-note'));
+        contents.push(todoList(todo));
+        if (list.childNodes.length) {
+          const steps = element('details', undefined, 'todo-steps'); steps.open = open;
+          const head = element('summary'); head.append(element('span', 'What I’ve done so far'), disclosureIcon());
+          steps.append(head, list); contents.push(steps);
+        }
+      } else if (list.childNodes.length) contents.push(list);
       body.replaceChildren(...contents);
       if (!list.childNodes.length && state === 'waiting' && !needsApproval) body.append(element('p', 'Your review is needed in the conversation.', 'hint'));
       if (focused?.isConnected) focused.focus({ preventScroll: true });

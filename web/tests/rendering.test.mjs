@@ -490,7 +490,7 @@ test("public activity updates preserve nested disclosures and collapse on comple
 
 test("an agent's visible reasoning folds into a Thinking row", () => {
   const view = activityView("reasoning", { remember: false });
-  const start = "2026-11-22T01:00:00Z";
+  const start = new Date().toISOString();
   view.update({ state: "running", started_at: start, entries: [{ id: "r1", kind: "reasoning", text: "Check the calendar first.", state: "running" }] });
   assert.equal(view.element.querySelector(".activity-label").textContent, "Thinking");
   const row = view.element.querySelector(".activity-entry");
@@ -499,6 +499,19 @@ test("an agent's visible reasoning folds into a Thinking row", () => {
   assert.match(row.querySelector(".activity-reasoning").textContent, /Check the calendar first\./);
   view.update({ state: "completed", started_at: start, finished_at: "2026-11-22T01:00:09Z", entries: [{ id: "r1", kind: "reasoning", text: "Check the calendar first.", state: "completed" }] });
   assert.equal(row.querySelector(".activity-entry-label").textContent, "Thought");
+});
+
+test('a long quiet stretch says so, and accepted work says it has started', () => {
+  const view = activityView('waiting', { remember: false, autoExpand: false });
+  const label = () => view.element.querySelector('.activity-label').textContent;
+  const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString();
+  view.update({ state: 'running', entries: [] }); assert.equal(label(), 'Thinking');
+  view.update({ state: 'running', started_at: ago(2), entries: [] }); assert.equal(label(), 'On it, getting started');
+  view.update({ state: 'running', started_at: ago(12), entries: [] }); assert.equal(label(), 'Still thinking');
+  view.update({ state: 'running', started_at: ago(40), entries: [] }); assert.match(label(), /needs a bit longer/);
+  // A step that just finished restarts the count.
+  view.update({ state: 'running', started_at: ago(40), entries: [{ id: 'read', kind: 'tool', tool: 'read_file', state: 'completed', started_at: ago(5), finished_at: ago(3) }] });
+  assert.equal(label(), 'Thinking');
 });
 
 test("activity accurately distinguishes approval, disconnection, failure, and missing timing", () => {
@@ -621,6 +634,26 @@ test('composer progress shows observed steps, folds on completion, and preserves
   disclosure.open = true; progress.update(finished); assert.equal(disclosure.open, true);
   progress.update(task, { connected: false });
   assert.equal(progress.element.querySelectorAll('li[data-state="running"]').length, 0);
+});
+
+test('composer progress leads with the assistant\'s to-do list and folds the tools it used', () => {
+  const progress = composerProgress(); document.body.replaceChildren(progress.element);
+  const task = { id: 'task', started_at: '2026-11-22T00:00:00Z', state: 'running', active: true, steps: [{ id: 'read', tool: 'read_file', state: 'completed' }],
+    todo: { note: 'This will take about a minute.', items: [{ text: 'Read the inbox', state: 'completed' }, { text: 'Draft replies', state: 'running' }, { text: '<b>Brief</b>', state: 'pending' }] } };
+  progress.update(task);
+  const find = selector => progress.element.querySelector(selector);
+  assert.match(find('summary').textContent, /Draft replies · 1 of 3/);
+  assert.equal(find('.todo-note').textContent, 'This will take about a minute.');
+  assert.deepEqual([...progress.element.querySelectorAll('.todo-list li')].map(row => row.dataset.state), ['completed', 'running', 'pending']);
+  assert.equal(find('.todo-list b'), null);
+  assert.equal(find('.todo-steps').open, false);
+  // A list can arrive before the first tool step.
+  progress.update({ ...task, steps: [] }); assert.equal(progress.element.hidden, false);
+  // Opening the steps survives the next update.
+  progress.update(task); find('.todo-steps').open = true;
+  progress.update({ ...task, todo: { ...task.todo, items: task.todo.items.map(item => ({ ...item, state: 'completed' })) } });
+  assert.equal(find('.todo-steps').open, true);
+  assert.match(find('summary').textContent, /Finishing up · 3 of 3/);
 });
 
 test('composer shows the latest message failure and clears an older Work failure after a reply', () => {

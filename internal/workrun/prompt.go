@@ -42,6 +42,9 @@ func systemPrompt(request Request, compact bool) string {
 	parts = append(parts, `When asked for an identifier from a source, quote each supporting source's own public value beside its fact, including applicable amendments. If absent, say so. Protect private identifiers. Reserve HCB evidence IDs for citations in link targets and tool fields. Check which earlier facts still apply before calculating consequences.`)
 	if request.ForegroundApp {
 		parts = append(parts, appChatGuidance, "When you answer in the chat (not in a file you make), "+ReplyStyle)
+		if !compact {
+			parts = append(parts, OutcomeGuidance, TodoGuidance)
+		}
 		parts = append(parts, "For reusable skills or shortcuts in Memory, call suggest_change (kind skill, title, body). It asks in chat. Respect declines. Only offer a repeated workflow proactively when learning is on. Reuse existing skills first via skill_list then skill_read. Apply a matching text procedure directly to supplied information when possible. Use discover_tools by name for missing tools before reporting them unavailable.")
 		if compact {
 			parts = append(parts, compactMemoryPrompt(request.LearnFromChats, request.DisableChatHistory))
@@ -149,7 +152,7 @@ const appChatGuidance = ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFr
 
 // ClashGuidance is judgment, not a fixed check: calendar clashes are worth
 // raising whenever the calendar is read anyway.
-const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes. Record each clash you mention: hot_cross_buns_app_update {"setting":"clash","value":{"action":"add","title","detail","starts":RFC3339}}.`
+const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes. Quietly record each clash that is still to come: hot_cross_buns_app_update {"setting":"clash","value":{"action":"add","title","detail","starts":RFC3339}}. Never record one that has passed, and don't mention recording.`
 
 // SteeringGuidance saves and follows the person's own words about what to
 // raise more or less of (internal/steering).

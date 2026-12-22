@@ -1,7 +1,8 @@
 // Package workactivity projects public runner events into bounded display data.
 // It retains narration and finite outcomes, never tool arguments, command
 // output, provider payloads or private reasoning. Only the allowlisted
-// display_icon presentation field is copied from tool arguments.
+// display_icon presentation field and the to-do list written for the person
+// (todo.go) are copied from tool arguments.
 package workactivity
 
 import (
@@ -39,6 +40,7 @@ type Trace struct {
 	Entries     []Entry    `json:"entries"`
 	Truncated   bool       `json:"truncated,omitempty"`
 	Compacting  bool       `json:"compacting,omitempty"`
+	Todo        *Todo      `json:"todo,omitempty"`
 	textIndex   int
 	textBytes   int
 	detailBytes int
@@ -123,6 +125,15 @@ func (t *Trace) Record(event agent.Event) {
 			return
 		}
 		t.closeText(at)
+		if event.ToolCall.Name == TodoTool {
+			// Shown as the list itself, never as a step.
+			if event.Kind == agent.EventToolFinished && event.ToolError == "" {
+				if todo, err := ParseTodo(event.ToolCall.Arguments); err == nil {
+					t.Todo = &todo
+				}
+			}
+			return
+		}
 		brand := event.Brand
 		if !branding.Valid(brand) {
 			brand = ""
@@ -238,6 +249,11 @@ func (t *Trace) Clone() *Trace {
 				copy.Entries[i].Details[j].ExitCode = &value
 			}
 		}
+	}
+	if t.Todo != nil {
+		todo := *t.Todo
+		todo.Items = append([]TodoItem(nil), t.Todo.Items...)
+		copy.Todo = &todo
 	}
 	copy.tools = nil
 	return &copy

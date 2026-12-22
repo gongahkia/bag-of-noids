@@ -24,6 +24,7 @@ const toolNames = {
   skill_list: 'Looking up skills', skill_read: 'Reading a skill', skill_prepare: 'Preparing a skill',
   browser_navigate: 'Opening a page', browser_snapshot: 'Reading the page', browser_click: 'Clicking',
   browser_fill: 'Filling in a field', browser_screenshot: 'Taking a screenshot', browser_sign_in: 'Signing in',
+  hot_cross_buns_app_inspect: 'Checking Hot Cross Buns', hot_cross_buns_app_update: 'Updating Hot Cross Buns',
   desktop_screenshot: 'Looking at the screen', desktop_click: 'Clicking', desktop_type: 'Typing',
 };
 export function toolLabel(name, state) {
@@ -164,6 +165,15 @@ export function activityView(key = '', { remember = true, autoExpand = true } = 
     else if (latest.entries?.at(-1)?.kind === 'text') text = 'Writing response';
     else if (latest.entries?.at(-1)?.kind === 'reasoning') text = 'Thinking';
     const paused = waiting || current?.state === "waiting";
+    // A long quiet stretch says so instead of looking stuck.
+    if (active && text === 'Thinking') {
+      const last = Math.max(...[latest.started_at, ...(latest.entries || []).flatMap(entry => [entry.started_at, entry.finished_at])].map(at => Date.parse(at) || 0));
+      const quiet = last ? Date.now() - last : 0;
+      // The host accepted this as work, before the first step: say so.
+      if (latest.started_at && !latest.entries?.length && !latest.todo) text = 'On it, getting started';
+      if (quiet > 25000) text = 'Still on it, this one needs a bit longer';
+      else if (quiet > 10000) text = 'Still thinking';
+    }
     const time = elapsed(latest.started_at, active ? new Date().toISOString() : latest.finished_at);
     const outcome = latest.state === 'failed' ? 'Work failed' : latest.state === 'stopped' ? 'Stopped' : 'Worked';
     const nextLabel = active ? text : outcome + (time ? (outcome === 'Worked' ? ' for ' : ' after ') + time : '');

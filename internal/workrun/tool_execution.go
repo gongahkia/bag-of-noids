@@ -420,7 +420,7 @@ func initialWorkTools(surface []agent.Tool, compact bool) []string {
 	// available. Large provider/document/app surfaces are found on demand.
 	initial := "read_file list_files search_files read_evidence calculate check_availability write_artifact artifact_status"
 	if !compact {
-		initial += " compose_extension_tools filesystem knowledge_search knowledge_read memory_remember memory_enrich_project web_access http_fetch search_web list_agents start_agent delegate_agents inspect_agent await_agent cancel_agent steer_agent answer_agent check_claims hot_cross_buns_request_access hot_cross_buns_app_inspect hot_cross_buns_app_update"
+		initial += " update_todo compose_extension_tools filesystem knowledge_search knowledge_read memory_remember memory_enrich_project web_access http_fetch search_web list_agents start_agent delegate_agents inspect_agent await_agent cancel_agent steer_agent answer_agent check_claims hot_cross_buns_request_access hot_cross_buns_app_inspect hot_cross_buns_app_update"
 	}
 	common := map[string]bool{}
 	for _, name := range strings.Fields(initial) {

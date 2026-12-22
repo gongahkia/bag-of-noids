@@ -968,6 +968,10 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		}{change, mutation})
 	}
 	surface = append(surface, applicationTools(e.App, request)...)
+	// Small context windows keep their room for the tools a task needs.
+	if request.ForegroundApp && agent.ContextFor(e.Model).InputLimit() > compactWorkInputLimit {
+		surface = append(surface, todoTool{})
+	}
 	surface = append(surface, extensionTools(request, work.Source)...)
 	if chatMCP := newChatMCP(e.App, request, connectorPolicy); chatMCP != nil {
 		defer chatMCP.Close()

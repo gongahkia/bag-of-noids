@@ -15,7 +15,7 @@ type RecordedStep struct {
 
 // Tools about the conversation itself are not steps of the task.
 var bookkeepingTools = map[string]bool{
-	"suggest_change": true, "skill_list": true, "skill_read": true, "skill_prepare": true,
+	"update_todo": true, "suggest_change": true, "skill_list": true, "skill_read": true, "skill_prepare": true,
 	"hot_cross_buns_app_inspect": true, "hot_cross_buns_app_update": true, "hot_cross_buns_request_access": true,
 	"memory_remember": true, "memory_forget": true, "memory_propose": true, "memory_enrich_project": true,
 	"knowledge_search": true, "knowledge_read": true, "knowledge_consolidate": true, "check_claims": true,
