@@ -14,3 +14,4 @@ node_modules
 /web/.build/
 /browser-extension/vendor/
 /native/parakeet/.build/
+.claude/
