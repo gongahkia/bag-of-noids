@@ -404,6 +404,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         breadTimer = setTimeout(() => void avatar.reload().then(changed => { if (changed && !closing) { link.avatarChanged(); broadcast(); } }, () => {}), 80);
       });
       breadWatch.on('error', () => {});
+      // Never the reason the process stays up.
+      breadWatch.unref();
     } catch {}
   }
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
