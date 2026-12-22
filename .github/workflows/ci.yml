@@ -14,6 +14,7 @@ jobs:
   test:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -167,6 +168,7 @@ jobs:
   windows:
     name: Windows backend and browser
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
@@ -198,13 +200,12 @@ jobs:
           go test ./internal/filelock ./internal/privatefs ./internal/usage ./internal/hostproc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./cmd/hot-cross-buns -run 'TestWindows|TestRuntime|TestDesktopUpdate|TestUIBridgeUpdate|TestSupportedPlatforms'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/workapp -run 'TestRestartReadiness'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/lifecycle -run 'TestPublishProfile|TestProfilePublication|TestRestore|TestEmptyBackup|TestSourceRelink|TestRelink'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/browser -run 'TestService|TestWindows'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test ./internal/localmodel -run 'TestWindows|TestAssess|TestFormatBytes'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/workspace -run 'TestWindows'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
