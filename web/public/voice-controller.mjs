@@ -24,7 +24,7 @@ export function voiceController({ authorize, transcribe, preview, previewText, c
       if (version !== generation) { await cancelGrant(acquired.grant, initial.context); return; }
       grant = acquired.grant;
       let pendingPreview, previous = [], previousEligible = 0, committed = [], stable = '', lastEnd = 0;
-      const onPreview = !continuous && acquired.preview && preview ? (seconds, makeAudio, quiet = 0) => {
+      const onPreview = acquired.preview && preview ? (seconds, makeAudio, quiet = 0) => {
         const interval = Math.max(1.6, Math.min(8, lastEnd / 8));
         if (pendingPreview || seconds - lastEnd < interval || version !== generation || phase !== 'recording') return;
         lastEnd = seconds;

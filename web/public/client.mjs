@@ -251,7 +251,7 @@ const voice = voiceInput({
   },
 });
 document.querySelector('#send').before(voice.trigger);
-input.before(voice.bar);
+document.querySelector('.compose-actions').before(voice.bar);
 
 function updateComposerProgress() {
   const state = snapshot.state || {};

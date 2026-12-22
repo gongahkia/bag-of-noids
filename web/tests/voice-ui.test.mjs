@@ -16,7 +16,7 @@ const { voiceInput } = await import('data:text/javascript;base64,' + Buffer.from
 const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function fixture({ enabled = false, transcribing, voiceKey } = {}) {
-  const calls = [], appended = [], submitted = [];
+  const calls = [], appended = [], submitted = [], previews = [];
   let appleInstalled = false, parakeetInstalled = false;
   let preferences = { enabled, provider: 'whisper-local', model: 'base' }, context = 'a', finish, rejectAudio, captured = 0, pendingStatus;
   const localModels = [{ id: 'tiny', bytes: 77691713, available: false }, { id: 'base', bytes: 147951465, available: true }];
@@ -44,10 +44,10 @@ function fixture({ enabled = false, transcribing, voiceKey } = {}) {
   const view = voiceInput({ environment, capture: async ({ onLevel }) => {
     captured++; onLevel(.7);
     return { audio: new Promise((resolve, reject) => { finish = () => resolve(new Blob(['wav'])); rejectAudio = reject; }), stop: () => finish(), cancel: () => rejectAudio(new Error('Cancelled')) };
-  }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true), voiceKey });
+  }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true), previewDraft: text => previews.push(text), voiceKey });
   document.body.replaceChildren(view.trigger, view.settings, view.bar);
   view.update({ context, connected: true }, true);
-  return { view, calls, appended, submitted, captured: () => captured, switchChat() { context = 'b'; view.update({ context, connected: true }, true); }, changeRoute() { preferences = { ...preferences, model: 'tiny' }; },
+  return { view, calls, appended, submitted, previews, captured: () => captured, switchChat() { context = 'b'; view.update({ context, connected: true }, true); }, changeRoute() { preferences = { ...preferences, model: 'tiny' }; },
     holdStatus() { let release; pendingStatus = new Promise(resolve => { release = resolve; }); return release; } };
 }
 
@@ -229,6 +229,17 @@ test('composer microphone starts directly, meters real capture levels and finish
   assert.equal(calls.filter(call => call.action === 'transcribe').length, 1);
   assert.equal(view.bar.hidden, true);
   assert.ok(spinner.hasAttribute('hidden'));
+});
+
+test('the send button beside the waveform sends the dictated draft once it is ready', async () => {
+  const { view, appended, submitted, previews } = fixture({ enabled: true }); await turn();
+  view.trigger.click(); await turn(); await turn();
+  view.bar.querySelector('[aria-label="Finish and send"]').click(); await turn(); await turn();
+  assert.deepEqual(appended, ['Spoken fixture text']); assert.deepEqual(submitted, [true]);
+  assert.deepEqual([previews[0], previews.at(-1)], ['', null]);
+  view.trigger.click(); await turn(); await turn();
+  view.bar.querySelector('[aria-label="Finish transcription"]').click(); await turn(); await turn();
+  assert.equal(submitted.length, 1, 'the next recording waits for review again');
 });
 
 test('cancelling or changing chats discards recording without uploading audio', async () => {

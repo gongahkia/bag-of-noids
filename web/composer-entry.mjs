@@ -83,12 +83,13 @@ const richText = ViewPlugin.fromClass(class {
 }, { decorations: plugin => plugin.decorations });
 
 class DictationWidget extends WidgetType {
-  constructor(text) { super(); this.text = text; }
-  eq(other) { return this.text === other.text; }
+  constructor(text, below) { super(); this.text = text; this.below = below; }
+  eq(other) { return this.text === other.text && this.below === other.below; }
   toDOM(view) {
     const document = view.dom.ownerDocument, span = document.createElement('span');
     const tail = document.createElement('span'); tail.className = 'dictation-caret-anchor'; tail.setAttribute('aria-hidden', 'true');
-    span.className = 'dictation-draft';
+    // Spoken words start on their own line only under text already typed.
+    span.className = this.below ? 'dictation-draft dictation-below' : 'dictation-draft';
     span.append(document.createTextNode(this.text), tail);
     return span;
   }
@@ -106,7 +107,7 @@ const dictation = StateField.define({
     if (transaction.docChanged) value = Decoration.none;
     for (const effect of transaction.effects) if (effect.is(setDictation)) {
       value = effect.value === null ? Decoration.none : Decoration.set([
-        Decoration.widget({ widget: new DictationWidget(effect.value), side: 1 }).range(transaction.newDoc.length),
+        Decoration.widget({ widget: new DictationWidget(effect.value, transaction.newDoc.length > 0), side: 1 }).range(transaction.newDoc.length),
       ]);
     }
     return value;

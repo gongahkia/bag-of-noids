@@ -8,7 +8,7 @@ export function realtimeVoiceAvailable(environment = globalThis) {
   return !!(environment.navigator?.mediaDevices?.getUserMedia && environment.AudioContext && environment.AudioWorkletNode && environment.WebSocket);
 }
 
-export function realtimeVoice({ environment = globalThis, action, submit, draft, changed, onLevel,
+export function realtimeVoice({ environment = globalThis, action, submit, draft, changed, onLevel, heard,
   openAudio = openRealtimeAudio, renderSpeech = streamSpeech }) {
   let active, phase = 'idle', issue = '', snapshot = {};
   const emit = (next, message = '') => {
@@ -64,9 +64,12 @@ export function realtimeVoice({ environment = globalThis, action, submit, draft,
           if (active === op) emit('recording');
         },
         partial: text => {
-          if (active !== op || phase !== 'speaking' || text.trim().length < 2) return;
-          stopPlayback(op);
-          emit('recording');
+          if (active !== op) return;
+          if (phase === 'speaking' && text.trim().length >= 2) {
+            stopPlayback(op);
+            emit('recording');
+          }
+          if (phase === 'recording') heard?.(text);
         },
         committed: text => void accept(op, text),
         failed: message => { if (active === op) cancel(message); },

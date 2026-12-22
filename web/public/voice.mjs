@@ -136,11 +136,16 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const track = element('div', undefined, 'voice-waveform-track');
   const bars = Array.from({ length: 192 }, () => element('i')); track.append(...bars); waveform.append(track);
   const reducedMotion = environment.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const finish = action('Finish transcription', () => controller.stop(), true, 'square');
+  const finish = action('Finish transcription', () => controller.state.live || realtime.state.live ? cancelVoice() : controller.stop(), true, 'square');
+  finish.classList.add('voice-stop');
+  // Sends as soon as the words are ready: a dictated draft once it lands in
+  // the box, or the current turn of a conversation.
+  const sendNow = action('Finish and send', () => { sendAfter = !controller.state.live; controller.stop(); }, true, 'arrow-up');
+  sendNow.className = 'send icon-button';
   const end = action('Cancel recording', () => cancelVoice(), true, 'x');
-  bar.append(end, waveform, finish, spinner, phaseLabel);
+  bar.append(end, waveform, phaseLabel, spinner, finish, sendNow);
   let latest, context, status, allowed = false, loading = false, downloading = false, revision = 0, starting = false;
-  let voiceGeneration = 0, scroll;
+  let voiceGeneration = 0, scroll, composing = false, sendAfter = false;
   function meter(level) {
     if (!['starting', 'recording'].includes(bar.dataset.phase)) return;
     const sample = track.firstElementChild;
@@ -275,7 +280,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     transcribe: sendAudio,
     preview: (grant, audio) => sendAudio(grant, audio, undefined, true),
     previewText: text => {
-      if (bar.dataset.phase === 'recording' && bar.dataset.dictation === 'true') previewDraft(text);
+      if (bar.dataset.phase === 'recording') previewDraft(text);
     },
     capture: options => capture({ ...options, onLevel: meter, environment }), draft: () => ({ ...getDraft(), allowed }), append, submit, speak, stopSpeaking,
     changed: state => showPhase(state, false),
@@ -283,6 +288,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const realtime = realtimeVoice({
     environment, action: request, draft: () => ({ ...getDraft(), allowed }),
     onLevel: meter, changed: state => showPhase(state, true),
+    heard: text => previewDraft(text.trim()),
     async submit(context, text, session) {
       const response = await environment.fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ op: 'voice-popup-turn', context, text, voice_session: session, id: (environment.crypto || globalThis.crypto).randomUUID() }) });
@@ -301,15 +307,25 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     const focused = environment.document?.activeElement;
     bar.hidden = phase === 'idle' && !issue;
     phaseLabel.textContent = issue || ({ starting: 'Opening microphone…', recording: live ? 'Listening…' : 'Recording…', transcribing: 'Transcribing…', sending: 'Sending your turn…', waiting: 'Waiting for reply…', speaking: 'Speaking…' }[phase] || '');
-    finish.hidden = continuous || phase !== 'recording';
+    const speaking = phase !== 'idle';
+    finish.hidden = !(live ? speaking : phase === 'recording');
+    finish.setAttribute('aria-label', live ? 'End voice conversation' : 'Finish transcription'); finish.title = finish.getAttribute('aria-label');
+    sendNow.hidden = continuous || phase !== 'recording';
+    end.hidden = live && speaking;
     spinner.toggleAttribute('hidden', phase !== 'transcribing');
-    end.setAttribute('aria-label', phase === 'idle' ? 'Dismiss transcription message' : live ? 'End voice conversation' : 'Cancel recording'); end.title = end.getAttribute('aria-label');
+    end.setAttribute('aria-label', phase === 'idle' ? 'Dismiss transcription message' : 'Cancel recording'); end.title = end.getAttribute('aria-label');
     bar.dataset.phase = phase;
-    const dictation = !continuous && !live && ['starting', 'recording', 'transcribing'].includes(phase);
-    const wasDictating = bar.dataset.dictation === 'true';
-    bar.dataset.dictation = String(dictation);
-    if (dictation && !wasDictating) previewDraft('');
-    if (!dictation && wasDictating) previewDraft(null);
+    // The words appear in the message box while you speak, whether this is
+    // dictation or a conversation; a sent turn leaves the box empty again.
+    const wasComposing = composing;
+    composing = speaking;
+    if (speaking && (!wasComposing || phase === 'sending')) previewDraft('');
+    if (!speaking && wasComposing) previewDraft(null);
+    if (!speaking) {
+      const send = sendAfter && !issue && previous === 'transcribing', target = context;
+      sendAfter = false;
+      if (send) queueMicrotask(() => void Promise.resolve().then(() => submit(target)).catch(error => cancelVoice(error.message)));
+    }
     phaseLabel.classList.toggle('sr-only', phase === 'recording');
     waveform.hidden = phase !== 'recording';
     if (phase === 'starting' || phase === 'idle') {
@@ -319,9 +335,9 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     if (!continuous && phase === 'waiting') queueMicrotask(() => void controller.update(latest || {}, status?.route));
     render();
     if (phase === 'recording' && focused === trigger) (finish.hidden ? end : finish).focus({ preventScroll: true });
-    else if (phase === 'transcribing' && previous === 'recording' && focused === finish) end.focus({ preventScroll: true });
+    else if (phase === 'transcribing' && previous === 'recording' && [finish, sendNow].includes(focused)) end.focus({ preventScroll: true });
     else if (phase === 'idle' && !issue && bar.contains(focused) && !trigger.hidden) {
-      if (wasDictating && focusDraft) focusDraft();
+      if (wasComposing && focusDraft) focusDraft();
       else trigger.focus({ preventScroll: true });
     }
   }

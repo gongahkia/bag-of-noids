@@ -7,7 +7,7 @@ test('one microphone session sends successive committed turns, interrupts speech
   const context = 'chat';
   const lease = { session: 'live-id', token: 'single-use' };
   const state = { context, connected: true };
-  const actions = [], sent = [], playback = [];
+  const actions = [], sent = [], playback = [], heard = [];
   let callbacks, opens = 0, closes = 0;
   const voice = realtimeVoice({
     action: async request => { actions.push(request); return lease; },
@@ -16,7 +16,7 @@ test('one microphone session sends successive committed turns, interrupts speech
       return { dialogueId: String(sent.length), messageOffset: 0 };
     },
     draft: () => ({ allowed: true, context }),
-    changed() {},
+    changed() {}, heard: text => heard.push(text),
     openAudio: async (_environment, _lease, handlers) => {
       opens++;
       callbacks = handlers;
@@ -52,6 +52,7 @@ test('one microphone session sends successive committed turns, interrupts speech
       { chat: context, text: 'First question', session: lease.session },
       { chat: context, text: 'Second question', session: lease.session },
     ]);
+    assert.deepEqual(heard, ['First question', 'Second'], 'live words are shown, including one that interrupts a reply');
     assert.deepEqual(playback.map(item => item.body.dialogueId), ['1', '2']);
     await voice.update({ ...state, approval: { id: 'approval' } });
     await second;
