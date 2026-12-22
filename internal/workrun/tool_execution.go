@@ -282,7 +282,23 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 			names = append(names, name)
 		}
 	}
+	// This turn was routed to the availability check. If the full guidance
+	// leaves no room for it, start with only that tool and discovery.
+	if hint == availabilityTool && !slices.Contains(names, hint) && focusedInspection(request) {
+		guidance := `Use check_availability with exact times from the user's messages, and the latest correction. Ask if a date, timezone or time is missing. Answer from the successful tool result.`
+		if focused, only := focusedStartup(request, initial, definitions, policy, startupLimit, guidance, []string{hint}); only != nil {
+			return focused, only
+		}
+	}
 	return system, names
+}
+
+// focusedInspection reports whether a question carries nothing that needs the
+// full guidance.
+func focusedInspection(request Request) bool {
+	return request.Mode == action.Inspect && request.reviewedPlan == nil && request.GoalID == "" && request.System == "" &&
+		request.ReplyToUpdateID == "" && request.BrowserSession == "" && request.DesktopSession == "" &&
+		len(request.ConnectorIDs)+len(request.WebOrigins)+len(request.Attachments)+len(request.Images) == 0
 }
 
 func scopedInspectionStartup(request Request, initial []agent.Message, definitions map[string]agent.ToolDefinition, policy agent.ContextPolicy, limit int, explicitCalculation bool) (string, []string) {
@@ -310,6 +326,10 @@ func scopedInspectionStartup(request Request, initial []agent.Message, definitio
 		!slices.Contains(candidates, request.ToolHint) {
 		candidates = append([]string{request.ToolHint}, candidates...)
 	}
+	return focusedStartup(request, initial, definitions, policy, limit, guidance, candidates)
+}
+
+func focusedStartup(request Request, initial []agent.Message, definitions map[string]agent.ToolDefinition, policy agent.ContextPolicy, limit int, guidance string, candidates []string) (string, []string) {
 	// Retained run metadata contains load timestamps and unrelated tasks.
 	// Preserve actual messages for follow-ups and preference corrections.
 	var earlier struct {
