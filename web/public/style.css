@@ -451,9 +451,6 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .todo-list > [data-state="running"] .todo-mark svg { animation: todo-turn 1.4s linear infinite; }
 @keyframes todo-turn { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .todo-list > [data-state="running"] .todo-mark svg { animation: none; } }
-.todo-steps { font-size: .78rem; color: var(--muted); }
-.todo-steps > summary { cursor: pointer; padding: .15rem 0; display: flex; align-items: center; gap: .25rem; list-style: none; }
-.todo-steps > summary::-webkit-details-marker { display: none; }
 .progress-body .hint { margin: .2rem 0 .4rem; font-size: .76rem; }
 .progress-failure { padding: .15rem 0 .4rem; font-size: .8rem; overflow-wrap: anywhere; }
 .progress-failure .issue { margin: .15rem 0; }

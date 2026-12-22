@@ -636,7 +636,7 @@ test('composer progress shows observed steps, folds on completion, and preserves
   assert.equal(progress.element.querySelectorAll('li[data-state="running"]').length, 0);
 });
 
-test('composer progress leads with the assistant\'s to-do list and folds the tools it used', () => {
+test('composer progress shows only the assistant\'s to-do list and ticks items off', () => {
   const progress = composerProgress(); document.body.replaceChildren(progress.element);
   const task = { id: 'task', started_at: '2026-11-22T00:00:00Z', state: 'running', active: true, steps: [{ id: 'read', tool: 'read_file', state: 'completed' }],
     todo: { note: 'This will take about a minute.', items: [{ text: 'Read the inbox', state: 'completed' }, { text: 'Draft replies', state: 'running' }, { text: '<b>Brief</b>', state: 'pending' }] } };
@@ -646,13 +646,11 @@ test('composer progress leads with the assistant\'s to-do list and folds the too
   assert.equal(find('.todo-note').textContent, 'This will take about a minute.');
   assert.deepEqual([...progress.element.querySelectorAll('.todo-list li')].map(row => row.dataset.state), ['completed', 'running', 'pending']);
   assert.equal(find('.todo-list b'), null);
-  assert.equal(find('.todo-steps').open, false);
+  assert.equal(find('.task-steps'), null);
   // A list can arrive before the first tool step.
   progress.update({ ...task, steps: [] }); assert.equal(progress.element.hidden, false);
-  // Opening the steps survives the next update.
-  progress.update(task); find('.todo-steps').open = true;
   progress.update({ ...task, todo: { ...task.todo, items: task.todo.items.map(item => ({ ...item, state: 'completed' })) } });
-  assert.equal(find('.todo-steps').open, true);
+  assert.equal(progress.element.querySelectorAll('.todo-list li[data-state="completed"]').length, 3);
   assert.match(find('summary').textContent, /Finishing up · 3 of 3/);
 });
 

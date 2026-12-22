@@ -258,15 +258,9 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
         contents.push(failure);
       }
       if (todo) {
-        // The assistant's own list comes first; the tools it used fold under it.
-        const open = body.querySelector('.todo-steps')?.open || false;
+        // The assistant's own list says it all; the tools it used stay out of it.
         if (todo.note) contents.push(element('p', todo.note, 'todo-note'));
         contents.push(todoList(todo));
-        if (list.childNodes.length) {
-          const steps = element('details', undefined, 'todo-steps'); steps.open = open;
-          const head = element('summary'); head.append(element('span', 'What I’ve done so far'), disclosureIcon());
-          steps.append(head, list); contents.push(steps);
-        }
       } else if (list.childNodes.length) contents.push(list);
       body.replaceChildren(...contents);
       if (!list.childNodes.length && state === 'waiting' && !needsApproval) body.append(element('p', 'Your review is needed in the conversation.', 'hint'));
