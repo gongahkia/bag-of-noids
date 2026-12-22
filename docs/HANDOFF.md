@@ -112,6 +112,9 @@ All local commits on `main`; none pushed.
    appear in "needs" as kind `clash`. `steering.Judge` marks overview items
    muted or raised, and `web/followups.mjs` hides muted items and lists
    raised ones first.
+   **Since 22 December:** clash warnings are a built-in plugin, and the
+   store, app setting and line format above are gone. See
+   [PLUGINS-PLAN.md](PLUGINS-PLAN.md).
 7. **Setup checklist: notifications** (`a2e9eb10c`). The last step is
    offered when neither desktop notifications nor a paired phone is set
    up.

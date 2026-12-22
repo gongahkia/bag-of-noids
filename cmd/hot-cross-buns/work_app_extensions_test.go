@@ -95,7 +95,7 @@ func TestChatCreatedExtensionInstallsOnlyReviewedBytesAndRunsSandboxed(t *testin
 	}
 
 	// Chat sees the instructions and the tool; the sidecar runs sandboxed.
-	instructions, factory := chatExtensions(settings)
+	instructions, _, factory := chatExtensions(c.stateDir, settings, false)
 	if !strings.Contains(instructions, "Prefer word_count") || factory == nil {
 		t.Fatalf("chat did not load the extension: %q", instructions)
 	}
@@ -122,7 +122,7 @@ func TestChatCreatedExtensionInstallsOnlyReviewedBytesAndRunsSandboxed(t *testin
 			t.Fatal(err)
 		}
 		settings, _ = c.settings.Load()
-		if _, factory := chatExtensions(settings); factory != nil {
+		if _, _, factory := chatExtensions(c.stateDir, settings, false); factory != nil {
 			t.Fatalf("chat still loads the extension after %s", action)
 		}
 	}

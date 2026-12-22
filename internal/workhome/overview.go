@@ -13,10 +13,10 @@ import (
 	"unicode"
 
 	"github.com/gongahkia/hot-cross-buns/internal/branding"
-	"github.com/gongahkia/hot-cross-buns/internal/clashes"
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
 	"github.com/gongahkia/hot-cross-buns/internal/inbox"
+	"github.com/gongahkia/hot-cross-buns/internal/plugins"
 	"github.com/gongahkia/hot-cross-buns/internal/steering"
 	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
 	"github.com/gongahkia/hot-cross-buns/internal/usage"
@@ -343,14 +343,18 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		// points to mappings and recovery guidance for historical-only sources too.
 		add(2, OverviewItem{ID: "restored", Kind: "data", Title: "Review this restored profile", Detail: "Set up providers, map missing sources, and review paused checks before enabling them."})
 	}
-	// Clashes the assistant raised wait for the person until the meeting starts.
-	if store, err := clashes.Open(stateDir); err == nil {
-		upcoming, readErr := store.Upcoming(now)
+	// Cards plugins show wait for the person until their time passes.
+	if store, err := plugins.OpenCards(stateDir); err == nil {
+		cards, readErr := store.Current(now)
 		if readErr != nil {
-			issue("calendar clashes", readErr)
+			issue("plugin cards", readErr)
 		}
-		for _, clash := range upcoming {
-			add(1, OverviewItem{ID: clash.ID, Kind: "clash", Title: "Calendar clash: " + clash.Title, Detail: clash.Detail, At: clash.Starts})
+		for _, card := range cards {
+			item := OverviewItem{ID: card.ID, Kind: "plugin", Title: card.Title, Detail: card.Detail, Body: card.Body, At: card.Until}
+			if card.Plugin == plugins.ClashPlugin && card.Tool != plugins.HostTool {
+				item.Kind, item.Title = "clash", "Calendar clash: "+card.Title
+			}
+			add(1, item)
 		}
 	}
 	steerOverview(&view, stateDir)

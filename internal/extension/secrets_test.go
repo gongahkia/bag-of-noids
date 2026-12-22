@@ -20,7 +20,7 @@ func TestExtensionKeysAreDeclaredInjectedAndRemovedFromOutput(t *testing.T) {
 	prior := Secrets
 	t.Cleanup(func() { Secrets = prior })
 	Secrets = keychain.Directory(t.TempDir())
-	if _, _, err := secretEnvironment("weather", []string{"WEATHER_API_KEY"}); err == nil || !strings.Contains(err.Error(), "Settings → Extensions") {
+	if _, _, err := secretEnvironment("weather", []string{"WEATHER_API_KEY"}); err == nil || !strings.Contains(err.Error(), "Settings → Plugins") {
 		t.Fatalf("a missing key must say where to paste it: %v", err)
 	}
 	if SecretSaved("weather", "WEATHER_API_KEY") {

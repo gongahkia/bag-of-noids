@@ -192,9 +192,6 @@ func (c hotCrossBunsAppController) Prepare(ctx context.Context, change workrun.A
 	if change.Setting == "steering" {
 		return c.prepareSteering(change)
 	}
-	if change.Setting == "clash" {
-		return c.prepareClash(change)
-	}
 	if change.Setting == "connector" {
 		return c.prepareConnectorBuild(change)
 	}

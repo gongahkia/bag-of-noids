@@ -449,6 +449,10 @@ func initialWorkTools(surface []agent.Tool, compact bool) []string {
 		if decorated, ok := tool.(activityIconTool); ok {
 			tool = decorated.Tool
 		}
+		if _, card := tool.(shownCardTool); card {
+			names = append(names, name)
+			continue
+		}
 		if _, extension := tool.(reviewedExtensionTool); extension && !compact && extensions < 16 {
 			names = append(names, name)
 			extensions++

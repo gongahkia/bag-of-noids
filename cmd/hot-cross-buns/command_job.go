@@ -704,9 +704,6 @@ func executeJobAttempt(ctx context.Context, definition jobs.Definition, attempt 
 		if definition.AccountTrigger != nil && definition.AccountTrigger.Kind == "reply_by" && attempt.Status == "completed" {
 			attempt.AccountTriggerDone = true
 		}
-		if attempt.Status == "completed" {
-			recordScheduledClashes(stateDir, attempt.Summary, time.Now())
-		}
 	}
 	_ = notify // notification follows durable recording and duplicate suppression.
 	if definition.GoalWatch && attempt.Status == "completed" {
@@ -801,10 +798,6 @@ func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workru
 	if err := addReviewedScheduledFeedback(stateDir, definition, &request, time.Now()); err != nil {
 		return request, err
 	}
-	// Clash-spotting is judgment applied when the calendar is read anyway.
-	// A scheduled run has no app tools, so it writes each clash as a line HCB
-	// records after the run (recordScheduledClashes).
-	request.System += "\n" + workrun.ClashGuidance + " " + scheduledClashFormat
 	request.System += "\n" + workrun.FollowupImageGuidance
 	// Briefs notice what they never raised, and ask once (catching misses).
 	if definition.AttentionDigest || strings.Contains(strings.ToLower(definition.Name), "brief") {
@@ -1122,6 +1115,8 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	if _, err := runDueMemoryMaintenance(ctx, stateDir, time.Now()); err != nil {
 		fmt.Fprintln(out, "Memory maintenance deferred:", err)
 	}
+	var pluginRounds pluginChecks
+	pluginRounds.start(ctx, stateDir, time.Now())
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -1135,6 +1130,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 			now := time.Now()
 			writeSupervisorHeartbeat(heartbeat, now)
 			_, _ = lifecycle.Maintain(ctx, stateDir, now)
+			pluginRounds.start(ctx, stateDir, now)
 			runScheduledJobs(ctx, store, stateDir, notifications, now, runJobProcessContext)
 			runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
 			if _, err := runDueMemoryMaintenance(ctx, stateDir, now); err != nil {

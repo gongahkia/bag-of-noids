@@ -6,15 +6,17 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
 	"github.com/gongahkia/hot-cross-buns/internal/extension"
 	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
+	"github.com/gongahkia/hot-cross-buns/internal/plugins"
 	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
 	"github.com/gongahkia/hot-cross-buns/internal/workapp"
 )
 
-// extensionControl is Settings → Extensions: what is installed, which tools
+// extensionControl is Settings → Plugins: what is installed, which tools
 // run without asking, the kept previous version and recent failures. Every
 // change names the exact installed bundle it was shown for.
 func extensionControl(ctx context.Context, stateDir, action string, args []string) (workapp.ControlScreen, error) {
@@ -33,35 +35,94 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
+	if action == "remove-broken" {
+		return removeBrokenPlugin(stateDir, store, access, settingsStore, args)
+	}
 	notice := ""
+	list := action == "switch-on" || action == "switch-off"
 	if action != "status" && action != "inspect" {
 		if len(args) < 2 {
-			return workapp.ControlScreen{}, errors.New("open the extension again before changing it")
+			return workapp.ControlScreen{}, errors.New("open the plugin again before changing it")
 		}
 		current, err := installedExtension(store, args[0])
 		if err != nil {
 			return workapp.ControlScreen{}, err
 		}
 		if current.Hash != args[1] {
-			return workapp.ControlScreen{}, errors.New("this extension changed; open it again and review the current version")
+			return workapp.ControlScreen{}, errors.New("this plugin changed; open it again and review the current version")
 		}
 		id := args[0]
 		switch action {
-		case "enable", "disable":
+		case "enable", "disable", "switch-on", "switch-off":
+			on := action == "enable" || action == "switch-on"
 			if err := settingsStore.Update(func(settings *config.Settings) error {
-				settings.Extensions = setExtensionSetting(settings.Extensions, id, action == "enable")
+				settings.Extensions = setExtensionSetting(settings.Extensions, id, on)
 				return nil
 			}); err != nil {
 				return workapp.ControlScreen{}, err
 			}
-			if action == "disable" {
+			if !on {
 				if err := access.RevokeExtension(id); err != nil {
 					return workapp.ControlScreen{}, err
 				}
-				notice = "Disabled for future chats and scheduled tasks. Its always-allowed tools were forgotten."
+				if err := settlePlugin(stateDir, id, false); err != nil {
+					return workapp.ControlScreen{}, err
+				}
+				notice = current.Manifest.Name + " is off. Its cards are gone, and its checks and always-allowed tools are off too."
 			} else {
-				notice = "Enabled for future chats. Each tool asks before it runs."
+				notice = current.Manifest.Name + " is on from your next message."
+				if len(current.Manifest.Permissions.Network)+len(current.Manifest.Permissions.Secrets) > 0 || slices.ContainsFunc(current.Manifest.Tools, func(tool extension.ToolManifest) bool { return !tool.CardOnly() }) {
+					notice += " Each tool asks before it runs."
+				}
 			}
+		case "set-setting":
+			if len(args) != 4 {
+				return workapp.ControlScreen{}, errors.New("choose one setting")
+			}
+			index := slices.IndexFunc(current.Manifest.Settings, func(item extension.SettingManifest) bool { return item.Name == args[2] })
+			if index < 0 {
+				return workapp.ControlScreen{}, errors.New("this plugin has no such setting")
+			}
+			setting := current.Manifest.Settings[index]
+			raw, err := settingInput(setting, args[3])
+			if err != nil {
+				return workapp.ControlScreen{}, fmt.Errorf("%s: %w", setting.Label, err)
+			}
+			state, err := plugins.OpenState(stateDir)
+			if err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			if err := state.SetSetting(id, setting.Name, raw); err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			notice = "Saved."
+		case "check-on", "check-off":
+			if len(args) != 3 || !slices.ContainsFunc(current.Manifest.Checks, func(item extension.CheckManifest) bool { return item.Name == args[2] }) {
+				return workapp.ControlScreen{}, errors.New("this plugin has no such check")
+			}
+			state, err := plugins.OpenState(stateDir)
+			if err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			if action == "check-off" {
+				if err := state.TurnOff(id, args[2]); err != nil {
+					return workapp.ControlScreen{}, err
+				}
+				notice = "That check no longer runs."
+				break
+			}
+			if settings, err := settingsStore.Load(); err != nil {
+				return workapp.ControlScreen{}, err
+			} else if !pluginEnabled(settings.Extensions, current) {
+				return workapp.ControlScreen{}, errors.New("switch the plugin on first")
+			}
+			if err := state.TurnOn(id, args[2], current.Hash, time.Now()); err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			if cards, err := plugins.OpenCards(stateDir); err == nil {
+				_ = cards.Replace(id, plugins.HostTool, nil, time.Now())
+			}
+			notice = "That check is on. It runs while Hot Cross Buns is open."
 		case "revoke":
 			if len(args) != 3 {
 				return workapp.ControlScreen{}, errors.New("choose one tool")
@@ -71,12 +132,15 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			}
 			notice = args[2] + " asks before each run again."
 		case "rollback":
+			if current.Builtin {
+				return workapp.ControlScreen{}, errors.New("this plugin is part of the app and has no earlier version")
+			}
 			previous, ok, err := store.Previous(id)
 			if err != nil {
 				return workapp.ControlScreen{}, err
 			}
 			if !ok || len(args) != 3 || previous.Hash != args[2] {
-				return workapp.ControlScreen{}, errors.New("the previous version changed; open the extension again")
+				return workapp.ControlScreen{}, errors.New("the previous version changed; open the plugin again")
 			}
 			if _, err := store.Rollback(id, previous.Hash); err != nil {
 				return workapp.ControlScreen{}, err
@@ -84,14 +148,17 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			if err := access.RevokeExtension(id); err != nil {
 				return workapp.ControlScreen{}, err
 			}
+			if err := settlePlugin(stateDir, id, false); err != nil {
+				return workapp.ControlScreen{}, err
+			}
 			notice = "Rolled back. The version you replaced is kept, so rolling back again restores it."
 			args[1] = previous.Hash
 		case "set-secret", "remove-secret":
 			if len(args) < 3 || !slices.Contains(current.Manifest.Permissions.Secrets, args[2]) {
-				return workapp.ControlScreen{}, errors.New("this extension does not declare that key")
+				return workapp.ControlScreen{}, errors.New("this plugin does not declare that key")
 			}
 			if extension.Secrets == nil {
-				return workapp.ControlScreen{}, errors.New("saving extension keys needs the macOS Keychain")
+				return workapp.ControlScreen{}, errors.New("saving plugin keys needs the macOS Keychain")
 			}
 			name := extension.SecretName(id, args[2])
 			if action == "remove-secret" {
@@ -119,6 +186,12 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			}
 			notice = "Stored data deleted."
 		case "remove":
+			if current.Builtin {
+				return workapp.ControlScreen{}, errors.New("this plugin is part of the app; switch it off instead")
+			}
+			if err := settlePlugin(stateDir, id, true); err != nil {
+				return workapp.ControlScreen{}, err
+			}
 			if err := access.RevokeExtension(id); err != nil {
 				return workapp.ControlScreen{}, err
 			}
@@ -138,7 +211,12 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			screen.Panel.Notice = "Removed " + id + ", its previous version and its always-allowed tools."
 			return screen, err
 		default:
-			return workapp.ControlScreen{}, errors.New("unknown extension action")
+			return workapp.ControlScreen{}, errors.New("unknown plugin action")
+		}
+		if list {
+			screen, err := extensionList(store, access, settingsStore)
+			screen.Panel.Notice = notice
+			return screen, err
 		}
 		action, args = "inspect", args[:2]
 		if action == "inspect" && len(args) == 2 {
@@ -149,22 +227,26 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 	}
 	if action == "inspect" {
 		if len(args) != 2 {
-			return workapp.ControlScreen{}, errors.New("choose an installed extension")
+			return workapp.ControlScreen{}, errors.New("choose an installed plugin")
 		}
-		screen, err := extensionDetail(store, access, settingsStore, args[0], args[1])
+		screen, err := extensionDetail(stateDir, store, access, settingsStore, args[0], args[1])
 		if err == nil && notice != "" {
 			screen.Panel.Notice = notice
 		}
 		return screen, err
 	}
 	if action != "status" || len(args) != 0 {
-		return workapp.ControlScreen{}, errors.New("unknown extension action")
+		return workapp.ControlScreen{}, errors.New("unknown plugin action")
 	}
 	return extensionList(store, access, settingsStore)
 }
 
 func extensionList(store extension.Store, access extensionaccess.Store, settingsStore config.Store) (workapp.ControlScreen, error) {
-	installed, err := store.List()
+	installed, broken, err := store.ListUsable()
+	if err != nil {
+		return workapp.ControlScreen{}, err
+	}
+	builtins, err := extension.Builtins()
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
@@ -176,16 +258,16 @@ func extensionList(store extension.Store, access extensionaccess.Store, settings
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	enabled := extensionEnabled(settings.Extensions)
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "extensions", Title: "Extensions", Subtitle: "Instructions and small tools you added to Hot Cross Buns.",
-		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to create or change an extension; you review the exact code first. Tools run sandboxed: they reach only the hosts an extension declares and keep files only in its own data folder. Scheduled tasks use only tools you always allowed."}}}}}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "extensions", Title: "Plugins", Subtitle: "Features you can switch on or off: ours, and ones you add.",
+		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to make or change a plugin; you review the exact code first. Plugins only send text; the app draws their cards and settings. Their tools run sandboxed: they reach only the hosts a plugin declares and keep files only in its own data folder. Scheduled tasks use only tools you always allowed."}}}}}
 	if len(installed) == 0 {
-		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Lines: []string{"No extensions yet. Try asking: “make yourself an extension that counts words in text”."}})
+		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Lines: []string{"None added yet. Try asking: “make yourself a plugin that shows tomorrow’s weather as a card each evening”."}})
 	}
-	for i, item := range installed {
-		state := "Disabled"
-		if enabled[item.Manifest.ID] {
-			state = "Enabled"
+	for i, item := range append(builtins, installed...) {
+		on := pluginEnabled(settings.Extensions, item)
+		group := "Added by you"
+		if item.Builtin {
+			group = "Built in"
 		}
 		allowed := 0
 		for _, tool := range item.Manifest.Tools {
@@ -193,29 +275,34 @@ func extensionList(store extension.Store, access extensionaccess.Store, settings
 				allowed++
 			}
 		}
-		detail := fmt.Sprintf("%s · %s", state, plural(len(item.Manifest.Tools), "tool"))
+		detail := item.Manifest.Description
+		if detail == "" {
+			detail = plural(len(item.Manifest.Tools), "tool")
+		}
 		if allowed > 0 {
 			detail += fmt.Sprintf(" · %d always allowed", allowed)
 		}
 		if failures, err := access.Failures(item.Manifest.ID); err == nil && len(failures) > 0 {
 			detail += " · " + plural(len(failures), "recent failure")
 		}
-		if item.Manifest.Description != "" {
-			detail += " · " + item.Manifest.Description
-		}
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: item.Manifest.Name, Detail: detail, Action: "inspect", Args: []string{item.Manifest.ID, item.Hash}})
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: item.Manifest.Name, Detail: detail, Action: "inspect", Args: []string{item.Manifest.ID, item.Hash}, Group: group, Identity: item.Manifest.ID})
+		screen.Actions = append(screen.Actions, pluginSwitch(item, on))
+	}
+	for _, item := range broken {
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Remove " + item.ID, Detail: "Switched off because its files can’t be read: " + item.Problem, Action: "remove-broken", Args: []string{item.ID}, Group: "Needs attention", Identity: item.ID, Review: true,
+			Description: "This plugin's files are damaged or were changed outside the app, so it is not used. Delete its files, settings and always-allowed tools."})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen, nil
 }
 
-func extensionDetail(store extension.Store, access extensionaccess.Store, settingsStore config.Store, id, hash string) (workapp.ControlScreen, error) {
+func extensionDetail(stateDir string, store extension.Store, access extensionaccess.Store, settingsStore config.Store, id, hash string) (workapp.ControlScreen, error) {
 	item, err := installedExtension(store, id)
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
 	if item.Hash != hash {
-		return workapp.ControlScreen{}, errors.New("this extension changed; go back to the list and open it again")
+		return workapp.ControlScreen{}, errors.New("this plugin changed; go back to the list and open it again")
 	}
 	settings, err := settingsStore.Load()
 	if err != nil {
@@ -225,22 +312,25 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	enabled := extensionEnabled(settings.Extensions)[id]
-	state := "Disabled"
-	if enabled {
-		state = "Enabled"
-	}
+	enabled := pluginEnabled(settings.Extensions, item)
 	pin := []string{id, item.Hash}
-	actions := []workapp.ControlAction{{Key: "B", Label: "All extensions", Action: "status"}}
+	toggle := workapp.ControlAction{Key: "E", Label: "Enable", Action: "enable", Args: pin, State: "off"}
 	if enabled {
-		actions = append(actions, workapp.ControlAction{Key: "E", Label: "Disable", Action: "disable", Args: pin, Review: true, Description: "Stop using this extension in chats and scheduled tasks and forget its always-allowed tools. Its files stay installed."})
-	} else {
-		actions = append(actions, workapp.ControlAction{Key: "E", Label: "Enable", Action: "enable", Args: pin, Review: true, Description: "Use this extension's instructions in future chats and offer its tools. Each tool asks before it runs."})
+		toggle.Label, toggle.Action, toggle.State = "Disable", "disable", "on"
 	}
+	actions := []workapp.ControlAction{{Key: "B", Label: "All plugins", Action: "status"}, toggle}
+	more, err := pluginControls(stateDir, item, enabled)
+	if err != nil {
+		return workapp.ControlScreen{}, err
+	}
+	actions = append(actions, more...)
 	var toolLines []string
 	for _, tool := range item.Manifest.Tools {
 		name := extension.ToolName(id, tool.Name)
 		mode := "asks before each run"
+		if tool.CardOnly() {
+			mode = "shows a card"
+		}
 		if grants.Allows(extensionaccess.Scope{Extension: id, Hash: item.Hash, Tool: name}) {
 			mode = "always allowed"
 			actions = append(actions, workapp.ControlAction{Label: "Stop always allowing " + tool.Name, Action: "revoke", Args: append(append([]string{}, pin...), name), Review: true,
@@ -249,10 +339,13 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 		toolLines = append(toolLines, fmt.Sprintf("%s — %s. %s", tool.Name, mode, tool.Description))
 	}
 	if len(toolLines) == 0 {
-		toolLines = []string{"No tools; this extension only adds instructions."}
+		toolLines = []string{"No tools; this plugin only adds instructions."}
 	}
 	blocks := []uisnapshot.Block{{Title: "Tools", Lines: toolLines}}
 	version := []string{"Installed: " + shortHash(item.Hash)}
+	if item.Builtin {
+		version = []string{"Part of Hot Cross Buns; it updates with the app."}
+	}
 	if previous, ok, err := store.Previous(id); err == nil && ok {
 		version = append(version, "Previous version kept: "+shortHash(previous.Hash))
 		if from, err := extensionFiles(item.Root); err == nil {
@@ -277,7 +370,7 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 			Description: fmt.Sprintf("Replace version %s with the kept version %s. Rolling back again restores this one. Always-allowed tools ask again.", shortHash(item.Hash), shortHash(previous.Hash))})
 	}
 	permissions := item.Manifest.Permissions
-	if len(item.Manifest.Tools) > 0 {
+	if !item.Builtin && len(item.Manifest.Tools) > 0 {
 		network := "Network: none"
 		if len(permissions.Network) > 0 {
 			network = "Network: " + strings.Join(permissions.Network, ", ") + " only"
@@ -288,7 +381,7 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 			storage = fmt.Sprintf("Storage: private data folder, %s of %d MiB used", byteSize(size), extension.MaximumStorageBytes>>20)
 			if size > 0 {
 				actions = append(actions, workapp.ControlAction{Label: "Delete stored data", Action: "clear-data", Args: pin, Review: true,
-					Description: "Delete everything this extension saved in its data folder. Its files and settings stay."})
+					Description: "Delete everything this plugin saved in its data folder. Its files and settings stay."})
 			}
 		}
 		accessLines := []string{network, storage}
@@ -302,7 +395,7 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 			}
 			accessLines = append(accessLines, "Key "+name+": "+state)
 			actions = append(actions, workapp.ControlAction{Label: label, Action: "set-secret", Args: append(append([]string{}, pin...), name),
-				Description: "Kept in the macOS Keychain and given to this extension's tools as " + name + " when they run. It is never shown to the model or saved in chats, and is removed from anything a tool prints.",
+				Description: "Kept in the macOS Keychain and given to this plugin's tools as " + name + " when they run. It is never shown to the model or saved in chats, and is removed from anything a tool prints.",
 				Fields:      []workapp.ControlField{{Label: name, Secret: true, Help: "Paste the key as one line."}}})
 		}
 		blocks = append(blocks, uisnapshot.Block{Title: "Access", Lines: append(accessLines, "Changing access means sending a new version for review.")})
@@ -334,12 +427,11 @@ func extensionDetail(store extension.Store, access extensionaccess.Store, settin
 		blocks = append(blocks, uisnapshot.Block{Title: "Recent failures", Lines: lines, Collapsible: true})
 		actions = append(actions, workapp.ControlAction{Label: "Clear failure history", Action: "clear-failures", Args: pin})
 	}
-	actions = append(actions, workapp.ControlAction{Key: "X", Label: "Remove extension", Action: "remove", Args: pin, Review: true,
-		Description: "Delete this extension's files, its previous version, its always-allowed tools and its failure history. Recreating it needs a new code review."})
-	subtitle := state + " · " + plural(len(item.Manifest.Tools), "tool")
-	if item.Manifest.Description != "" {
-		subtitle += " · " + item.Manifest.Description
+	if !item.Builtin {
+		actions = append(actions, workapp.ControlAction{Key: "X", Label: "Remove plugin", Action: "remove", Args: pin, Review: true,
+			Description: "Delete this plugin's files, its previous version, its always-allowed tools and its failure history. Recreating it needs a new code review."})
 	}
+	subtitle := item.Manifest.Description
 	return workapp.ControlScreen{Location: "extension:" + id, Panel: uisnapshot.Panel{Kind: "extensions", Title: item.Manifest.Name, Subtitle: subtitle, Blocks: blocks}, Actions: actions}, nil
 }
 

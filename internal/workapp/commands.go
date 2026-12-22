@@ -225,7 +225,7 @@ func commandPaletteEntries() []entry {
 		{title: "/note", subtitle: "Save or search personal notes", kind: "command-input", command: "/note"},
 		{title: "/skill", subtitle: "Create or manage reusable procedures", kind: "command-input", command: "/skill"},
 		{title: "Skills and routines", subtitle: "Browse saved procedures and reviewed parameterized routines", kind: "command", command: "/routines"},
-		{title: "Extensions", subtitle: "Installed extensions, their tools, always-allowed tools and recent failures", kind: "command", command: "/extensions"},
+		{title: "Plugins", subtitle: "Switch plugins on or off, and change their settings, checks and always-allowed tools", kind: "command", command: "/extensions"},
 		{title: "/learnings", subtitle: "Review guidance from earlier work", kind: "command", command: "/learnings"},
 		{title: "/feedback", subtitle: "Rate or correct this result", kind: "command-input", command: "/feedback"},
 		{title: "/review", subtitle: "Preview the latest output", kind: "command", command: "/review"},

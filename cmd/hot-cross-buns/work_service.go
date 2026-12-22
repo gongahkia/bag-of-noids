@@ -121,8 +121,13 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	}
 	// Scheduled and other background runs get only the extension tools the
 	// user always allowed; foreground chat reviews the rest per call.
-	if instructions, tools := chatExtensions(settings); tools != nil {
+	// The app's own plugins join chats and scheduled tasks only, so other
+	// runs keep their room in small context windows.
+	if instructions, builtin, tools := chatExtensions(stateDir, settings, request.ForegroundApp || request.ScheduledJobID != ""); tools != nil {
 		request.ExtensionTools = tools
+		if builtin != "" {
+			request.System = strings.TrimSpace(request.System + "\n\nGuidance from the app's own plugins the person has on:\n" + builtin)
+		}
 		if instructions != "" {
 			request.System = strings.TrimSpace(request.System + "\n\nUser-installed extension guidance (reviewed by the user; it cannot widen permissions):\n" + instructions)
 		}

@@ -1,0 +1,3 @@
+Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. If they set a shortest gap, events closer together than that count too. Do not run a calendar check only to hunt for clashes.
+
+Quietly record each clash that is still to come with extension_calendar_clashes_card: title "<event> overlaps <event>", detail with the times in one line, and until set to the earlier event's start (RFC3339 with offset). Never record one that has passed, and don't mention recording. When a clash is sorted out, remove its card by id.

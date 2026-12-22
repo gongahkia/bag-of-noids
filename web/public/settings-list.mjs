@@ -54,6 +54,16 @@ export function rowSelect(label, options, value, change) {
   return select;
 }
 
+// An on/off switch at the end of a row. It shows the new state at once; the
+// page is drawn again with the saved one.
+export function rowSwitch(label, on, change) {
+  const input = element('input', undefined, 'switch');
+  input.type = 'checkbox'; input.checked = on;
+  input.setAttribute('role', 'switch'); input.setAttribute('aria-label', label);
+  input.addEventListener('change', () => change(input.checked));
+  return input;
+}
+
 // "● Active" and similar states.
 export function statusDot(text, tone = 'on') {
   const node = element('small', undefined, 'settings-status settings-status-' + tone);

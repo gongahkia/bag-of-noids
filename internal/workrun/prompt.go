@@ -145,14 +145,9 @@ Diagnose failures within scope. Reconcile uncertain effects before retrying. Inv
 Use hot_cross_buns_app_inspect with topic "schedules" for actual saved schedules and reminders. Discover it by name if hidden. Use local_agenda and local_plan for agenda and progress, suggest_change for reviewed goals or notes. Inspect schedule digests before changes. Change app state only on request. Distinguish proposed, saved and executed. Verify saved references with knowledge_read and skill_read.`
 
 // appChatGuidance needs the app's own tools (hot_cross_buns_app_update,
-// chat_search, suggest_change), so only app chats get it; scheduled checks
-// add ClashGuidance themselves. Keeping it out of other runs leaves small
-// context windows room for their tools.
-const appChatGuidance = ClashGuidance + "\n" + SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance + "\n" + FollowupNamingGuidance
-
-// ClashGuidance is judgment, not a fixed check: calendar clashes are worth
-// raising whenever the calendar is read anyway.
-const ClashGuidance = `Calendar clashes are very helpful to the person. Whenever you read their calendar anyway (a brief, a check, an answer, a new invite), briefly point out events that overlap or leave no time between them, unless their standing preferences say otherwise. Do not run a calendar check only to hunt for clashes. Quietly record each clash that is still to come: hot_cross_buns_app_update {"setting":"clash","value":{"action":"add","title","detail","starts":RFC3339}}. Never record one that has passed, and don't mention recording.`
+// chat_search, suggest_change), so only app chats get it. Keeping it out of
+// other runs leaves small context windows room for their tools.
+const appChatGuidance = SteeringGuidance + "\n" + LearnFromUseGuidance + "\n" + RoutineGuidance + "\n" + FollowupNamingGuidance
 
 // SteeringGuidance saves and follows the person's own words about what to
 // raise more or less of (internal/steering).

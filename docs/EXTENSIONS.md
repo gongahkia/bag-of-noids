@@ -1,5 +1,7 @@
 # Extensions
 
+In the app, extensions are called plugins. They can also show cards, have settings and run checks: see [PLUGINS-PLAN.md](PLUGINS-PLAN.md).
+
 **Interface status:** Hot Cross Buns runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
 
 Hot Cross Buns extensions add reusable prompt guidance, skills, and optional executable
@@ -104,8 +106,8 @@ same visible main-Hot Cross Buns send boundary; it must not revive a Code-only p
 
 The extension schema may contain up to sixteen static `ui` cards for backward
 compatibility with the retired Code frontend. The main Hot Cross Buns TUI deliberately
-does not render those cards or expose the old `/extensions` and review-panel
-entry points. Installed bundles therefore cannot add user-facing UI today.
+does not render those cards. Bundles add user-facing parts through `cards`,
+`settings` and `checks` instead ([PLUGINS-PLAN.md](PLUGINS-PLAN.md)).
 
 This remains deliberately unlike a plugin webview API: manifests cannot supply
 JavaScript, CSS, arbitrary key handlers, HTTP routes, subprocesses, or dynamic
@@ -379,7 +381,7 @@ when the arguments or either stream look like credentials. The failure
 type stays available for repair. This filter cannot recognize every secret.
 Keep credentials out of tool inputs, examples, source and diagnostic text.
 
-### Settings → Extensions
+### Settings → Plugins
 
 The settings page (`/extensions`, also "open extensions" in chat) lists each
 installed extension with its state, tool count, always-allowed tools and
@@ -392,7 +394,8 @@ recent failures. An extension's page shows:
 
 It also shows the access (hosts, and storage in use out of 64 MiB). Its
 actions are Enable or Disable, Stop always allowing a tool, Roll back to the
-previous version, Delete stored data, Clear failure history and Remove. Every action carries
+previous version, Delete stored data, Clear failure history and Remove. It
+also holds the plugin's own settings and the switch for each check. Every action carries
 the bundle hash the page was showing. If the extension changed in the
 meantime, the action is refused and the user is asked to open it again.
 
@@ -474,6 +477,6 @@ Pi `openai-codex/gpt-5.6-luna`):
    model's own script refused www.iana.org. Separately, a sandboxed Python
    request to www.iana.org got `Tunnel connection failed: 403 Forbidden` from
    the proxy. Python, Node `fetch` and `/usr/bin/curl` all reached example.com.
-4. Settings → Extensions showed "Network: example.com only" and "Storage:
+4. Settings → Extensions (now Plugins) showed "Network: example.com only" and "Storage:
    private data folder, 21 bytes of 64 MiB used". That is the one stored URL,
    so the example call's write had not leaked into the installed data.

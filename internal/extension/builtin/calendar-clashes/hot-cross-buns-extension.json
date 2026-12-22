@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "calendar-clashes",
+  "name": "Calendar clashes",
+  "description": "Points out events that overlap whenever your calendar is read, and keeps each one in your follow-ups until it starts.",
+  "prompts": ["prompts/clashes.md"],
+  "settings": [
+    {
+      "name": "gap_minutes",
+      "label": "Shortest gap between events, in minutes",
+      "help": "Events closer together than this count as a clash. 0 means only overlaps and events that touch.",
+      "type": "number",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 180
+    }
+  ],
+  "tools": [
+    {
+      "name": "card",
+      "description": "Keep one upcoming calendar clash in the person's follow-ups until the earlier event starts, or take one away once it is sorted out.",
+      "cards": true
+    }
+  ]
+}

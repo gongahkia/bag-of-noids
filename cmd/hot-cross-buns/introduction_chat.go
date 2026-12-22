@@ -304,7 +304,7 @@ func introductionSummary(answers map[string]string) string {
 // and a request for something an extension tool does is handed to the normal
 // chat with "continue", where those tools run behind their usual review.
 func onboardingExtensionGuidance(settings config.Settings) string {
-	instructions, tools := chatExtensions(settings)
+	instructions, _, tools := chatExtensions("", settings, false)
 	var names []string
 	if tools != nil {
 		for _, tool := range tools(workspace.Root{}) {

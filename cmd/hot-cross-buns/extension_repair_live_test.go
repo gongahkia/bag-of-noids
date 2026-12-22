@@ -255,7 +255,7 @@ func TestLiveExtensionRepairAndComposition(t *testing.T) {
 			return
 		}
 
-		_, factory := chatExtensions(must(configStore.Load()))
+		_, _, factory := chatExtensions("", must(configStore.Load()), false)
 		if factory == nil {
 			t.Fatal("updated extension unavailable")
 		}

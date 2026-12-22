@@ -4,7 +4,7 @@
 // place is drawn under its own group at the end.
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
-import { settingsRow, settingsSection, rowAction, rowSelect, statusDot } from './settings-list.mjs';
+import { settingsRow, settingsSection, rowAction, rowSelect, rowSwitch, statusDot } from './settings-list.mjs';
 
 function rowsOf(panel) {
   const rows = (panel.rows || []).map((row, index) => ({ ...row, index }));
@@ -181,5 +181,73 @@ export function browserPage(panel, run, sharing) {
   const stop = one('Stop browser') || one('Revoke browser access');
   if (stop) settingsSection(root, '', [dangerRow(stop, run, stop.label, 'square')], access.at(-1));
   leftovers(root, rest(), run);
+  return root;
+}
+
+// Plugins: the list, with a switch beside each one, or one plugin's page
+// with its settings and checks first and the technical parts folded away.
+export function pluginsPage(panel, run) {
+  const { take, one, rest } = rowsOf(panel);
+  // A switch shows the saved state again if its change needs a yes first.
+  const flip = (row, label = row.label) => {
+    const node = rowSwitch(label, row.state === 'on', () => { node.checked = row.state === 'on'; run(row); });
+    return node;
+  };
+  const back = one('All plugins');
+  if (!back) {
+    const root = page(panel, [tool(one('Refresh'), run)]);
+    const switches = take(row => row.group === 'Switches');
+    for (const group of ['Built in', 'Added by you']) {
+      const items = take(row => row.group === group);
+      if (items.length) settingsSection(root, group, items.map(row => {
+        const toggle = switches.find(item => item.identity === row.identity);
+        const trail = element('span', undefined, 'settings-trail');
+        trail.append(rowAction('Open', 'Open ' + row.label, () => run(row)));
+        if (toggle) trail.append(flip(toggle, row.label));
+        return settingsRow({ glyph: 'puzzle', title: row.label, detail: row.detail, trail, label: row.label });
+      }));
+    }
+    const broken = take(row => row.group === 'Needs attention');
+    if (broken.length) settingsSection(root, 'Needs attention', broken.map(row =>
+      settingsRow({ glyph: 'circle-alert', title: row.identity, detail: row.detail, trail: rowAction('Remove', row.label, () => run(row), 'danger'), label: row.label })));
+    const [about, ...empty] = panel.blocks || [];
+    for (const block of empty) root.append(...block.lines.map(line => element('p', line, 'hint')));
+    if (about?.lines.length) root.append(note('', about.lines));
+    leftovers(root, rest(), run);
+    return root;
+  }
+
+  const root = page(panel, [tool(back, run)]);
+  const toggle = one('Disable') || one('Enable');
+  if (toggle) settingsSection(root, '', [settingsRow({ glyph: 'puzzle', title: 'Use this plugin', detail: toggle.state === 'on' ? 'On in chats and scheduled tasks.' : 'Off everywhere. Its files stay.',
+    trail: flip(toggle, 'Use ' + panel.title), label: toggle.label })]);
+
+  const settings = new Map();
+  for (const row of take(row => row.group === 'Settings')) settings.set(row.identity, [...(settings.get(row.identity) || []), row]);
+  if (settings.size) settingsSection(root, 'Settings', [...settings.values()].map(rows => {
+    const [row] = rows, state = row.state || '';
+    if (state === 'on' || state === 'off') return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: flip(row), label: row.label });
+    if (state.startsWith('value:')) return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: state.slice(6) || 'Not set', run: () => run(row), label: row.label });
+    // One row per choice, titled "<setting>: <choice>".
+    const chosen = rows.find(item => item.state === 'chosen') || row;
+    const [title] = row.label.split(': ', 1);
+    return settingsRow({ glyph: 'settings', title, detail: row.detail, label: title,
+      trail: rowSelect(title, rows.map(item => [String(item.index), item.label.slice(title.length + 2)]), String(chosen.index),
+        value => run(rows.find(item => String(item.index) === value))) });
+  }));
+  const checks = take(row => row.group === 'Checks');
+  if (checks.length) settingsSection(root, 'Checks', checks.map(row => {
+    const title = row.label.replace(/^Switch (on|off) /, '');
+    return settingsRow({ glyph: 'calendar-days', title, detail: row.detail, trail: flip(row, title), label: row.label });
+  }), 'A check runs the plugin’s own code by itself while Hot Cross Buns is open.');
+
+  const remove = one('Remove plugin');
+  leftovers(root, rest(), run);
+  for (const block of panel.blocks || []) {
+    const fold = element('details', undefined, 'settings-more settings-fold');
+    fold.append(element('summary', block.title || 'About'), ...(block.lines || []).map(line => element('small', line, 'hint')));
+    root.append(fold);
+  }
+  if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove plugin', 'trash-2')]);
   return root;
 }

@@ -1,0 +1,107 @@
+package extension
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gongahkia/hot-cross-buns/internal/config"
+)
+
+func pluginManifest(t *testing.T, extra string) (Manifest, error) {
+	t.Helper()
+	var manifest Manifest
+	text := `{"version":1,"id":"weather","name":"Weather","tools":[{"name":"forecast","description":"Forecast.","parameters":{"type":"object","properties":{},"additionalProperties":false},"command":["run.sh"],"cards":true},{"name":"note","description":"Show a card.","cards":true}]` + extra + `}`
+	if err := json.Unmarshal([]byte(text), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	return manifest, validateManifest(manifest)
+}
+
+func TestPluginManifestDeclaresSettingsCardsAndChecks(t *testing.T) {
+	manifest, err := pluginManifest(t, `,"settings":[{"name":"city","label":"City","type":"text","default":"Fixtureville"},{"name":"units","label":"Units","type":"choice","choices":["metric","imperial"],"default":"metric"},{"name":"days","label":"Days","type":"number","minimum":1,"maximum":7,"default":2}],"checks":[{"name":"evening","title":"Tomorrow","tool":"forecast","schedule":"0 19 * * *"}]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Tools[0].CardOnly() || !manifest.Tools[1].CardOnly() || !strings.Contains(string(manifest.Tools[1].Parameters), `"until"`) {
+		t.Fatalf("%+v", manifest.Tools)
+	}
+	values := manifest.SettingValues(map[string]json.RawMessage{"units": json.RawMessage(`"imperial"`), "days": json.RawMessage(`99`)})
+	if values["city"] != "Fixtureville" || values["units"] != "imperial" || values["days"] != 2.0 {
+		t.Fatalf("a value the plugin no longer accepts must fall back: %v", values)
+	}
+	check := manifest.Checks[0]
+	since := time.Date(2026, 12, 22, 18, 0, 0, 0, time.UTC)
+	if check.Due(since, since.Add(30*time.Minute)) || !check.Due(since, since.Add(time.Hour)) || !check.Due(since, since.Add(72*time.Hour)) {
+		t.Fatal("a check is due at its time, and once after time spent closed")
+	}
+}
+
+func TestPluginManifestRefusesUnsafeParts(t *testing.T) {
+	for name, extra := range map[string]string{
+		"check without a program": `,"checks":[{"name":"a","title":"A","tool":"note","schedule":"0 7 * * *"}]`,
+		"check on another tool":   `,"checks":[{"name":"a","title":"A","tool":"missing","schedule":"0 7 * * *"}]`,
+		"too often":               `,"checks":[{"name":"a","title":"A","tool":"forecast","schedule":"* * * * *"}]`,
+		"bad default":             `,"settings":[{"name":"a","label":"A","type":"number","default":"x"}]`,
+		"one choice":              `,"settings":[{"name":"a","label":"A","type":"choice","choices":["x"],"default":"x"}]`,
+	} {
+		if _, err := pluginManifest(t, extra); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
+func TestOwnPluginsAreOnUnlessSwitchedOffAndRunNoProgram(t *testing.T) {
+	builtins, err := Builtins()
+	if err != nil || len(builtins) == 0 {
+		t.Fatal(err)
+	}
+	text, err := NewSet(builtins...).Instructions()
+	if err != nil || !strings.Contains(text, "Calendar clashes are very helpful") {
+		t.Fatalf("%q %v", text, err)
+	}
+	resolver := Resolver{enabled: map[string]bool{}}
+	if resolver.LoadBuiltins().Empty() {
+		t.Fatal("own plugins start on")
+	}
+	resolver.enabled["calendar-clashes"] = false
+	for _, item := range resolver.LoadBuiltins().Installed() {
+		if item.Manifest.ID == "calendar-clashes" {
+			t.Fatal("still on after it was switched off")
+		}
+	}
+}
+
+func TestOneDamagedPluginDoesNotStopTheOthers(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("HOT_CROSS_BUNS_DATA_DIR", data)
+	store, err := DefaultStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(id, manifest string) {
+		root := filepath.Join(store.Path(), id)
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, manifestName), []byte(manifest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("good", `{"version":1,"id":"good","name":"Good","tools":[{"name":"note","description":"Show a card.","cards":true}]}`)
+	write("damaged", `{"version":1,`)
+	resolver, err := DefaultResolver(config.Settings{Extensions: []config.Extension{{ID: "good", Enabled: true}, {ID: "damaged", Enabled: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := resolver.LoadInstalled()
+	if err != nil || len(set.Installed()) != 1 {
+		t.Fatalf("%+v %v", set.Installed(), err)
+	}
+	if _, broken, _ := store.ListUsable(); len(broken) != 1 || broken[0].ID != "damaged" {
+		t.Fatalf("%+v", broken)
+	}
+}

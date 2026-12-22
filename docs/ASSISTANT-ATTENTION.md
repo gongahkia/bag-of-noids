@@ -21,8 +21,10 @@ Spotting clashes is judgment, not a fixed check. Whenever the assistant reads
 your calendar anyway (a brief, a scheduled check, an answer, a new invite) it
 points out events that overlap or leave no time between them, unless your
 saved preferences say otherwise. It does not run calendar checks only to hunt
-for clashes. The guidance is `workrun.ClashGuidance`, in every Work run and
-every scheduled check.
+for clashes. This is the built-in Calendar clashes plugin
+(`internal/extension/builtin/calendar-clashes`), on in chats and scheduled
+checks unless you switch it off in Settings → Plugins. Each clash also waits
+as a card in the follow-ups until the earlier event starts.
 
 ## Steering by talking
 
@@ -54,7 +56,7 @@ days. If it finds them and no schedule already does it, it offers once to do
 it on a schedule at the days and time you usually ask, and creates the
 schedule only if you agree. A no is saved as a steering preference.
 
-Tests: `TestWorkGuidanceRaisesCalendarClashes`,
+Tests: `TestClashWarningsAreAPluginThatCanBeSwitchedOff` (cmd/hot-cross-buns),
 `TestWorkGuidanceSavesSteeringAndLearnsFromUse`,
 `TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests` (internal/workrun),
 `TestSteeringAddListRemove` (internal/steering) and

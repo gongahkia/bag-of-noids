@@ -7,7 +7,7 @@ import { brandIcon } from './brands.mjs';
 import { panelField } from './fields.mjs';
 import { usageView, usageLimits } from './usage.mjs';
 import { memorySyncView } from './memory-sync.mjs';
-import { permissionsPage, browserPage } from './settings-pages.mjs';
+import { permissionsPage, browserPage, pluginsPage } from './settings-pages.mjs';
 
 function button(label, action, className = "quiet") {
   const node = element("button", label, className);
@@ -232,7 +232,8 @@ export function panelNodes(panel, deps) {
   // page holds (such as advanced controls) follows them.
   const activate = item => void execute(() => act('activate', { row: item.index }));
   const layout = panel.kind === 'permissions' ? permissionsPage(panel, activate)
-    : panel.kind === 'browser' && panel.title === 'Browser' ? browserPage(panel, activate, sharing) : undefined;
+    : panel.kind === 'browser' && panel.title === 'Browser' ? browserPage(panel, activate, sharing)
+    : panel.kind === 'extensions' ? pluginsPage(panel, activate) : undefined;
   if (layout) nodes.splice(0, nodes.length, layout, ...nodes.slice(controlsFrom));
   else if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
   const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled tasks' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;

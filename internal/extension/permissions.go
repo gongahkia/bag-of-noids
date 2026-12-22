@@ -24,7 +24,7 @@ type Permissions struct {
 	// calls, passed as HCB_EXTENSION_DATA. Nothing else is writable.
 	Storage bool `json:"storage,omitempty"`
 	// Secrets names the keys a tool needs, such as "WEATHER_API_KEY". The
-	// person pastes each in Settings → Extensions; it is kept in the
+	// person pastes each in Settings → Plugins; it is kept in the
 	// Keychain and passed to the tool as that environment variable at call
 	// time. The model never sees it, and tool output has it removed.
 	Secrets []string `json:"secrets,omitempty"`

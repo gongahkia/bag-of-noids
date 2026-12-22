@@ -37,8 +37,8 @@ func TestSteeringIsSavedListedUndoneAndReadByChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(request.System, "- fewer notes about the Lantern mailing list") || !strings.Contains(request.System, "Calendar clashes") {
-		t.Fatalf("check prompt misses steering or clash guidance: %s", request.System)
+	if !strings.Contains(request.System, "- fewer notes about the Lantern mailing list") {
+		t.Fatalf("check prompt misses steering: %s", request.System)
 	}
 	entry := saved.(steering.Entry)
 	undo, _ := c.Prepare(context.Background(), change(map[string]any{"action": "remove", "id": entry.ID}))

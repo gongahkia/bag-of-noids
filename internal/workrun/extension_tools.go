@@ -161,6 +161,10 @@ func extensionTools(request Request, root workspace.Root) []agent.Tool {
 	var result []agent.Tool
 	members := make(extensionComposition)
 	for _, tool := range request.ExtensionTools(root) {
+		if tool.ShowsOnly {
+			result = append(result, shownCardTool{tool.Tool})
+			continue
+		}
 		scope := extensionaccess.Scope{Extension: tool.Extension, Hash: tool.Hash, Tool: tool.Tool.Definition().Name}
 		if !foreground && !policy.Allows(scope) {
 			continue
@@ -183,4 +187,10 @@ type ExtensionTool struct {
 	// Access describes the extension's declared network and storage.
 	Access string
 	Tool   agent.Tool
+	// ShowsOnly marks a tool that runs no program and only shows a card made
+	// of its own arguments, so it needs no review and works in every run.
+	ShowsOnly bool
 }
+
+// shownCardTool marks a ShowsOnly tool so it stays listed from the start.
+type shownCardTool struct{ agent.Tool }

@@ -60,8 +60,9 @@ func TestExtensionSettingsPageShowsStateAndPinsEveryChangeToTheShownVersion(t *t
 		return screen
 	}
 	list := control("status")
-	if len(list.Actions) != 2 || list.Actions[0].Label != "Say it" || !strings.Contains(list.Actions[0].Detail, "Enabled · 1 tool · 1 always allowed · 1 recent failure") {
-		t.Fatalf("%+v", list.Actions)
+	row, toggle := listedPlugin(list, "say-it")
+	if row.Label != "Say it" || row.Group != "Added by you" || !strings.Contains(row.Detail, "1 always allowed · 1 recent failure") || toggle.State != "on" || toggle.Action != "switch-off" {
+		t.Fatalf("%+v %+v", row, toggle)
 	}
 	detail := control("inspect", "say-it", current.Hash)
 	text := panelText(detail)
@@ -71,7 +72,7 @@ func TestExtensionSettingsPageShowsStateAndPinsEveryChangeToTheShownVersion(t *t
 		}
 	}
 	labels := actionLabels(detail)
-	for _, want := range []string{"Disable", "Stop always allowing say", "Roll back to previous version", "Clear failure history", "Remove extension"} {
+	for _, want := range []string{"Disable", "Stop always allowing say", "Roll back to previous version", "Clear failure history", "Remove plugin"} {
 		if !strings.Contains(labels, want) {
 			t.Fatalf("missing action %q in %s", want, labels)
 		}
@@ -92,12 +93,23 @@ func TestExtensionSettingsPageShowsStateAndPinsEveryChangeToTheShownVersion(t *t
 		t.Fatal("disable")
 	}
 	list = control("remove", "say-it", previous.Hash)
-	if installed, _ := store.List(); len(installed) != 0 || len(list.Actions) != 1 {
+	if installed, _ := store.List(); len(installed) != 0 || strings.Contains(actionLabels(list), "Say it") {
 		t.Fatal("remove")
 	}
 	if failures, _ := access.Failures("say-it"); len(failures) != 0 {
 		t.Fatal("remove kept the failure history")
 	}
+}
+
+func listedPlugin(screen workapp.ControlScreen, id string) (row, toggle workapp.ControlAction) {
+	for _, action := range screen.Actions {
+		if action.Identity == id && action.Group == "Switches" {
+			toggle = action
+		} else if action.Identity == id {
+			row = action
+		}
+	}
+	return row, toggle
 }
 
 func panelText(screen workapp.ControlScreen) string {

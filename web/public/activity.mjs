@@ -15,7 +15,7 @@ const toolNames = {
   delegate_agents: 'Consulting specialists', code_git_diff: 'Reviewing changes',
   memory_remember: 'Saving to memory', memory_forget: 'Forgetting a memory', memory_archive: 'Checking archived memories',
   memory_propose: 'Suggesting a memory', memory_status: 'Checking memory',
-  web_access: 'Asking for web access', http_fetch: 'Fetching a page', calculate: 'Calculating',
+  extension_calendar_clashes_card: 'Noting a calendar clash', web_access: 'Asking for web access', http_fetch: 'Fetching a page', calculate: 'Calculating',
   chat_search: 'Searching earlier chats', chat_read: 'Reading an earlier chat',
   knowledge_search: 'Searching your notes', knowledge_read: 'Reading a note',
   extract_document: 'Reading a document', inspect_table: 'Inspecting a table',

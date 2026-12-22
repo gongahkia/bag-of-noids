@@ -67,12 +67,25 @@ func (s Store) Path() string { return s.path }
 
 // List loads each installed extension in stable ID order.
 func (s Store) List() ([]Installed, error) {
-	entries, err := os.ReadDir(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+	installed, broken, err := s.ListUsable()
+	if err == nil && len(broken) > 0 {
+		err = fmt.Errorf("extension %q: %s", broken[0].ID, broken[0].Problem)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list installed extensions: %w", err)
+		return nil, err
+	}
+	return installed, nil
+}
+
+// ListUsable is List without letting one damaged bundle stop the others.
+func (s Store) ListUsable() ([]Installed, []Broken, error) {
+	var broken []Broken
+	entries, err := os.ReadDir(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("list installed extensions: %w", err)
 	}
 	installed := make([]Installed, 0, len(entries))
 	for _, entry := range entries {
@@ -80,19 +93,22 @@ func (s Store) List() ([]Installed, error) {
 			continue
 		}
 		if !entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("installed extension %q must be a real directory", entry.Name())
+			broken = append(broken, Broken{entry.Name(), "it must be a real folder"})
+			continue
 		}
 		candidate, err := load(filepath.Join(s.path, entry.Name()), false)
 		if err != nil {
-			return nil, err
+			broken = append(broken, Broken{entry.Name(), err.Error()})
+			continue
 		}
 		if candidate.Manifest.ID != entry.Name() {
-			return nil, fmt.Errorf("installed extension directory %q does not match manifest ID %q", entry.Name(), candidate.Manifest.ID)
+			broken = append(broken, Broken{entry.Name(), fmt.Sprintf("its folder does not match its manifest ID %q", candidate.Manifest.ID)})
+			continue
 		}
 		installed = append(installed, candidate)
 	}
 	sort.Slice(installed, func(first, second int) bool { return installed[first].Manifest.ID < installed[second].Manifest.ID })
-	return installed, nil
+	return installed, broken, nil
 }
 
 // Install copies a local extension directory into the global store. Replacing
@@ -115,6 +131,9 @@ func (s Store) Install(source string, replace bool) (Installed, error) {
 	manifest, err := load(root, false)
 	if err != nil {
 		return Installed{}, err
+	}
+	if IsBuiltin(manifest.Manifest.ID) {
+		return Installed{}, fmt.Errorf("%q is one of the app's own plugins; choose another id", manifest.Manifest.ID)
 	}
 	if err := os.MkdirAll(s.path, 0o700); err != nil {
 		return Installed{}, fmt.Errorf("create extension store: %w", err)
@@ -229,6 +248,9 @@ func (s Store) PrepareSource(ctx context.Context, source string) (Prepared, erro
 	candidate, err := load(root, false)
 	if err != nil {
 		return Prepared{}, err
+	}
+	if IsBuiltin(candidate.Manifest.ID) {
+		return Prepared{}, fmt.Errorf("%q is one of the app's own plugins; choose another id", candidate.Manifest.ID)
 	}
 	installed := false
 	if _, err := os.Lstat(filepath.Join(s.path, candidate.Manifest.ID)); err == nil {
@@ -642,11 +664,13 @@ func validateManifest(manifest Manifest) error {
 		if strings.TrimSpace(tool.Description) == "" || len(tool.Description) > 1024 {
 			return fmt.Errorf("extension tool %q requires a description no longer than 1024 bytes", tool.Name)
 		}
-		if len(tool.Command) == 0 || len(tool.Command) > 32 {
+		if len(tool.Command) == 0 && !tool.Cards || len(tool.Command) > 32 {
 			return fmt.Errorf("extension tool %q requires 1-32 command arguments", tool.Name)
 		}
-		if _, err := safePath("extension", tool.Command[0]); err != nil {
-			return fmt.Errorf("extension tool %q command: %w", tool.Name, err)
+		if len(tool.Command) > 0 {
+			if _, err := safePath("extension", tool.Command[0]); err != nil {
+				return fmt.Errorf("extension tool %q command: %w", tool.Name, err)
+			}
 		}
 		for _, argument := range tool.Command {
 			if len(argument) > 4096 {
@@ -665,7 +689,7 @@ func validateManifest(manifest Manifest) error {
 		}
 		tools[name] = struct{}{}
 	}
-	return nil
+	return validatePlugin(manifest)
 }
 
 func copyTree(source, destination string) error {

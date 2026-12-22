@@ -39,7 +39,7 @@ func secretEnvironment(extensionID string, names []string) ([]string, []string, 
 			return nil, nil, fmt.Errorf("extension %q could not read its key %s from the Keychain", extensionID, name)
 		}
 		if !ok || value == "" {
-			return nil, nil, fmt.Errorf("extension %q needs its key %s: paste it in Settings → Extensions → %s, then try again", extensionID, name, extensionID)
+			return nil, nil, fmt.Errorf("extension %q needs its key %s: paste it in Settings → Plugins → %s, then try again", extensionID, name, extensionID)
 		}
 		env = append(env, name+"="+value)
 		values = append(values, value)

@@ -1197,6 +1197,9 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-row .settings-value { color: var(--muted); font-size: .82rem; text-align: right; max-width: 40%; }
 .settings-row .settings-link { color: var(--accent); font-size: .85rem; font-weight: 500; }
 .settings-panel > .hint:first-child { margin-top: 0; }
+.settings-group .view-link > .settings-trail { display: inline-flex; align-items: center; gap: .6rem; flex: none; }
+#detail-body .settings-fold { margin: .8rem .25rem 0; }
+#detail-body .settings-fold > small { white-space: pre-wrap; }
 .settings-tools { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: -.5rem; }
 .settings-panel .view-section { padding: .2rem .25rem; }
 .settings-panel .view-section h3 { margin: 0 0 .3rem; font-size: .85rem; color: inherit; font-weight: 600; }

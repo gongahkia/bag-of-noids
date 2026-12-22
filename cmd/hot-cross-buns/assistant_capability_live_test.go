@@ -118,7 +118,7 @@ func TestLiveAssistantCapabilities(t *testing.T) {
 					return true, nil
 				}
 			})
-			_, factory := chatExtensions(must(store.Load()))
+			_, _, factory := chatExtensions("", must(store.Load()), false)
 			created.Passed = created.Completed && created.Reviews > 0 && factory != nil
 			if factory != nil {
 				installed := factory(must(workspace.Open(source)))

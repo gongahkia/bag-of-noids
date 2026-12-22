@@ -224,7 +224,7 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
     ['Connectors', [
       ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
       ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
-      ['Extensions', 'code', 'Installed extensions, always-allowed tools, versions, and recent failures.', () => backend('/extensions')],
+      ['Plugins', 'puzzle', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
     ]],
     ['Access on this device', [
       ['Permissions', 'eye', 'Live filesystem access, saved folders, and app capabilities.', () => backend('/permissions')],

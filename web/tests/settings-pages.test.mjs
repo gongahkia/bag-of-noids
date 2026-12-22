@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 const { window } = new JSDOM('');
 globalThis.document = window.document; globalThis.window = window;
 const result = await build({
-  stdin: { contents: 'export {permissionsPage, browserPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
+  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
   bundle: true, write: false, platform: 'browser', format: 'esm',
   plugins: [{ name: 'icons', setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/render-deps\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../render-deps.mjs', import.meta.url)) }));
     builder.onResolve({ filter: /^\/vendor\/icons-entry\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../icons-entry.mjs', import.meta.url)) }));
   } }],
 });
-const { permissionsPage, browserPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const { permissionsPage, browserPage, pluginsPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 
 const headings = root => [...root.querySelectorAll('h3')].map(node => node.textContent);
 const byText = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text || node.getAttribute('aria-label') === text);
@@ -106,4 +106,41 @@ test('Devices shows this computer, then each paired phone with its actions', asy
   assert.deepEqual(calls.map(call => call.action), ['status', 'share-key', 'remove']);
   assert.equal(opened.length, 1);
   assert.ok(byText(view, 'Pair a phone'));
+});
+
+test('Plugins lists each one with a switch, and a plugin page shows its settings and checks', () => {
+  const ran = [];
+  const list = pluginsPage({ kind: 'extensions', title: 'Plugins', blocks: [{ lines: ['How plugins work.'] }], rows: [
+    { label: 'Calendar clashes', detail: 'Points out overlaps.', group: 'Built in', identity: 'calendar-clashes' },
+    { label: 'Switch off Calendar clashes', group: 'Switches', identity: 'calendar-clashes', state: 'on' },
+    { label: 'Weather', group: 'Added by you', identity: 'weather' },
+    { label: 'Switch on Weather', group: 'Switches', identity: 'weather', state: 'off' },
+    { label: 'Remove old-one', detail: 'Not running: damaged', group: 'Needs attention', identity: 'old-one' },
+    { label: 'Refresh' },
+  ] }, row => ran.push(row.label));
+  assert.deepEqual(headings(list), ['Built in', 'Added by you', 'Needs attention']);
+  const switches = [...list.querySelectorAll('input.switch')];
+  assert.deepEqual(switches.map(node => node.checked), [true, false]);
+  switches[0].click(); switches[1].click();
+  byText(list, 'Open Weather').click(); byText(list, 'Remove old-one').click();
+  assert.deepEqual(ran.splice(0), ['Switch off Calendar clashes', 'Switch on Weather', 'Weather', 'Remove old-one']);
+
+  const detail = pluginsPage({ kind: 'extensions', title: 'Weather', blocks: [{ title: 'Tools', lines: ['forecast'] }], rows: [
+    { label: 'All plugins' }, { label: 'Disable', state: 'on' },
+    { label: 'Rain only', group: 'Settings', identity: 'rain', state: 'off' },
+    { label: 'City', group: 'Settings', identity: 'city', state: 'value:Fixtureville' },
+    { label: 'Units: metric', group: 'Settings', identity: 'units', state: 'chosen' },
+    { label: 'Units: imperial', group: 'Settings', identity: 'units' },
+    { label: 'Switch on Tomorrow', group: 'Checks', identity: 'tomorrow', state: 'off', detail: 'Every day at 7:00 PM' },
+    { label: 'Remove plugin' },
+  ] }, row => ran.push(row.label));
+  assert.deepEqual(headings(detail), ['Settings', 'Checks']);
+  assert.match(detail.textContent, /CityFixtureville/);
+  for (const node of detail.querySelectorAll('input.switch')) node.click();
+  const units = detail.querySelector('select');
+  assert.equal(units.selectedOptions[0].textContent, 'metric');
+  units.value = '5'; units.dispatchEvent(new window.Event('change'));
+  byText(detail, 'Remove plugin').click();
+  assert.deepEqual(ran, ['Disable', 'Rain only', 'Switch on Tomorrow', 'Units: imperial', 'Remove plugin']);
+  assert.equal(detail.querySelectorAll('input.switch')[2].checked, false); // stays off until confirmed
 });

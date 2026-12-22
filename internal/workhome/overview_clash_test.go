@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/clashes"
+	"github.com/gongahkia/hot-cross-buns/internal/plugins"
 	"github.com/gongahkia/hot-cross-buns/internal/steering"
 )
 
 func TestOverviewShowsRaisedClashesAndAppliesPreferences(t *testing.T) {
 	root := t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
-	store, _ := clashes.Open(root)
-	if _, err := store.Add("Design review overlaps Lantern sync", "Both at 14:00.", now.Add(3*time.Hour), now); err != nil {
+	store, _ := plugins.OpenCards(root)
+	if _, err := store.Add(plugins.ClashPlugin, "extension_calendar_clashes_card", plugins.Card{Title: "Design review overlaps Lantern sync", Detail: "Both at 14:00.", Until: now.Add(3 * time.Hour)}, now); err != nil {
 		t.Fatal(err)
 	}
 	view, err := ReadOverview(context.Background(), root, true, now)

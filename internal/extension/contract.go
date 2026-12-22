@@ -109,6 +109,12 @@ func compileSchema(data json.RawMessage, object bool) (*jsonschema.Schema, error
 }
 
 func (t *ToolManifest) compile() error {
+	if t.CardOnly() {
+		if len(t.Parameters) > 0 && string(t.Parameters) != cardParameters || len(t.OutputSchema) > 0 {
+			return fmt.Errorf("extension tool %q shows a card without a program, so it takes no parameters or output_schema of its own", t.Name)
+		}
+		t.Parameters = json.RawMessage(cardParameters)
+	}
 	input, err := compileSchema(t.Parameters, true)
 	if err != nil {
 		return fmt.Errorf("extension tool %q parameters: %w", t.Name, err)

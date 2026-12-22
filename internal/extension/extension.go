@@ -56,6 +56,8 @@ type Manifest struct {
 	UI          []UIManifest      `json:"ui,omitempty"`
 	Tools       []ToolManifest    `json:"tools,omitempty"`
 	Permissions Permissions       `json:"permissions,omitempty"`
+	Settings    []SettingManifest `json:"settings,omitempty"`
+	Checks      []CheckManifest   `json:"checks,omitempty"`
 }
 
 // CommandManifest exposes a prompt template through the TUI command palette.
@@ -85,9 +87,12 @@ type ToolManifest struct {
 	Description    string          `json:"description"`
 	Parameters     json.RawMessage `json:"parameters"`
 	OutputSchema   json.RawMessage `json:"output_schema,omitempty"`
-	Command        []string        `json:"command"`
+	Command        []string        `json:"command,omitempty"`
 	TimeoutSeconds int             `json:"timeout_seconds,omitempty"`
-	contract       toolContract
+	// Cards marks a tool whose result the app shows as cards among the
+	// follow-ups. Without a command, the tool's arguments are the card.
+	Cards    bool `json:"cards,omitempty"`
+	contract toolContract
 }
 
 // Installed is a validated manifest tied to its non-symlinked root.
@@ -95,6 +100,7 @@ type Installed struct {
 	Manifest Manifest
 	Root     string
 	Project  bool
+	Builtin  bool
 	Hash     string
 }
 
@@ -109,6 +115,8 @@ type Set struct {
 type ToolPolicy struct {
 	Sandbox sandbox.Policy
 	Approve func(context.Context, string, string) error
+	// Settings returns the values the person chose for one extension.
+	Settings func(id string) map[string]json.RawMessage
 }
 
 // Command is a prepared extension prompt template for the terminal UI.
@@ -143,7 +151,7 @@ func (s Set) Instructions() (string, error) {
 		}
 		resources := append(append([]string(nil), installed.Manifest.Skills...), installed.Manifest.Prompts...)
 		for _, resource := range resources {
-			contents, err := readResource(installed.Root, resource)
+			contents, err := installed.resource(resource)
 			if err != nil {
 				return "", fmt.Errorf("load extension %q resource %q: %w", installed.Manifest.ID, resource, err)
 			}
@@ -255,6 +263,9 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	if err := t.policy.Approve(ctx, t.installed.Manifest.ID, t.specification.Name); err != nil {
 		return agent.ToolResult{}, err
 	}
+	if len(t.specification.Command) == 0 {
+		return agent.ToolResult{}, errors.New("this tool has no program to run")
+	}
 	commandPath, err := commandPath(t.installed.Root, t.specification.Command[0])
 	if err != nil {
 		return agent.ToolResult{}, err
@@ -266,6 +277,11 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 	if timeout > maximumToolTimeout {
 		timeout = maximumToolTimeout
 	}
+	var saved map[string]json.RawMessage
+	if t.policy.Settings != nil {
+		saved = t.policy.Settings(t.installed.Manifest.ID)
+	}
+	settings := t.installed.Manifest.SettingValues(saved)
 	request, err := json.Marshal(struct {
 		Version    int             `json:"version"`
 		Method     string          `json:"method"`
@@ -275,9 +291,10 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 		Repository string          `json:"repository"`
 		Worktree   string          `json:"worktree"`
 		DataDir    string          `json:"data_dir,omitempty"`
+		Settings   map[string]any  `json:"settings,omitempty"`
 	}{
 		Version: 1, Method: "tool", Extension: t.installed.Manifest.ID, Tool: t.specification.Name,
-		Arguments: arguments, Repository: t.root.Path(), Worktree: t.root.Path(), DataDir: t.dataDirForRequest(),
+		Arguments: arguments, Repository: t.root.Path(), Worktree: t.root.Path(), DataDir: t.dataDirForRequest(), Settings: settings,
 	})
 	if err != nil {
 		return agent.ToolResult{}, fmt.Errorf("encode extension request: %w", err)
@@ -612,6 +629,9 @@ func BundleHash(repository string) (string, error) {
 }
 
 func verifyInstalled(installed Installed) error {
+	if installed.Builtin {
+		return nil // part of the program itself
+	}
 	digest, err := extensionHash(installed.Root)
 	if err != nil {
 		return fmt.Errorf("verify extension %q bundle: %w", installed.Manifest.ID, err)
@@ -758,7 +778,7 @@ func (r Resolver) LoadInstalled() (Set, error) {
 	if r.store.path == "" {
 		return Set{}, nil
 	}
-	global, err := r.store.List()
+	global, _, err := r.store.ListUsable()
 	if err != nil {
 		return Set{}, err
 	}
@@ -769,6 +789,26 @@ func (r Resolver) LoadInstalled() (Set, error) {
 		}
 	}
 	return Set{extensions: loaded}, nil
+}
+
+// LoadBuiltins returns the app's own plugins that are not switched off.
+func (r Resolver) LoadBuiltins() Set {
+	builtins, err := Builtins()
+	if err != nil {
+		return Set{}
+	}
+	return Set{extensions: slices.DeleteFunc(builtins, func(item Installed) bool {
+		on, chosen := r.enabled[item.Manifest.ID]
+		return chosen && !on
+	})}
+}
+
+// Installed lists the bundles in the set.
+func (s Set) Installed() []Installed { return slices.Clone(s.extensions) }
+
+// With joins two sets.
+func (s Set) With(other Set) Set {
+	return Set{extensions: append(slices.Clone(s.extensions), other.extensions...)}
 }
 
 func (t SidecarTool) dataDirForRequest() string {
@@ -787,6 +827,8 @@ type OwnedTool struct {
 	Hash        string
 	Permissions Permissions
 	Tool        agent.Tool
+	// Cards marks a tool that shows cards; CardOnly one without a program.
+	Cards, CardOnly bool
 }
 
 // OwnedTools is Tools with each tool's declaring extension.
@@ -794,7 +836,7 @@ func (s Set) OwnedTools(root workspace.Root, policy ToolPolicy) []OwnedTool {
 	var result []OwnedTool
 	for _, installed := range s.extensions {
 		for _, specification := range installed.Manifest.Tools {
-			result = append(result, OwnedTool{Extension: installed.Manifest.ID, Hash: installed.Hash, Permissions: installed.Manifest.Permissions, Tool: SidecarTool{installed: installed, specification: specification, root: root, policy: policy}})
+			result = append(result, OwnedTool{Extension: installed.Manifest.ID, Hash: installed.Hash, Permissions: installed.Manifest.Permissions, Cards: specification.Cards, CardOnly: specification.CardOnly(), Tool: SidecarTool{installed: installed, specification: specification, root: root, policy: policy}})
 		}
 	}
 	return result
@@ -867,7 +909,7 @@ func (f *ToolFailure) Hint() string {
 	case len(f.Blocked) > 0:
 		return "this extension may reach only " + allowed + "; add the hosts it needs to network and send the extension for review again (addresses on this computer or a private network are never allowed)"
 	case f.Kind == "storage_full":
-		return "delete files the extension no longer needs from HCB_EXTENSION_DATA, or clear its data in Settings → Extensions"
+		return "delete files the extension no longer needs from HCB_EXTENSION_DATA, or clear its data in Settings → Plugins"
 	case f.Kind == "timeout" && len(f.Network) == 0:
 		return "the script ran too long; this extension declares no network hosts, so a network call waits until the timeout"
 	case f.Kind == "timeout":

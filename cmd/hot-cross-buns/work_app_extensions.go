@@ -10,10 +10,12 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/config"
 	"github.com/gongahkia/hot-cross-buns/internal/extension"
 	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
+	"github.com/gongahkia/hot-cross-buns/internal/plugins"
 	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
 	"github.com/gongahkia/hot-cross-buns/internal/workrun"
 	"github.com/gongahkia/hot-cross-buns/internal/workspace"
@@ -34,6 +36,9 @@ type chatExtensionTool struct {
 	// Examples run in the sandbox after the user approves and before the
 	// bundle is installed. A failing example installs nothing.
 	Examples []chatExtensionExample `json:"examples,omitempty"`
+	// Cards makes the result show as cards in the follow-ups. Without source,
+	// the tool's arguments are the card.
+	Cards bool `json:"cards,omitempty"`
 }
 
 type chatExtensionExample struct {
@@ -64,8 +69,12 @@ type chatExtensionChange struct {
 	Network []string `json:"network,omitempty"`
 	Storage bool     `json:"storage,omitempty"`
 	// Secrets names keys the tools need ("WEATHER_API_KEY"). The person
-	// pastes each in Settings → Extensions; never ask for one in the chat.
+	// pastes each in Settings → Plugins; never ask for one in the chat.
 	Secrets []string `json:"secrets,omitempty"`
+	// Settings are typed fields on the plugin's page. Schedules offer one of
+	// its tools as a check; each stays off until the person switches it on.
+	Settings  []extension.SettingManifest `json:"settings,omitempty"`
+	Schedules []extension.CheckManifest   `json:"checks,omitempty"`
 }
 
 // ExtensionSetupReview is the exact bundle a user approves.
@@ -117,8 +126,11 @@ func (c hotCrossBunsAppController) inspectExtensions(query workrun.AppQuery) (an
 	if err != nil {
 		return nil, err
 	}
-	enabled := extensionEnabled(settings.Extensions)
-	installed, err := store.List()
+	installed, _, err := store.ListUsable()
+	if err != nil {
+		return nil, err
+	}
+	builtins, err := extension.Builtins()
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +140,7 @@ func (c hotCrossBunsAppController) inspectExtensions(query workrun.AppQuery) (an
 	}
 	items := []map[string]any{}
 	terms := strings.Fields(strings.ToLower(query.Query))
-	for _, item := range installed {
+	for _, item := range append(installed, builtins...) {
 		if query.ID != "" && item.Manifest.ID != query.ID {
 			continue
 		}
@@ -155,13 +167,23 @@ func (c hotCrossBunsAppController) inspectExtensions(query workrun.AppQuery) (an
 		if len(terms) > 0 && !slices.ContainsFunc(terms, func(term string) bool { return strings.Contains(text, term) }) {
 			continue
 		}
-		entry := map[string]any{"id": item.Manifest.ID, "name": item.Manifest.Name, "description": item.Manifest.Description, "enabled": enabled[item.Manifest.ID], "tools": tools, "always_allowed": allowed, "bundle_sha256": item.Hash}
+		entry := map[string]any{"id": item.Manifest.ID, "name": item.Manifest.Name, "description": item.Manifest.Description, "enabled": pluginEnabled(settings.Extensions, item), "tools": tools, "always_allowed": allowed, "bundle_sha256": item.Hash}
 		entry["capabilities"] = capabilities
 		entry["access"] = item.Manifest.Permissions.Describe()
 		if previous, ok, err := store.Previous(item.Manifest.ID); err == nil && ok {
 			entry["previous_bundle_sha256"] = previous.Hash
 		}
-		if query.ID != "" {
+		if item.Builtin {
+			entry["built_in"] = true
+		}
+		if len(item.Manifest.Settings) > 0 {
+			entry["settings"] = item.Manifest.Settings
+			entry["setting_values"] = item.Manifest.SettingValues(pluginSettings(c.stateDir)(item.Manifest.ID))
+		}
+		if len(item.Manifest.Checks) > 0 {
+			entry["checks"] = item.Manifest.Checks
+		}
+		if query.ID != "" && !item.Builtin {
 			files, err := extensionFiles(item.Root)
 			if err != nil {
 				return nil, err
@@ -219,6 +241,9 @@ func (c hotCrossBunsAppController) prepareExtensionState(store extension.Store, 
 	if err != nil {
 		return workrun.AppMutation{}, err
 	}
+	if installed.Builtin && value.Action == "remove" {
+		return workrun.AppMutation{}, errors.New("this plugin is part of the app and cannot be removed; disable it instead")
+	}
 	effects := map[string]string{
 		"enable":  "Add this extension's instructions to future chats and offer its tools. Each tool call still asks for review.",
 		"disable": "Stop using this extension in future chats and scheduled tasks, and forget its always-allowed tools. Its files stay installed so it can be enabled again.",
@@ -239,6 +264,9 @@ func (c hotCrossBunsAppController) prepareExtensionState(store extension.Store, 
 		}
 		if value.Action == "remove" {
 			if err := store.Remove(value.ID); err != nil {
+				return nil, err
+			}
+			if err := settlePlugin(c.stateDir, value.ID, true); err != nil {
 				return nil, err
 			}
 		}
@@ -265,6 +293,9 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	}
 	if update {
 		value.Replace = true
+	}
+	if extension.IsBuiltin(value.ID) {
+		return workrun.AppMutation{}, fmt.Errorf("%q is one of the app's own plugins; choose another id", value.ID)
 	}
 	if strings.TrimSpace(value.Name) == "" {
 		return workrun.AppMutation{}, errors.New("an extension needs a name")
@@ -293,6 +324,12 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 		return nil
 	}
 	manifest := map[string]any{"version": 1, "id": value.ID, "name": value.Name}
+	if len(value.Settings) > 0 {
+		manifest["settings"] = value.Settings
+	}
+	if len(value.Schedules) > 0 {
+		manifest["checks"] = value.Schedules
+	}
 	if value.Description != "" {
 		manifest["description"] = value.Description
 	}
@@ -306,6 +343,14 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	var tools []map[string]any
 	var checks []ExtensionCheck
 	for _, tool := range value.Tools {
+		if tool.Cards && tool.Source == "" {
+			if tool.Language != "" || len(tool.Parameters) > 0 || len(tool.OutputSchema) > 0 || len(tool.Examples) > 0 || trial {
+				return workrun.AppMutation{}, fmt.Errorf("tool %q shows a card without a program, so it takes only a name, a description and cards", tool.Name)
+			}
+			tools = append(tools, map[string]any{"name": tool.Name, "description": tool.Description, "cards": true})
+			toolNames = append(toolNames, extension.ToolName(value.ID, tool.Name))
+			continue
+		}
 		parameters := tool.Parameters
 		if len(parameters) == 0 {
 			parameters = json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)
@@ -344,6 +389,9 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 			return workrun.AppMutation{}, err
 		}
 		spec := map[string]any{"name": tool.Name, "description": tool.Description, "parameters": parameters, "command": []string{path}}
+		if tool.Cards {
+			spec["cards"] = true
+		}
 		if len(tool.OutputSchema) > 0 {
 			spec["output_schema"] = tool.OutputSchema
 		}
@@ -378,7 +426,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	}
 	if len(unsaved) > 0 {
 		if trial {
-			return workrun.AppMutation{}, fmt.Errorf("a trial needs %s; install the extension, paste the key in Settings → Extensions, then try it", strings.Join(unsaved, ", "))
+			return workrun.AppMutation{}, fmt.Errorf("a trial needs %s; install the extension, paste the key in Settings → Plugins, then try it", strings.Join(unsaved, ", "))
 		}
 		checks = nil
 	}
@@ -409,7 +457,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	// Show the manifest first, then instructions and tools in written order.
 	files = append(files[len(files)-1:], files[:len(files)-1]...)
 	review := ExtensionSetupReview{Setting: "extension_setup", Action: "create", ID: prepared.ID, Name: prepared.Name, Description: prepared.Description, Hash: prepared.Hash, Replaces: prepared.AlreadyInstalled, Tools: toolNames, Files: files, Checks: checks, Network: permissions.Network, Storage: permissions.Storage, Secrets: permissions.Secrets,
-		Effect: "Install these exact files and enable the extension for future chats. Its instructions join the assistant's guidance. Each tool call asks for review. " + permissions.Describe() + keysNote(unsaved)}
+		Effect: "Install these exact files and enable the extension for future chats. Its instructions join the assistant's guidance. Each tool call asks for review. " + permissions.Describe() + keysNote(unsaved) + checksNote(value.Schedules)}
 	if prepared.AlreadyInstalled {
 		current, err := installedExtension(store, value.ID)
 		if err != nil {
@@ -427,7 +475,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 		}
 		review.Action, review.FromHash = "update", current.Hash
 		review.Files = extensionFileChanges(installedFiles, files)
-		review.Effect = "Replace the installed version with these exact files. The current version is kept so you can roll back. Tools you always allowed ask again, because their code changed. " + permissions.Describe()
+		review.Effect = "Replace the installed version with these exact files. The current version is kept so you can roll back. Tools you always allowed ask again, because their code changed. " + permissions.Describe() + checksNote(value.Schedules)
 		if before := current.Manifest.Permissions.Describe(); before != permissions.Describe() {
 			review.FromAccess = before
 		}
@@ -488,31 +536,30 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	}}, nil
 }
 
-// chatExtensions loads the user's enabled extensions for one Work run:
-// instructions for the system prompt and a tool factory for the run's source
-// root. Workrun offers a tool only behind a review or a saved grant. A broken
-// extension never blocks a run.
-func chatExtensions(settings config.Settings) (string, func(workspace.Root) []workrun.ExtensionTool) {
+// chatExtensions loads the plugins switched on for one Work run: the
+// person's guidance, the guidance of the app's own plugins, and a tool factory
+// for the run's source root. Workrun offers a tool that runs a program only
+// behind a review or a saved grant. A broken plugin never blocks a run.
+func chatExtensions(stateDir string, settings config.Settings, own bool) (installed, builtin string, tools func(workspace.Root) []workrun.ExtensionTool) {
 	resolver, err := extension.DefaultResolver(settings)
 	if err != nil {
-		return "", nil
+		return "", "", nil
 	}
 	set, err := resolver.LoadInstalled()
-	if err != nil || set.Empty() {
-		return "", nil
-	}
-	instructions, err := set.Instructions()
 	if err != nil {
-		instructions = ""
+		set = extension.Set{}
 	}
-	return instructions, func(root workspace.Root) []workrun.ExtensionTool {
-		// Review or a saved grant is checked in workrun before the sidecar starts.
-		policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }}
-		var result []workrun.ExtensionTool
-		for _, owned := range set.OwnedTools(root, policy) {
-			result = append(result, workrun.ExtensionTool{Extension: owned.Extension, Hash: owned.Hash, Access: owned.Permissions.Describe(), Tool: owned.Tool})
-		}
-		return result
+	all := set
+	chosen := pluginSettings(stateDir)
+	if own {
+		builtins := resolver.LoadBuiltins()
+		builtin, all = pluginInstructions(builtins, chosen), set.With(builtins)
+	}
+	if all.Empty() {
+		return "", "", nil
+	}
+	return pluginInstructions(set, chosen), builtin, func(root workspace.Root) []workrun.ExtensionTool {
+		return pluginTools(stateDir, all, root)
 	}
 }
 
@@ -571,11 +618,15 @@ func requireReviewedExtension(store extension.Store, id, hash string) error {
 }
 
 func installedExtension(store extension.Store, id string) (extension.Installed, error) {
-	installed, err := store.List()
+	installed, _, err := store.ListUsable()
 	if err != nil {
 		return extension.Installed{}, err
 	}
-	for _, item := range installed {
+	builtins, err := extension.Builtins()
+	if err != nil {
+		return extension.Installed{}, err
+	}
+	for _, item := range append(installed, builtins...) {
 		if item.Manifest.ID == id {
 			return item, nil
 		}
@@ -596,7 +647,10 @@ func (c hotCrossBunsAppController) revokeExtensionGrants(id string) error {
 	if err != nil {
 		return err
 	}
-	return store.RevokeExtension(id)
+	if err := store.RevokeExtension(id); err != nil {
+		return err
+	}
+	return settlePlugin(c.stateDir, id, false)
 }
 
 const maxExtensionFileView = 64 * 1024
@@ -776,6 +830,10 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 		return err
 	}
 	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }}
+	cards := map[string]bool{}
+	for _, tool := range bundle.Manifest.Tools {
+		cards[tool.Name] = tool.Cards
+	}
 	tools := map[string]workrun.ExtensionTool{}
 	for _, owned := range extension.NewSet(bundle).OwnedTools(root, policy) {
 		tools[owned.Tool.Definition().Name] = workrun.ExtensionTool{Extension: owned.Extension, Hash: owned.Hash, Access: owned.Permissions.Describe(), Tool: owned.Tool}
@@ -789,6 +847,11 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 		if err != nil {
 			return fmt.Errorf("not installed: example %d (%s) failed: %w. Fix the tool and send the extension again for review", index+1, check.Tool, err)
 		}
+		if cards[check.Tool] {
+			if _, _, err := plugins.ParseCards(result.Content, time.Now()); err != nil {
+				return fmt.Errorf("not installed: example %d (%s) returned no usable cards: %w. Fix the tool and send the extension again for review", index+1, check.Tool, err)
+			}
+		}
 		if check.Expect != "" && !strings.Contains(result.Content, check.Expect) {
 			return fmt.Errorf("not installed: example %d (%s) does not contain the expected text. Repair it and request a new review", index+1, check.Tool)
 		}
@@ -799,10 +862,18 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 	return nil
 }
 
+// checksNote says that offered checks do nothing yet.
+func checksNote(checks []extension.CheckManifest) string {
+	if len(checks) == 0 {
+		return ""
+	}
+	return " It offers " + plural(len(checks), "scheduled check") + ", off until you switch each one on in Settings → Plugins."
+}
+
 // keysNote tells the reviewer which keys to paste after installing.
 func keysNote(unsaved []string) string {
 	if len(unsaved) == 0 {
 		return ""
 	}
-	return " After installing, paste " + strings.Join(unsaved, " and ") + " in Settings → Extensions; its examples run only once the key is saved."
+	return " After installing, paste " + strings.Join(unsaved, " and ") + " in Settings → Plugins; its examples run only once the key is saved."
 }
