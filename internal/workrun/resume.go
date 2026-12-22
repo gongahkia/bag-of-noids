@@ -129,7 +129,7 @@ func resumeEligible(request Request, team bool) bool {
 		request.BrowserSession == "" && request.DesktopSession == "" && request.ReplyToUpdateID == ""
 }
 
-func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Manifest, policy string, sourceRefreshRequired bool) error {
+func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Manifest, policy, resumePolicy string, sourceRefreshRequired bool) error {
 	dir := checkpointDirectory(request.StateDir)
 	if err := privatefs.MkdirAll(dir); err != nil {
 		return err
@@ -138,10 +138,6 @@ func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Mani
 		return err
 	}
 	root, err := workspace.Open(dir)
-	if err != nil {
-		return err
-	}
-	resumePolicy, err := resumePolicyDigest(request)
 	if err != nil {
 		return err
 	}
@@ -167,11 +163,7 @@ func reopenSavedWork(request Request, s SavedWork, source snapshot.Manifest) (wo
 	return work, nil
 }
 
-func validateSavedHistory(record workhistory.Record, saved SavedWork, request Request, policy string) error {
-	resumePolicy, err := resumePolicyDigest(request)
-	if err != nil {
-		return err
-	}
+func validateSavedHistory(record workhistory.Record, saved SavedWork, request Request, policy, resumePolicy string) error {
 	samePolicy := saved.Policy == policy || saved.ResumePolicy != "" && saved.ResumePolicy == resumePolicy
 	switch {
 	case record.ID != saved.Run || record.Status != workhistory.Running || record.ConversationID != request.ConversationID:

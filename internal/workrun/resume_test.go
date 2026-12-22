@@ -110,7 +110,11 @@ func TestWorkResumesAfterTheAppClosesOnAnUnansweredReview(t *testing.T) {
 	if err != nil || checkpoint.PendingCall == nil || checkpoint.PendingCall.ID != "theme" {
 		t.Fatal("the interrupted review was not retained", checkpoint.PendingCall, err)
 	}
-	request.Resume, request.RunID, request.ApproveAppChange = true, saved.Run, nil
+	request.Resume, request.RunID = true, saved.Run
+	request.ApproveAppChange = func(context.Context, any) (bool, error) {
+		t.Error("a restart asked again by itself")
+		return false, nil
+	}
 	second := &scriptedModel{turns: []agent.Turn{{Text: "I still need your OK for the theme."}}}
 	if _, err := (Executor{App: app, Model: second, StateDir: state}).Execute(context.Background(), request); err != nil {
 		t.Fatal(err)

@@ -825,7 +825,7 @@ test('opening and declining a connected draft review leaves the external destina
   }
 });
 
-test('process death after approved dispatch surfaces one uncertain receipt and rejects replay',{timeout:45000},async () => {
+test('process death after approved dispatch surfaces one uncertain receipt and never sends again',{timeout:45000},async () => {
   let count = 0;
   const received = Promise.withResolvers();
   const sink = createServer(async (request,response) => {
@@ -875,8 +875,17 @@ test('process death after approved dispatch surfaces one uncertain receipt and r
     assert.equal(details.receipts[0].uncertain,true);
     assert.equal(details.receipts[0].live,false);
     const queued = reopened.state.queue.find(q=>q.interrupted);
-    assert.ok(!queued.can_resume && !queued.auto_resume);
-    await action(app,{op:'frame',context:reopened.context,frame:{
+    assert.ok(queued.can_resume && queued.auto_resume);
+    // The task is picked up by itself. It never sends again and ends with the
+    // same warning as any send whose outcome is unknown.
+    const done = await live.until(s=>s.connection==='connected' && !s.state?.running && !s.state?.queue?.length &&
+      s.state?.messages.some(m=>m.text?.includes('The service may already have acted.')),'resumed without sending again');
+    const told = app.payloads.flatMap(p=>p.messages).filter(m=>m.role==='tool' && m.tool_call_id==='send');
+    assert.ok(told.length > 0 && told.every(m=>/may have gone through\. Do not repeat it\./.test(m.content)), JSON.stringify(told));
+    assert.ok(!done.state.approval);
+    const receipts = (done.state.messages.findLast(m=>m.bundle)?.bundle || done.state.latestBundle).Actions;
+    assert.deepEqual(receipts.map(r=>r.Status),['unknown']);
+    await action(app,{op:'frame',context:done.context,frame:{
       type:'queue',queue:{action:'run',request_id:randomUUID(),id:queued.id},
     }},409);
     assert.equal(count,1);

@@ -191,6 +191,11 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if err != nil {
 		return Outcome{}, fmt.Errorf("digest Work policy: %w", err)
 	}
+	// Taken here with the policy: the run adjusts its request later on.
+	resumePolicySHA256, err := resumePolicyDigest(request)
+	if err != nil {
+		return Outcome{}, fmt.Errorf("digest Work policy: %w", err)
+	}
 	history, err := workhistory.Open(request.StateDir)
 	if err != nil {
 		return Outcome{}, err
@@ -209,7 +214,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		if err != nil {
 			return Outcome{}, fmt.Errorf("%w: the original Work record is unavailable", agent.ErrCheckpoint)
 		}
-		if err := validateSavedHistory(record, savedWork, request, policySHA256); err != nil {
+		if err := validateSavedHistory(record, savedWork, request, policySHA256, resumePolicySHA256); err != nil {
 			return Outcome{}, err
 		}
 		startedAt = record.StartedAt
@@ -924,7 +929,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	// Specialists must receive the newly created conversation's stable owner
 	// before their closures are built, including the very first chat turn.
 	request.ConversationID = conversation.ID
-	if canResume && !request.Resume && saveWorkBoundary(request, work, sourceSnapshot, policySHA256, conversation.SourceRefreshRequired) != nil {
+	if canResume && !request.Resume && saveWorkBoundary(request, work, sourceSnapshot, policySHA256, resumePolicySHA256, conversation.SourceRefreshRequired) != nil {
 		canResume = false
 	}
 	if request.Mode != action.Inspect && ((e.Code != nil && request.codeEnabled()) || request.externalEditsEnabled()) {
