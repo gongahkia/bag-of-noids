@@ -187,3 +187,30 @@ func TestCheckpointChargesAbandonedInferenceAndRejectsUncertainEffects(t *testin
 		t.Fatal("uncertain tool resumed", err)
 	}
 }
+
+func TestCheckpointAnswersInterruptedCallsWithoutRunningThem(t *testing.T) {
+	config := CheckpointConfig{Directory: t.TempDir(), ID: "run", Scope: "v1", ResumeInterrupted: true}
+	calls := []ToolCall{{ID: "send", Name: "write", Arguments: json.RawMessage(`{}`)}, {ID: "next", Name: "write", Arguments: json.RawMessage(`{}`)}}
+	model := &scriptedModel{turns: []Turn{{ToolCalls: calls}}}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = (Runner{Model: model, Tools: []Tool{checkpointCrashTool{}}}).Run(context.Background(), RunOptions{Task: "work", Checkpoint: &config})
+	}()
+	config.Resume = true
+	config.Revalidate = func(_ context.Context, saved RunCheckpoint) error {
+		if saved.PendingCall == nil || saved.PendingCall.ID != "send" {
+			t.Fatal("host was not shown the interrupted call", saved.PendingCall)
+		}
+		return nil
+	}
+	model = &scriptedModel{turns: []Turn{{Text: "checked"}}}
+	// The tool panics if it runs, so finishing proves nothing was replayed.
+	result, err := (Runner{Model: model, Tools: []Tool{checkpointCrashTool{}}}).Run(context.Background(), RunOptions{Task: "work", Checkpoint: &config})
+	if err != nil || result.FinalText != "checked" || result.Steps != 2 {
+		t.Fatal(result, err)
+	}
+	messages := model.requests[0].Messages
+	if len(messages) != 4 || !strings.Contains(messages[2].Content, "may or may not") || !strings.Contains(messages[3].Content, "did nothing") {
+		t.Fatal(messages)
+	}
+}

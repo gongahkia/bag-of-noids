@@ -71,9 +71,11 @@ func (m Model) startWork(source, conversation, prompt string, options RunOptions
 	if !m.config.Live {
 		return m, func() tea.Msg { defer release(); return runDone(m.config.Run(source, conversation, prompt, options)) }
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancelCause(context.Background())
+	cancel := func() { stop(nil) }
 	events := make(chan tea.Msg, 128)
 	m.cancel = cancel
+	m.suspend = func() { stop(agent.ErrSuspended) }
 	m.tasks = map[string]string{}
 	m.specialists = map[string]BridgeSpecialist{}
 	m.specialistActions = nil

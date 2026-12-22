@@ -276,8 +276,9 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 			_, _ = store.Maintain(maintenanceContext)
 		}
 	}()
+	suspended := false
 	defer func() {
-		if request.Resume && errors.Is(finalErr, agent.ErrCheckpoint) {
+		if suspended || request.Resume && errors.Is(finalErr, agent.ErrCheckpoint) {
 			return
 		}
 		_, err := history.Finish(request.RunID, workhistory.Finish{
@@ -303,7 +304,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	request.ApproveDesktop = telemetry.Observe(trace, "approval", request.ApproveDesktop)
 	request.ApproveWebAccess = telemetry.Observe(trace, "approval", request.ApproveWebAccess)
 	defer func() {
-		if request.Resume && errors.Is(finalErr, agent.ErrCheckpoint) {
+		if suspended || request.Resume && errors.Is(finalErr, agent.ErrCheckpoint) {
 			return
 		}
 		if finishPreparation != nil {
@@ -704,6 +705,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 			connectedSources = append(connectedSources, retained)
 		}
 	}
+	inheritedSources := len(connectedSources)
 	accessNeeds := &taskAccessNeeds{}
 	if request.ForegroundApp {
 		surface = append(surface, taskAccessTool{registry: e.Connectors.Registry, needs: accessNeeds})
@@ -1248,13 +1250,27 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if executionClock != nil {
 		checkpointConfig.ActiveDeadline = executionClock.checkpointDeadline
 	}
-	boundary := workResumeBoundary{trace: trace, catalog: catalog, contract: request.Contract, safe: canResume, dirty: true, renderers: renderers, stateMu: &stateMu}
+	readOnlyAttempt := true
+	boundary := workResumeBoundary{tools: registeredRecoveryTools, readOnly: &readOnlyAttempt, connected: &connectedSources, inherited: inheritedSources, research: researchScope, trace: trace, catalog: catalog, contract: request.Contract, safe: canResume, dirty: true, renderers: renderers, stateMu: &stateMu}
 	if canResume {
 		checkpointConfig.Resume = request.Resume
-		checkpointConfig.ResumeModelPending = true
+		checkpointConfig.ResumeInterrupted = true
+		checkpointConfig.Repeatable = boundary.repeatable
 		checkpointConfig.Capture = boundary.capture
 		checkpointConfig.Revalidate = func(ctx context.Context, saved agent.RunCheckpoint) error {
-			return boundary.restore(ctx, sourceSnapshot, saved)
+			if err := boundary.restore(ctx, sourceSnapshot, saved); err != nil {
+				return err
+			}
+			if todo := lastTodo(saved); todo != nil {
+				shown := agent.Event{Kind: agent.EventToolFinished, At: now(), ToolCall: todo}
+				eventMu.Lock()
+				activity.Record(shown)
+				eventMu.Unlock()
+				if request.OnEvent != nil {
+					request.OnEvent(shown)
+				}
+			}
+			return nil
 		}
 	}
 	var system string
@@ -1267,7 +1283,6 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if request.FollowLiveFileEdit && len(retainedFiles.refs) == 1 {
 		system += retainedFiles.prompt()
 	}
-	readOnlyAttempt := true
 	runOptions := agent.RunOptions{
 		Policies:        e.Policies,
 		Checkpoint:      checkpointConfig,
@@ -1367,6 +1382,13 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	}
 	if request.Resume && errors.Is(runErr, agent.ErrCheckpoint) {
 		return outcome, runErr
+	}
+	// The app is closing, nobody stopped this task: leave its record open and
+	// unsealed so the next start can pick it up from the checkpoint.
+	if runErr != nil && canResume && errors.Is(context.Cause(ctx), agent.ErrSuspended) {
+		suspended = true
+		closeSpecialists()
+		return outcome, errors.Join(agent.ErrSuspended, runErr)
 	}
 	if scopeErr != nil {
 		runErr = scopeErr

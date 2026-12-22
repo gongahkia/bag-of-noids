@@ -468,6 +468,7 @@ type Model struct {
 	quitting                  bool
 	live                      <-chan tea.Msg
 	cancel                    context.CancelFunc
+	suspend                   context.CancelFunc // ends a run because the app is closing
 	operation                 *workrun.Operation
 	interaction               *workrun.Interaction
 	pendingInteractions       []workrun.Interaction

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
@@ -19,21 +20,32 @@ import (
 var ErrCheckpoint = errors.New("checkpoint cannot be resumed safely")
 var ErrPaused = errors.New("agent paused at a durable turn boundary")
 
+// ErrSuspended is the cancellation cause when the process is closing rather
+// than the person stopping the task: its checkpoint stays open for a resume.
+var ErrSuspended = errors.New("the app closed while this task was running")
+
 const checkpointLimit = 16 * 1024 * 1024
 
 // CheckpointConfig is host-only. Scope must cover resource identities, account
 // pins, permissions, policy revisions and execution workspace. Resume is always
 // explicit and requires the host to revalidate current authority and resources.
 type CheckpointConfig struct {
-	Directory          string
-	ID                 string
-	Scope              string
-	Resume             bool
-	ResumeModelPending bool
-	Capture            func() json.RawMessage
-	Revalidate         func(context.Context, RunCheckpoint) error
-	Sanitize           func([]Message) []Message
-	ActiveDeadline     func() time.Time // Optional host budget, capped by the caller's deadline.
+	Directory string
+	ID        string
+	Scope     string
+	Resume    bool
+	// ResumeInterrupted also accepts a checkpoint cut off inside a model
+	// request or a tool call. A cut-off call is never run again: the model is
+	// told that it has no result and decides what to do.
+	ResumeInterrupted bool
+	// Capture returns the host state for this save, or nil when the run cannot
+	// be resumed from it. The pending call is nil outside a tool call.
+	Capture    func(pending *ToolCall) json.RawMessage
+	Revalidate func(context.Context, RunCheckpoint) error
+	// Repeatable reports a call that can be made again without a second effect.
+	Repeatable     func(ToolCall) bool
+	Sanitize       func([]Message) []Message
+	ActiveDeadline func() time.Time // Optional host budget, capped by the caller's deadline.
 }
 type RunCheckpoint struct {
 	HostState       json.RawMessage   `json:"host_state,omitempty"`
@@ -125,8 +137,8 @@ func checkpointBinding(options RunOptions, definitions []ToolDefinition, model M
 func (s *checkpointSession) save(ctx context.Context, snapshot RunCheckpoint) error {
 	snapshot.Version = 1
 	snapshot.Binding = s.binding
-	if s.config.Capture != nil && (snapshot.State == "ready" || snapshot.State == "model_pending") {
-		snapshot.HostState = s.config.Capture()
+	if s.config.Capture != nil && (snapshot.State == "ready" || snapshot.State == "model_pending" || snapshot.State == "tool_pending") {
+		snapshot.HostState = s.config.Capture(snapshot.PendingCall)
 	}
 	snapshot.Messages = cloneMessages(snapshot.Messages)
 	snapshot.Archived = cloneMessages(snapshot.Archived)
@@ -169,15 +181,15 @@ func (s *checkpointSession) save(ctx context.Context, snapshot RunCheckpoint) er
 
 // ReadCheckpointCandidate checks a retained checkpoint for explicit host
 // review. The runner repeats validation under the checkpoint lock.
-func ReadCheckpointCandidate(directory, id string, modelPending bool) (RunCheckpoint, error) {
+func ReadCheckpointCandidate(directory, id string, interrupted bool) (RunCheckpoint, error) {
 	root, err := workspace.Open(directory)
 	if err != nil {
 		return RunCheckpoint{}, err
 	}
-	return readCheckpoint(root, checkpointHash([]byte(id))+".json", modelPending)
+	return readCheckpoint(root, checkpointHash([]byte(id))+".json", interrupted)
 }
 
-func readCheckpoint(root workspace.Root, path string, modelPending bool) (RunCheckpoint, error) {
+func readCheckpoint(root workspace.Root, path string, interrupted bool) (RunCheckpoint, error) {
 	var envelope struct {
 		Checksum string          `json:"checksum"`
 		Payload  json.RawMessage `json:"payload"`
@@ -191,13 +203,22 @@ func readCheckpoint(root workspace.Root, path string, modelPending bool) (RunChe
 	}
 	var snapshot RunCheckpoint
 	if json.Unmarshal(envelope.Payload, &snapshot) != nil || snapshot.Version != 1 || snapshot.NextStep < 1 ||
-		snapshot.PendingCall != nil || snapshot.MediaOmitted || !snapshot.Deadline.IsZero() && time.Now().After(snapshot.Deadline) {
+		snapshot.MediaOmitted || !snapshot.Deadline.IsZero() && time.Now().After(snapshot.Deadline) {
+		return RunCheckpoint{}, ErrCheckpoint
+	}
+	if snapshot.State == "tool_pending" {
+		if !interrupted || snapshot.PendingCall == nil || !slices.ContainsFunc(unansweredCalls(snapshot.Messages), func(call ToolCall) bool { return call.ID == snapshot.PendingCall.ID }) {
+			return RunCheckpoint{}, ErrCheckpoint
+		}
+		return snapshot, nil
+	}
+	if snapshot.PendingCall != nil {
 		return RunCheckpoint{}, ErrCheckpoint
 	}
 	if snapshot.State == "ready" {
 		return snapshot, nil
 	}
-	if !modelPending || snapshot.State != "model_pending" || snapshot.Budget == nil ||
+	if !interrupted || snapshot.State != "model_pending" || snapshot.Budget == nil ||
 		snapshot.Budget.Limits.Tokens != 0 || snapshot.Budget.Usage.ModelRequests >= snapshot.Budget.Limits.ModelRequests-1 {
 		return RunCheckpoint{}, ErrCheckpoint
 	}
@@ -209,11 +230,16 @@ func readCheckpoint(root workspace.Root, path string, modelPending bool) (RunChe
 }
 
 func (s *checkpointSession) load(ctx context.Context, maxSteps int) (RunCheckpoint, error) {
-	snapshot, err := readCheckpoint(s.root, s.path, s.config.ResumeModelPending)
+	snapshot, err := readCheckpoint(s.root, s.path, s.config.ResumeInterrupted)
 	if err != nil {
 		return RunCheckpoint{}, fmt.Errorf("%w: saved turn is unavailable", ErrCheckpoint)
 	}
-	if snapshot.Binding != s.binding || snapshot.NextStep > maxSteps {
+	// A cut-off tool call belongs to a turn that has been spent.
+	next := snapshot.NextStep
+	if snapshot.State == "tool_pending" {
+		next++
+	}
+	if snapshot.Binding != s.binding || next > maxSteps {
 		return RunCheckpoint{}, fmt.Errorf("%w: the original context policy, instructions or tool surface changed", ErrCheckpoint)
 	}
 	if !snapshot.Deadline.IsZero() {
@@ -231,7 +257,48 @@ func (s *checkpointSession) load(ctx context.Context, maxSteps int) (RunCheckpoi
 	if err := ctx.Err(); err != nil {
 		return RunCheckpoint{}, err
 	}
+	if snapshot.State == "tool_pending" {
+		s.settle(&snapshot)
+	}
 	return snapshot, nil
+}
+
+// unansweredCalls returns the calls of the last model turn without a result.
+func unansweredCalls(messages []Message) []ToolCall {
+	answered := map[string]bool{}
+	for i := len(messages) - 1; i >= 0; i-- {
+		switch {
+		case messages[i].Role == RoleTool:
+			answered[messages[i].ToolCallID] = true
+		case messages[i].Role == RoleAgent:
+			var open []ToolCall
+			for _, call := range messages[i].ToolCalls {
+				if !answered[call.ID] {
+					open = append(open, call)
+				}
+			}
+			return open
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+// settle answers every call the interruption left open, so the next turn
+// starts from a complete transcript. Nothing runs here.
+func (s *checkpointSession) settle(snapshot *RunCheckpoint) {
+	for _, call := range unansweredCalls(snapshot.Messages) {
+		reason := "interrupted: the app restarted before this call ran, so it did nothing. Call it again if you still need it."
+		if s.config.Repeatable != nil && s.config.Repeatable(call) {
+			reason = "interrupted: the app restarted before this call returned. It is safe to call again."
+		} else if call.ID == snapshot.PendingCall.ID {
+			reason = "interrupted: the app restarted while this call was running, so it may or may not have taken effect. Check the current state before you try it again, and tell the person if you cannot check."
+		}
+		snapshot.Messages = append(snapshot.Messages, Message{Role: RoleTool, Content: encodeToolFailure(errors.New(reason)), ToolCallID: call.ID, ToolName: call.Name})
+	}
+	snapshot.State, snapshot.PendingCall = "ready", nil
+	snapshot.NextStep++
 }
 
 func (s *checkpointSession) deadline(ctx context.Context) (time.Time, bool) {

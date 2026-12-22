@@ -1,0 +1,181 @@
+package workrun
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
+	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+)
+
+// closingModel plays its turns, then the app closes during its next request.
+type closingModel struct {
+	turns    []agent.Turn
+	close    func()
+	requests []agent.TurnRequest
+}
+
+func (m *closingModel) Complete(ctx context.Context, request agent.TurnRequest) (agent.Turn, error) {
+	m.requests = append(m.requests, request)
+	if len(m.turns) == 0 {
+		m.close()
+		return agent.Turn{}, ctx.Err()
+	}
+	turn := m.turns[0]
+	m.turns = m.turns[1:]
+	return turn, nil
+}
+
+func resumableRequest(t *testing.T, state string) Request {
+	t.Helper()
+	source := t.TempDir()
+	sessions, err := worksession.Open(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conversation, err := sessions.CreateChat(source, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Request{ForegroundApp: true, SourcePath: source, Objective: "Plan my morning", Mode: action.Inspect, Contract: artifact.InspectionContract(),
+		ConversationID: conversation.ID, UserRequestID: strings.Repeat("ab", 16), ResumeScope: "scope", RequestedAt: time.Now()}
+}
+
+const morningTodo = `{"items":[{"text":"Read the inbox","state":"running"},{"text":"Write the plan","state":"pending"}]}`
+
+func TestWorkResumesAfterTheAppClosesDuringAModelRequest(t *testing.T) {
+	state := t.TempDir()
+	request := resumableRequest(t, state)
+	ctx, stop := context.WithCancelCause(context.Background())
+	first := &closingModel{close: func() { stop(agent.ErrSuspended) }, turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
+		{ID: "list", Name: workactivity.TodoTool, Arguments: json.RawMessage(morningTodo)},
+		{ID: "settings", Name: "hot_cross_buns_app_inspect", Arguments: json.RawMessage(`{"topic":"model"}`)},
+	}}}}
+	app := &appControllerFixture{}
+	if _, err := (Executor{App: app, Model: first, StateDir: state}).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
+		t.Fatal("closing the app did not suspend the task", err)
+	}
+	saved, _, err := ReadSavedWork(state, request.ConversationID, request.UserRequestID)
+	if err != nil {
+		t.Fatal("suspended task cannot resume", err)
+	}
+	request.Resume, request.RunID = true, saved.Run
+	var shown *workactivity.Todo
+	request.OnEvent = func(event agent.Event) {
+		if event.ToolCall != nil && event.ToolCall.Name == workactivity.TodoTool {
+			if todo, err := workactivity.ParseTodo(event.ToolCall.Arguments); err == nil {
+				shown = &todo
+			}
+		}
+	}
+	second := &scriptedModel{turns: []agent.Turn{{Text: "Your morning is planned."}}}
+	outcome, err := (Executor{App: app, Model: second, StateDir: state}).Execute(context.Background(), request)
+	if err != nil || outcome.Result.FinalText != "Your morning is planned." {
+		t.Fatal(outcome.Result.FinalText, err)
+	}
+	if shown == nil || len(shown.Items) != 2 {
+		t.Fatal("the to-do list was lost in the restart", shown)
+	}
+	if messages := second.requests[0].Messages; len(messages) != 4 || messages[3].ToolCallID != "settings" {
+		t.Fatal("finished steps were lost in the restart", messages)
+	}
+}
+
+func TestWorkResumesAfterTheAppClosesOnAnUnansweredReview(t *testing.T) {
+	state := t.TempDir()
+	request := resumableRequest(t, state)
+	ctx, stop := context.WithCancelCause(context.Background())
+	request.ApproveAppChange = func(ctx context.Context, _ any) (bool, error) {
+		stop(agent.ErrSuspended)
+		return false, ctx.Err()
+	}
+	app := &appControllerFixture{review: true}
+	first := &scriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
+		{ID: "theme", Name: "hot_cross_buns_app_update", Arguments: json.RawMessage(`{"setting":"theme","value":{"theme":"mono"}}`)},
+		{ID: "after", Name: "hot_cross_buns_app_inspect", Arguments: json.RawMessage(`{"topic":"model"}`)},
+	}}}}
+	if _, err := (Executor{App: app, Model: first, StateDir: state}).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
+		t.Fatal(err)
+	}
+	saved, checkpoint, err := ReadSavedWork(state, request.ConversationID, request.UserRequestID)
+	if err != nil || checkpoint.PendingCall == nil || checkpoint.PendingCall.ID != "theme" {
+		t.Fatal("the interrupted review was not retained", checkpoint.PendingCall, err)
+	}
+	request.Resume, request.RunID, request.ApproveAppChange = true, saved.Run, nil
+	second := &scriptedModel{turns: []agent.Turn{{Text: "I still need your OK for the theme."}}}
+	if _, err := (Executor{App: app, Model: second, StateDir: state}).Execute(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	messages := second.requests[0].Messages
+	if len(messages) != 4 || !strings.Contains(messages[2].Content, "may or may not") || !strings.Contains(messages[3].Content, "safe to call again") {
+		t.Fatal("the model was not told what the restart cut off", messages)
+	}
+	if app.applied != 0 {
+		t.Fatal("a restart applied an unapproved change")
+	}
+}
+
+func TestStoppedWorkDoesNotStayResumable(t *testing.T) {
+	state := t.TempDir()
+	request := resumableRequest(t, state)
+	ctx, stop := context.WithCancel(context.Background())
+	model := &closingModel{close: stop}
+	if _, err := (Executor{Model: model, StateDir: state}).Execute(ctx, request); err == nil || errors.Is(err, agent.ErrSuspended) {
+		t.Fatal(err)
+	}
+	saved, _, err := ReadSavedWork(state, request.ConversationID, request.UserRequestID)
+	if err != nil {
+		return
+	}
+	request.Resume, request.RunID = true, saved.Run
+	if _, err := (Executor{Model: model, StateDir: state}).Execute(context.Background(), request); !errors.Is(err, agent.ErrCheckpoint) {
+		t.Fatal("a task the person stopped was resumed", err)
+	}
+}
+
+func TestResumeEffectsNeverTreatOutsideActionsAsRepeatable(t *testing.T) {
+	boundary := workResumeBoundary{tools: map[string]agent.Tool{"filesystem": namedTool("filesystem"), "extension_x_send": namedTool("extension_x_send"), "memory_remember": namedTool("memory_remember"), "calculate": namedTool("calculate")}}
+	for _, test := range []struct {
+		name, arguments string
+		want            resumeEffect
+	}{
+		{"calculate", `{}`, resumeRead},
+		{"filesystem", `{"operation":"read","path":"a"}`, resumeRead},
+		{"filesystem", `{"operation":"write","path":"a"}`, resumeHost},
+		{"memory_remember", `{}`, resumeHost},
+		{"write_artifact", `{"path":"a.md"}`, resumeDraft},
+		{"extension_x_send", `{}`, resumeNever},
+		{"browser_click", `{}`, resumeNever},
+		{"delegate_agents", `{}`, resumeNever},
+		{"read_file", `{"path":"previous/a.md"}`, resumeNever},
+	} {
+		if got := boundary.effect(agent.ToolCall{Name: test.name, Arguments: json.RawMessage(test.arguments)}); got != test.want {
+			t.Errorf("%s %s: got %d, want %d", test.name, test.arguments, got, test.want)
+		}
+	}
+}
+
+type namedTool string
+
+func (n namedTool) Definition() agent.ToolDefinition { return agent.ToolDefinition{Name: string(n)} }
+func (namedTool) Execute(context.Context, json.RawMessage) (agent.ToolResult, error) {
+	return agent.ToolResult{}, nil
+}
+
+func TestResumeKeepsSpentWebBudgetButNotGrants(t *testing.T) {
+	spent := &webResearchScope{public: true, requests: 7, searches: 3, reviews: 1, denied: map[string]bool{"sites": true}}
+	resumed := &webResearchScope{origins: map[string]bool{}, denied: map[string]bool{}}
+	if !resumed.restore(spent.usage()) || resumed.requests != 7 || resumed.searches != 3 || resumed.reviews != 1 || !resumed.denied["sites"] || resumed.public {
+		t.Fatal("web budget reset or a grant outlived its task")
+	}
+	if resumed.restore(nil) || (*webResearchScope)(nil).restore(spent.usage()) {
+		t.Fatal("mismatched web scope accepted")
+	}
+}

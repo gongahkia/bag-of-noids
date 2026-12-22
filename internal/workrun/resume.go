@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,10 +18,12 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/action"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/connector"
 	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
 	"github.com/gongahkia/hot-cross-buns/internal/projectcapture"
 	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
 	"github.com/gongahkia/hot-cross-buns/internal/telemetry"
+	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
 	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
 	"github.com/gongahkia/hot-cross-buns/internal/workspace"
 )
@@ -106,7 +109,7 @@ func resumeEligible(request Request, team bool) bool {
 		(request.Mode == action.Inspect || request.Mode == action.Draft) && request.Contract.ExternalActions != action.Approve &&
 		!team && request.Budget.Parent == nil && request.TaskPlan == nil && !request.RequireCode && request.ScheduledJobID == "" &&
 		request.GoalID == "" && request.BrowserSession == "" && request.DesktopSession == "" && request.ReplyToUpdateID == "" &&
-		len(request.Images)+len(request.Attachments)+len(request.OriginalFiles)+len(request.ConnectorIDs)+len(request.WebOrigins) == 0
+		len(request.Images)+len(request.Attachments)+len(request.OriginalFiles) == 0
 }
 
 func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Manifest, policy string, sourceRefreshRequired bool) error {
@@ -157,6 +160,11 @@ func validateSavedHistory(record workhistory.Record, saved SavedWork, request Re
 }
 
 type resumeEvidence struct {
+	// Acted records a change outside the staged workspace, made or possibly
+	// made, so a later failure is never offered as safe to retry.
+	Acted     bool                   `json:",omitempty"`
+	Connected []connector.Provenance `json:",omitempty"`
+	Research  *researchUsage         `json:",omitempty"`
 	Renderers []artifact.RendererEvidence
 	Spans     []telemetry.Span
 	Staged    bool
@@ -166,6 +174,11 @@ type resumeEvidence struct {
 }
 
 type workResumeBoundary struct {
+	tools     map[string]agent.Tool
+	readOnly  *bool
+	connected *[]connector.Provenance // guarded by stateMu
+	inherited int                     // leading entries reloaded from the parent revision
+	research  *webResearchScope
 	renderers map[string]artifact.RendererEvidence
 	stateMu   *sync.Mutex
 	trace     *telemetry.Trace
@@ -177,37 +190,94 @@ type workResumeBoundary struct {
 	output    map[string]string
 }
 
-func (b *workResumeBoundary) observe(call agent.ToolCall) {
+// resumeEffect says what a restart may assume about one tool call.
+type resumeEffect int
+
+const (
+	resumeNever resumeEffect = iota // needs a live process, or host state no checkpoint holds
+	resumeRead                      // changes nothing, so it can be made again
+	resumeDraft                     // writes one named file in the staged output
+	resumeHost                      // may change files, settings or memory: check, never repeat blindly
+)
+
+func (b *workResumeBoundary) effect(call agent.ToolCall) resumeEffect {
 	switch call.Name {
-	case "discover_tools", "read_file", "list_files", "search_files", "read_evidence", "list_evidence", "inspect_table", "extract_document", "artifact_status":
+	case "discover_tools":
+		return resumeRead
+	case "read_file", "list_files", "search_files", "read_evidence", "list_evidence", "inspect_table", "extract_document", "artifact_status":
 		var paths struct{ Path, Source string }
 		_ = json.Unmarshal(call.Arguments, &paths)
 		for _, value := range []string{paths.Path, paths.Source} {
 			if value == "previous" || strings.HasPrefix(value, "previous/") {
-				b.safe = false
+				return resumeNever
 			}
 		}
+		return resumeRead
 	case "write_artifact", "write_json_artifact", "write_table_artifact":
-		b.dirty, b.staged = true, true
+		return resumeDraft
 	case "work_write_document":
 		var input struct {
 			TemplatePath string `json:"template_path"`
 		}
 		if json.Unmarshal(call.Arguments, &input) != nil || input.TemplatePath != "" {
-			b.safe = false
-			return
+			return resumeNever
 		}
+		return resumeDraft
+	case "hot_cross_buns_request_access", "skill_prepare", "delegate_agents":
+		return resumeNever // they hold setup needs, prepared files or running specialists
+	}
+	if strings.HasPrefix(call.Name, "browser_") || strings.HasPrefix(call.Name, "desktop_") || strings.HasPrefix(call.Name, "computer_") {
+		return resumeNever
+	}
+	tool, known := b.tools[call.Name]
+	if !known {
+		return resumeRead // the runner answers an unknown tool without running anything
+	}
+	effects, err := planToolEffects(tool, call)
+	if err != nil || len(effects) != 1 {
+		return resumeNever
+	}
+	switch effects[0] {
+	case "read":
+		return resumeRead
+	case "filesystem", "settings":
+		return resumeHost
+	}
+	return resumeNever
+}
+
+func (b *workResumeBoundary) repeatable(call agent.ToolCall) bool {
+	effect := b.effect(call)
+	return effect == resumeRead || effect == resumeDraft
+}
+
+func (b *workResumeBoundary) observe(call agent.ToolCall) {
+	switch b.effect(call) {
+	case resumeRead:
+	case resumeDraft:
 		b.dirty, b.staged = true, true
 	default:
-		// Effects outside the frozen/staged workspace can outlive the process
-		// or need host state beyond the checkpoint.
+		// The finished call can leave host state beyond the checkpoint, such
+		// as a change queued for after the reply.
 		b.safe = false
 	}
 }
 
-func (b *workResumeBoundary) capture() json.RawMessage {
+func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 	if !b.safe {
 		return nil
+	}
+	acted, staged := b.readOnly != nil && !*b.readOnly, b.staged
+	if pending != nil {
+		switch b.effect(*pending) {
+		case resumeRead:
+		case resumeDraft:
+			staged = true
+		case resumeHost:
+			acted = true
+		default:
+			return nil
+		}
 	}
 	if b.dirty {
 		output, err := fileHashes(context.Background(), b.catalog.work.Output, 512, b.contract.MaxTotalBytes)
@@ -228,10 +298,14 @@ func (b *workResumeBoundary) capture() json.RawMessage {
 			renderers = append(renderers, evidence)
 		}
 	}
+	var connected []connector.Provenance
+	if b.connected != nil {
+		connected = append(connected, (*b.connected)[b.inherited:]...)
+	}
 	b.stateMu.Unlock()
 	b.catalog.mu.Lock()
 	defer b.catalog.mu.Unlock()
-	raw, _ := json.Marshal(resumeEvidence{Entries: entries, Used: b.catalog.used, Output: b.output, Spans: b.trace.CheckpointSpans(), Staged: b.staged, Renderers: renderers})
+	raw, _ := json.Marshal(resumeEvidence{Entries: entries, Used: b.catalog.used, Output: b.output, Spans: b.trace.CheckpointSpans(), Staged: staged, Renderers: renderers, Acted: acted, Connected: connected, Research: b.research.usage()})
 	if len(raw) > 256<<10 {
 		return nil
 	}
@@ -241,7 +315,7 @@ func (b *workResumeBoundary) capture() json.RawMessage {
 func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manifest, checkpoint agent.RunCheckpoint) error {
 	var state resumeEvidence
 	if len(checkpoint.HostState) == 0 || json.Unmarshal(checkpoint.HostState, &state) != nil || len(state.Entries) > 256 ||
-		state.Used == nil || state.Output == nil || len(state.Output) > 512 || len(state.Renderers) > 512 {
+		state.Used == nil || state.Output == nil || len(state.Output) > 512 || len(state.Renderers) > 512 || len(state.Connected) > 256 {
 		return agent.ErrCheckpoint
 	}
 	expected := map[string]string{}
@@ -253,10 +327,24 @@ func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manife
 		return errors.New("frozen source changed")
 	}
 	actual, err := fileHashes(ctx, b.catalog.work.Output, 512, b.contract.MaxTotalBytes)
-	if err != nil || !reflect.DeepEqual(actual, state.Output) {
+	if err != nil {
+		return errors.New("staged output changed")
+	}
+	// A draft cut off mid-write may have replaced its own file and no other.
+	drafting := ""
+	if call := checkpoint.PendingCall; call != nil && b.effect(*call) == resumeDraft {
+		var input struct{ Path string }
+		if json.Unmarshal(call.Arguments, &input) == nil && input.Path != "" {
+			drafting = filepath.ToSlash(filepath.Clean(input.Path))
+		}
+	}
+	if !sameFilesExcept(actual, state.Output, drafting) {
 		return errors.New("staged output changed")
 	}
 	for _, evidence := range state.Renderers {
+		if drafting != "" && evidence.Path == drafting && actual[drafting] != evidence.ArtifactSHA256 {
+			continue
+		}
 		if actual[evidence.Path] == "" || actual[evidence.Path] != evidence.ArtifactSHA256 {
 			return agent.ErrCheckpoint
 		}
@@ -276,10 +364,68 @@ func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manife
 			return errors.New("retained evidence changed")
 		}
 	}
+	workRoot, err := workspace.Open(b.catalog.work.Path)
+	if err != nil {
+		return agent.ErrCheckpoint
+	}
+	for _, source := range state.Connected {
+		if !strings.HasPrefix(source.SnapshotPath, "connected/") {
+			return agent.ErrCheckpoint
+		}
+		digest, err := workRoot.SHA256RegularFile(source.SnapshotPath, 1<<20)
+		if err != nil || digest != source.SHA256 {
+			return errors.New("retained connected source changed")
+		}
+	}
+	if len(state.Connected) > 0 {
+		if b.connected == nil {
+			return agent.ErrCheckpoint
+		}
+		b.stateMu.Lock()
+		*b.connected = append(*b.connected, state.Connected...)
+		b.stateMu.Unlock()
+	}
+	if !b.research.restore(state.Research) {
+		return agent.ErrCheckpoint
+	}
+	if b.readOnly != nil && state.Acted {
+		*b.readOnly = false
+	}
 	b.catalog.used = state.Used
 	b.output, b.dirty, b.staged = actual, false, state.Staged
 	b.trace.RestoreCheckpointSpans(state.Spans)
 	return nil
+}
+
+// lastTodo finds the to-do list the person last saw, so it stays on screen.
+func lastTodo(checkpoint agent.RunCheckpoint) *agent.ToolCall {
+	for _, messages := range [][]agent.Message{checkpoint.Messages, checkpoint.Archived} {
+		for i := len(messages) - 1; i >= 0; i-- {
+			for j := len(messages[i].ToolCalls) - 1; j >= 0; j-- {
+				call := messages[i].ToolCalls[j]
+				if call.Name != workactivity.TodoTool {
+					continue
+				}
+				if arguments, err := activityArguments(call.Arguments); err == nil {
+					call.Arguments = arguments
+				}
+				if _, err := workactivity.ParseTodo(call.Arguments); err == nil {
+					return &call
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// sameFilesExcept compares two sets of file digests, ignoring one path.
+func sameFilesExcept(a, b map[string]string, except string) bool {
+	a, b = maps.Clone(a), maps.Clone(b)
+	if except != "" {
+		delete(a, except)
+		delete(b, except)
+	}
+	return maps.Equal(a, b)
 }
 
 func fileHashes(ctx context.Context, root workspace.Root, maxFiles int, maxBytes int64) (map[string]string, error) {

@@ -324,7 +324,7 @@ func (m Model) updateRunDone(value runDone) (tea.Model, tea.Cmd) {
 	if m.cancel != nil {
 		m.cancel()
 	}
-	m.cancel = nil
+	m.cancel, m.suspend = nil, nil
 	m.cancelling = false
 	m.operation = nil
 	m.interaction = nil

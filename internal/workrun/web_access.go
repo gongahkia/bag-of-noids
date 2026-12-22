@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/url"
 	"slices"
 	"sort"
@@ -103,6 +104,38 @@ func (s *webResearchScope) evidence() *artifact.ResearchEvidence {
 	}
 	sort.Strings(origins)
 	return &artifact.ResearchEvidence{PublicWeb: s.public, Origins: origins, SearchProvider: s.provider, Requests: s.requests, Searches: s.searches, MaxRequests: researchRequestLimit, MaxSearches: researchSearchLimit, ScopeReviews: s.reviews}
+}
+
+// researchUsage carries spent budget and refusals over a restart. Granted
+// sites are left out: the review promised that closing the task ends them.
+type researchUsage struct {
+	Requests, Searches, Reviews int
+	Denied                      []string `json:",omitempty"`
+}
+
+func (s *webResearchScope) usage() *researchUsage {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return &researchUsage{Requests: s.requests, Searches: s.searches, Reviews: s.reviews, Denied: slices.Sorted(maps.Keys(s.denied))}
+}
+
+func (s *webResearchScope) restore(used *researchUsage) bool {
+	if s == nil || used == nil {
+		return s == nil && used == nil
+	}
+	if used.Requests < 0 || used.Searches < 0 || used.Reviews < 0 || len(used.Denied) > 256 {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests, s.searches, s.reviews = used.Requests, used.Searches, used.Reviews
+	for _, scope := range used.Denied {
+		s.denied[scope] = true
+	}
+	return true
 }
 
 func (s *webResearchScope) approve(ctx context.Context, argv []string) (tools.CommandDecision, error) {

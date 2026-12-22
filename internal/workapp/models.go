@@ -44,6 +44,9 @@ func (m Model) Close() {
 	if m.models != nil {
 		m.models.Close()
 	}
+	if m.suspend != nil && !m.cancelling {
+		m.suspend()
+	}
 	if m.cancel != nil {
 		m.cancel()
 	}

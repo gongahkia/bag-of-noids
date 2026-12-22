@@ -174,7 +174,7 @@ turnLoop:
 				return Result{Messages: messages, Steps: step}, err
 			}
 		}
-		if !final && options.Checkpoint != nil && options.Checkpoint.ResumeModelPending {
+		if !final && options.Checkpoint != nil && options.Checkpoint.ResumeInterrupted {
 			if err := saveCheckpoint("preparing", step, nil); err != nil {
 				return Result{Messages: messages, Steps: step}, err
 			}
@@ -413,6 +413,11 @@ turnLoop:
 		var batch []toolExecution
 		batchStart, batchEnd := 0, 0
 		for callIndex, call := range turn.ToolCalls {
+			// Keep the checkpoint of the call that was cut off: later calls of
+			// this turn must not replace it once the run is over.
+			if err := ctx.Err(); checkpoint != nil && err != nil {
+				return Result{Messages: messages, Steps: step}, err
+			}
 			if instructions := func() []string {
 				if callIndex < batchEnd {
 					return nil
