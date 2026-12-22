@@ -81,14 +81,17 @@ type Request struct {
 	UserRequestID    string `json:"-"` // host-owned retained request identity for action receipts
 	// OriginConversationID is supplied only after the application verifies an
 	// immutable dialogue task origin. Execution ownership remains ConversationID.
-	OriginConversationID     string `json:"-"`
-	ConversationContext      string
-	ToolHint                 string             `json:",omitempty"` // advisory startup ordering
-	TaskPlan                 *TaskPlanReference `json:",omitempty"`
-	reviewedPlan             *worksession.TaskPlan
-	ExternalAgents           []cliagent.Config
-	ReplyToUpdateID          string
-	UpdateContext            string
+	OriginConversationID string `json:"-"`
+	ConversationContext  string
+	ToolHint             string             `json:",omitempty"` // advisory startup ordering
+	TaskPlan             *TaskPlanReference `json:",omitempty"`
+	reviewedPlan         *worksession.TaskPlan
+	ExternalAgents       []cliagent.Config
+	ReplyToUpdateID      string
+	UpdateContext        string
+	// PluginGuidance is what the app's own plugins ask for. Unlike System it
+	// does not make a request a customised one, so focused paths still apply.
+	PluginGuidance           string
 	InputIDs                 []string
 	ForegroundApp            bool
 	ScheduledJobID           string `json:"-"`

@@ -97,6 +97,9 @@ func systemPrompt(request Request, compact bool) string {
 	if request.reviewedPlan != nil {
 		parts = append(parts, taskPlanPrompt(request.reviewedPlan))
 	}
+	if guidance := strings.TrimSpace(request.PluginGuidance); guidance != "" {
+		parts = append(parts, "Guidance from the app's own plugins the person has on:\n"+guidance)
+	}
 	if extra := strings.TrimSpace(request.System); extra != "" {
 		parts = append(parts, "Additional developer instructions:\n"+extra)
 	}

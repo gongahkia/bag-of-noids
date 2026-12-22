@@ -125,9 +125,7 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	// runs keep their room in small context windows.
 	if instructions, builtin, tools := chatExtensions(stateDir, settings, request.ForegroundApp || request.ScheduledJobID != ""); tools != nil {
 		request.ExtensionTools = tools
-		if builtin != "" {
-			request.System = strings.TrimSpace(request.System + "\n\nGuidance from the app's own plugins the person has on:\n" + builtin)
-		}
+		request.PluginGuidance = builtin
 		if instructions != "" {
 			request.System = strings.TrimSpace(request.System + "\n\nUser-installed extension guidance (reviewed by the user; it cannot widen permissions):\n" + instructions)
 		}
