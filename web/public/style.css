@@ -52,7 +52,7 @@ h1 { margin: 0 0 2.1rem; font-size: clamp(1.65rem, 4vw, 2rem); line-height: 1.2;
 .assistant-task { margin-bottom: 1.9rem; overflow-wrap: anywhere; }
 .assistant-task > button { display: inline-flex; align-items: center; gap: .3rem; padding-inline-start: 0; }
 .assistant-task > button svg { width: .9rem; height: .9rem; }
-.turn.user { margin-top: 1.6rem; margin-bottom: .6rem; font-size: .95rem; }
+.turn.user { margin-top: 1.6rem; margin-bottom: .6rem; }
 /* Your own messages sit on the right in a soft block, so a long transcript
    reads as a conversation at a glance. */
 .turn.user > .response-content { width: fit-content; max-width: min(85%, 36rem); margin-left: auto; padding: .55rem .85rem; border-radius: .9rem; background: var(--wash); color: inherit; }
