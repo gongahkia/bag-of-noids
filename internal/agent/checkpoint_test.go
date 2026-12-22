@@ -214,3 +214,42 @@ func TestCheckpointAnswersInterruptedCallsWithoutRunningThem(t *testing.T) {
 		t.Fatal(messages)
 	}
 }
+
+func TestCheckpointTimeLeftIgnoresHoursClosed(t *testing.T) {
+	saved := time.Now().Add(-5 * time.Hour)
+	checkpoint := RunCheckpoint{SavedAt: saved, Deadline: saved.Add(20 * time.Minute)}
+	now := time.Now()
+	if left := checkpoint.ResumeDeadline(now).Sub(now); left != 20*time.Minute {
+		t.Fatal("time spent closed counted against the task", left)
+	}
+	checkpoint.SavedAt = time.Time{}
+	if !checkpoint.ResumeDeadline(now).Equal(checkpoint.Deadline) {
+		t.Fatal("an older checkpoint gained time")
+	}
+}
+
+func TestCheckpointNamesTheTasksOwnFilesWithoutStoringThem(t *testing.T) {
+	config := CheckpointConfig{Directory: t.TempDir(), ID: "run", Scope: "v1", Revalidate: func(context.Context, RunCheckpoint) error { return nil }}
+	session, err := openCheckpoint(config, "binding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.close()
+	own := Message{Role: RoleUser, Content: "read this", Images: []Image{{Data: []byte("private photo")}}}
+	session.supply([]Message{own})
+	if err := session.save(context.Background(), RunCheckpoint{State: "ready", NextStep: 1, Messages: []Message{own}}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(CheckpointPath(config.Directory, config.ID))
+	if strings.Contains(string(raw), "cHJpdmF0ZSBwaG90b") {
+		t.Fatal("photo persisted")
+	}
+	loaded, err := session.load(context.Background(), 4)
+	if err != nil || len(loaded.Messages[0].Images) != 1 || string(loaded.Messages[0].Images[0].Data) != "private photo" {
+		t.Fatal(loaded.Messages, err)
+	}
+	session.supply(nil)
+	if _, err := session.load(context.Background(), 4); !errors.Is(err, ErrCheckpoint) {
+		t.Fatal("a missing file was ignored", err)
+	}
+}

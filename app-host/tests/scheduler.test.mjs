@@ -99,3 +99,13 @@ test("logs rotate past their limit and keep one older file", async t => {
   closeSync(fd);
   assert.equal(await readFile(join(root, "chat.log"), "utf8"), "", "opening an oversized log starts a new file");
 });
+
+test("a scheduler that exits while the app is closing is not started again", async t => {
+  const { keeper, children } = await setup(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  keeper.start();
+  keeper.closing();
+  children[0].exit(0);
+  t.mock.timers.tick(SchedulerKeeper.backoff.at(-1));
+  assert.equal(children.length, 1);
+});

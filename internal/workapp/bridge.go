@@ -84,6 +84,7 @@ type BridgeState struct {
 	SessionRequest        *BridgeSessionRequest      `json:"session_request,omitempty"`
 	RequestsRecovered     bool                       `json:"requests_recovered,omitempty"`
 	RequestsIssue         string                     `json:"requests_issue,omitempty"`
+	RequestsBusy          bool                       `json:"requests_busy,omitempty"` // another copy of the app holds this chat
 	Sources               ComposerSources            `json:"sources"`
 	SourcesResult         *ComposerResult            `json:"sources_result,omitempty"`
 	Composer              ComposerSettings           `json:"composer"`
@@ -281,6 +282,7 @@ func (m Model) BridgeState() BridgeState {
 		SessionRequest:        m.sessionRequest,
 		RequestsRecovered:     m.recoveryPending(),
 		RequestsIssue:         m.requestsIssue,
+		RequestsBusy:          m.requestsIssue == requestsBusyIssue,
 		Desktop:               desktop,
 		UploadResult:          m.bridgeUploadResult,
 		Mode:                  "chat",

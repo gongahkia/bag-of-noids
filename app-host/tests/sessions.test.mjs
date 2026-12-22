@@ -441,3 +441,35 @@ test("background chats with nothing to do close after the idle period and reopen
     assert.equal(sessions.current.closed, false);
   } finally { await sessions.stop(); }
 });
+
+test("closing the app does not reopen the chats that close with it", async () => {
+  let opens = 0;
+  const original = new Worker("original");
+  const sessions = new Sessions(() => { opens++; return original; });
+  await sessions.open();
+  original.change({ running: true });
+  await original.stop(); // the same signal reaches the chat process first
+  sessions.closing();
+  await sessions.stop();
+  assert.equal(opens, 1);
+});
+
+test("a chat still held by a closing copy of the app is opened again", async () => {
+  const after = Sessions.busyAfter;
+  Sessions.busyAfter = 10;
+  const held = new Worker("chat"), free = new Worker("chat");
+  held.change({ requests_busy: true, requests_issue: "Still working in another window." });
+  free.change({ queued: 1, queue: [{ id: "checkpoint", auto_resume: true }] });
+  free.controlRun = async action => { free.change({ running: true, queued: 0, queue: [] }); return { request_id: action.request_id }; };
+  let opens = 0;
+  const sessions = new Sessions(() => opens++ === 0 ? held : free);
+  try {
+    await sessions.open({ conversation_id: "chat" });
+    held.change({});
+    await new Promise(done => setTimeout(done, 60));
+    await sessions.settled();
+    assert.equal(sessions.current, free);
+    assert.equal(held.closed, true);
+    assert.equal(free.state.running, true);
+  } finally { Sessions.busyAfter = after; await sessions.stop(); }
+});

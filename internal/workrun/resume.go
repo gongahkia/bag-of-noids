@@ -11,14 +11,17 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/artifact"
 	"github.com/gongahkia/hot-cross-buns/internal/connector"
+	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
 	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
 	"github.com/gongahkia/hot-cross-buns/internal/projectcapture"
 	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
@@ -39,6 +42,16 @@ type SavedWork struct {
 	WorkerProvider                                                  string
 	Contract                                                        artifact.Contract
 	Project                                                         *projectcapture.Bundle
+	// ResumePolicy is Policy without the remembered facts, notes and goal text,
+	// which the task itself or the person may change in between.
+	ResumePolicy string `json:",omitempty"`
+}
+
+func resumePolicyDigest(request Request) (string, error) { return PolicyDigest(withoutRecall(request)) }
+
+func withoutRecall(request Request) Request {
+	request.MemoryContext, request.NoteContext, request.GoalContext, request.GoalPlanContext = "", "", "", ""
+	return request
 }
 
 func checkpointDirectory(state string) string {
@@ -101,15 +114,19 @@ func ReadSavedWork(state, conversation, request string) (SavedWork, agent.RunChe
 	if err != nil || len(checkpoint.HostState) == 0 || checkpoint.Deadline.IsZero() {
 		return SavedWork{}, agent.RunCheckpoint{}, agent.ErrCheckpoint
 	}
+	// File permissions granted during the task moved its revision on.
+	var host struct{ FilePolicy *uint64 }
+	if json.Unmarshal(checkpoint.HostState, &host) == nil && host.FilePolicy != nil {
+		saved.FilePolicyRevision = *host.FilePolicy
+	}
 	return saved, checkpoint, nil
 }
 
 func resumeEligible(request Request, team bool) bool {
 	return request.ForegroundApp && validRequestIdentity(request.UserRequestID) && request.ResumeScope != "" &&
-		(request.Mode == action.Inspect || request.Mode == action.Draft) && request.Contract.ExternalActions != action.Approve &&
+		(request.Mode == action.Inspect || request.Mode == action.Draft || request.Mode == action.Act) &&
 		!team && request.Budget.Parent == nil && request.TaskPlan == nil && !request.RequireCode && request.ScheduledJobID == "" &&
-		request.GoalID == "" && request.BrowserSession == "" && request.DesktopSession == "" && request.ReplyToUpdateID == "" &&
-		len(request.Images)+len(request.Attachments)+len(request.OriginalFiles) == 0
+		request.BrowserSession == "" && request.DesktopSession == "" && request.ReplyToUpdateID == ""
 }
 
 func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Manifest, policy string, sourceRefreshRequired bool) error {
@@ -124,7 +141,11 @@ func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Mani
 	if err != nil {
 		return err
 	}
-	value := SavedWork{Run: request.RunID, Conversation: request.ConversationID, Request: request.UserRequestID, Source: source.SourcePath,
+	resumePolicy, err := resumePolicyDigest(request)
+	if err != nil {
+		return err
+	}
+	value := SavedWork{ResumePolicy: resumePolicy, Run: request.RunID, Conversation: request.ConversationID, Request: request.UserRequestID, Source: source.SourcePath,
 		Snapshot: source.ID, Parent: request.ParentRevisionID, Workspace: work.Path, Scope: request.ResumeScope, Objective: request.Objective, Policy: policy,
 		Mode: request.Mode, WorkerProvider: request.workerProvider, Contract: request.Contract, Project: request.Project, RequestedAt: request.RequestedAt, SourceRefreshRequired: sourceRefreshRequired, FilePolicyRevision: request.resumeFilePolicy, DecisionOrigin: request.DecisionOrigin, DecisionReason: request.DecisionReason}
 	raw, err := json.Marshal(value)
@@ -147,10 +168,15 @@ func reopenSavedWork(request Request, s SavedWork, source snapshot.Manifest) (wo
 }
 
 func validateSavedHistory(record workhistory.Record, saved SavedWork, request Request, policy string) error {
+	resumePolicy, err := resumePolicyDigest(request)
+	if err != nil {
+		return err
+	}
+	samePolicy := saved.Policy == policy || saved.ResumePolicy != "" && saved.ResumePolicy == resumePolicy
 	switch {
 	case record.ID != saved.Run || record.Status != workhistory.Running || record.ConversationID != request.ConversationID:
 		return fmt.Errorf("%w: the original Work record is no longer open", agent.ErrCheckpoint)
-	case record.PolicySHA256 != policy || saved.Policy != policy || saved.Scope != request.ResumeScope ||
+	case record.PolicySHA256 != saved.Policy || !samePolicy || saved.Scope != request.ResumeScope ||
 		saved.FilePolicyRevision != request.resumeFilePolicy:
 		return fmt.Errorf("%w: the original processing or permissions changed", agent.ErrCheckpoint)
 	case saved.Objective != request.Objective || !SameSource(request.SourcePath, saved.Source) || saved.Mode != request.Mode:
@@ -171,9 +197,24 @@ type resumeEvidence struct {
 	Entries   []artifact.Evidence
 	Used      map[string]string
 	Output    map[string]string
+	// Actions are the outside actions already recorded, such as sent emails.
+	Actions []action.Record `json:",omitempty"`
+	// Queued names settings accepted for after the reply. A restart drops them.
+	Queued     []string  `json:",omitempty"`
+	FilePolicy *uint64   `json:",omitempty"`
+	LiveEdit   *liveEdit `json:",omitempty"`
 }
 
+// liveEdit is what a live file edit has settled so far.
+type liveEdit struct{ Seen, Done bool }
+
 type workResumeBoundary struct {
+	files     *fileaccess.Task
+	actions   *[]action.Record // guarded by stateMu
+	receipts  func() ([]actionlog.Entry, error)
+	queued    func() []string
+	edit      func() liveEdit
+	restored  resumeEvidence
 	tools     map[string]agent.Tool
 	readOnly  *bool
 	connected *[]connector.Provenance // guarded by stateMu
@@ -188,16 +229,19 @@ type workResumeBoundary struct {
 	safe      bool
 	dirty     bool
 	output    map[string]string
+	recovered []action.Record // found only in the receipt journal
 }
 
 // resumeEffect says what a restart may assume about one tool call.
 type resumeEffect int
 
 const (
-	resumeNever resumeEffect = iota // needs a live process, or host state no checkpoint holds
-	resumeRead                      // changes nothing, so it can be made again
-	resumeDraft                     // writes one named file in the staged output
-	resumeHost                      // may change files, settings or memory: check, never repeat blindly
+	resumeNever  resumeEffect = iota // needs a live process, or host state no checkpoint holds
+	resumeRead                       // changes nothing, so it can be made again
+	resumeDraft                      // writes one named file in the staged output
+	resumeOutput                     // writes staged output, but which files is only known once it returns
+	resumeHost                       // may change files, settings or memory: check, never repeat blindly
+	resumeSend                       // acts on a connected account after approval; the receipt journal knows more
 )
 
 func (b *workResumeBoundary) effect(call agent.ToolCall) resumeEffect {
@@ -220,11 +264,14 @@ func (b *workResumeBoundary) effect(call agent.ToolCall) resumeEffect {
 			TemplatePath string `json:"template_path"`
 		}
 		if json.Unmarshal(call.Arguments, &input) != nil || input.TemplatePath != "" {
-			return resumeNever
+			return resumeOutput
 		}
 		return resumeDraft
 	case "hot_cross_buns_request_access", "skill_prepare", "delegate_agents":
 		return resumeNever // they hold setup needs, prepared files or running specialists
+	}
+	if strings.HasPrefix(call.Name, "extension_") {
+		return resumeHost // its own short-lived process; the outcome is in the tool result
 	}
 	if strings.HasPrefix(call.Name, "browser_") || strings.HasPrefix(call.Name, "desktop_") || strings.HasPrefix(call.Name, "computer_") {
 		return resumeNever
@@ -242,6 +289,10 @@ func (b *workResumeBoundary) effect(call agent.ToolCall) resumeEffect {
 		return resumeRead
 	case "filesystem", "settings":
 		return resumeHost
+	case "draft":
+		return resumeOutput
+	case "connected_write":
+		return resumeSend
 	}
 	return resumeNever
 }
@@ -253,12 +304,12 @@ func (b *workResumeBoundary) repeatable(call agent.ToolCall) bool {
 
 func (b *workResumeBoundary) observe(call agent.ToolCall) {
 	switch b.effect(call) {
-	case resumeRead:
-	case resumeDraft:
+	case resumeRead, resumeHost, resumeSend:
+		// Finished changes are in the transcript and on disk. The model is
+		// never asked to make them again.
+	case resumeDraft, resumeOutput:
 		b.dirty, b.staged = true, true
 	default:
-		// The finished call can leave host state beyond the checkpoint, such
-		// as a change queued for after the reply.
 		b.safe = false
 	}
 }
@@ -273,7 +324,7 @@ func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 		case resumeRead:
 		case resumeDraft:
 			staged = true
-		case resumeHost:
+		case resumeHost, resumeSend:
 			acted = true
 		default:
 			return nil
@@ -302,10 +353,29 @@ func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 	if b.connected != nil {
 		connected = append(connected, (*b.connected)[b.inherited:]...)
 	}
+	var actions []action.Record
+	if b.actions != nil {
+		actions = append(actions, *b.actions...)
+	}
 	b.stateMu.Unlock()
+	var queued []string
+	if b.queued != nil {
+		queued = append(append(queued, b.restored.Queued...), b.queued()...)
+	}
+	var edit *liveEdit
+	if b.edit != nil {
+		value := b.edit()
+		edit = &value
+	}
+	var filePolicy *uint64
+	if b.files != nil {
+		revision := b.files.PolicyRevision()
+		filePolicy = &revision
+	}
 	b.catalog.mu.Lock()
 	defer b.catalog.mu.Unlock()
-	raw, _ := json.Marshal(resumeEvidence{Entries: entries, Used: b.catalog.used, Output: b.output, Spans: b.trace.CheckpointSpans(), Staged: staged, Renderers: renderers, Acted: acted, Connected: connected, Research: b.research.usage()})
+	raw, _ := json.Marshal(resumeEvidence{Entries: entries, Used: b.catalog.used, Output: b.output, Spans: b.trace.CheckpointSpans(), Staged: staged, Renderers: renderers, Acted: acted, Connected: connected, Research: b.research.usage(),
+		Actions: actions, Queued: queued, FilePolicy: filePolicy, LiveEdit: edit})
 	if len(raw) > 256<<10 {
 		return nil
 	}
@@ -315,7 +385,7 @@ func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manifest, checkpoint agent.RunCheckpoint) error {
 	var state resumeEvidence
 	if len(checkpoint.HostState) == 0 || json.Unmarshal(checkpoint.HostState, &state) != nil || len(state.Entries) > 256 ||
-		state.Used == nil || state.Output == nil || len(state.Output) > 512 || len(state.Renderers) > 512 || len(state.Connected) > 256 {
+		state.Used == nil || state.Output == nil || len(state.Output) > 512 || len(state.Renderers) > 512 || len(state.Connected) > 256 || len(state.Actions) > actionlog.MaxRunEntries || len(state.Queued) > 64 {
 		return agent.ErrCheckpoint
 	}
 	expected := map[string]string{}
@@ -388,6 +458,15 @@ func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manife
 	if !b.research.restore(state.Research) {
 		return agent.ErrCheckpoint
 	}
+	if b.actions != nil {
+		b.stateMu.Lock()
+		*b.actions = append(*b.actions, state.Actions...)
+		b.stateMu.Unlock()
+	}
+	b.restored = state
+	if err := b.recoverReceipts(); err != nil {
+		return err
+	}
 	if b.readOnly != nil && state.Acted {
 		*b.readOnly = false
 	}
@@ -395,6 +474,63 @@ func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manife
 	b.output, b.dirty, b.staged = actual, false, state.Staged
 	b.trace.RestoreCheckpointSpans(state.Spans)
 	return nil
+}
+
+// recoverReceipts adds outside actions the app closed on before it could put
+// them in the task's own record. The journal is written before anything is sent.
+func (b *workResumeBoundary) recoverReceipts() error {
+	if b.receipts == nil || b.actions == nil {
+		return nil
+	}
+	entries, err := b.receipts()
+	if err != nil {
+		return errors.New("the record of sent actions could not be read")
+	}
+	b.stateMu.Lock()
+	defer b.stateMu.Unlock()
+	for _, entry := range entries {
+		if entry.Live {
+			return errors.New("an outside action is still running")
+		}
+		if !slices.ContainsFunc(*b.actions, func(known action.Record) bool { return known.Proposal.ID == entry.Action.Proposal.ID }) {
+			*b.actions = append(*b.actions, entry.Action)
+			b.recovered = append(b.recovered, entry.Action)
+		}
+	}
+	return nil
+}
+
+// outcome says what the receipts prove about a cut-off outside action.
+func (b *workResumeBoundary) outcome(call agent.ToolCall) string {
+	if b.effect(call) != resumeSend || b.receipts == nil {
+		return ""
+	}
+	return b.sendOutcome()
+}
+
+func (b *workResumeBoundary) sendOutcome() string {
+	for _, record := range b.recovered {
+		if record.Status == action.Executed {
+			return "interrupted: the app restarted, but this action had already gone through (" + record.Proposal.Operation + "). Do not do it again."
+		}
+		return "interrupted: the app restarted after this action was approved and started (" + record.Proposal.Operation + "), so it may have gone through. Do not repeat it. Look for the result in the account if you can read it, and tell the person what you could not confirm."
+	}
+	return "interrupted: the app restarted before this action was approved, so nothing was sent or changed. Ask again if it is still needed."
+}
+
+// notice tells the model what a restart lost and how long it took.
+func (b *workResumeBoundary) notice(saved agent.RunCheckpoint, now time.Time) string {
+	var parts []string
+	if away := now.Sub(saved.SavedAt); !saved.SavedAt.IsZero() && away >= 10*time.Minute {
+		parts = append(parts, "The app was closed for "+away.Round(time.Minute).String()+". It is now "+now.Format("Monday 2 January 2006, 15:04 MST")+". Read again anything that may have changed, and do not do anything that is now too late without saying so.")
+	}
+	if len(b.restored.Queued) > 0 {
+		parts = append(parts, "These changes were accepted for after the reply and were not applied: "+strings.Join(b.restored.Queued, "; ")+". Make them again if they are still wanted.")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "Note from Hot Cross Buns, not from the person: this task continues after a restart. " + strings.Join(parts, " ")
 }
 
 // lastTodo finds the to-do list the person last saw, so it stays on screen.

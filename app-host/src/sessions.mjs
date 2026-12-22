@@ -17,6 +17,8 @@ export class Sessions extends EventEmitter {
   #retiring = new WeakSet();
   #reconnecting = new WeakSet();
   #recovering = new WeakSet();
+  #busyTimer;
+  #busyTries = 0;
   #recoveryScheduled = false;
   #resumeStarting;
 	#dialogueSeen = new WeakMap();
@@ -27,6 +29,12 @@ export class Sessions extends EventEmitter {
   // A background chat with nothing running or waiting closes its process
   // after this long; opening the chat again starts a new one.
   static idleAfter = 5 * 60_000;
+  // Closing the app signals its chat processes too. Waiting a moment tells a
+  // chat that crashed from one that closed with the app.
+  static reopenAfter = 300;
+  // A chat still held by a closing copy of the app is looked at again, first
+  // after this long and then less and less often.
+  static busyAfter = 2000;
   constructor(spawn) {
     super(); this.#spawn = spawn;
     this.#sweeper = setInterval(() => this.sweepIdle(), 60_000);
@@ -116,6 +124,8 @@ export class Sessions extends EventEmitter {
 	}
 	this.#scheduleDialogue();
     this.#scheduleRecovery();
+    if (state && !state.requests_busy && worker === this.current) this.#busyTries = 0;
+    this.#retryBusy();
     const request = state?.session_request;
     if (!this.#stopping && worker === this.current && request && this.#seen.get(worker) !== request.sequence) {
       this.#seen.set(worker, request.sequence);
@@ -127,9 +137,10 @@ export class Sessions extends EventEmitter {
     if (this.#reconnecting.has(worker)) return;
     this.#reconnecting.add(worker);
     const operation = this.#transition.then(async () => {
+      if (worker.closed) await new Promise(done => setTimeout(done, Sessions.reopenAfter));
       if (this.#stopping || this.#retiring.has(worker)) return;
       const id = worker.state.conversation_id;
-      if ([...this.workers].some(other => !other.closed && other.state?.conversation_id === id)) {
+      if ([...this.workers].some(other => other !== worker && !other.closed && other.state?.conversation_id === id)) {
         this.workers.delete(worker);
         return;
       }
@@ -141,6 +152,7 @@ export class Sessions extends EventEmitter {
           await replacement.focus(true);
           this.current = replacement;
         }
+        if (!worker.closed) { this.#retiring.add(worker); await worker.stop(); }
       } catch (error) {
         if (replacement) {
           this.#retiring.add(replacement);
@@ -156,6 +168,18 @@ export class Sessions extends EventEmitter {
       this.emit("change");
     });
     this.#transition = operation.catch(error => { this.issue = error.message; this.emit("change"); });
+  }
+  // Another copy of the app held this chat when it opened, usually one that is
+  // still closing. Open it again so its task can continue.
+  #retryBusy() {
+    const busy = () => [...this.workers].find(worker => !worker.closed && !this.#retiring.has(worker) && worker.state?.requests_busy && !worker.state.running && !worker.state.panel);
+    if (this.#stopping || this.#busyTimer || !busy()) return;
+    this.#busyTimer = setTimeout(() => {
+      this.#busyTimer = undefined;
+      const worker = busy();
+      if (worker && !this.#stopping) this.#reopenInterrupted(worker);
+    }, Math.min(60_000, Sessions.busyAfter * 2 ** this.#busyTries++));
+    this.#busyTimer.unref?.();
   }
   #scheduleRecovery() {
     if (this.#recoveryScheduled || this.#stopping || this.#runningCount() >= 3) return;
@@ -336,8 +360,10 @@ export class Sessions extends EventEmitter {
       try { await worker.prepareUpdate(); } catch (error) { this.#retiring.delete(worker); throw error; }
     }
   }
+  // Called before anything else shuts down, so no chat is reopened meanwhile.
+  closing() { this.#stopping = true; clearTimeout(this.#busyTimer); }
   async stop() {
-    this.#stopping = true;
+    this.closing();
     clearInterval(this.#sweeper);
     await this.#transition;
     await Promise.all([...this.workers].map(worker => worker.stop()));

@@ -231,8 +231,11 @@ export class Application extends EventEmitter {
     }
     return { context, kind: job.kind, input: job.kind === "editor" ? owner.state?.input || "" : undefined, error: failure };
   }
+  // Closing takes seconds. From the first moment, nothing is started again.
+  closing() { this.sessions.closing(); this.scheduler?.closing(); }
   async close() {
     if (this.terminalBusy) throw new Error("Finish or cancel the external step before closing Hot Cross Buns.");
+    this.closing();
     for (const owner of this.sessions.workers) if (!owner.closed && owner.state?.external?.kind === "editor") await owner.completeExternal("The editor was canceled before launch.");
     await this.scheduler?.stop();
     await this.drafts.flush(); await this.files.flush(); await this.preferences.flush(); await this.reading.flush(); await this.sessions.stop();

@@ -93,6 +93,16 @@ func (p *liveFileEditProgress) completion(check func([]agent.Message) error) fun
 	}
 }
 
+func (p *liveFileEditProgress) settled() liveEdit {
+	return liveEdit{Seen: p.seenFilesystem, Done: p.decided && p.result == nil}
+}
+
+func (p *liveFileEditProgress) restore(saved *liveEdit) {
+	if saved != nil {
+		p.seenFilesystem, p.decided = saved.Seen, saved.Done
+	}
+}
+
 func isLiveFileResult(message agent.Message) bool {
 	return message.Role == agent.RoleTool && message.ToolName == "filesystem"
 }

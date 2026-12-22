@@ -1473,6 +1473,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     get backendProcessId() { return host.backend?.closed ? undefined : host.backend?.processId; },
     async close() {
       closing = true;
+      host.closing();
       await link.close();
       // keep the port until the last in-flight update has a saved cursor.
       await phoneOutbox?.stop();
@@ -1482,7 +1483,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();
+      // An open page can hold its connection for a long time.
+      const grace = setTimeout(() => server.closeAllConnections?.(), 2000);
       await finished;
+      clearTimeout(grace);
       await tail;
       await host.close();
     },

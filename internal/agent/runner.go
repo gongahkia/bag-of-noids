@@ -93,6 +93,7 @@ func (r Runner) Run(ctx context.Context, options RunOptions) (runResult Result, 
 			return Result{}, err
 		}
 		defer checkpoint.close()
+		checkpoint.supply(messages)
 		if options.Checkpoint.Resume {
 			saved, err := checkpoint.load(ctx, maxSteps)
 			if err != nil {

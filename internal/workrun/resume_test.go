@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/artifact"
 	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
@@ -141,7 +143,7 @@ func TestStoppedWorkDoesNotStayResumable(t *testing.T) {
 }
 
 func TestResumeEffectsNeverTreatOutsideActionsAsRepeatable(t *testing.T) {
-	boundary := workResumeBoundary{tools: map[string]agent.Tool{"filesystem": namedTool("filesystem"), "extension_x_send": namedTool("extension_x_send"), "memory_remember": namedTool("memory_remember"), "calculate": namedTool("calculate")}}
+	boundary := workResumeBoundary{tools: map[string]agent.Tool{"filesystem": namedTool("filesystem"), "extension_x_send": namedTool("extension_x_send"), "work_edit_document": namedTool("work_edit_document"), "unknown_effect": namedTool("unknown_effect"), "memory_remember": namedTool("memory_remember"), "calculate": namedTool("calculate")}}
 	for _, test := range []struct {
 		name, arguments string
 		want            resumeEffect
@@ -151,7 +153,9 @@ func TestResumeEffectsNeverTreatOutsideActionsAsRepeatable(t *testing.T) {
 		{"filesystem", `{"operation":"write","path":"a"}`, resumeHost},
 		{"memory_remember", `{}`, resumeHost},
 		{"write_artifact", `{"path":"a.md"}`, resumeDraft},
-		{"extension_x_send", `{}`, resumeNever},
+		{"extension_x_send", `{}`, resumeHost},
+		{"work_edit_document", `{}`, resumeOutput},
+		{"unknown_effect", `{}`, resumeNever},
 		{"browser_click", `{}`, resumeNever},
 		{"delegate_agents", `{}`, resumeNever},
 		{"read_file", `{"path":"previous/a.md"}`, resumeNever},
@@ -177,5 +181,80 @@ func TestResumeKeepsSpentWebBudgetButNotGrants(t *testing.T) {
 	}
 	if resumed.restore(nil) || (*webResearchScope)(nil).restore(spent.usage()) {
 		t.Fatal("mismatched web scope accepted")
+	}
+}
+
+func TestWorkWithAttachmentsAndAFinishedChangeResumes(t *testing.T) {
+	state := t.TempDir()
+	request := resumableRequest(t, state)
+	request.Attachments = []agent.Attachment{{Name: "notes.txt", MediaType: "text/plain", Data: []byte("synthetic notes")}}
+	request.MemoryContext = "Prefers tea"
+	ctx, stop := context.WithCancelCause(context.Background())
+	first := &closingModel{close: func() { stop(agent.ErrSuspended) }, turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
+		{ID: "theme", Name: "hot_cross_buns_app_update", Arguments: json.RawMessage(`{"setting":"theme","value":{"theme":"mono"}}`)},
+	}}}}
+	app := &appControllerFixture{}
+	if _, err := (Executor{App: app, Model: first, StateDir: state}).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
+		t.Fatal(err)
+	}
+	saved, _, err := ReadSavedWork(state, request.ConversationID, request.UserRequestID)
+	if err != nil || app.applied != 1 {
+		t.Fatal("a task that changed a setting cannot resume", app.applied, err)
+	}
+	request.Resume, request.RunID = true, saved.Run
+	changed := request
+	changed.Attachments = []agent.Attachment{{Name: "notes.txt", MediaType: "text/plain", Data: []byte("different notes")}}
+	if _, err := (Executor{App: app, Model: &scriptedModel{}, StateDir: state}).Execute(context.Background(), changed); !errors.Is(err, agent.ErrCheckpoint) {
+		t.Fatal("a changed attachment was accepted", err)
+	}
+	request.MemoryContext = "Prefers coffee" // memory may move on while the app is closed
+	second := &scriptedModel{turns: []agent.Turn{{Text: "Done."}}}
+	if _, err := (Executor{App: app, Model: second, StateDir: state}).Execute(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	if app.applied != 1 {
+		t.Fatal("a finished change was made twice")
+	}
+	if len(second.requests[0].Messages[0].Attachments) != 1 {
+		t.Fatal("the attached file was lost in the restart")
+	}
+}
+
+func TestCutOffSendIsToldApartByItsReceipt(t *testing.T) {
+	record := func(status action.Status) action.Record {
+		return action.Record{Status: status, Proposal: action.Proposal{ID: "proposal", Operation: "gmail_send"}}
+	}
+	for _, test := range []struct {
+		name    string
+		entries []actionlog.Entry
+		want    string
+	}{
+		{"not approved yet", nil, "nothing was sent"},
+		{"sent", []actionlog.Entry{{Action: record(action.Executed)}}, "already gone through"},
+		{"started", []actionlog.Entry{{Action: record(action.Unknown)}}, "Do not repeat it"},
+	} {
+		var actions []action.Record
+		boundary := workResumeBoundary{stateMu: &sync.Mutex{}, actions: &actions,
+			receipts: func() ([]actionlog.Entry, error) { return test.entries, nil }}
+		if err := boundary.recoverReceipts(); err != nil {
+			t.Fatal(err)
+		}
+		if got := boundary.sendOutcome(); !strings.Contains(got, test.want) {
+			t.Errorf("%s: %q", test.name, got)
+		}
+		if len(actions) != len(test.entries) {
+			t.Errorf("%s: the receipt was not kept with the task", test.name)
+		}
+	}
+}
+
+func TestResumeNoticeSaysWhatTheRestartLost(t *testing.T) {
+	boundary := workResumeBoundary{restored: resumeEvidence{Queued: []string{"Use the fast model"}}}
+	now := time.Now()
+	if got := boundary.notice(agent.RunCheckpoint{SavedAt: now.Add(-3 * time.Hour)}, now); !strings.Contains(got, "3h0m0s") || !strings.Contains(got, "Use the fast model") {
+		t.Fatal(got)
+	}
+	if got := (&workResumeBoundary{}).notice(agent.RunCheckpoint{SavedAt: now.Add(-time.Minute)}, now); got != "" {
+		t.Fatal("a quick restart needs no note", got)
 	}
 }

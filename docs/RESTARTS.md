@@ -10,15 +10,31 @@ What happens to a running task when Hot Cross Buns closes, crashes or restarts.
 | Call | What the model is told |
 |---|---|
 | Reads, sums, drafts in the task's own output | Interrupted, safe to call again |
-| File, settings and memory changes | May or may not have taken effect: check first |
+| File, settings, memory and extension calls | May or may not have taken effect: check first |
+| Sending through a connected account | What the receipt journal proves: not approved yet, gone through, or unknown. Never repeated |
 | Later calls of the same turn | Did not run |
 
-The to-do list, connected-account reads and the used web allowance come back too. Web access granted for one task does not: the app asks again.
+Finished changes stay in the conversation, so they are not made again. The to-do list, connected-account reads, sent actions and the used web allowance come back too. Web access granted for one task does not: the app asks again.
+
+**Attached files** are never stored in the checkpoint. It keeps their digest, the app loads them again from the upload folder, and a changed or missing file stops the resume.
+
+**The time limit** counts working time. A task with 20 minutes left when the app closed has 20 minutes left when it opens. After a day the task waits for the person instead of continuing by itself.
+
+**Memory, notes and goal text** may change while the app is closed. The task continues with the current ones. Accounts, permissions, providers and extensions must still match.
+
+**Changes accepted for after the reply** are lost in a restart. The model is told which ones and can ask again.
+
+## Scheduled checks
+
+A check that was cut off runs once more from the start when the app opens, up to a day later (`Store.CutOff` in `internal/jobs`). Only checks that read or draft do this. A newer run replaces it, and a check cut off twice is reported instead.
+
+## Closing
+
+Closing takes a few seconds, and the system signals the chat and scheduler processes at the same moment. From the first moment the app starts nothing again (`closing()` in `app-host/src`), or the old copy would hold the chat against the new one. A new copy that still finds a chat held tries again by itself.
 
 ## What does not resume
 
-- Tasks with attached images or files, a reviewed plan, a goal, a schedule, a browser or desktop session, or permission to send.
-- Tasks that already changed files, settings or memory, or used a browser, a coding agent, a specialist or an extension.
-- Tasks past their original time limit (30 minutes by default).
+- Tasks with a reviewed plan, a browser or desktop session, a coding agent or a specialist.
+- Scheduled checks that run code or change something outside the app.
 
 The rules are in `internal/workrun/resume.go` (`resumeEligible` and `workResumeBoundary.effect`).

@@ -1152,6 +1152,74 @@ func (s Store) ClaimBegin(id string, scheduled time.Time) (Definition, Attempt, 
 	return definition, attempt, err == nil, err
 }
 
+// RunsAgain reports whether a run the app closed on gets one more try. Only
+// runs that read or draft qualify: a second one cannot repeat a change. An
+// account trigger looks at its account again by itself.
+func (s Store) RunsAgain(definition Definition, cut Attempt, now time.Time) (bool, error) {
+	if cut.Status != "interrupted" || !definition.Enabled || definition.Expired(now) || definition.EnableCode || definition.AccountTrigger != nil ||
+		definition.Mode == action.Act || definition.Contract.ExternalActions == action.Approve || now.Sub(cut.ScheduledAt) > 24*time.Hour {
+		return false, nil
+	}
+	history, err := s.History(definition.ID, 0)
+	if err != nil {
+		return false, err
+	}
+	for _, attempt := range history {
+		if attempt.ID != cut.ID && !attempt.ScheduledAt.Before(cut.ScheduledAt) {
+			return false, nil // tried twice, or a later run replaced it
+		}
+	}
+	return true, nil
+}
+
+// CutOff lists the runs to start again after the app closed on them.
+func (s Store) CutOff(now time.Time) ([]Attempt, error) {
+	definitions, err := s.List()
+	if err != nil {
+		return nil, err
+	}
+	var cut []Attempt
+	for _, definition := range definitions {
+		if _, due, err := Due(definition, now); err != nil || due {
+			continue // a newer run is about to start anyway
+		}
+		history, err := s.History(definition.ID, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, attempt := range history {
+			again, err := s.RunsAgain(definition, attempt, now)
+			if err != nil {
+				return nil, err
+			}
+			if again {
+				cut = append(cut, attempt)
+				break
+			}
+		}
+	}
+	return cut, nil
+}
+
+// BeginAgain starts one more attempt for a run CutOff returned.
+func (s Store) BeginAgain(cut Attempt) (Definition, Attempt, error) {
+	unlock, err := s.lockDefinitions()
+	if err != nil {
+		return Definition{}, Attempt{}, err
+	}
+	defer unlock()
+	definition, err := s.Load(cut.JobID)
+	if err != nil {
+		return Definition{}, Attempt{}, err
+	}
+	if again, err := s.RunsAgain(definition, cut, time.Now()); err != nil || !again {
+		return Definition{}, Attempt{}, errors.Join(errors.New("this check no longer needs a second run"), err)
+	}
+	definition.RuntimeEvents = cut.InputEvents
+	attempt, err := s.Begin(definition, cut.ScheduledAt)
+	return definition, attempt, err
+}
+
 // Reconcile marks attempts owned by an interrupted supervisor without replaying effects.
 func (s Store) Reconcile() ([]Attempt, error) {
 	definitions, err := s.List()

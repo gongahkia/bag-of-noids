@@ -11,7 +11,7 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) 
 export class SchedulerKeeper {
   static backoff = [5_000, 15_000, 60_000, 300_000];
   static stalledAfter = 120_000;
-  static checkEvery = 60_000;
+  static checkEvery = 15_000;
   child;
   restarts = 0;
   lastExit = "";
@@ -92,10 +92,15 @@ export class SchedulerKeeper {
       state === "restarting" && this.restarts >= 2 ? "Scheduled tasks are paused: the scheduler stopped and HCB is restarting it." : "";
     return { state, owner, heartbeat: beat ? new Date(beat).toISOString() : "", restarts: this.restarts, lastExit: this.lastExit, notice };
   }
-  async stop() {
+  // A supervisor that exits while the app closes must not be started again: it
+  // would hold the profile lock against the next copy of the app.
+  closing() {
     this.#stopping = true;
     clearTimeout(this.#timer);
     clearInterval(this.#watcher);
+  }
+  async stop() {
+    this.closing();
     const child = this.child;
     if (!child || child.exitCode !== null || child.signalCode !== null) return;
     await new Promise(resolve => {

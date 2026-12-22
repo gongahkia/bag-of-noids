@@ -37,6 +37,17 @@ type AppChange struct {
 	Value          json.RawMessage `json:"value"`
 }
 
+func queuedChangeName(change AppChange, mutation AppMutation) string {
+	name := mutation.Summary
+	if name == "" {
+		name = change.Setting
+	}
+	if runes := []rune(name); len(runes) > 200 {
+		name = string(runes[:200])
+	}
+	return name
+}
+
 type AppMutation struct {
 	ScheduleReview *scheduleaccess.Review
 	ApplySchedule  func(context.Context, string) (any, error)

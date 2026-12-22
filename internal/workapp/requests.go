@@ -46,6 +46,8 @@ func (m *Model) saveRequests(j worksession.RequestJournal) error {
 	return nil
 }
 
+const requestsBusyIssue = "This chat is still working in another window of Hot Cross Buns. It opens here when that finishes."
+
 func (m *Model) restoreRequests() {
 	m.requests, m.activeRequest, m.nextRequest = worksession.RequestJournal{Version: 1}, "", ""
 	m.requestsIssue, m.requestsRecovered = "", false
@@ -61,7 +63,7 @@ func (m *Model) restoreRequests() {
 	lease, err := m.config.SessionStore.AcquireExecution(m.conversation)
 	if err != nil {
 		if errors.Is(err, filelock.ErrWouldBlock) {
-			m.requestsIssue = "This chat is still working in another session. Reopen it after that work finishes."
+			m.requestsIssue = requestsBusyIssue
 		} else {
 			m.requestsIssue = "Couldn't check interrupted work: " + err.Error()
 		}
@@ -72,6 +74,8 @@ func (m *Model) restoreRequests() {
 	for i := range j.Requests {
 		r := &j.Requests[i]
 		wasRunning := r.State == "running"
+		// After a day away the person decides whether the task still makes sense.
+		recent := time.Since(r.UpdatedAt) < 24*time.Hour
 		if wasRunning {
 			r.State, r.UpdatedAt = "interrupted", time.Now().UTC()
 			r.Issue = "The session ended before completion was confirmed. Check retained work before sending again."
@@ -111,7 +115,7 @@ func (m *Model) restoreRequests() {
 			return
 		}
 		item := m.restoredRequest(*r, options)
-		item.autoResume = wasRunning && item.resume
+		item.autoResume = wasRunning && recent && item.resume
 		item.recovered = true
 		m.queue = append(m.queue, item)
 		m.queueSequence = max(m.queueSequence, r.Edit)
@@ -317,7 +321,8 @@ func (m *Model) admitRun(prompt string, options RunOptions) (func(), error) {
 	consumed := m.nextRequest
 	if j.Requests[index].State == "interrupted" {
 		prior := &j.Requests[index]
-		if err := m.checkInterruptedActionReceipts(*prior); err != nil {
+		// A resumed task reads its own receipts and is told what went through.
+		if err := m.checkInterruptedActionReceipts(*prior); err != nil && !options.ResumeCheckpoint {
 			release()
 			return nil, err
 		}

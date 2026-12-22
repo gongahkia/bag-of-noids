@@ -121,7 +121,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	}
 	deadline := time.Now().Add(time.Duration(request.Limits.WallSeconds) * time.Second)
 	if request.Resume {
-		deadline = savedCheckpoint.Deadline
+		deadline = savedCheckpoint.ResumeDeadline(time.Now())
 	}
 	var executionClock *workClock
 	var cancel context.CancelFunc
@@ -812,7 +812,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	events := make([]agent.Event, 0, 32)
 	var knowledgeEvidenceErr error
 	var recovery failureRecovery
-	var liveEdit liveFileEditProgress
+	var liveFileEdit liveFileEditProgress
 	var liveFiles liveFileReferences
 	requireScheduleRead := request.ForegroundApp && request.Mode == action.Inspect && e.App != nil &&
 		request.reviewedPlan == nil && scheduleInventoryQuestion.MatchString(strings.TrimSpace(request.Objective))
@@ -828,7 +828,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		}
 		liveFiles.observe(event)
 		if request.RequireLiveFileResult {
-			liveEdit.observe(event)
+			liveFileEdit.observe(event)
 		}
 		trace.Record(event)
 		activity.Record(event)
@@ -968,6 +968,24 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 			change   AppChange
 			mutation AppMutation
 		}{change, mutation})
+	}
+	var changesAfterRun []string
+	if after := request.AfterAppRun; after != nil {
+		request.AfterAppRun = func(change AppChange, mutation AppMutation) {
+			stateMu.Lock()
+			changesAfterRun = append(changesAfterRun, queuedChangeName(change, mutation))
+			stateMu.Unlock()
+			after(change, mutation)
+		}
+	}
+	queuedChanges := func() []string {
+		stateMu.Lock()
+		defer stateMu.Unlock()
+		names := slices.Clone(changesAfterRun)
+		for _, pending := range afterReply {
+			names = append(names, queuedChangeName(pending.change, pending.mutation))
+		}
+		return names
 	}
 	surface = append(surface, applicationTools(e.App, request)...)
 	// Small context windows keep their room for the tools a task needs.
@@ -1240,7 +1258,14 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		return nil
 	}
 
-	checkpointScope, err := json.Marshal(struct{ Policy, Revision, Workspace, Conversation, Snapshot string }{policySHA256, e.PolicyRevision, work.Path, conversation.ID, sourceSnapshot.ID})
+	resumePolicy, err := resumePolicyDigest(request)
+	if err != nil {
+		return outcome, err
+	}
+	checkpointScope, err := json.Marshal(struct {
+		Policy, Revision, Workspace, Conversation, Snapshot string
+		Inputs                                              []attachment.OriginalMetadata `json:",omitempty"`
+	}{resumePolicy, e.PolicyRevision, work.Path, conversation.ID, sourceSnapshot.ID, selectedInputs.Files()})
 	if err != nil {
 		return outcome, err
 	}
@@ -1251,16 +1276,34 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		checkpointConfig.ActiveDeadline = executionClock.checkpointDeadline
 	}
 	readOnlyAttempt := true
-	boundary := workResumeBoundary{tools: registeredRecoveryTools, readOnly: &readOnlyAttempt, connected: &connectedSources, inherited: inheritedSources, research: researchScope, trace: trace, catalog: catalog, contract: request.Contract, safe: canResume, dirty: true, renderers: renderers, stateMu: &stateMu}
+	boundary := workResumeBoundary{tools: registeredRecoveryTools, readOnly: &readOnlyAttempt, connected: &connectedSources, inherited: inheritedSources, research: researchScope, trace: trace, catalog: catalog, contract: request.Contract, safe: canResume, dirty: true, renderers: renderers, stateMu: &stateMu,
+		files: request.files, actions: &actions, queued: queuedChanges,
+		receipts: func() ([]actionlog.Entry, error) {
+			journal, err := actionlog.Open(request.StateDir)
+			if err != nil {
+				return nil, err
+			}
+			return journal.List(request.RunID)
+		},
+		edit: func() liveEdit {
+			eventMu.Lock()
+			defer eventMu.Unlock()
+			return liveFileEdit.settled()
+		}}
 	if canResume {
 		checkpointConfig.Resume = request.Resume
 		checkpointConfig.ResumeInterrupted = true
 		checkpointConfig.Repeatable = boundary.repeatable
 		checkpointConfig.Capture = boundary.capture
+		checkpointConfig.Outcome = boundary.outcome
+		checkpointConfig.Notice = func(saved agent.RunCheckpoint) string { return boundary.notice(saved, now()) }
 		checkpointConfig.Revalidate = func(ctx context.Context, saved agent.RunCheckpoint) error {
 			if err := boundary.restore(ctx, sourceSnapshot, saved); err != nil {
 				return err
 			}
+			eventMu.Lock()
+			liveFileEdit.restore(boundary.restored.LiveEdit)
+			eventMu.Unlock()
 			if todo := lastTodo(saved); todo != nil {
 				shown := agent.Event{Kind: agent.EventToolFinished, At: now(), ToolCall: todo}
 				eventMu.Lock()
@@ -1282,6 +1325,11 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	}
 	if request.FollowLiveFileEdit && len(retainedFiles.refs) == 1 {
 		system += retainedFiles.prompt()
+	}
+	if canResume {
+		// Remembered facts may change while the app is closed, or by the task's
+		// own doing. The rest of the prompt must be the one it started with.
+		checkpointConfig.BindSystem, _ = workBootstrap(withoutRecall(request), initial, surface, agent.ContextFor(e.Model), e.DeferredTools, sourceNotice)
 	}
 	runOptions := agent.RunOptions{
 		Policies:        e.Policies,
@@ -1344,7 +1392,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		MalformedCallFallback: malformedCallFallback,
 	}
 	if request.RequireLiveFileResult {
-		runOptions.CompletionCheck = liveEdit.completion(runOptions.CompletionCheck)
+		runOptions.CompletionCheck = liveFileEdit.completion(runOptions.CompletionCheck)
 	}
 	finishPreparation(nil)
 	finishPreparation = nil

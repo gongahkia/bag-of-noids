@@ -692,6 +692,10 @@ func executeJobAttempt(ctx context.Context, definition jobs.Definition, attempt 
 		attempt.Status = "failed"
 		attempt.Urgent = true
 		attempt.Error = boundedJobError(runErr.Error())
+		if ctx.Err() != nil {
+			attempt.Status, attempt.Urgent = "interrupted", false
+			attempt.Error = "Hot Cross Buns closed while this check was running."
+		}
 	} else {
 		attempt.Status = result.Status
 		if attempt.Status == "" {
@@ -1111,6 +1115,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	go summaryMaintenanceLoop(ctx, stateDir)
 	go memorySynthesisLoop(ctx, stateDir)
 	go memorySyncLoop(ctx, stateDir)
+	runCutOffJobs(ctx, store, stateDir, notifications, time.Now(), runJobProcessContext)
 	runScheduledJobs(ctx, store, stateDir, notifications, time.Now(), runJobProcessContext)
 	_, _ = lifecycle.Maintain(ctx, stateDir, time.Now())
 	runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
@@ -1201,15 +1206,8 @@ func runScheduledJobs(ctx context.Context, store jobs.Store, stateDir string, no
 		if !definition.Enabled {
 			continue
 		}
-		if definition.GoalID != "" {
-			goals, err := goal.Open(stateDir)
-			if err != nil {
-				continue
-			}
-			record, err := goals.Load(definition.GoalID)
-			if err != nil || record.Status != goal.Active {
-				continue
-			}
+		if !jobGoalActive(stateDir, definition) {
+			continue
 		}
 		scheduled, due, err := jobs.Due(definition, now)
 		if definition.Trigger != nil {
@@ -1222,19 +1220,67 @@ func runScheduledJobs(ctx context.Context, store jobs.Store, stateDir string, no
 		if err != nil || !ok {
 			continue
 		}
-		attempt = executeJobContextWith(ctx, claimed, attempt, stateDir, false, execute)
-		entry, err := recordAndProjectJobUpdate(stateDir, store, claimed, attempt)
-		if err == nil && entry.ID != "" && notifications.enabled() {
-			deliveredAt := time.Now()
-			if goalAllowsDesktopNotification(stateDir, claimed.GoalID, deliveredAt, entry.Urgent) {
-				_ = sendJobNotification(ctx, stateDir, entry.ID, deliveredAt, notifications.send)
-			}
+		runClaimedJob(ctx, store, stateDir, notifications, claimed, attempt, execute)
+	}
+}
+
+func jobGoalActive(stateDir string, definition jobs.Definition) bool {
+	if definition.GoalID == "" {
+		return true
+	}
+	goals, err := goal.Open(stateDir)
+	if err != nil {
+		return false
+	}
+	record, err := goals.Load(definition.GoalID)
+	return err == nil && record.Status == goal.Active
+}
+
+// runCutOffJobs starts the checks the app last closed on once more, so a
+// restart in the middle of a morning brief does not lose the brief.
+func runCutOffJobs(ctx context.Context, store jobs.Store, stateDir string, notifications jobNotifications, now time.Time, execute func(context.Context, jobs.Definition, string, ...string) (jobResult, error)) {
+	release, err := state.Guard(stateDir, false)
+	if err != nil {
+		return
+	}
+	defer release()
+	cut, err := store.CutOff(now)
+	if err != nil {
+		return
+	}
+	for _, attempt := range cut {
+		if ctx.Err() != nil {
+			return
+		}
+		if definition, err := store.Load(attempt.JobID); err != nil || !jobGoalActive(stateDir, definition) {
+			continue
+		}
+		if definition, again, err := store.BeginAgain(attempt); err == nil {
+			runClaimedJob(ctx, store, stateDir, notifications, definition, again, execute)
+		}
+	}
+}
+
+func runClaimedJob(ctx context.Context, store jobs.Store, stateDir string, notifications jobNotifications, claimed jobs.Definition, attempt jobs.Attempt, execute func(context.Context, jobs.Definition, string, ...string) (jobResult, error)) {
+	attempt = executeJobContextWith(ctx, claimed, attempt, stateDir, false, execute)
+	entry, err := recordAndProjectJobUpdate(stateDir, store, claimed, attempt)
+	if err == nil && entry.ID != "" && notifications.enabled() {
+		deliveredAt := time.Now()
+		if goalAllowsDesktopNotification(stateDir, claimed.GoalID, deliveredAt, entry.Urgent) {
+			_ = sendJobNotification(ctx, stateDir, entry.ID, deliveredAt, notifications.send)
 		}
 	}
 }
 
 func recordJobInbox(stateDir string, definition jobs.Definition, attempt jobs.Attempt) (inbox.Entry, error) {
 	var health inbox.Entry
+	if attempt.Status == "interrupted" {
+		if store, err := jobs.Open(stateDir); err == nil {
+			if again, err := store.RunsAgain(definition, attempt, time.Now()); err == nil && again {
+				return health, nil // it runs again at the next start; report that result
+			}
+		}
+	}
 	if definition.GoalWatch && attempt.ID != "" && !attempt.StartedAt.IsZero() {
 		var err error
 		health, err = recordWatchHealthInbox(stateDir, definition, attempt)
