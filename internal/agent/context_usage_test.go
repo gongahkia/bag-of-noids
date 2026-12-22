@@ -19,6 +19,9 @@ func TestContextObserverMeasuresAdmittedFullRequestAndActualOutputReserve(t *tes
 	if len(values) != 1 || values[0].InputTokens != p.RequestTokens(probe.requests[0]) || values[0].InputLimit != 8192-512-512 || values[0].OutputReserve != 512 || values[0].Policy.Model != "small" {
 		t.Fatal(values)
 	}
+	if v := values[0]; v.SystemTokens != p.RequestTokens(TurnRequest{System: request.System}) || v.ToolTokens <= 0 || v.SystemTokens+v.ToolTokens >= v.InputTokens {
+		t.Fatal("the measured parts do not fit the total", v)
+	}
 	request.Messages[0].Content = strings.Repeat("x", 9000)
 	if _, err := model.Complete(ctx, request); err == nil || len(values) != 1 {
 		t.Fatal("rejected input was presented as an admitted request", len(values), err)

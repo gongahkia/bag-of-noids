@@ -8,12 +8,16 @@ import (
 
 // ContextUsage describes an admitted request estimate, never billing or memory size.
 type ContextUsage struct {
-	Policy        ContextPolicy `json:"policy"`
-	InputTokens   int           `json:"input_tokens"`
-	InputLimit    int           `json:"input_limit"`
-	OutputReserve int           `json:"output_reserve"`
-	Summarized    bool          `json:"summarized"`
-	At            time.Time     `json:"at"`
+	Policy      ContextPolicy `json:"policy"`
+	InputTokens int           `json:"input_tokens"`
+	// SystemTokens and ToolTokens are the parts of InputTokens spent on
+	// instructions and tool definitions; the rest is the conversation.
+	SystemTokens  int       `json:"system_tokens,omitempty"`
+	ToolTokens    int       `json:"tool_tokens,omitempty"`
+	InputLimit    int       `json:"input_limit"`
+	OutputReserve int       `json:"output_reserve"`
+	Summarized    bool      `json:"summarized"`
+	At            time.Time `json:"at"`
 }
 type contextReporterKey struct{}
 
@@ -44,7 +48,11 @@ func reportContext(ctx context.Context, p ContextPolicy, r TurnRequest) {
 	if p.MaxInput > 0 {
 		limit = min(limit, p.MaxInput)
 	}
-	value := ContextUsage{Policy: p, InputTokens: p.RequestTokens(r), InputLimit: limit, OutputReserve: r.MaxOutputTokens, At: time.Now().UTC()}
+	base := p.RequestTokens(TurnRequest{})
+	system := p.RequestTokens(TurnRequest{System: r.System})
+	tools := p.RequestTokens(TurnRequest{Tools: r.Tools, Computer: r.Computer}) - base
+	messages := p.RequestTokens(TurnRequest{Messages: r.Messages}) - base
+	value := ContextUsage{Policy: p, InputTokens: system + tools + messages, SystemTokens: system, ToolTokens: tools, InputLimit: limit, OutputReserve: r.MaxOutputTokens, At: time.Now().UTC()}
 	for _, m := range r.Messages {
 		value.Summarized = value.Summarized || strings.HasPrefix(m.Content, compactedContextPrefix)
 	}

@@ -50,5 +50,5 @@ func (s Store) ReadContextUsage(id string) (*agent.ContextUsage, error) {
 	return &value, nil
 }
 func validContextUsage(v agent.ContextUsage) bool {
-	return v.Policy.Provider != "" && len(v.Policy.Provider) <= 128 && v.Policy.Model != "" && len(v.Policy.Model) <= 256 && v.Policy.Window >= 1024 && v.Policy.Window <= 4194304 && v.InputTokens >= 0 && v.InputLimit > 0 && v.InputLimit <= v.Policy.Window && v.InputTokens <= v.InputLimit && v.OutputReserve > 0 && v.OutputReserve <= v.Policy.Window/2 && !v.At.IsZero()
+	return v.Policy.Provider != "" && len(v.Policy.Provider) <= 128 && v.Policy.Model != "" && len(v.Policy.Model) <= 256 && v.Policy.Window >= 1024 && v.Policy.Window <= 4194304 && v.InputTokens >= 0 && v.InputLimit > 0 && v.InputLimit <= v.Policy.Window && v.InputTokens <= v.InputLimit && v.SystemTokens >= 0 && v.ToolTokens >= 0 && v.SystemTokens+v.ToolTokens <= v.InputTokens && v.OutputReserve > 0 && v.OutputReserve <= v.Policy.Window/2 && !v.At.IsZero()
 }
