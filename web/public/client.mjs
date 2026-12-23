@@ -596,7 +596,9 @@ async function loadDraft() {
   if (!draft && context && draftLoading === context) return;
   const version = revision, request = ++draftLoad;
   showDraft(undefined);
-  if (snapshot.connection !== "connected" || !context) return;
+  // While a chat is still opening the server refuses its draft; the update
+  // that says it opened loads it.
+  if (snapshot.connection !== "connected" || !context || snapshot.switching) return;
   draftLoading = context;
   let loaded;
   draftReady = new Promise(resolve => { loaded = resolve; });

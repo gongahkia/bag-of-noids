@@ -15,7 +15,7 @@ const { outputFiles } = await build({ entryPoints: [fileURLToPath(new URL('../pu
 const { voiceInput } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function fixture({ enabled = false, transcribing, voiceKey } = {}) {
+function fixture({ enabled = false, transcribing, voiceKey, open = true } = {}) {
   const calls = [], appended = [], submitted = [], previews = [];
   let appleInstalled = false, parakeetInstalled = false;
   let preferences = { enabled, provider: 'whisper-local', model: 'base' }, context = 'a', finish, rejectAudio, captured = 0, pendingStatus;
@@ -46,7 +46,7 @@ function fixture({ enabled = false, transcribing, voiceKey } = {}) {
     return { audio: new Promise((resolve, reject) => { finish = () => resolve(new Blob(['wav'])); rejectAudio = reject; }), stop: () => finish(), cancel: () => rejectAudio(new Error('Cancelled')) };
   }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true), previewDraft: text => previews.push(text), voiceKey });
   document.body.replaceChildren(view.trigger, view.settings, view.bar);
-  view.update({ context, connected: true }, true);
+  if (open) view.update({ context, connected: true }, true);
   return { view, calls, appended, submitted, previews, captured: () => captured, switchChat() { context = 'b'; view.update({ context, connected: true }, true); }, changeRoute() { preferences = { ...preferences, model: 'tiny' }; },
     holdStatus() { let release; pendingStatus = new Promise(resolve => { release = resolve; }); return release; } };
 }
@@ -258,4 +258,20 @@ test('a changed destination needs Settings review before microphone capture', as
   view.trigger.click(); await turn(); await turn();
   assert.equal(captured(), 0); assert.equal(calls.some(call => call.action === 'authorize'), false);
   assert.match(view.bar.textContent, /Voice settings changed/);
+});
+
+test('saved keys are read once a chat is open, not before', async () => {
+  let open = false; const asked = [];
+  const { view } = fixture({ open: false, voiceKey: async body => {
+    asked.push(open);
+    if (!open) throw new Error('The conversation changed.');
+    return { eleven_key: 'saved', speech_keys: {} };
+  } });
+  await turn();
+  assert.deepEqual(asked, []);
+  open = true;
+  view.update({ context: 'a', connected: true }, true); await turn();
+  view.update({ context: 'a', connected: true }, true); await turn();
+  assert.deepEqual(asked, [true]);
+  assert.match(view.settings.textContent, /An ElevenLabs key is saved/);
 });

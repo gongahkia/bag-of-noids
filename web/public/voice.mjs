@@ -75,7 +75,14 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const keyAction = async body => { problem.textContent = ''; try { await voiceKey(body); keyInput.value = ''; showKey(await voiceKey({ action: 'status' })); void load(); } catch (error) { problem.textContent = error.message; } };
   keyForm.addEventListener('submit', event => { event.preventDefault(); if (keyInput.value.trim()) void keyAction({ action: 'save', key: keyInput.value, voice: voiceIdInput.value.trim() }); });
   removeKey.addEventListener('click', () => void keyAction({ action: 'remove' }));
-  if (voiceKey) voiceKey({ action: 'status' }).then(value => { showKey(value); speechKeys = value?.speech_keys || {}; render(); }, () => {});
+  // Which keys are saved, asked once a chat is open: the server answers only
+  // for the current chat. A failed read is asked again on the next update.
+  let keysRead = false;
+  function readKeys() {
+    if (!voiceKey || keysRead) return;
+    keysRead = true;
+    voiceKey({ action: 'status' }).then(value => { showKey(value); speechKeys = value?.speech_keys || {}; render(); }, () => { keysRead = false; });
+  }
   const catalog = element('div', undefined, 'models-catalog voice-model-catalog');
   const rows = element('div', undefined, 'models-catalog-results'); catalog.append(rows);
   rows.append(element('h4', 'On this computer'));
@@ -407,6 +414,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       return !!saved.preferences?.enabled;
     },
     update(value, editable) {
+      if (value.context && value.connected) readKeys();
       latest = value;
       if (context !== value.context) { cancelVoice(); status = undefined; revision++; loading = false; }
       context = value.context; allowed = editable;
