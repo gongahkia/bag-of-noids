@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lookKey } from '../public/noid-look.mjs';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -1569,7 +1568,7 @@ test('editable regions accept reviewed plain text and keep the previous body pri
   assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /Initial-|Child-|Untouched-|Protected-602/);
 });
 
-test('the side panel shows the same noid as the app and can change it', options, async t => {
+test('the side panel shows the same noid as the app and can rename it', options, async t => {
   const link = await companion(t, scenario([]));
   const { panel, desktop, worker, app } = link;
   const noid = panel.locator('header .noid-avatar');
@@ -1588,14 +1587,11 @@ test('the side panel shows the same noid as the app and can change it', options,
   await noid.click();
   const dialog = panel.getByRole('dialog', { name: 'Your noid' });
   await dialog.waitFor();
-  // As in the app: a name and a new look at random, each saved as it is made.
+  // As in the app, the name is saved as it is typed; how it is drawn is not a setting.
   const saved = async () => { try { return JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look; } catch {} };
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Pip');
   await until(async () => (await saved())?.name === 'Pip', 'name saved on the laptop');
-  const before = lookKey(await saved());
-  await dialog.getByRole('button', { name: 'Surprise me' }).click();
-  await until(async () => lookKey(await saved()) !== before, 'look saved on the laptop');
-  assert.equal((await saved()).name, 'Pip');
+  assert.equal(await dialog.getByRole('button', { name: 'Surprise me' }).count(), 0);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'detached' });
   // The app's own noid shows it too.

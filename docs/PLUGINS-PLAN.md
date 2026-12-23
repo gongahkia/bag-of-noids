@@ -65,7 +65,7 @@ The assistant can do the same when asked, with setting `feature` (topic `extensi
 
 To replace what a feature does rather than what it says, make a plugin with its own tools and switch the built-in one off.
 
-**Not plugins, on purpose:** approvals, permissions, saved passwords, the undo history, and the rules that treat pages and files as untrusted. No plugin or changed word can reach them, and the app checks them itself whatever the assistant was told. The tools for changing settings always stay, so anything switched off can be switched back on.
+**Not plugins, on purpose:** how noids are drawn (`docs/NOIDS.md`), approvals, permissions, saved passwords, the undo history, and the rules that treat pages and files as untrusted. No plugin or changed word can reach them, and the app checks them itself whatever the assistant was told. The tools for changing settings always stay, so anything switched off can be switched back on.
 
 Code: `internal/extension/features.go` (words, tools), `internal/plugins/tweaks.go` (saved changes, undo), `internal/workrun/features.go` (applied to a request), `cmd/bag-of-noids/work_features.go` (page and chat), `web/public/window-look.mjs` (the App window choices).
 

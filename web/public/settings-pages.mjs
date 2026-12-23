@@ -263,7 +263,7 @@ export function pluginsPage(panel, run) {
   return root;
 }
 
-// Noids: everyone in the bag, or one noid's page with its words and its look.
+// Noids: everyone in the bag, or one noid's page with its words and its line.
 export function noidsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const back = one('All noids');
@@ -284,16 +284,9 @@ export function noidsPage(panel, run) {
   stage.append(taskNoid(back.identity, { look: back.look, state: 'running' }));
   root.append(stage);
   settingsSection(root, 'About', take(row => row.group === 'About').map(row => settingsRow({ title: row.label, detail: row.detail, run: () => run(row), label: row.label })));
-  // One row per part of the look, with its choices in a menu.
-  const parts = new Map();
-  for (const row of take(row => row.group === 'Look')) parts.set(row.identity, [...(parts.get(row.identity) || []), row]);
-  if (parts.size) settingsSection(root, 'Look', [...parts.values()].map(rows => {
-    const [title] = rows[0].label.split(': ', 1), chosen = rows.find(row => row.state === 'chosen');
-    // A colour chosen in chat may be one the menu does not list.
-    const options = [...(chosen ? [] : [['', 'Its own']]), ...rows.map(row => [String(row.index), row.label.slice(title.length + 2)])];
-    return settingsRow({ title, label: title, trail: rowSelect(title, options, chosen ? String(chosen.index) : '',
-      value => { const row = rows.find(item => String(item.index) === value); if (row) run(row); }) });
-  }));
+  const line = one('Draw it again');
+  if (line) settingsSection(root, 'Its line', [settingsRow({ title: line.detail ? line.detail[0].toUpperCase() + line.detail.slice(1) : 'One line of its own',
+    trail: rowAction('Draw again', 'Draw it again', () => run(line)) })], 'Every noid is one line, drawn from what it is for. That part stays the same.');
   const remove = one('Remove noid');
   leftovers(root, rest(), run);
   if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove noid', 'trash-2')]);

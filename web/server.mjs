@@ -65,6 +65,7 @@ const assets = new Map([
   ['/draft-merge.mjs', ['draft-merge.mjs', 'text/javascript; charset=utf-8']],
   ['/noid.mjs', ['noid.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-look.mjs', ['noid-look.mjs', 'text/javascript; charset=utf-8']],
+  ['/noid-lines.mjs', ['noid-lines.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-avatar.mjs', ['noid-avatar.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-dialog.mjs', ['noid-dialog.mjs', 'text/javascript; charset=utf-8']],
   ['/gif.mjs', ['gif.mjs', 'text/javascript; charset=utf-8']],

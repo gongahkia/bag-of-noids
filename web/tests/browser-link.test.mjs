@@ -539,22 +539,22 @@ test('allowing a fill for this page covers the next field but a click asks again
   await extension({ op: 'review', id: click.id, session, policy, approved: false });
 });
 
-test('the side panel shows the saved noid and can change it once paired', async t => {
+test('the side panel shows the saved noid and can rename it once paired', async t => {
   const { app, pair, extension } = await client(t);
-  await extension({ op: 'avatar', look: { shape: 'star' } }, 403);
+  await extension({ op: 'avatar', look: { name: 'Pip' } }, 403);
   await pair();
   const before = await extension({ op: 'next' });
   assert.deepEqual(before.view.avatar, DEFAULT_LOOK);
-  await extension({ op: 'avatar', look: { shape: 'cloud', color: '#E8A0A8', accent: '#C2413B', finish: 'rings', eyes: 'happy', move: 'bounce', extra: 1 } });
-  const look = { ...DEFAULT_LOOK, shape: 'cloud', color: '#e8a0a8', accent: '#c2413b', finish: 'rings', eyes: 'happy', move: 'bounce' };
+  await extension({ op: 'avatar', look: { name: 'Pip', line: 'clock', color: '#E8A0A8' } });
+  const look = { ...DEFAULT_LOOK, name: 'Pip' };
   const after = await extension({ op: 'next', version: before.view.version });
   assert.deepEqual(after.view.avatar, look);
   // The app's own pages get the same look with their state.
   assert.deepEqual((await page(app)).avatar, look);
   // And a change made in the app reaches the side panel.
   const response = await fetch(app.url + '/api/action', { method: 'POST', headers: { 'content-type': 'application/json', origin: app.url },
-    body: JSON.stringify({ op: 'avatar', look: { shape: 'drop' } }) });
+    body: JSON.stringify({ op: 'avatar', look: { name: 'Pop' } }) });
   assert.equal(response.status, 200);
   const latest = await extension({ op: 'next', version: after.view.version });
-  assert.deepEqual(latest.view.avatar, { ...DEFAULT_LOOK, shape: 'drop' });
+  assert.deepEqual(latest.view.avatar, { ...DEFAULT_LOOK, name: 'Pop' });
 });

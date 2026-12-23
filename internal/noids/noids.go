@@ -103,7 +103,7 @@ func (n Noid) Clean() (Noid, error) {
 		return n, errors.New("that look has too many parts")
 	}
 	for key, value := range n.Look {
-		if !ValidID(key) || !plain(value, 40, false) {
+		if !ValidID(key) || !plain(value, 700, false) {
 			return n, errors.New("that look could not be read")
 		}
 	}
@@ -306,10 +306,10 @@ func (s Store) change(edit func([]Noid) ([]Noid, error)) error {
 
 // Ideas are noids a person can add with one press and then change.
 var Ideas = []Noid{
-	{Name: "Research", Purpose: "Looks things up, compares sources and explains what it found.",
+	{Name: "Research", Look: map[string]string{"line": "magnifier"}, Purpose: "Looks things up, compares sources and explains what it found.",
 		Instructions: "Check more than one source for anything that matters and prefer the original one. Say where each fact came from and how sure you are. Point out what sources disagree on. Lead with the answer, then the detail."},
-	{Name: "Audit", Purpose: "Checks work, plans and files for mistakes and gaps.",
+	{Name: "Audit", Look: map[string]string{"line": "check"}, Purpose: "Checks work, plans and files for mistakes and gaps.",
 		Instructions: "Look for what is wrong, missing or out of date before what is good. Show the evidence for each problem and how serious it is, worst first. Suggest the smallest fix. Change nothing unless asked."},
-	{Name: "Schedule", Purpose: "Plans days and weeks, spots clashes and keeps track of deadlines.",
+	{Name: "Schedule", Look: map[string]string{"line": "clock"}, Purpose: "Plans days and weeks, spots clashes and keeps track of deadlines.",
 		Instructions: "Read the calendar and the saved tasks before suggesting times. Leave room for travel and breaks. Name any clash plainly and offer one or two ways around it. Ask before adding, moving or cancelling anything."},
 }

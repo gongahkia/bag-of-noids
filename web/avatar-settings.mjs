@@ -1,6 +1,7 @@
-// The noid's look (shape, colours, finish, eyes and way of moving), saved once on the
-// laptop so the desktop page, a paired phone and the browser extension all
-// show the same noid. Stored in <web user data>/avatar.json.
+// The noid over the chat, saved once on the laptop so the desktop page, a paired
+// phone and the browser extension all show the same one. Only its name is the
+// person's to change; how it is drawn is part of the app. Stored in
+// <web user data>/avatar.json.
 //
 // The app's icons (Home Screen, browser tab, phone notifications) are the
 // noid too. A page that can draw it uploads PNGs for the current look
@@ -8,7 +9,8 @@
 // served.
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { CHOICES, COLORS, DEFAULT_LOOK, lookKey, NAME_LENGTH, normalLook } from './public/noid-look.mjs';
+import { COLORS, DEFAULT_LOOK, lookKey, NAME_LENGTH, normalName } from './public/noid-look.mjs';
+import { LINES, MOST_POINTS, POINTS_LENGTH, REASON_LENGTH } from './public/noid-lines.mjs';
 
 export { lookKey };
 export const ICON_SIZES = Object.freeze([512, 192, 32]);
@@ -27,16 +29,13 @@ async function writeAtomic(file, data, mode = 0o600) {
   await rename(temporary, file);
 }
 
-// Everything the noid can be drawn with, for the model (the look topic of the
-// in-chat settings tool, work_app_look.go), which picks the look itself.
+// What the backend needs to give a noid its line (work_noid_line.go): the lines
+// there are, the colours, and the limits on a new one.
 export function lookOptions() {
-  const list = rows => rows.map(([id, label]) => ({ id, label }));
-  return { choices: Object.fromEntries(Object.entries(CHOICES).map(([field, rows]) => [field, list(rows)])),
-    colors: COLORS.map(([color, label, accent]) => ({ id: color, label, goes_with: accent })), default: { ...DEFAULT_LOOK }, name_length: NAME_LENGTH };
+  return { lines: LINES.map(line => ({ ...line })), colors: COLORS.map(([color]) => color), most_points: MOST_POINTS, points_length: POINTS_LENGTH, reason_length: REASON_LENGTH, name_length: NAME_LENGTH };
 }
-// Before the app was renamed the character was a bread. A name the person gave
-// it is kept; the rest starts as the default noid.
-const fromBread = look => normalLook({ name: look?.name === 'Hot Cross Buns' ? undefined : look?.name });
+// Before the app was renamed the character was a bread with a name of its own.
+const named = look => ({ ...DEFAULT_LOOK, name: normalName(look?.name === 'Hot Cross Buns' ? undefined : look?.name) });
 
 export function avatarSettings(file) {
   let look = { ...DEFAULT_LOOK }, icon = { for: '', version: 0 }, ready;
@@ -46,16 +45,15 @@ export function avatarSettings(file) {
     if (!file) return;
     try {
       const saved = JSON.parse(await readFile(file, 'utf8'));
-      if (saved?.version === 1 || saved?.version === 2) look = fromBread(saved.look);
-      if (saved?.version === 3) look = normalLook(saved.look);
+      look = named(saved?.look);
       if (typeof saved?.icon?.for === 'string' && Number.isSafeInteger(saved.icon.version)) icon = { for: saved.icon.for.slice(0, 80), version: saved.icon.version };
     } catch {}
   };
   return {
     ready() { return ready ||= load().then(() => file ? writeAtomic(join(dirname(file), 'look-options.json'), JSON.stringify(lookOptions())) : undefined).catch(() => {}); },
     file,
-    // The model saved a new look to the file: read it again, and say whether
-    // the noid changed.
+    // The model saved a new name to the file: read it again, and say whether it
+    // changed.
     async reload() {
       await (ready ||= load());
       const before = lookKey(look) + '\n' + look.name;
@@ -68,7 +66,7 @@ export function avatarSettings(file) {
     icon() { return { current: !!file && icon.for === lookKey(look), want: lookKey(look), version: icon.version }; },
     async set(next) {
       await (ready ||= load());
-      look = normalLook(next);
+      look = named(next);
       await persist();
       return look;
     },

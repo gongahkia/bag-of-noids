@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/binary"
+	"encoding/json"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 
@@ -17,59 +15,7 @@ import (
 
 // The noids a person makes (internal/noids), from Settings → Noids and from
 // the chat. Both save at once except that the chat shows words it wrote for a
-// noid before they are kept.
-
-// The parts of a look, in the order the page shows them.
-var lookParts = []struct{ key, label string }{{"shape", "Shape"}, {"color", "Colour"}, {"finish", "Finish"}, {"eyes", "Eyes"}, {"move", "Movement"}}
-
-func currentLookOptions() (lookOptions, bool) {
-	_, path, err := lookFiles()
-	if err != nil {
-		return lookOptions{}, false
-	}
-	options, err := readLookOptions(path)
-	return options, err == nil
-}
-
-// startingLook gives a noid a look of its own, worked out from its name so
-// that two noids rarely match.
-func startingLook(seed string, chosen map[string]string) map[string]string {
-	options, ok := currentLookOptions()
-	if !ok {
-		return chosen
-	}
-	sum := sha256.Sum256([]byte(seed))
-	at := 0
-	pick := func(count int) int {
-		value := binary.BigEndian.Uint16(sum[at : at+2])
-		at += 2
-		return int(value) % count
-	}
-	look := map[string]string{}
-	if len(options.Colors) > 0 {
-		color := options.Colors[pick(len(options.Colors))]
-		look["color"], look["accent"] = color.ID, color.GoesWith
-	}
-	for _, key := range slices.Sorted(maps.Keys(options.Choices)) {
-		if list := options.Choices[key]; len(list) > 0 && at < 28 {
-			look[key] = list[pick(len(list))].ID
-		}
-	}
-	maps.Copy(look, chosen)
-	if chosen["color"] != "" && chosen["accent"] == "" {
-		look["accent"] = accentFor(options, chosen["color"])
-	}
-	return look
-}
-
-func accentFor(options lookOptions, color string) string {
-	for _, option := range options.Colors {
-		if option.ID == color {
-			return option.GoesWith
-		}
-	}
-	return color
-}
+// noid before they are kept. work_noid_line.go draws them.
 
 func noidsControl(ctx context.Context, stateDir, action string, args []string) (workapp.ControlScreen, error) {
 	if err := ctx.Err(); err != nil {
@@ -85,15 +31,20 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 		}
 		return ""
 	}
+	list, err := store.List()
+	if err != nil {
+		return workapp.ControlScreen{}, err
+	}
 	open := ""
 	switch action {
 	case "status", "inspect":
 		open = arg(0)
 	case "add":
-		added, err := store.Add(noids.Noid{Name: arg(0), Purpose: arg(1), Instructions: arg(2), Look: startingLook(arg(0), nil)})
+		added, err := store.Add(noids.Noid{Name: arg(0), Purpose: arg(1), Instructions: arg(2), Look: startingLook(arg(0), "", list)})
 		if err != nil {
 			return workapp.ControlScreen{}, err
 		}
+		redrawNoid(ctx, stateDir, store, added)
 		open = added.ID
 	case "idea":
 		at := slices.IndexFunc(noids.Ideas, func(n noids.Noid) bool { return n.Name == arg(0) })
@@ -101,11 +52,11 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 			return workapp.ControlScreen{}, errors.New("that idea is no longer here")
 		}
 		idea := noids.Ideas[at]
-		idea.Look = startingLook(idea.Name, nil)
+		idea.Look = startingLook(idea.Name, idea.Look["line"], list)
 		if _, err := store.Add(idea); err != nil {
 			return workapp.ControlScreen{}, err
 		}
-	case "set", "remove":
+	case "set", "draw", "remove":
 		noid := store.Find(arg(0))
 		if noid == nil {
 			return workapp.ControlScreen{}, noids.ErrChanged
@@ -116,24 +67,45 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 			}
 			break
 		}
+		open = noid.ID
+		if action == "draw" {
+			if noid.Digest() != arg(1) {
+				return workapp.ControlScreen{}, noids.ErrChanged
+			}
+			if !redrawNoid(ctx, stateDir, store, *noid) {
+				return workapp.ControlScreen{}, errors.New("it could not be drawn just now; its line stays as it was")
+			}
+			break
+		}
+		purpose := noid.Purpose
 		if err := setNoidField(noid, arg(2), arg(3)); err != nil {
 			return workapp.ControlScreen{}, err
 		}
 		if err := store.Update(*noid, arg(1)); err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		open = noid.ID
+		if saved := store.Find(noid.ID); saved != nil && saved.Purpose != purpose {
+			redrawNoid(ctx, stateDir, store, *saved)
+		}
 	default:
 		return workapp.ControlScreen{}, errors.New("unknown noid action")
 	}
 	if noid := store.Find(open); noid != nil {
 		return noidPage(*noid), nil
 	}
-	list, err := store.List()
-	if err != nil {
+	if list, err = store.List(); err != nil {
 		return workapp.ControlScreen{}, err
 	}
 	return noidList(list), nil
+}
+
+// redrawNoid draws a saved noid's line for its job and keeps it, unless the
+// noid was changed meanwhile.
+func redrawNoid(ctx context.Context, stateDir string, store noids.Store, noid noids.Noid) bool {
+	others, _ := store.List()
+	next := noid
+	next.Look = drawNoid(ctx, stateDir, noid, others)
+	return next.Digest() != noid.Digest() && store.Update(next, noid.Digest()) == nil
 }
 
 func setNoidField(noid *noids.Noid, field, value string) error {
@@ -145,23 +117,7 @@ func setNoidField(noid *noids.Noid, field, value string) error {
 	case "instructions":
 		noid.Instructions = value
 	default:
-		options, ok := currentLookOptions()
-		if !ok {
-			return errors.New("looks can be changed from the Bag of Noids app")
-		}
-		clean, err := cleanLook(options, map[string]string{field: value})
-		if err != nil || field == "name" {
-			return errors.New("that look is not available")
-		}
-		look := maps.Clone(noid.Look)
-		if look == nil {
-			look = map[string]string{}
-		}
-		maps.Copy(look, clean)
-		if field == "color" {
-			look["accent"] = accentFor(options, value)
-		}
-		noid.Look = look
+		return errors.New("a noid has a name, a purpose and instructions")
 	}
 	return nil
 }
@@ -180,6 +136,7 @@ func noidList(list []noids.Noid) workapp.ControlScreen {
 		Blocks: []uisnapshot.Block{{Title: "About", Lines: []string{
 			"Your main chat stays the one place you talk. When a request suits a noid, that noid does it as a task and answers there.",
 			"A noid at work can bring in your other noids to look things up at the same time.",
+			"Each noid is one line, drawn from what it is for. That part stays the same.",
 			"A noid has the same access as Bag of Noids and asks you the same questions. It never gets more."}}}}}
 	have := map[string]bool{}
 	for _, noid := range list {
@@ -188,7 +145,7 @@ func noidList(list []noids.Noid) workapp.ControlScreen {
 	}
 	for _, idea := range noids.Ideas {
 		if !have[strings.ToLower(idea.Name)] {
-			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Ideas", Identity: idea.Name, Label: "Add " + idea.Name, Detail: idea.Purpose, Look: startingLook(idea.Name, nil), Action: "idea", Args: []string{idea.Name}})
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Ideas", Identity: idea.Name, Label: "Add " + idea.Name, Detail: idea.Purpose, Look: startingLook(idea.Name, idea.Look["line"], list), Action: "idea", Args: []string{idea.Name}})
 		}
 	}
 	screen.Actions = append(screen.Actions,
@@ -211,21 +168,7 @@ func noidPage(noid noids.Noid) workapp.ControlScreen {
 		workapp.ControlAction{Group: "About", Label: "Name", Detail: noid.Name, Action: "set", Args: set("name"), Save: true, Fields: fields[:1]},
 		workapp.ControlAction{Group: "About", Label: "What it’s for", Detail: noid.Purpose, Action: "set", Args: set("purpose"), Save: true, Fields: fields[1:2]},
 		workapp.ControlAction{Group: "About", Label: "Instructions", Detail: written, Action: "set", Args: set("instructions"), Save: true, Fields: fields[2:]})
-	if options, ok := currentLookOptions(); ok {
-		for _, part := range lookParts {
-			list := options.Choices[part.key]
-			if part.key == "color" {
-				list = options.Colors
-			}
-			for _, choice := range list {
-				state := ""
-				if noid.Look[part.key] == choice.ID {
-					state = "chosen"
-				}
-				screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Look", Identity: part.key, State: state, Label: part.label + ": " + choice.Label, Action: "set", Args: append(set(part.key), choice.ID)})
-			}
-		}
-	}
+	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Line", Label: "Draw it again", Detail: noid.Look["reason"], Action: "draw", Args: []string{noid.ID, digest}})
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Remove noid", Action: "remove", Args: []string{noid.ID, digest}, Review: true,
 		Description: noid.Name + " stops taking new work. Its past tasks stay in your chats."})
 	return screen
@@ -244,22 +187,19 @@ func (c appController) inspectNoids() (any, error) {
 	for _, noid := range list {
 		items = append(items, map[string]any{"noid": noid, "digest": noid.Digest()})
 	}
-	result := map[string]any{"noids": items, "most": noids.Most, "ideas": noids.Ideas}
-	if options, ok := currentLookOptions(); ok {
-		result["look_options"] = options
-	}
+	result := map[string]any{"noids": items, "most": noids.Most, "ideas": noids.Ideas, "look": lookFixed}
 	return result, nil
 }
 
 func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutation, error) {
 	var in struct {
-		Action       string            `json:"action"`
-		ID           string            `json:"id"`
-		Expected     string            `json:"expected_digest"`
-		Name         *string           `json:"name"`
-		Purpose      *string           `json:"purpose"`
-		Instructions *string           `json:"instructions"`
-		Look         map[string]string `json:"look"`
+		Action       string          `json:"action"`
+		ID           string          `json:"id"`
+		Expected     string          `json:"expected_digest"`
+		Name         *string         `json:"name"`
+		Purpose      *string         `json:"purpose"`
+		Instructions *string         `json:"instructions"`
+		Look         json.RawMessage `json:"look"`
 	}
 	if err := workrun.DecodeAppArguments(change.Value, &in); err != nil {
 		return workrun.AppMutation{}, err
@@ -268,21 +208,12 @@ func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutatio
 	if err != nil {
 		return workrun.AppMutation{}, err
 	}
-	look := map[string]string{}
 	if len(in.Look) > 0 {
-		options, ok := currentLookOptions()
-		if !ok {
-			return workrun.AppMutation{}, errors.New("a noid's look can only be chosen from the Bag of Noids app")
-		}
-		if _, named := in.Look["name"]; named {
-			return workrun.AppMutation{}, errors.New("put the name beside look, not in it")
-		}
-		if look, err = cleanLook(options, in.Look); err != nil {
-			return workrun.AppMutation{}, err
-		}
-		if look["color"] != "" && look["accent"] == "" {
-			look["accent"] = accentFor(options, look["color"])
-		}
+		return workrun.AppMutation{}, errors.New(lookFixed)
+	}
+	list, err := store.List()
+	if err != nil {
+		return workrun.AppMutation{}, err
 	}
 	noid := noids.Noid{}
 	if in.Action != "create" {
@@ -314,14 +245,7 @@ func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutatio
 	}
 	if in.Action == "create" {
 		// A stand-in id, so the words can be checked before the review.
-		noid.ID, noid.Look = "noid", startingLook(noid.Name, look)
-	} else {
-		merged := maps.Clone(noid.Look)
-		if merged == nil {
-			merged = map[string]string{}
-		}
-		maps.Copy(merged, look)
-		noid.Look = merged
+		noid.ID, noid.Look = "noid", startingLook(noid.Name, "", list)
 	}
 	if noid, err = noid.Clean(); err != nil {
 		return workrun.AppMutation{}, err
@@ -329,7 +253,6 @@ func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutatio
 	if noid.Digest() == before.Digest() {
 		return workrun.AppMutation{}, errors.New("choose at least one thing to change")
 	}
-	words := in.Action == "create" || noid.Name != before.Name || noid.Purpose != before.Purpose || noid.Instructions != before.Instructions
 	review := workrun.WordsReview{Title: "Make “" + noid.Name + "”", Effect: "Requests that suit it can go to this noid. It gets no extra access."}
 	if in.Action == "update" {
 		review.Title = "Change “" + before.Name + "”"
@@ -339,14 +262,26 @@ func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutatio
 			review.Changes = append(review.Changes, change)
 		}
 	}
-	return workrun.AppMutation{Review: words, Summary: noid.Name + " saved.", Preview: review, Apply: func(ctx context.Context) (any, error) {
+	return workrun.AppMutation{Review: true, Summary: noid.Name + " saved.", Preview: review, Apply: func(ctx context.Context) (any, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if in.Action == "update" {
-			return map[string]any{"noid": noid}, store.Update(noid, in.Expected)
+		saved := noid
+		if in.Action == "create" {
+			added, err := store.Add(noid)
+			if err != nil {
+				return nil, err
+			}
+			saved = added
+		} else if err := store.Update(noid, in.Expected); err != nil {
+			return nil, err
 		}
-		added, err := store.Add(noid)
-		return map[string]any{"noid": added}, err
+		if in.Action == "create" || noid.Purpose != before.Purpose {
+			redrawNoid(ctx, c.stateDir, store, saved)
+			if drawn := store.Find(saved.ID); drawn != nil {
+				saved = *drawn
+			}
+		}
+		return map[string]any{"noid": saved}, nil
 	}}, nil
 }

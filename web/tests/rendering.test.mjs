@@ -1608,11 +1608,11 @@ test('technical activity lists checked apps, hides internal services and exposes
 
 
 test('a task keeps its own noid, and one of the person’s noids brings its own look', () => {
-  const colours=node=>[...node.querySelectorAll('stop')].map(stop=>stop.getAttribute('stop-color')).join();
+  const colours=node=>{const path=node.querySelector('path');return path.getAttribute('stroke')+path.getAttribute('d')};
   assert.equal(colours(taskNoid('research-2025')),colours(taskNoid('research-2025')));
   assert.notEqual(colours(taskNoid('research-2025')),colours(taskNoid('another-task')));
-  const chosen=taskHandoff({id:'new-task',title:'Report',look:{shape:'star',color:'#3d6bff',accent:'#62d6ff',finish:'flat'},open(){}});
-  assert.ok(chosen.querySelector('.noid-icon path[fill="#3d6bff"]'));
+  const chosen=taskHandoff({id:'new-task',title:'Report',look:{line:'clock',color:'#3d6bff'},open(){}});
+  assert.ok(chosen.querySelector('.noid-icon path[stroke="#3d6bff"]'));
 });
 
 test('repeated tools share a live count while every call and mixed outcome stays inspectable', () => {

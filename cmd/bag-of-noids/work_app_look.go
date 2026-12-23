@@ -7,35 +7,26 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
-// The look of the person's own noid (the character above the chat). The web app
-// keeps it in avatar.json and names the file in BAG_OF_NOIDS_LOOK_FILE; beside
-// it, look-options.json lists every shape, finish, pair of eyes and way of
-// moving a noid can be drawn with (written from web/public/noid-look.mjs at
-// start). The model reads both through the look topic, decides what fits the
-// request and saves a look here; the web app sees the file change and redraws it.
-
-type lookOption struct {
-	ID       string `json:"id"`
-	Label    string `json:"label"`
-	GoesWith string `json:"goes_with,omitempty"`
-}
+// The person's own noid, the character over the chat. The web app keeps it in
+// avatar.json and names the file in BAG_OF_NOIDS_LOOK_FILE; beside it,
+// look-options.json holds the lines and colours noids are drawn with (written
+// from web/public at start). Only its name can be changed; the web app sees the
+// file change and shows the new one.
 
 type lookOptions struct {
-	Choices    map[string][]lookOption `json:"choices"`
-	Colors     []lookOption            `json:"colors"`
-	Default    map[string]string       `json:"default"`
-	NameLength int                     `json:"name_length"`
+	Lines        []lookLine `json:"lines"`
+	Colors       []string   `json:"colors"`
+	MostPoints   int        `json:"most_points"`
+	PointsLength int        `json:"points_length"`
+	ReasonLength int        `json:"reason_length"`
+	NameLength   int        `json:"name_length"`
 }
-
-var lookHex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 func lookFiles() (look, options string, err error) {
 	look = strings.TrimSpace(os.Getenv("BAG_OF_NOIDS_LOOK_FILE"))
@@ -51,95 +42,44 @@ func readLookOptions(path string) (lookOptions, error) {
 	if err != nil {
 		return options, errors.New("the look's options are not available yet; reload Bag of Noids and try again")
 	}
-	if err := json.Unmarshal(data, &options); err != nil || len(options.Choices) == 0 || options.Default == nil {
+	if err := json.Unmarshal(data, &options); err != nil || len(options.Lines) == 0 || len(options.Colors) == 0 {
 		return options, errors.New("the look's options could not be read")
 	}
 	return options, nil
 }
 
 // The saved file, kept whole so the icon record the web app writes survives.
-func readLookFile(path string, options lookOptions) (map[string]any, map[string]string, error) {
+func readLookFile(path string) (map[string]any, string, error) {
 	saved := map[string]any{}
-	look := map[string]string{}
-	for key, value := range options.Default {
-		look[key] = value
-	}
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, nil, err
+		return nil, "", err
 	}
-	if err == nil {
-		if json.Unmarshal(data, &saved) != nil {
-			saved = map[string]any{}
-		}
-		if values, ok := saved["look"].(map[string]any); ok {
-			for key, value := range values {
-				if text, ok := value.(string); ok {
-					look[key] = text
-				}
-			}
-		}
+	if err == nil && json.Unmarshal(data, &saved) != nil {
+		saved = map[string]any{}
 	}
-	return saved, look, nil
-}
-
-func lookIDs(list []lookOption) []string {
-	ids := make([]string, len(list))
-	for i, option := range list {
-		ids[i] = option.ID
+	look, _ := saved["look"].(map[string]any)
+	name, _ := look["name"].(string)
+	if name == "" {
+		name = "Bag of Noids"
 	}
-	return ids
+	return saved, name, nil
 }
 
 func (c appController) inspectLook() (any, error) {
-	lookPath, optionsPath, err := lookFiles()
+	path, _, err := lookFiles()
 	if err != nil {
 		return nil, err
 	}
-	options, err := readLookOptions(optionsPath)
+	_, name, err := readLookFile(path)
 	if err != nil {
 		return nil, err
 	}
-	_, look, err := readLookFile(lookPath, options)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"current": look, "options": options,
-		"note": "color and accent may be any #rrggbb as well as the listed ones."}, nil
-}
-
-// cleanLook keeps a look to what can be drawn.
-func cleanLook(options lookOptions, patch map[string]string) (map[string]string, error) {
-	clean := map[string]string{}
-	for key, value := range patch {
-		value = strings.TrimSpace(value)
-		switch {
-		case key == "name":
-			value = strings.Join(strings.Fields(value), " ")
-			if value == "" || strings.ContainsAny(value, "<>") || utf8.RuneCountInString(value) > max(options.NameLength, 1) {
-				return nil, fmt.Errorf("the name must be plain text of at most %d characters", options.NameLength)
-			}
-		case key == "color" || key == "accent":
-			value = strings.ToLower(value)
-			if !lookHex.MatchString(value) {
-				return nil, fmt.Errorf("%s must be a colour like #3d6bff", key)
-			}
-		default:
-			list, ok := options.Choices[key]
-			if !ok {
-				return nil, fmt.Errorf("a noid has no %q; inspect topic look for its fields", key)
-			}
-			if ids := lookIDs(list); !slices.Contains(ids, value) {
-				return nil, fmt.Errorf("%s %q is not available; choose one of %s", key, value, strings.Join(ids, ", "))
-			}
-		}
-		clean[key] = value
-	}
-	return clean, nil
+	return map[string]any{"name": name, "note": lookFixed}, nil
 }
 
 func (c appController) prepareLook(change workrun.AppChange) (workrun.AppMutation, error) {
-	lookPath, optionsPath, err := lookFiles()
+	path, optionsPath, err := lookFiles()
 	if err != nil {
 		return workrun.AppMutation{}, err
 	}
@@ -147,62 +87,48 @@ func (c appController) prepareLook(change workrun.AppChange) (workrun.AppMutatio
 	if err != nil {
 		return workrun.AppMutation{}, err
 	}
-	var patch map[string]string
+	var patch map[string]json.RawMessage
+	var name string
 	if err := workrun.DecodeAppArguments(change.Value, &patch); err != nil {
-		return workrun.AppMutation{}, errors.New("give the look's fields as text, for example {\"shape\":\"star\",\"color\":\"#3d6bff\"}")
+		return workrun.AppMutation{}, err
 	}
-	if len(patch) == 0 {
-		return workrun.AppMutation{}, errors.New("choose at least one thing to change about the look")
+	for key := range patch {
+		if key != "name" {
+			return workrun.AppMutation{}, errors.New(lookFixed)
+		}
 	}
-	clean, err := cleanLook(options, patch)
+	if json.Unmarshal(patch["name"], &name) != nil {
+		return workrun.AppMutation{}, errors.New("give the new name")
+	}
+	name = strings.Join(strings.Fields(name), " ")
+	if name == "" || strings.ContainsAny(name, "<>") || utf8.RuneCountInString(name) > options.NameLength {
+		return workrun.AppMutation{}, fmt.Errorf("the name must be plain text of at most %d characters", options.NameLength)
+	}
+	_, before, err := readLookFile(path)
 	if err != nil {
 		return workrun.AppMutation{}, err
 	}
-	_, before, err := readLookFile(lookPath, options)
-	if err != nil {
-		return workrun.AppMutation{}, err
-	}
-	changed := []string{}
-	for _, key := range slices.Sorted(func(yield func(string) bool) {
-		for key := range clean {
-			if !yield(key) {
-				return
-			}
-		}
-	}) {
-		if before[key] != clean[key] {
-			changed = append(changed, key+": "+clean[key])
-		}
-	}
-	summary := "The noid already looks like that."
-	if len(changed) > 0 {
-		summary = "Noid changed (" + strings.Join(changed, ", ") + ")."
-	}
-	return workrun.AppMutation{Summary: summary, Preview: map[string]any{"before": before, "change": clean}, Apply: func(ctx context.Context) (any, error) {
+	return workrun.AppMutation{Summary: "The noid is now called " + name + ".", Preview: map[string]any{"before": before, "name": name}, Apply: func(ctx context.Context) (any, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		saved, look, err := readLookFile(lookPath, options)
+		saved, _, err := readLookFile(path)
 		if err != nil {
 			return nil, err
 		}
-		for key, value := range clean {
-			look[key] = value
-		}
-		saved["version"] = 3
-		saved["look"] = look
+		saved["version"], saved["look"] = 3, map[string]any{"name": name}
 		data, err := json.Marshal(saved)
 		if err != nil {
 			return nil, err
 		}
-		temporary := lookPath + fmt.Sprintf(".%d.tmp", os.Getpid())
+		temporary := path + fmt.Sprintf(".%d.tmp", os.Getpid())
 		if err := os.WriteFile(temporary, data, 0o600); err != nil {
 			return nil, err
 		}
-		if err := os.Rename(temporary, lookPath); err != nil {
+		if err := os.Rename(temporary, path); err != nil {
 			_ = os.Remove(temporary)
 			return nil, err
 		}
-		return map[string]any{"look": look}, nil
+		return map[string]any{"name": name}, nil
 	}}, nil
 }

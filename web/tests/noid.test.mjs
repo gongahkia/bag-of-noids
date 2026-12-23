@@ -3,18 +3,30 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { CHOICES, COLORS, DEFAULT_LOOK, lookFor, lookKey, MOODS, moodFor, normalLook, randomLook } from '../public/noid-look.mjs';
-import { drawing, noidMarkup, pose } from '../public/noid.mjs';
+import { COLORS, DEFAULT_LOOK, lookFor, lookKey, MOODS, moodFor, normalLook } from '../public/noid-look.mjs';
+import { LINES, linePoints, trace } from '../public/noid-lines.mjs';
+import { drawing, noidMarkup, pose, STILL } from '../public/noid.mjs';
 import { encodeGif } from '../public/gif.mjs';
 import { chatControl } from '../public/chat-controls.mjs';
 import { avatarSettings, ICON_SIZES, validIcon } from '../avatar-settings.mjs';
 
+const own = '10 80, 50 10!, 90 80, 10 80';
 test('a look keeps only what can be drawn', () => {
-  assert.deepEqual(normalLook({ shape: 'star', color: '#ABCDEF', finish: 'rings', eyes: 'one', move: 'spin' }), { ...DEFAULT_LOOK, shape: 'star', color: '#abcdef', finish: 'rings', eyes: 'one', move: 'spin' });
-  assert.deepEqual(normalLook({ shape: 'pizza', color: 'red; background:url(x)', finish: 1, eyes: '<b>', move: null }), DEFAULT_LOOK);
-  for (const value of [null, 'star', 7]) assert.deepEqual(normalLook(value), DEFAULT_LOOK);
-  for (const [, , accent] of COLORS) assert.match(accent, /^#[0-9a-f]{6}$/);
-  for (let i = 0; i < 50; i++) { const look = randomLook(); assert.deepEqual(normalLook({ ...look, name: 'Pip' }), { ...look, name: 'Pip' }); }
+  assert.deepEqual(normalLook({ line: 'clock', color: '#C4460B', eyes: 'one' }), { line: 'clock', color: '#c4460b', reason: LINES.find(line => line.id === 'clock').reason, name: DEFAULT_LOOK.name });
+  assert.deepEqual(normalLook({ points: own, line: 'clock', reason: 'a <b>tent</b>' }), { points: own, color: DEFAULT_LOOK.color, reason: 'a b tent /b', name: DEFAULT_LOOK.name });
+  for (const value of [null, 'star', 7, { line: 'pizza', color: 'red; background:url(x)', shape: 'star' }, { points: '1 1' }]) assert.deepEqual(normalLook(value), DEFAULT_LOOK);
+});
+
+test('a line is a few points inside the paper', () => {
+  for (const text of ['', '10 10, 90 90', '10 10, 20 20, 30 101', '10 10, 12 12, 14 14', '10 10, x, 90 90', '-1 10, 20 20, 90 90', Array(65).fill('1 1, 90 90').join(', '), 7, undefined]) assert.equal(linePoints(text), undefined, String(text));
+  assert.deepEqual(linePoints(own)[1], { x: 50, y: 10, sharp: true });
+  for (const line of LINES) {
+    assert.ok(linePoints(line.points), line.id); assert.ok(line.reason.length < 100);
+    const places = trace(linePoints(line.points), 140, 38), steps = [];
+    for (let i = 0; i < places.length; i += 2) { assert.ok(Math.hypot(places[i], places[i + 1]) < 38.01, line.id); if (i) steps.push(Math.hypot(places[i] - places[i - 2], places[i + 1] - places[i - 1])); }
+    assert.ok(Math.max(...steps) < 6, line.id + ' has a gap');
+  }
+  assert.equal(new Set(LINES.map(line => line.id)).size, LINES.length);
 });
 
 test('a name is plain, short and not part of the icons', () => {
@@ -22,32 +34,31 @@ test('a name is plain, short and not part of the icons', () => {
   assert.equal(normalLook({ name: 'x'.repeat(40) }).name.length, 24);
   assert.equal(normalLook({ name: '   ' }).name, DEFAULT_LOOK.name);
   assert.equal(lookKey({ name: 'Pip' }), lookKey(DEFAULT_LOOK));
-  assert.notEqual(lookKey({ eyes: 'one' }), lookKey(DEFAULT_LOOK));
+  assert.notEqual(lookKey({ line: 'clock' }), lookKey(DEFAULT_LOOK));
+  assert.notEqual(lookKey({ points: own }), lookKey(DEFAULT_LOOK));
 });
 
 test('the same task always gets the same noid, and tasks differ', () => {
   assert.deepEqual(lookFor('work-1'), lookFor('work-1'));
-  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => lookKey(lookFor('work-' + i)))).size > 35);
+  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => lookKey(lookFor('work-' + i)))).size > 25);
+  // A task's line never claims to stand for something it does not.
+  for (let i = 0; i < 40; i++) assert.ok(LINES.find(line => line.id === lookFor('work-' + i).line).plain);
 });
 
-const still = at => flat({ ...at, ringSize: at.ring < .001 ? 0 : at.ringSize });
-// Where a dot that can't be seen is doesn't matter.
-const flat = value => typeof value === 'number' ? [value] : 'size' in value && value.size * (value.fade ?? 1) < .001 ? [0, 0, 0, 0].slice(0, Object.keys(value).length) : Object.values(value).flatMap(flat);
-test('every mood of every shape and way of moving loops without a jump and stays in view', () => {
-  for (const [shape] of CHOICES.shape) for (const mood of MOODS) for (const [move] of mood === 'idle' ? CHOICES.move : [['float']]) {
-    const look = { ...DEFAULT_LOOK, shape, move };
-    const start = still(pose(look, mood, 0)), end = still(pose(look, mood, 1 - 1e-9));
-    start.forEach((value, i) => { assert.ok(Number.isFinite(value)); assert.ok(Math.abs(value - end[i]) < .01, `${shape} ${mood} ${move} jumps`); });
-    for (let p = 0; p < 1; p += .05) { const at = pose(look, mood, p); assert.ok(Math.max(...at.radii) * Math.max(at.wide, at.tall) + Math.hypot(at.x, at.y) < 55, `${shape} ${mood} leaves the frame`); }
+const spots = at => { const turn = at.turn * Math.PI / 180, out = []; for (let i = 0; i < at.points.length; i += 2) { const x = at.points[i] * at.wide, y = at.points[i + 1] * at.tall; out.push(x * Math.cos(turn) - y * Math.sin(turn) + at.x, x * Math.sin(turn) + y * Math.cos(turn) + at.y); } return out; };
+test('every line loops in every mood without a jump and stays in view', () => {
+  for (const { id } of LINES) for (const mood of MOODS) {
+    const look = normalLook({ line: id }), start = spots(pose(look, mood, 0)), end = spots(pose(look, mood, 1 - 1e-9));
+    start.forEach((value, i) => { assert.ok(Number.isFinite(value)); assert.ok(Math.abs(value - end[i]) < .01, `${id} ${mood} jumps`); });
+    for (let p = 0; p < 1; p += .05) assert.ok(Math.max(...spots(pose(look, mood, p)).map(Math.abs)) < 50, `${id} ${mood} leaves the frame`);
+    const at = pose(look, mood, STILL); assert.ok(at.to - at.from > .999, `${id} ${mood} is not whole when still`);
   }
 });
 
-test('every finish and pair of eyes is drawn, and helpers circle the noid', () => {
-  for (const [finish] of CHOICES.finish) for (const [eyes] of CHOICES.eyes) {
-    const text = noidMarkup({ ...DEFAULT_LOOK, finish, eyes });
-    assert.match(text, /^<svg /); assert.doesNotMatch(text, /NaN|undefined|Infinity/);
-  }
-  const dots = helpers => drawing(DEFAULT_LOOK, pose(DEFAULT_LOOK, 'idle', .1, { helpers }), 'x')[3][2].filter(([, attributes]) => attributes.r > 0).length;
+test('noids differ in every mood, and helpers circle the noid', () => {
+  for (const mood of MOODS.filter(mood => mood !== 'sleeping')) assert.ok(new Set(LINES.map(({ id }) => spots(pose(normalLook({ line: id }), mood, .3)).map(Math.round).join())).size > (['waiting', 'happy'].includes(mood) ? 4 : 20), mood);
+  for (const mood of MOODS) for (const tile of [false, true]) { const text = noidMarkup({ points: own }, { mood, tile, phase: .02 }); assert.match(text, /^<svg /); assert.doesNotMatch(text, /NaN|undefined|Infinity/); }
+  const dots = helpers => drawing(DEFAULT_LOOK, pose(DEFAULT_LOOK, 'idle', .1, { helpers }))[2][2].filter(([, attributes]) => attributes.r > 0).length;
   assert.deepEqual([0, 1, 3, 20].map(dots), [0, 1, 3, 9]);
 });
 
@@ -96,19 +107,18 @@ test('the mood follows what the app is doing', () => {
 });
 
 async function folder(t) { const dir = await mkdtemp(join(tmpdir(), 'noids-look-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; }
-test('the look is saved on the laptop, the model gets every option, and its choice is picked up', async t => {
+test('only the name is saved, and the backend gets the lines and colours', async t => {
   const dir = await folder(t), file = join(dir, 'avatar.json'), settings = avatarSettings(file);
   await settings.ready();
   assert.deepEqual(settings.current(), DEFAULT_LOOK);
   const options = JSON.parse(await readFile(join(dir, 'look-options.json'), 'utf8'));
-  for (const [field, list] of Object.entries(CHOICES)) assert.deepEqual(options.choices[field].map(({ id }) => id), list.map(([id]) => id));
-  const look = { ...DEFAULT_LOOK, shape: 'cloud', color: '#9b7cc4' };
-  assert.deepEqual(await settings.set({ shape: 'cloud', color: '#9B7CC4', extra: 'dropped' }), look);
-  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { version: 3, look, icon: { for: '', version: 0 } });
+  assert.deepEqual(options.lines, LINES.map(line => ({ ...line }))); assert.deepEqual(options.colors, COLORS.map(([id]) => id));
+  const look = { ...DEFAULT_LOOK, name: 'Pip' };
+  assert.deepEqual(await settings.set({ line: 'clock', points: own, color: '#9B7CC4', name: 'Pip' }), look);
   assert.equal(await settings.reload(), false);
-  await writeFile(file, JSON.stringify({ version: 3, look: { ...look, eyes: 'wink' }, icon: { for: '', version: 0 } }));
+  await writeFile(file, JSON.stringify({ version: 3, look: { shape: 'star', name: 'Pop' }, icon: { for: '', version: 0 } }));
   assert.equal(await settings.reload(), true);
-  assert.equal(settings.current().eyes, 'wink');
+  assert.deepEqual(settings.current(), { ...DEFAULT_LOOK, name: 'Pop' });
 });
 
 test('a bread from before the rename becomes a noid and keeps the name it was given', async t => {
@@ -126,11 +136,11 @@ test('icons are square PNGs kept for the current look', async t => {
   assert.equal(validIcon(png(192), 192), true); assert.equal(validIcon(png(192), 512), false); assert.equal(validIcon(Buffer.from('<svg>'), 32), false);
   const settings = avatarSettings(join(await folder(t), 'avatar.json')); await settings.ready();
   const images = Object.fromEntries(ICON_SIZES.map(size => [size, png(size).toString('base64')]));
-  await assert.rejects(settings.setIcons(lookKey({ shape: 'star' }), images), /changed/);
+  await assert.rejects(settings.setIcons(lookKey({ line: 'clock' }), images), /changed/);
   await assert.rejects(settings.setIcons(lookKey(DEFAULT_LOOK), { ...images, 192: png(32).toString('base64') }), /not valid/);
   assert.deepEqual(await settings.setIcons(lookKey(DEFAULT_LOOK), images), { current: true, want: lookKey(DEFAULT_LOOK), version: 1 });
-  await settings.set({ shape: 'star' });
-  assert.deepEqual(settings.icon(), { current: false, want: lookKey({ shape: 'star' }), version: 1 });
+  await settings.set({ name: 'Pip' });
+  assert.deepEqual(settings.icon(), { current: true, want: lookKey(DEFAULT_LOOK), version: 1 });
   assert.deepEqual(await settings.iconBytes(32), png(32));
 });
 

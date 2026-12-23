@@ -147,25 +147,21 @@ test('Plugins lists each one with a switch, and a plugin page shows its settings
   assert.equal(detail.querySelectorAll('input.switch')[2].checked, false); // stays off until confirmed
 });
 
-test('Noids lists the bag and its ideas, and opens one with its words and look', () => {
-  const look = { shape: 'star', color: '#3d6bff', accent: '#62d6ff', finish: 'flat' }, ran = [];
+test('Noids lists the bag and its ideas, and opens one with its words and line', () => {
+  const look = { line: 'clock', color: '#3d6bff' }, ran = [];
   const list = noidsPage({ kind: 'noids', title: 'Noids', blocks: [{ title: 'About', lines: ['One chat.'] }], rows: [
     { label: 'Scout', group: 'Your noids', identity: 'noid_scout', detail: 'Looks things up.', look },
     { label: 'Add Audit', group: 'Ideas', identity: 'Audit', detail: 'Finds mistakes.' }, { label: 'Make a noid' }, { label: 'Refresh' }, { label: 'Something new' }] }, row => ran.push(row.label));
   assert.deepEqual(headings(list), ['Your noids', 'Ideas', 'More']);
-  assert.ok(list.querySelector('[data-label="Scout"] .noid-icon path[fill="#3d6bff"]'));
+  assert.ok(list.querySelector('[data-label="Scout"] .noid-icon path[stroke="#3d6bff"]'));
   list.querySelector('[data-label="Scout"]').click(); byText(list, 'Add Audit').click(); list.querySelector('[data-label="Make a noid"]').click();
   assert.deepEqual(ran, ['Scout', 'Add Audit', 'Make a noid']);
 
   const page = noidsPage({ kind: 'noids', title: 'Scout', rows: [{ label: 'All noids', identity: 'noid_scout', look },
-    { label: 'Name', group: 'About', detail: 'Scout' }, { label: 'Shape: Star', group: 'Look', identity: 'shape', state: 'chosen' }, { label: 'Shape: Drop', group: 'Look', identity: 'shape' },
-    { label: 'Colour: Cobalt', group: 'Look', identity: 'color' }, { label: 'Remove noid' }] }, row => ran.push(row.label));
-  assert.deepEqual(headings(page), ['About', 'Look']);
-  const [shape, colour] = page.querySelectorAll('select');
-  assert.equal(shape.selectedOptions[0].textContent, 'Star');
-  assert.equal(colour.selectedOptions[0].textContent, 'Its own');
-  shape.value = [...shape.options].find(option => option.textContent === 'Drop').value; shape.dispatchEvent(new window.Event('change'));
-  assert.equal(ran.at(-1), 'Shape: Drop');
+    { label: 'Name', group: 'About', detail: 'Scout' }, { label: 'Draw it again', group: 'Line', detail: 'a clock, for deadlines' }, { label: 'Remove noid' }] }, row => ran.push(row.label));
+  assert.deepEqual(headings(page), ['About', 'Its line']);
+  assert.match(page.textContent, /A clock, for deadlines/); assert.equal(page.querySelector('select'), null);
+  byText(page, 'Draw again').click(); assert.equal(ran.at(-1), 'Draw it again');
   assert.ok(page.querySelector('.noid-stage .noid-icon'));
 });
 

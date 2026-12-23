@@ -2,13 +2,14 @@
 
 The noid above the main chat is still the assistant, and that chat is still the
 one place to talk. A person can also make noids of their own: a name, what it is
-for, optional standing instructions and a look (`internal/noids`, saved in
+for and optional standing instructions (`internal/noids`, saved in
 `noids.json` in the private data folder, at most 24).
 
 **Making one.** Settings → Noids lists them, with Research, Audit and Schedule
 as ideas to add with one press. Everything on a noid's page saves as it is
 changed. In chat, "make me a noid that…" uses topic `noids` and setting `noid`;
-words the model wrote are shown for review first, a change of look is not.
+words the model wrote are shown for review first. Its line is drawn from what it
+is for (`docs/NOIDS.md`).
 
 **Giving it work.** When there are noids, the model that routes each message is
 told their names and purposes and may answer with one of their ids for new work.
