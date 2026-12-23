@@ -496,3 +496,29 @@ func TestTaskTopicTitleReachesBreadcrumbChildAndFutureRouterContext(t *testing.T
 		t.Fatal("canonical rename did not reach parent titles")
 	}
 }
+
+func TestAMessageCutOffByAQuitIsMarkedAndNeverSentAgain(t *testing.T) {
+	config, _ := reactionConfig(t)
+	calls := 0
+	config.RouteConversation = reactionRoute(func(context.Context, workrun.ConversationRequest, ConversationInput) (workrun.ConversationDecision, error) {
+		calls++
+		return workrun.ConversationDecision{Kind: "reply", Text: "Hello."}, nil
+	})
+	m := New(config).ConfigureDialogueHost(DialogueHost{CanStart: true})
+	m, cmd := dialogueSubmit(t, m, "answered-message-0001", "Hello")
+	m = routeDialogue(t, m, cmd)
+	// The app quits while it is still deciding about this one.
+	m, _ = dialogueSubmit(t, m, "cut-off-message-0001", "Book the table")
+	if m = m.ConfigureDialogueHost(DialogueHost{CanStart: true}); m.dialogueTurns[1].State != "routing" {
+		t.Fatal("a message being decided was marked as lost")
+	}
+	config.StartConversationID = m.conversation
+	before := calls
+	restored := New(config).ConfigureDialogueHost(DialogueHost{CanStart: true})
+	if restored.dialogueTurns[0].State != "answered" || restored.dialogueTurns[1].State != "failed" || !strings.Contains(restored.dialogueTurns[1].Issue, "Send it again") {
+		t.Fatalf("%+v", restored.dialogueTurns)
+	}
+	if calls != before || restored.dialogueRouting != "" || len(restored.dialogueQueue) != 0 {
+		t.Fatal("the message was sent again on its own")
+	}
+}

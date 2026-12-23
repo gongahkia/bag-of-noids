@@ -417,6 +417,7 @@ type Model struct {
 	dialogueRouting           string
 	dialogueCancel            context.CancelFunc
 	dialogueHost              bool
+	dialogueChecked           bool // unanswered messages from before were marked
 	dialogueCanStart          bool
 	dialogueOtherBusy         bool
 	dialoguePeers             []DialoguePeer

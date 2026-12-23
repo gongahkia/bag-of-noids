@@ -147,6 +147,7 @@ func (m *Model) restoreDialogue() {
 		m.dialogueCancel()
 	}
 	m.dialogueTurns, m.dialogueQueue, m.dialoguePeers = nil, nil, nil
+	m.dialogueChecked = false
 	m.dialogueRouting, m.dialogueIssue, m.dialogueDispatch = "", "", nil
 	if !m.retainsRequests() {
 		return
@@ -159,6 +160,27 @@ func (m *Model) restoreDialogue() {
 	m.dialogueTurns, m.dialogueMore = turns, more
 	// Restoring is inspection. In-flight routing or dispatch is unconfirmed;
 	// it is never relaunched by a snapshot, focus change or restart.
+}
+
+// markUnansweredDialogue says so when the app closed, or left this chat, before
+// it had decided what to do with a message. Deciding changes nothing, so the
+// person can safely send it again; it is never sent again on its own.
+func (m *Model) markUnansweredDialogue() {
+	if m.dialogueChecked || !m.retainsRequests() {
+		return
+	}
+	m.dialogueChecked = true
+	for _, turn := range slices.Clone(m.dialogueTurns) {
+		if turn.State != "received" && turn.State != "routing" || turn.ID == m.dialogueRouting || slices.Contains(m.dialogueQueue, turn.ID) {
+			continue
+		}
+		turn.State, turn.Response = "failed", ""
+		turn.Issue = "Bag of Noids closed or left this chat before it got to this message, so nothing was done. Send it again if you still need it."
+		if _, err := m.saveDialogue(turn); err != nil {
+			m.dialogueIssue = "Couldn't mark an unanswered message: " + err.Error()
+			return
+		}
+	}
 }
 func (m *Model) rememberDialogue(turn worksession.DialogueTurn) {
 	for index := range m.dialogueTurns {
@@ -302,6 +324,7 @@ func (m Model) conversationTasks() []workrun.ConversationTask {
 func (m Model) ConfigureDialogueHost(host DialogueHost) Model {
 	m.refreshPlanEditMessages()
 	m.dialogueHost = true
+	m.markUnansweredDialogue()
 	m.dialogueCanStart = host.CanStart
 	m.dialogueOtherBusy = host.OtherBusy
 	m.dialoguePeers = nil
