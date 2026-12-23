@@ -39,6 +39,8 @@ type chatExtensionTool struct {
 	// Cards makes the result show as cards in the follow-ups. Without source,
 	// the tool's arguments are the card.
 	Cards bool `json:"cards,omitempty"`
+	// Screen makes the tool draw the plugin's pages and answer its buttons.
+	Screen bool `json:"screen,omitempty"`
 }
 
 type chatExtensionExample struct {
@@ -75,6 +77,10 @@ type chatExtensionChange struct {
 	// its tools as a check; each stays off until the person switches it on.
 	Settings  []extension.SettingManifest `json:"settings,omitempty"`
 	Schedules []extension.CheckManifest   `json:"checks,omitempty"`
+	// Pages and Buttons add the plugin to the app itself. Its screen tools
+	// answer with data; the app draws it with its own components.
+	Pages   []extension.PageManifest   `json:"pages,omitempty"`
+	Buttons []extension.ButtonManifest `json:"buttons,omitempty"`
 }
 
 // ExtensionSetupReview is the exact bundle a user approves.
@@ -330,6 +336,12 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	if len(value.Schedules) > 0 {
 		manifest["checks"] = value.Schedules
 	}
+	if len(value.Pages) > 0 {
+		manifest["pages"] = value.Pages
+	}
+	if len(value.Buttons) > 0 {
+		manifest["buttons"] = value.Buttons
+	}
 	if value.Description != "" {
 		manifest["description"] = value.Description
 	}
@@ -352,10 +364,10 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 			continue
 		}
 		parameters := tool.Parameters
-		if len(parameters) == 0 {
+		if len(parameters) == 0 && !tool.Screen {
 			parameters = json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)
 		}
-		contract := extension.ToolManifest{Name: tool.Name, Parameters: parameters, OutputSchema: tool.OutputSchema}
+		contract := extension.ToolManifest{Name: tool.Name, Parameters: parameters, OutputSchema: tool.OutputSchema, Screen: tool.Screen}
 		if trial && len(tool.Examples) == 0 {
 			return workrun.AppMutation{}, fmt.Errorf("trial requires an example for tool %q", tool.Name)
 		}
@@ -388,7 +400,12 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 		if err := write(path, source, 0o700); err != nil {
 			return workrun.AppMutation{}, err
 		}
-		spec := map[string]any{"name": tool.Name, "description": tool.Description, "parameters": parameters, "command": []string{path}}
+		spec := map[string]any{"name": tool.Name, "description": tool.Description, "command": []string{path}}
+		if tool.Screen {
+			spec["screen"] = true
+		} else {
+			spec["parameters"] = parameters
+		}
 		if tool.Cards {
 			spec["cards"] = true
 		}
@@ -457,7 +474,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 	// Show the manifest first, then instructions and tools in written order.
 	files = append(files[len(files)-1:], files[:len(files)-1]...)
 	review := ExtensionSetupReview{Setting: "extension_setup", Action: "create", ID: prepared.ID, Name: prepared.Name, Description: prepared.Description, Hash: prepared.Hash, Replaces: prepared.AlreadyInstalled, Tools: toolNames, Files: files, Checks: checks, Network: permissions.Network, Storage: permissions.Storage, Secrets: permissions.Secrets,
-		Effect: "Install these exact files and enable the extension for future chats. Its instructions join the assistant's guidance. Each tool call asks for review. " + permissions.Describe() + keysNote(unsaved) + checksNote(value.Schedules)}
+		Effect: "Install these exact files and enable the extension for future chats. Its instructions join the assistant's guidance. Each tool call asks for review. " + permissions.Describe() + keysNote(unsaved) + checksNote(value.Schedules) + screensNote(value)}
 	if prepared.AlreadyInstalled {
 		current, err := installedExtension(store, value.ID)
 		if err != nil {
@@ -475,7 +492,7 @@ func (c hotCrossBunsAppController) prepareExtensionCreate(ctx context.Context, s
 		}
 		review.Action, review.FromHash = "update", current.Hash
 		review.Files = extensionFileChanges(installedFiles, files)
-		review.Effect = "Replace the installed version with these exact files. The current version is kept so you can roll back. Tools you always allowed ask again, because their code changed. " + permissions.Describe() + checksNote(value.Schedules)
+		review.Effect = "Replace the installed version with these exact files. The current version is kept so you can roll back. Tools you always allowed ask again, because their code changed. " + permissions.Describe() + checksNote(value.Schedules) + screensNote(value)
 		if before := current.Manifest.Permissions.Describe(); before != permissions.Describe() {
 			review.FromAccess = before
 		}
@@ -830,9 +847,9 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 		return err
 	}
 	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }}
-	cards := map[string]bool{}
+	cards, screens := map[string]bool{}, map[string]bool{}
 	for _, tool := range bundle.Manifest.Tools {
-		cards[tool.Name] = tool.Cards
+		cards[tool.Name], screens[tool.Name] = tool.Cards, tool.Screen
 	}
 	tools := map[string]workrun.ExtensionTool{}
 	for _, owned := range extension.NewSet(bundle).OwnedTools(root, policy) {
@@ -852,6 +869,11 @@ func runExtensionChecks(ctx context.Context, store extension.Store, token, hash,
 				return fmt.Errorf("not installed: example %d (%s) returned no usable cards: %w. Fix the tool and send the extension again for review", index+1, check.Tool, err)
 			}
 		}
+		if screens[check.Tool] {
+			if _, err := plugins.ParseScreen(result.Content, extension.ScreenIcons, time.Now()); err != nil {
+				return fmt.Errorf("not installed: example %d (%s) returned a screen the app can't draw: %w. Fix the tool and send the extension again for review", index+1, check.Tool, err)
+			}
+		}
 		if check.Expect != "" && !strings.Contains(result.Content, check.Expect) {
 			return fmt.Errorf("not installed: example %d (%s) does not contain the expected text. Repair it and request a new review", index+1, check.Tool)
 		}
@@ -868,6 +890,11 @@ func checksNote(checks []extension.CheckManifest) string {
 		return ""
 	}
 	return " It offers " + plural(len(checks), "scheduled check") + ", off until you switch each one on in Settings → Plugins."
+}
+
+// screensNote says what pages and buttons it adds and when their code runs.
+func screensNote(value chatExtensionChange) string {
+	return extension.Manifest{Pages: value.Pages, Buttons: value.Buttons}.ScreenNote()
 }
 
 // keysNote tells the reviewer which keys to paste after installing.

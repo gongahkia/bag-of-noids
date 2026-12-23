@@ -1450,3 +1450,26 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .queue-panel[data-busy] .queue-card { cursor: progress; }
 @media (max-width: 520px) { .queue-panel { font-size: .82rem; } .queue-handle, .queue-more { width: 2.1rem; height: 2.1rem; } }
 @media (prefers-reduced-motion: reduce) { .queue-card { animation: none; } .queue-bar { transition: none; } }
+
+/* Plugin pages and buttons (plugin-screens.mjs): Settings' own rows and cards,
+   plus the few parts Settings has no use for. */
+.plugin-page { display: grid; gap: .5rem; }
+.plugin-page h3 { margin-bottom: 0; }
+.plugin-page .settings-note { margin-top: 0; }
+.plugin-page .plugin-text { margin: 0 .25rem; }
+.plugin-status:empty { display: none; }
+.plugin-done strong { color: var(--muted); text-decoration: line-through; }
+#detail-body .plugin-field { flex: none; width: min(14rem, 48%); margin: 0; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--paper); font: inherit; font-size: .85rem; }
+.plugin-progress { width: 100%; height: .35rem; margin-top: .35rem; border: 0; border-radius: 1rem; overflow: hidden; appearance: none; background: var(--line); }
+.plugin-progress::-webkit-progress-bar { background: var(--line); }
+.plugin-progress::-webkit-progress-value { background: var(--accent); }
+.plugin-progress::-moz-progress-bar { background: var(--accent); }
+.plugin-table { overflow-x: auto; padding: .3rem 1rem; }
+.plugin-table table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.plugin-table th { color: var(--muted); font-weight: 500; font-size: .78rem; }
+.plugin-table :is(th, td) { text-align: left; padding: .5rem .6rem .5rem 0; }
+.plugin-table tbody tr { border-top: 1px solid var(--line); }
+.plugin-notice { width: min(var(--measure), 100%); margin: 0 auto .4rem; padding-inline: .25rem; display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .82rem; }
+.plugin-notice[hidden] { display: none; }
+.compose-actions > .plugin-button { margin-left: -.35rem; }
+.compose-actions > .compose-trailing { margin-left: auto; }

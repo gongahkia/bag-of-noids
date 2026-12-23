@@ -190,6 +190,9 @@ func pluginTools(stateDir string, set extension.Set, root workspace.Root) []work
 	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }, Settings: pluginSettings(stateDir)}
 	var result []workrun.ExtensionTool
 	for _, owned := range set.OwnedTools(root, policy) {
+		if owned.Screen {
+			continue // the app calls these for a page or button (work_plugin_screens.go)
+		}
 		tool := workrun.ExtensionTool{Extension: owned.Extension, Hash: owned.Hash, Access: owned.Permissions.Describe(), Tool: owned.Tool}
 		switch {
 		case owned.CardOnly:

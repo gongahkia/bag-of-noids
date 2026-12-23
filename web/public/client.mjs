@@ -22,6 +22,7 @@ import { activityView } from "./activity.mjs";
 import { memoryPane } from "./memory.mjs";
 import { taskConversations, composerProgress, composerTask } from "./task-inspector.mjs";
 import { scheduledPane } from './scheduled.mjs';
+import { pluginScreens } from './plugin-screens.mjs';
 import { reviewQueue } from './review-queue.mjs';
 import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';
@@ -225,6 +226,17 @@ const scheduled = scheduledPane({ request: body => call({ op: 'scheduled', ...bo
   events: task => void execute(async () => {const context=snapshot.context;const pane=eventEndpoint({id:task.id,request:body=>call({op:'event-hooks',context,...body})});openDetail('Event endpoint',pane.element);await pane.load();}) });
 document.querySelector('.top-actions').prepend(scheduled.trigger);
 document.body.append(scheduled.element);
+// Pages and buttons from plugins (plugin-screens.mjs).
+const plugins = pluginScreens({ request: body => call({ op: 'plugins', ...body }), openDetail,
+  menu: document.querySelector('#history .history-settings'), composer: document.querySelector('#composer .compose-actions'),
+  closeMenu: () => showHistory(false), readDraft: () => input.value,
+  writeDraft: text => {
+    if (input.disabled || input.readOnly || !draft || draft.context !== snapshot.context || pending) return false;
+    input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();
+    return true;
+  },
+  changed: () => renderTranscript(snapshot.state || {}) });
+document.querySelector('.composer-wrap').prepend(plugins.notice);
 const intro=introduction({request:body=>call({op:'introduction',...body})});
 document.querySelector('.paper').insertBefore(intro.element,$('transcript'));
 const voice = voiceInput({
@@ -1454,12 +1466,14 @@ function renderTranscript(state) {
   filePreviews.reset(context);
   const messages = state.messages || [], talks = state.dialogue || [], updates = state.updates || [], quiet = state.quiet || [];
   const followupsAt = state.primary ? followupsShownAt() : 0;
-  const key = JSON.stringify([context, messages, talks, updates, quiet, state.peers, state.dialogueMore, followupsAt]);
+  const key = JSON.stringify([context, messages, talks, updates, quiet, state.peers, state.dialogueMore, followupsAt, plugins.key()]);
   if (key === transcriptKey) return;
   transcriptKey = key;
   interaction.reset();
   const references=new Map((snapshot.responses||[]).map(ref=>[ref.message_id||ref.id,{...ref,context,conversation:state.conversation_id}]));
-  const decorate=(article)=>{const ref=references.get(article.dataset.messageId);if(ref)interaction.decorate(article,ref);};
+  const decorate=(article)=>{const ref=references.get(article.dataset.messageId);if(!ref)return;interaction.decorate(article,ref);
+    // Reply buttons from plugins sit with Reply and React.
+    if(!article.matches('.turn.user'))article.querySelector('.response-tools')?.append(...plugins.replyButtons(()=>(article.querySelector('.response-content')||article).innerText.trim()));};
   reading.before(state.conversation_id || context);
   const items = transcriptItems(messages, talks, updates, quiet);
   // Positions by object: a lookup per message instead of a scan.
@@ -1727,6 +1741,10 @@ function applyFrame(next, fromSaved = false) {
   renderFollowups();
   avatar.update(snapshot, { online });
   renderPanel(state.panel);
+  // What plugins add can change after a reply (one was made in chat) or on
+  // Settings → Plugins.
+  if (snapshot.connection === 'connected' && (previous.connection !== 'connected' || previous.state?.running && !state.running ||
+    [previous.state?.panel?.kind, state.panel?.kind].includes('extensions') && JSON.stringify(previous.state?.panel) !== JSON.stringify(state.panel))) void plugins.refresh();
   if (online && previous.state?.conversation_id && state.conversation_id && previous.state.conversation_id !== state.conversation_id) chatMotion.reveal();
   controls();
   status();
@@ -1747,6 +1765,7 @@ export function paletteCommands() {
     { label: 'Agent edits and commands', action: () => openAgentChanges() },
     { label: 'Scheduled tasks', action: scheduled.open },
     { label: 'What needs me', action: () => void execute(() => backendRoute('/overview')) },
+    ...plugins.commands(),
     { label: 'Use a saved skill', group: 'Memory', action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines' })) },
     { label: 'Skills and routines', action: () => void execute(() => backendRoute('/routines')) },
   ];

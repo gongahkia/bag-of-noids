@@ -58,6 +58,8 @@ type Manifest struct {
 	Permissions Permissions       `json:"permissions,omitempty"`
 	Settings    []SettingManifest `json:"settings,omitempty"`
 	Checks      []CheckManifest   `json:"checks,omitempty"`
+	Pages       []PageManifest    `json:"pages,omitempty"`
+	Buttons     []ButtonManifest  `json:"buttons,omitempty"`
 }
 
 // CommandManifest exposes a prompt template through the TUI command palette.
@@ -91,7 +93,10 @@ type ToolManifest struct {
 	TimeoutSeconds int             `json:"timeout_seconds,omitempty"`
 	// Cards marks a tool whose result the app shows as cards among the
 	// follow-ups. Without a command, the tool's arguments are the card.
-	Cards    bool `json:"cards,omitempty"`
+	Cards bool `json:"cards,omitempty"`
+	// Screen marks a tool that draws the plugin's pages and answers its
+	// buttons (screen.go). The app calls it; the assistant is not offered it.
+	Screen   bool `json:"screen,omitempty"`
 	contract toolContract
 }
 
@@ -828,7 +833,8 @@ type OwnedTool struct {
 	Permissions Permissions
 	Tool        agent.Tool
 	// Cards marks a tool that shows cards; CardOnly one without a program.
-	Cards, CardOnly bool
+	// Screen marks one the app calls for a page or button.
+	Cards, CardOnly, Screen bool
 }
 
 // OwnedTools is Tools with each tool's declaring extension.
@@ -836,7 +842,7 @@ func (s Set) OwnedTools(root workspace.Root, policy ToolPolicy) []OwnedTool {
 	var result []OwnedTool
 	for _, installed := range s.extensions {
 		for _, specification := range installed.Manifest.Tools {
-			result = append(result, OwnedTool{Extension: installed.Manifest.ID, Hash: installed.Hash, Permissions: installed.Manifest.Permissions, Cards: specification.Cards, CardOnly: specification.CardOnly(), Tool: SidecarTool{installed: installed, specification: specification, root: root, policy: policy}})
+			result = append(result, OwnedTool{Extension: installed.Manifest.ID, Hash: installed.Hash, Permissions: installed.Manifest.Permissions, Cards: specification.Cards, Screen: specification.Screen, CardOnly: specification.CardOnly(), Tool: SidecarTool{installed: installed, specification: specification, root: root, policy: policy}})
 		}
 	}
 	return result

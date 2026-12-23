@@ -71,7 +71,7 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 				notice = current.Manifest.Name + " is off. Its cards are gone, and its checks and always-allowed tools are off too."
 			} else {
 				notice = current.Manifest.Name + " is on from your next message."
-				if len(current.Manifest.Permissions.Network)+len(current.Manifest.Permissions.Secrets) > 0 || slices.ContainsFunc(current.Manifest.Tools, func(tool extension.ToolManifest) bool { return !tool.CardOnly() }) {
+				if len(current.Manifest.Permissions.Network)+len(current.Manifest.Permissions.Secrets) > 0 || slices.ContainsFunc(current.Manifest.Tools, func(tool extension.ToolManifest) bool { return !tool.CardOnly() && !tool.Screen }) {
 					notice += " Each tool asks before it runs."
 				}
 			}
@@ -331,6 +331,9 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 		if tool.CardOnly() {
 			mode = "shows a card"
 		}
+		if tool.Screen {
+			mode = "runs when you open its page or press its button"
+		}
 		if grants.Allows(extensionaccess.Scope{Extension: id, Hash: item.Hash, Tool: name}) {
 			mode = "always allowed"
 			actions = append(actions, workapp.ControlAction{Label: "Stop always allowing " + tool.Name, Action: "revoke", Args: append(append([]string{}, pin...), name), Review: true,
@@ -342,6 +345,20 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 		toolLines = []string{"No tools; this plugin only adds instructions."}
 	}
 	blocks := []uisnapshot.Block{{Title: "Tools", Lines: toolLines}}
+	var places []string
+	for _, page := range item.Manifest.Pages {
+		places = append(places, "Page in the menu: "+page.Title)
+	}
+	for _, button := range item.Manifest.Buttons {
+		where := "message box"
+		if button.Place == "reply" {
+			where = "reply"
+		}
+		places = append(places, "Button by the "+where+": "+button.Label)
+	}
+	if len(places) > 0 {
+		blocks = append(blocks, uisnapshot.Block{Title: "In the app", Lines: places})
+	}
 	version := []string{"Installed: " + shortHash(item.Hash)}
 	if item.Builtin {
 		version = []string{"Part of Hot Cross Buns; it updates with the app."}

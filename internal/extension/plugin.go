@@ -100,7 +100,7 @@ func validatePlugin(manifest Manifest) error {
 			return fmt.Errorf("extension check %q schedule: %w", check.Name, err)
 		}
 	}
-	return nil
+	return validateScreens(manifest)
 }
 
 func validateSchedule(value string) error {

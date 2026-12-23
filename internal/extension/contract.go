@@ -115,6 +115,12 @@ func (t *ToolManifest) compile() error {
 		}
 		t.Parameters = json.RawMessage(cardParameters)
 	}
+	if t.Screen {
+		if len(t.Parameters) > 0 && string(t.Parameters) != screenParameters || len(t.OutputSchema) > 0 {
+			return fmt.Errorf("extension tool %q draws a screen: the app decides its input, so it takes no parameters or output_schema of its own", t.Name)
+		}
+		t.Parameters = json.RawMessage(screenParameters)
+	}
 	input, err := compileSchema(t.Parameters, true)
 	if err != nil {
 		return fmt.Errorf("extension tool %q parameters: %w", t.Name, err)

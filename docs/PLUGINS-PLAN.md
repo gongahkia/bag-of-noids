@@ -21,6 +21,10 @@ Rules:
 - A check that fails three times in a row is switched off, and a card says so.
 - Switching a plugin off removes its cards, its checks and its always-allowed tools. Its files and settings stay.
 
+## Pages and buttons
+
+A plugin can add pages to the menu and buttons to the message box and replies, drawn only from the app's own components. See [PLUGIN-SCREENS.md](PLUGIN-SCREENS.md).
+
 ## Cards
 
 A card has a title, and optionally a detail line, a Markdown body and a time when it goes away (one week if not given, 90 days at most). Cards appear among the follow-ups in the app's one card style.

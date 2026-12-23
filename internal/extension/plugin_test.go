@@ -105,3 +105,39 @@ func TestOneDamagedPluginDoesNotStopTheOthers(t *testing.T) {
 		t.Fatalf("%+v", broken)
 	}
 }
+
+func TestPluginScreensNameTheirOwnToolAndSayWhatTheySee(t *testing.T) {
+	parse := func(extra, tool string) (Manifest, error) {
+		t.Helper()
+		var manifest Manifest
+		text := `{"version":1,"id":"packing","name":"Packing","tools":[{"name":"screen","description":"Draws.","command":["run.py"]` + tool + `}]` + extra + `}`
+		if err := json.Unmarshal([]byte(text), &manifest); err != nil {
+			t.Fatal(err)
+		}
+		return manifest, validateManifest(manifest)
+	}
+	page := `,"pages":[{"name":"list","title":"Packing list","icon":"list-checks","tool":"screen"}]`
+	button := `,"buttons":[{"name":"keep","label":"Keep this","place":"reply","tool":"screen"}]`
+	manifest, err := parse(page+button, `,"screen":true`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note := manifest.ScreenNote(); !strings.Contains(note, "Packing list") || !strings.Contains(note, "without asking again") || !strings.Contains(note, "given the reply") || strings.Contains(note, "writing") {
+		t.Fatal(note)
+	}
+	if err := manifest.Tools[0].ValidateArguments(json.RawMessage(`{"event":"change","name":"list","item":"a","value":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	for name, parts := range map[string][2]string{
+		"not a screen tool": {page, ""},
+		"unused screen":     {"", `,"screen":true`},
+		"own parameters":    {page, `,"screen":true,"parameters":{"type":"object","properties":{},"additionalProperties":false}`},
+		"unknown icon":      {strings.Replace(page, "list-checks", "skull", 1), `,"screen":true`},
+		"unknown place":     {strings.Replace(button, "reply", "header", 1), `,"screen":true`},
+		"another tool":      {strings.Replace(page, `"tool":"screen"`, `"tool":"other"`, 1), `,"screen":true`},
+	} {
+		if _, err := parse(parts[0], parts[1]); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}

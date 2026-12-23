@@ -13,6 +13,7 @@ import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
+import { pluginScreens } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -113,6 +114,7 @@ const assets = new Map([
   ["/secure-store.mjs", ["secure-store.mjs", "text/javascript; charset=utf-8"]],
   ["/reset-view.mjs", ["reset-view.mjs", "text/javascript; charset=utf-8"]],
   ["/settings-pages.mjs", ["settings-pages.mjs", "text/javascript; charset=utf-8"]],
+  ["/plugin-screens.mjs", ["plugin-screens.mjs", "text/javascript; charset=utf-8"]],
   ["/settings-list.mjs", ["settings-list.mjs", "text/javascript; charset=utf-8"]],
   ["/model-picker.mjs", ["model-picker.mjs", "text/javascript; charset=utf-8"]],
   ["/models-view.mjs", ["models-view.mjs", "text/javascript; charset=utf-8"]],
@@ -372,6 +374,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     // The model changes the bread through the in-chat settings tool, which
     // writes this file (work_app_bread.go); the watcher below redraws it.
     ...(avatar.file ? { HOT_CROSS_BUNS_BREAD_FILE: resolve(avatar.file) } : {}) } });
+  const screens = options.pluginScreens ?? pluginScreens(host);
   let profile, notificationRegistration;
   const announcedReviews = new WeakMap();
   const runningOwners = new WeakSet();
@@ -674,6 +677,16 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       return { look: avatar.current() };
     }
     if (op === 'credentials') return manageCredentials(body);
+    if (op === 'plugins') {
+      if (!host.backendStateRoot) return { entries: [] };
+      if (body.action === 'list') return screens.list();
+      if (body.action !== 'press') throw new RequestError(400, 'Choose something on the plugin.');
+      try {
+        const answer = await screens.press(body);
+        void raised.refresh(true); // it may have shown or cleared cards
+        return answer;
+      } catch (error) { throw new RequestError(422, error.message); }
+    }
     if (op === "background-service") return manageBackgroundService(body);
     if (op === "phone-access") return managePhoneAccess(body);
     if (op === "desktop-notifications") {
