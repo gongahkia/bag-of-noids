@@ -7,9 +7,9 @@ export function pastPrompts(state) {
     .filter(text => typeof text === 'string' && text.trim() && !text.trimStart().startsWith('/'));
 }
 
-export function promptHistory(input, { prompts, enabled = () => true }) {
+export function promptHistory(input, { prompts, enabled = () => true, show = () => {} }) {
   let entries, index, draft, recalling = false;
-  function reset() { entries = undefined; index = undefined; draft = undefined; }
+  function reset() { entries = undefined; index = undefined; draft = undefined; show(null); }
   input.addEventListener('input', () => { if (!recalling) reset(); });
   input.addEventListener('pointerdown', reset);
   input.addEventListener('keydown', event => {
@@ -37,6 +37,8 @@ export function promptHistory(input, { prompts, enabled = () => true }) {
     try { input.dispatchEvent(new input.ownerDocument.defaultView.Event('input', { bubbles: true })); }
     finally { recalling = false; }
     if (restored) reset();
+    // Counted back from the newest, the way Up moves.
+    else show({ position: entries.length - index, total: entries.length });
   });
   return { reset };
 }

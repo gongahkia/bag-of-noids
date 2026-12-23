@@ -89,6 +89,11 @@ let draftLoading, draftReady = Promise.resolve(), composerRefocus = false;
 const history = promptHistory(input, {
   prompts: () => pastPrompts(snapshot.state || {}).map(text => parseQuotedRequest(text)?.text ?? text),
   enabled: () => !!draft && draft.context === snapshot.context && !pending && !busy && !draft.correction,
+  show: place => {
+    const label = $('history-place');
+    label.hidden = !place;
+    label.textContent = place ? `History ${place.position}/${place.total}` : '';
+  },
 });
 const mentions = fileMentions(input, {
   browse:()=>void execute(()=>navigate('/folders')),

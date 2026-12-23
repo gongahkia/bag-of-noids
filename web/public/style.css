@@ -693,6 +693,7 @@ a.view-link small { display: block; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .step-disclosure::details-content, .usage-day-bar { transition: none; } }
 
 ::selection { background: #deded9; color: #292824; text-shadow: none; }
+.history-place { padding: 0 .1rem .45rem; font-size: .85rem; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
 .composer-quote { display: flex; gap: .6rem; align-items: flex-start; padding: .3rem 0 .7rem; margin-bottom: .4rem; border-bottom: 1px solid var(--line); }
 .composer-quote > svg { width: .95rem; height: .95rem; margin-top: .3rem; flex-shrink: 0; color: var(--muted); }
 .composer-quote > div { flex: 1; min-width: 0; }

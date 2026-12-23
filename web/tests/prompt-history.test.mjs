@@ -68,3 +68,16 @@ test('past prompts combine retained Work and dialogue chronologically without as
   }), ['first', 'second']);
   assert.deepEqual(pastPrompts({}), []);
 });
+
+test('the place in history counts back from the newest and goes away with the draft, typing or a chat change', () => {
+  const dom = new JSDOM('<textarea></textarea>');
+  const input = dom.window.document.querySelector('textarea');
+  let place = null;
+  const history = promptHistory(input, { prompts: () => ['one', 'two', 'three'], show: value => { place = value; } });
+  const press = key => input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  press('ArrowUp'); assert.deepEqual(place, { position: 1, total: 3 });
+  press('ArrowUp'); press('ArrowUp'); press('ArrowUp'); assert.deepEqual(place, { position: 3, total: 3 });
+  press('ArrowDown'); press('ArrowDown'); press('ArrowDown'); assert.equal(place, null);
+  press('ArrowUp'); input.dispatchEvent(new dom.window.Event('input')); assert.equal(place, null);
+  press('ArrowUp'); history.reset(); assert.equal(place, null);
+});
