@@ -19,7 +19,15 @@ const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeo
 
 test('the bread can be changed and every screen shows the saved look', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
-  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
+  // The model decides what fits the request and calls the bread tool itself.
+  const respond = ({ messages, tools }, { prompt }) => {
+    const update = 'hot_cross_buns_app_update';
+    if (!prompt.includes('in a beret') || !tools?.some(tool => tool.function?.name === update)) return;
+    if (messages.some(message => message.role === 'tool')) return { role: 'assistant', content: 'I’m a croissant in a beret now, coffee in hand.' };
+    return { role: 'assistant', tool_calls: [{ id: 'bread', type: 'function', function: { name: update,
+      arguments: JSON.stringify({ setting: 'bread', value: { kind: 'croissant', hat: 'beret', held: 'coffee' } }) } }] };
+  };
+  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped', inlineWork: true, respond });
   const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
@@ -55,7 +63,10 @@ test('the bread can be changed and every screen shows the saved look', options, 
   assert.equal(await undo.count(), 0);
   for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Surprise me' }).click();
   // Undo appears after a new look and steps back one look at a time, saving each.
-  const fourth = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
+  // Looks save just after each click: read the fourth once nothing more changes.
+  const stored = async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
+  let fourth;
+  await until(async () => { const last = fourth && lookKey(fourth); fourth = await stored(); await new Promise(resolve => setTimeout(resolve, 400)); return lookKey(fourth) === last; });
   await undo.click();
   await until(async () => lookKey(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look) !== lookKey(fourth));
   await dialog.getByRole('button', { name: 'Surprise me' }).click();
@@ -66,15 +77,15 @@ test('the bread can be changed and every screen shows the saved look', options, 
   assert.equal(saved.name, 'Pip');
   assert.notEqual(lookKey(saved), lookKey(DEFAULT_LOOK));
 
-  // Asked for in the chat: Hot Cross Buns changes and says what it changed to.
+  // Asked for in the chat: the look changes, the name stays, and the reply shows.
   await page.waitForFunction(() => document.body.dataset.connection === 'connected' && !!document.querySelector('.rich-composer') && !document.querySelector('#message').disabled, null, { timeout: 60000 });
   await page.locator('.rich-composer').click();
   await page.keyboard.type('Make my bread a croissant in a beret, holding coffee');
   await page.locator('#send').click();
-  await until(async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look.kind === 'croissant');
+  await until(async () => JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look.hat === 'beret');
   const look = JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look;
   assert.deepEqual([look.kind, look.hat, look.held, look.name], ['croissant', 'beret', 'coffee', 'Pip']);
-  await page.getByText('Done! I’m now a croissant with a beret, holding a coffee.').waitFor({ timeout: 30000 });
+  await page.getByText('I’m a croissant in a beret now, coffee in hand.').waitFor({ timeout: 30000 });
   // Every screen gets the look with the app state.
   await page.reload();
   await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });

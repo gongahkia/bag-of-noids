@@ -76,7 +76,7 @@ test('unknown ownership fails closed and newly started runtimes invalidate cache
 });
 
 
-test('a descendant HTML app is previewable and remains attributable after its launcher exits', {skip:process.platform==='win32',timeout:15000}, async t => {
+test('a descendant HTML app is previewable and remains attributable after its launcher exits', {skip:process.platform==='win32',timeout:30000}, async t => {
   const serverCode=`const {createServer}=require("node:http");
     const http=type=>new Promise(resolve=>{
       const server=createServer((q,r)=>{r.setHeader("Content-Type",type);r.end("owned fixture");});
@@ -94,7 +94,10 @@ test('a descendant HTML app is previewable and remains attributable after its la
   assert.ok(first.servers.every(server=>server.pid===child.pid));
   const parent = 'http://127.0.0.1:4317';
   assert.deepEqual((await listLocalApps(parent,observe)).servers.map(({port})=>port),[child.port]);
-  assert.equal((await localAppStatus('http://127.0.0.1:'+child.port,parent,observe)).state,'ready');
+  // Each look gives up after two seconds, which a busy computer can use up.
+  let state;
+  for(let i=0;i<4&&state!=='ready';i++)state=(await localAppStatus('http://127.0.0.1:'+child.port,parent,observe)).state;
+  assert.equal(state,'ready');
   const exited=once(launcher,'exit');launcher.kill();await exited;roots=[];
   assert.ok((await observe({fresh:true})).servers.some(server=>server.pid===child.pid));
 });

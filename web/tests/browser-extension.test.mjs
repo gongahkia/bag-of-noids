@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { lookKey } from '../public/bread-look.mjs';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -1587,21 +1588,19 @@ test('the side panel shows the same bread as the app and can change it', options
   await bread.click();
   const dialog = panel.getByRole('dialog', { name: 'Your bread' });
   await dialog.waitFor();
-  await dialog.getByRole('button', { name: 'Croissant', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Glasses', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  // As in the app: a name and a new look at random, each saved as it is made.
+  const saved = async () => { try { return JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look; } catch {} };
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Pip');
+  await until(async () => (await saved())?.name === 'Pip', 'name saved on the laptop');
+  const before = lookKey(await saved());
+  await dialog.getByRole('button', { name: 'Surprise me' }).click();
+  await until(async () => lookKey(await saved()) !== before, 'look saved on the laptop');
+  assert.equal((await saved()).name, 'Pip');
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'detached' });
-  const look = { kind: 'croissant', color: '#d9a05b', texture: 'soft', accessory: 'glasses' };
-  await until(async () => {
-    try { return JSON.stringify(JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look) === JSON.stringify(look); } catch { return false; }
-  }, 'look saved on the laptop');
   // The app's own bread shows it too.
   await desktop.locator('#bread-avatar.bread-avatar-ready').waitFor({ timeout: 30000 });
-  await desktop.locator('#bread-avatar').click();
-  const appDialog = desktop.getByRole('dialog', { name: 'Your bread' });
-  await appDialog.waitFor();
-  assert.equal(await appDialog.getByRole('button', { name: 'Croissant', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await appDialog.getByRole('button', { name: 'Glasses', exact: true }).getAttribute('aria-pressed'), 'true');
+  await until(async () => (await desktop.locator('#bread-name').textContent()) === 'Pip', 'the same bread in the app');
   await shot(panel, 'side-panel-bread');
   assert.deepEqual(link.errors, []);
 });
