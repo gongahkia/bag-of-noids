@@ -591,6 +591,9 @@ func load(root string, project bool) (Installed, error) {
 }
 
 func validateManifest(manifest Manifest) error {
+	if len(manifest.Words)+len(manifest.Covers) > 0 {
+		return errors.New("words and covers are for the app's own features; use prompts and tools")
+	}
 	if manifest.Version != manifestVersion {
 		return fmt.Errorf("unsupported extension manifest version %d", manifest.Version)
 	}

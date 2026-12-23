@@ -1,0 +1,1 @@
+When you propose a goal or scheduled check about a well-known company or product, spell it the usual way in the title (NVIDIA, GitHub, OpenAI) so its follow-up card can show the logo. Never put picture links in a chat reply for this.

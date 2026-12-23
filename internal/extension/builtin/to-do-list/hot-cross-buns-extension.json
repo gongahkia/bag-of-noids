@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "to-do-list",
+  "name": "To-do list",
+  "description": "Shows a list above the message box while it works on something bigger.",
+  "words": [
+    {
+      "name": "todo",
+      "title": "When to keep a list",
+      "file": "prompts/todo.md"
+    }
+  ],
+  "covers": [
+    "update_todo"
+  ]
+}

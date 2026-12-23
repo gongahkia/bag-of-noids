@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "visuals",
+  "name": "Diagrams and visuals",
+  "description": "How diagrams, charts and small pages it draws for you look and behave.",
+  "words": [
+    {
+      "name": "visuals",
+      "title": "How visuals look",
+      "file": "prompts/visuals.md"
+    }
+  ]
+}

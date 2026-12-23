@@ -228,6 +228,18 @@ var builtinFiles embed.FS
 // Builtins are the app's own plugins. They ship inside the program, use only
 // guidance and card tools without a program, and are on unless switched off.
 func Builtins() ([]Installed, error) {
+	list, err := builtinFeatures()
+	if err != nil {
+		return nil, err
+	}
+	var result []Installed
+	for _, item := range list {
+		result = append(result, item.installed)
+	}
+	return result, nil
+}
+
+func loadBuiltins() ([]Installed, error) {
 	entries, err := builtinFiles.ReadDir("builtin")
 	if err != nil {
 		return nil, err
@@ -243,7 +255,9 @@ func Builtins() ([]Installed, error) {
 		if err := json.Unmarshal(data, &manifest); err != nil {
 			return nil, err
 		}
-		if err := validateManifest(manifest); err != nil {
+		plain := manifest
+		plain.Words, plain.Covers = nil, nil
+		if err := validateManifest(plain); err != nil {
 			return nil, err
 		}
 		for _, tool := range manifest.Tools {

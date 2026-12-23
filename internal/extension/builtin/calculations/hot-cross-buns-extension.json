@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "calculations",
+  "name": "Calculations",
+  "description": "Works out exact totals, times and overlaps instead of guessing.",
+  "words": [
+    {
+      "name": "calculating",
+      "title": "When to calculate",
+      "file": "prompts/calculating.md"
+    }
+  ],
+  "covers": [
+    "calculate",
+    "calculate_overlap",
+    "check_availability",
+    "sum_table"
+  ]
+}

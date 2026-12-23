@@ -58,7 +58,7 @@ func pluginScreenCommand(ctx context.Context, args []string, in io.Reader, out i
 		return err
 	}
 	if args[0] == "list" {
-		return json.NewEncoder(out).Encode(map[string]any{"entries": screenEntries(installed)})
+		return json.NewEncoder(out).Encode(map[string]any{"entries": screenEntries(installed), "window": windowSettings()})
 	}
 	var request screenRequest
 	decoder := json.NewDecoder(io.LimitReader(in, 4*extension.MaximumScreenText))
@@ -96,6 +96,22 @@ func screenPlugins() ([]extension.Installed, error) {
 		return nil, err
 	}
 	return set.Installed(), nil
+}
+
+// windowSettings is how the App window plugin wants the page drawn, or nil
+// when it is off.
+func windowSettings() map[string]any {
+	stateDir, err := state.ResolveDir("")
+	if err != nil || !savedFeatures(stateDir).On("app-window") {
+		return nil
+	}
+	builtins, _ := extension.Builtins()
+	for _, item := range builtins {
+		if item.Manifest.ID == "app-window" {
+			return item.Manifest.SettingValues(pluginSettings(stateDir)(item.Manifest.ID))
+		}
+	}
+	return nil
 }
 
 func screenEntries(installed []extension.Installed) []screenEntry {

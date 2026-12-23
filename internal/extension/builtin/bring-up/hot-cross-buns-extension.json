@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "bring-up",
+  "name": "What it brings up",
+  "description": "Remembers what you want to hear more or less about, and offers to repeat things you often ask for.",
+  "words": [
+    {
+      "name": "steering",
+      "title": "More or less of something",
+      "file": "prompts/steering.md"
+    },
+    {
+      "name": "routines",
+      "title": "Offering a schedule",
+      "file": "prompts/routines.md"
+    },
+    {
+      "name": "naming",
+      "title": "Naming follow-ups",
+      "file": "prompts/naming.md"
+    }
+  ]
+}

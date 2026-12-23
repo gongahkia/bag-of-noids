@@ -27,10 +27,3 @@ func (todoTool) Execute(ctx context.Context, arguments json.RawMessage) (agent.T
 	}
 	return agent.ToolResult{Content: `{"shown":true}`}, nil
 }
-
-// TodoGuidance keeps the list for work big enough to need one, and free: it
-// travels beside the step's other calls instead of costing a turn.
-const TodoGuidance = `When a request needs three or more distinct pieces of work, call update_todo in your very first turn, in the same turn as your first other tool calls, with 3 to 7 items and a note saying what you're doing and roughly how long it may take. Mark one item running. As pieces finish, send the updated list in the same turn as your next tool calls, never in a turn of its own. Skip the list for quick questions and single lookups. Mark an item completed only once it is really done.`
-
-// OutcomeGuidance is about the reply after work, which people read first.
-const OutcomeGuidance = `After doing work, open your reply with what matters most to the person: the answer, the most urgent thing, or what they need to decide, by name and time. Mention a file you made in passing. Don't report on your process: no validation, evidence, tools, staging or what the app declined, unless it changes what they should do.`

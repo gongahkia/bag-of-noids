@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "goals-and-plans",
+  "name": "Goals and plans",
+  "description": "Keeps your agenda, goals and their steps.",
+  "words": [
+    {
+      "name": "agenda",
+      "title": "Keeping the agenda",
+      "file": "prompts/agenda.md"
+    },
+    {
+      "name": "conflicts",
+      "title": "When sources disagree",
+      "file": "prompts/conflicts.md"
+    }
+  ],
+  "covers": [
+    "local_agenda",
+    "local_plan"
+  ]
+}

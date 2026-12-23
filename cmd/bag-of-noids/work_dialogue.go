@@ -303,6 +303,7 @@ func routeInteractiveConversation(stateDir string) func(context.Context, workrun
 		if trace != nil {
 			ctx = agent.WithStructuredTrace(ctx, trace.Record, time.Now, 1)
 		}
+		request.Features = savedFeatures(stateDir)
 		return workrun.RouteConversation(sharedusage.WithState(sharedusage.WithCategory(ctx, "routing"), stateDir), backend, request)
 	}
 }

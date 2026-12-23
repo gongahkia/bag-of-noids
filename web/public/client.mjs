@@ -23,6 +23,7 @@ import { memoryPane } from "./memory.mjs";
 import { taskConversations, composerProgress, composerTask } from "./task-inspector.mjs";
 import { scheduledPane } from './scheduled.mjs';
 import { pluginScreens } from './plugin-screens.mjs';
+import { applyWindowLook } from './window-look.mjs';
 import { reviewQueue } from './review-queue.mjs';
 import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';
@@ -234,7 +235,7 @@ document.body.append(scheduled.element);
 // Pages and buttons from plugins (plugin-screens.mjs).
 const plugins = pluginScreens({ request: body => call({ op: 'plugins', ...body }), openDetail,
   menu: document.querySelector('#history .history-settings'), composer: document.querySelector('#composer .compose-actions'),
-  closeMenu: () => showHistory(false), readDraft: () => input.value,
+  closeMenu: () => showHistory(false), look: settings => applyWindowLook(settings), readDraft: () => input.value,
   writeDraft: text => {
     if (input.disabled || input.readOnly || !draft || draft.context !== snapshot.context || pending) return false;
     input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();

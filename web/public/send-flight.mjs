@@ -65,7 +65,7 @@ export function sendFlight({ input, transcript, root = input.ownerDocument }) {
     launch(text) {
       finish();
       const words = squash(text);
-      if (!words || reduced?.matches || typeof Element.prototype.animate !== 'function') return;
+      if (!words || reduced?.matches || root.documentElement.hasAttribute('data-still-send') || typeof Element.prototype.animate !== 'function') return;
       const shown = surface();
       const box = shown.text.getBoundingClientRect(), style = view.getComputedStyle(shown.text);
       const inset = side => (parseFloat(style['padding' + side]) || 0) + (parseFloat(style['border' + side + 'Width']) || 0);

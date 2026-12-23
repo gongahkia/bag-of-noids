@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "documents",
+  "name": "Documents",
+  "description": "Makes and edits Word, PDF, Excel and PowerPoint files.",
+  "words": [
+    {
+      "name": "quality",
+      "title": "Checks before writing",
+      "file": "prompts/quality.md"
+    }
+  ],
+  "covers": [
+    "work_write_*",
+    "work_edit_document",
+    "reconcile_tables"
+  ]
+}

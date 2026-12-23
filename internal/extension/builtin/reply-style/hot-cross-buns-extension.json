@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "reply-style",
+  "name": "Reply style",
+  "description": "How replies in the chat read, and what they say first after a piece of work.",
+  "words": [
+    {
+      "name": "style",
+      "title": "How replies read",
+      "file": "prompts/style.md"
+    },
+    {
+      "name": "outcome",
+      "title": "What comes first after work",
+      "file": "prompts/outcome.md"
+    }
+  ]
+}

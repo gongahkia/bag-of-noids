@@ -1474,3 +1474,5 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .noid-stage { display: grid; place-items: center; padding: 20px; border-radius: 14px; background: var(--hover, #f7f7f5); }
 .noid-stage > .noid-icon { width: 128px; height: 128px; }
 .settings-row > .noid-icon { width: 40px; height: 40px; margin: -4px; }
+/* What a built-in feature tells the noid: a few lines, all of it when opened. */
+#detail-body .settings-words .settings-text > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

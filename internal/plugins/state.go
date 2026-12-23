@@ -27,6 +27,9 @@ type Check struct {
 type record struct {
 	Settings map[string]json.RawMessage `json:"settings,omitempty"`
 	Checks   map[string]Check           `json:"checks,omitempty"`
+	Texts    map[string]string          `json:"texts,omitempty"`
+	Added    string                     `json:"added,omitempty"`
+	Undo     []Step                     `json:"undo,omitempty"`
 }
 
 // State holds each plugin's chosen settings and checks.
@@ -90,7 +93,14 @@ func (s State) Settings(plugin string) (map[string]json.RawMessage, error) {
 }
 
 func (s State) SetSetting(plugin, name string, value json.RawMessage) error {
-	return s.change(plugin, func(r *record) { r.Settings[name] = value })
+	return s.change(plugin, func(r *record) {
+		next := r.shape()
+		if next.Settings == nil {
+			next.Settings = map[string]json.RawMessage{}
+		}
+		next.Settings[name] = value
+		r.reshape(next, time.Now())
+	})
 }
 
 func (s State) Checks(plugin string) (map[string]Check, error) {

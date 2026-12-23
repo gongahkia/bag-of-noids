@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "memory",
+  "name": "Memory",
+  "description": "Uses and saves what it knows about you. Off means it neither reads nor saves memories.",
+  "words": [
+    {
+      "name": "saving",
+      "title": "When and how it saves",
+      "file": "prompts/saving.md"
+    },
+    {
+      "name": "notes",
+      "title": "Looking through saved notes",
+      "file": "prompts/notes.md"
+    }
+  ],
+  "covers": [
+    "memory_*",
+    "knowledge_*"
+  ]
+}

@@ -48,13 +48,28 @@ Tools receive the current settings as `settings` in their input.
 
 Deleting chat history also deletes plugin cards, since cards can quote chats.
 
-## Built-in plugins
+## The app's own features are plugins too
 
-These ship inside the program and are on unless switched off. They may use guidance and card-only tools, never a program.
+Everything the assistant does ships as a built-in plugin in `internal/extension/builtin/`: reply style, visuals, the to-do list, what it brings up, skills, memory, earlier chats, web research, documents, calculations, goals and plans, helpers, coding, browser control, computer control, files, the app window and calendar clashes. Settings → Plugins lists them all.
 
-- **Calendar clashes** was compiled in before. It is now a manifest and one prompt file, with a setting for the shortest gap between events. The separate clash store, the `clash` app setting and the pattern that read "Clash:" lines out of scheduled checks are gone. Clashes saved earlier carry over.
+Each manifest has `words` (what the feature tells the assistant, in plain files) and `covers` (the app's tools that belong to it). Only built-in plugins may use these two fields.
 
-Move other features over only where it makes the code simpler.
+While the app runs, a person can:
+
+- **Switch a feature off.** Its words and tools leave the next request.
+- **Rewrite its words**, leave some out, or add instructions of their own.
+- **Change its settings**, such as the accent colour in App window.
+- **Undo**, one change at a time (the last 20 are kept), or go back to the original. Going back can be undone too.
+
+The assistant can do the same when asked, with setting `feature` (topic `extensions` shows the current words). A noid's task can too. Helpers inside a task cannot change settings themselves; they report back and the task proposes the change. New words from the assistant are always reviewed first, because they steer every later request; "always allow" is not offered.
+
+To replace what a feature does rather than what it says, make a plugin with its own tools and switch the built-in one off.
+
+**Not plugins, on purpose:** approvals, permissions, saved passwords, the undo history, and the rules that treat pages and files as untrusted. No plugin or changed word can reach them, and the app checks them itself whatever the assistant was told. The tools for changing settings always stay, so anything switched off can be switched back on.
+
+Code: `internal/extension/features.go` (words, tools), `internal/plugins/tweaks.go` (saved changes, undo), `internal/workrun/features.go` (applied to a request), `cmd/bag-of-noids/work_features.go` (page and chat), `web/public/window-look.mjs` (the App window choices).
+
+A change made while a task is interrupted means that task starts again instead of resuming, since it would otherwise continue under different instructions.
 
 ## Limits
 

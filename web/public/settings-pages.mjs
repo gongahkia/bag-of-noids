@@ -242,6 +242,16 @@ export function pluginsPage(panel, run) {
     return settingsRow({ glyph: 'calendar-days', title, detail: row.detail, trail: flip(row, title), label: row.label });
   }), 'A check runs the plugin’s own code by itself while Bag of Noids is open.');
 
+  // What a built-in feature tells the noid. Every change can be undone.
+  const words = take(row => row.group === 'Words'), undo = one('Undo last change'), reset = one('Back to original');
+  if (words.length) settingsSection(root, 'What it tells your noid', words.map(row => {
+    const node = settingsRow({ glyph: 'pencil', title: row.label + (row.state === 'changed' ? ' · changed' : ''), detail: row.detail, run: () => run(row), label: row.label });
+    node.classList.add('settings-words'); return node;
+  }), 'Changes count from your next message. You can also ask for them in chat.');
+  const changes = [undo && settingsRow({ glyph: 'rotate-ccw', title: undo.label, detail: undo.detail, trail: rowAction('Undo', undo.label, () => run(undo)), label: undo.label }),
+    reset && settingsRow({ glyph: 'history', title: reset.label, detail: reset.detail, trail: rowAction('Restore', reset.label, () => run(reset)), label: reset.label })].filter(Boolean);
+  if (changes.length) settingsSection(root, '', changes);
+
   const remove = one('Remove plugin');
   leftovers(root, rest(), run);
   for (const block of panel.blocks || []) {

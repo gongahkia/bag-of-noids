@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "earlier-chats",
+  "name": "Earlier chats",
+  "description": "Looks things up in your past conversations.",
+  "covers": [
+    "chat_search",
+    "chat_read"
+  ]
+}

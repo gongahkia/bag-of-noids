@@ -141,6 +141,7 @@ const assets = new Map([
   ["/task-inspector.mjs", ["task-inspector.mjs", "text/javascript; charset=utf-8"]],
   ["/surface-motion.mjs", ["surface-motion.mjs", "text/javascript; charset=utf-8"]],
   ["/send-flight.mjs", ["send-flight.mjs", "text/javascript; charset=utf-8"]],
+  ["/window-look.mjs", ["window-look.mjs", "text/javascript; charset=utf-8"]],
   ["/scheduled.mjs", ["scheduled.mjs", "text/javascript; charset=utf-8"]],
   ["/review-queue.mjs", ["review-queue.mjs", "text/javascript; charset=utf-8"]],
   ["/queue-panel.mjs", ["queue-panel.mjs", "text/javascript; charset=utf-8"]],

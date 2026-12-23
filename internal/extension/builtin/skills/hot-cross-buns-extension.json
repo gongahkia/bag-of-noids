@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "skills",
+  "name": "Skills",
+  "description": "Saves a way of doing something that worked, and uses it again.",
+  "words": [
+    {
+      "name": "learn",
+      "title": "Offering to remember how",
+      "file": "prompts/learn.md"
+    },
+    {
+      "name": "using",
+      "title": "Using saved skills",
+      "file": "prompts/using.md"
+    }
+  ],
+  "covers": [
+    "skill_list",
+    "skill_read",
+    "skill_prepare"
+  ]
+}

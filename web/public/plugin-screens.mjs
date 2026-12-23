@@ -85,7 +85,7 @@ export function drawPage(page, send) {
   return root;
 }
 
-export function pluginScreens({ request, openDetail, menu, composer, readDraft, writeDraft, changed = () => {}, closeMenu = () => {} }) {
+export function pluginScreens({ request, openDetail, menu, composer, readDraft, writeDraft, changed = () => {}, closeMenu = () => {}, look = () => {} }) {
   let entries = [], reading = false, again = false, shown;
   // One quiet line above the message box for what a button said, with Undo
   // when it rewrote the draft.
@@ -195,7 +195,8 @@ export function pluginScreens({ request, openDetail, menu, composer, readDraft, 
     if (reading) { again = true; return; }
     reading = true;
     try {
-      const next = (await request({ action: 'list' })).entries || [];
+      const listed = await request({ action: 'list' }), next = listed.entries || [];
+      look(listed.window);
       if (JSON.stringify(next) !== JSON.stringify(entries)) { entries = next; place(); changed(); }
     } catch { /* an unreadable list leaves the last one in place */ }
     finally { reading = false; if (again) { again = false; void refresh(); } }

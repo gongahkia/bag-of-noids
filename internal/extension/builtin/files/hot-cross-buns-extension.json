@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "files",
+  "name": "Files on this computer",
+  "description": "Reads folders you allow and changes files after you review the change.",
+  "covers": [
+    "filesystem"
+  ]
+}

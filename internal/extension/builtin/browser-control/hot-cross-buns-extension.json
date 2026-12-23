@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "browser-control",
+  "name": "Browser control",
+  "description": "Reads and acts in browser tabs you share for a task.",
+  "covers": [
+    "browser_*"
+  ]
+}

@@ -168,3 +168,14 @@ test('Noids lists the bag and its ideas, and opens one with its words and look',
   assert.equal(ran.at(-1), 'Shape: Drop');
   assert.ok(page.querySelector('.noid-stage .noid-icon'));
 });
+
+test('A built-in feature shows what it says, with undo and a way back', () => {
+  const ran = [];
+  const page = pluginsPage({ kind: 'extensions', title: 'Reply style', rows: [{ label: 'All plugins' }, { label: 'Disable', state: 'on' },
+    { label: 'How replies read', group: 'Words', identity: 'style', state: 'changed', detail: 'Talk like a pirate.' }, { label: 'Your own instructions', group: 'Words', identity: 'added', detail: 'Nothing added' },
+    { label: 'Undo last change', detail: 'Made 23 Dec 21:00' }, { label: 'Back to original' }] }, row => ran.push(row.label));
+  assert.deepEqual(headings(page), ['What it tells your noid']);
+  assert.match(page.textContent, /How replies read · changed/);
+  page.querySelector('[data-label="How replies read"]').click(); byText(page, 'Undo last change').click(); byText(page, 'Back to original').click();
+  assert.deepEqual(ran, ['How replies read', 'Undo last change', 'Back to original']);
+});

@@ -170,7 +170,7 @@ func noidFields(noid noids.Noid) []workapp.ControlField {
 	return []workapp.ControlField{
 		{Label: "Name", Value: noid.Name, Help: "Up to 24 characters. Use it in chat to ask for this noid."},
 		{Label: "What it’s for", Value: noid.Purpose, Help: "One sentence. It decides which requests go to this noid."},
-		{Label: "Instructions", Value: noid.Instructions, Help: "Optional. How it should work, every time."},
+		{Label: "Instructions", Value: noid.Instructions, Kind: "multiline", Help: "Optional. How it should work, every time."},
 	}
 }
 
@@ -192,7 +192,7 @@ func noidList(list []noids.Noid) workapp.ControlScreen {
 		}
 	}
 	screen.Actions = append(screen.Actions,
-		workapp.ControlAction{Key: "N", Label: "Make a noid", Action: "add", Fields: noidFields(noids.Noid{})},
+		workapp.ControlAction{Key: "N", Label: "Make a noid", Action: "add", Save: true, Fields: noidFields(noids.Noid{})},
 		workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen
 }
@@ -208,9 +208,9 @@ func noidPage(noid noids.Noid) workapp.ControlScreen {
 	screen := workapp.ControlScreen{Location: "noid:" + noid.ID, Panel: uisnapshot.Panel{Kind: "noids", Title: noid.Name, Subtitle: noid.Purpose}}
 	screen.Actions = append(screen.Actions,
 		workapp.ControlAction{Key: "B", Label: "All noids", Action: "status", Look: noid.Look, Identity: noid.ID},
-		workapp.ControlAction{Group: "About", Label: "Name", Detail: noid.Name, Action: "set", Args: set("name"), Fields: fields[:1]},
-		workapp.ControlAction{Group: "About", Label: "What it’s for", Detail: noid.Purpose, Action: "set", Args: set("purpose"), Fields: fields[1:2]},
-		workapp.ControlAction{Group: "About", Label: "Instructions", Detail: written, Action: "set", Args: set("instructions"), Fields: fields[2:]})
+		workapp.ControlAction{Group: "About", Label: "Name", Detail: noid.Name, Action: "set", Args: set("name"), Save: true, Fields: fields[:1]},
+		workapp.ControlAction{Group: "About", Label: "What it’s for", Detail: noid.Purpose, Action: "set", Args: set("purpose"), Save: true, Fields: fields[1:2]},
+		workapp.ControlAction{Group: "About", Label: "Instructions", Detail: written, Action: "set", Args: set("instructions"), Save: true, Fields: fields[2:]})
 	if options, ok := currentLookOptions(); ok {
 		for _, part := range lookParts {
 			list := options.Choices[part.key]
@@ -330,11 +330,16 @@ func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutatio
 		return workrun.AppMutation{}, errors.New("choose at least one thing to change")
 	}
 	words := in.Action == "create" || noid.Name != before.Name || noid.Purpose != before.Purpose || noid.Instructions != before.Instructions
-	preview := map[string]any{"name": noid.Name, "what_it_is_for": noid.Purpose, "instructions": noid.Instructions, "look": noid.Look, "effect": "Requests that suit it can go to this noid. It gets no extra access."}
+	review := workrun.WordsReview{Title: "Make “" + noid.Name + "”", Effect: "Requests that suit it can go to this noid. It gets no extra access."}
 	if in.Action == "update" {
-		preview["before"] = map[string]any{"name": before.Name, "what_it_is_for": before.Purpose, "instructions": before.Instructions}
+		review.Title = "Change “" + before.Name + "”"
 	}
-	return workrun.AppMutation{Review: words, Summary: noid.Name + " saved.", Preview: preview, Apply: func(ctx context.Context) (any, error) {
+	for _, change := range []workrun.WordsChange{{Title: "Name", Before: before.Name, After: noid.Name}, {Title: "What it’s for", Before: before.Purpose, After: noid.Purpose}, {Title: "Instructions", Before: before.Instructions, After: noid.Instructions}} {
+		if change.Before != change.After {
+			review.Changes = append(review.Changes, change)
+		}
+	}
+	return workrun.AppMutation{Review: words, Summary: noid.Name + " saved.", Preview: review, Apply: func(ctx context.Context) (any, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

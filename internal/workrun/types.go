@@ -18,6 +18,7 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/codeexec"
 	"github.com/gongahkia/bag-of-noids/internal/connector"
 	"github.com/gongahkia/bag-of-noids/internal/desktop"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
 	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
 	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
 	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
@@ -92,7 +93,10 @@ type Request struct {
 	UpdateContext        string
 	// PluginGuidance is what the app's own plugins ask for. Unlike System it
 	// does not make a request a customised one, so focused paths still apply.
-	PluginGuidance           string
+	PluginGuidance string
+	// Features says which of the app's own features are on and what was
+	// changed in them.
+	Features                 extension.Features `json:"-"`
 	InputIDs                 []string
 	ForegroundApp            bool
 	ScheduledJobID           string `json:"-"`
@@ -234,7 +238,9 @@ type Request struct {
 	ApproveCodeCommand func(context.Context, []string) (tools.CommandDecision, error)
 }
 
-func (r Request) codeEnabled() bool { return r.EnableCode || r.RequireCode }
+func (r Request) codeEnabled() bool {
+	return r.EnableCode && r.Features.On("coding") || r.RequireCode
+}
 func (r Request) externalEditsEnabled() bool {
 	if r.DisableDelegation {
 		return false

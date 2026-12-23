@@ -219,6 +219,25 @@ func approvalMessage(interaction workrun.Interaction) message {
 		}
 		result.result.Footer = "Applies once to this read-only assignment. Each alternative uses its configured provider."
 	}
+	if review, ok := interaction.Preview.(workrun.WordsReview); ok && interaction.Kind == "app_change" {
+		result.result.Title, result.result.Summary, result.result.Preview = review.Title, "", nil
+		result.result.Fields = []uisnapshot.Field{{Label: "Request", Value: fmt.Sprint(interaction.ID)}}
+		before := uisnapshot.ResultSection{Title: "What it says now", Collapsible: true}
+		for _, change := range review.Changes {
+			after := change.After
+			if after == "" {
+				after = "Left out"
+			}
+			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: change.Title, Value: after})
+			if change.Before != "" {
+				before.Fields = append(before.Fields, uisnapshot.Field{Label: change.Title, Value: change.Before})
+			}
+		}
+		if len(before.Fields) > 0 {
+			result.result.Sections = []uisnapshot.ResultSection{before}
+		}
+		result.result.Footer = review.Effect
+	}
 	if agreement, ok := interaction.Preview.(workrun.AppAgreement); ok && interaction.Kind == "app_change" && agreement.Action != "" {
 		result.result.Title = "Review follow-up"
 		result.result.Summary = strings.ToUpper(agreement.Action[:1]) + agreement.Action[1:] + ": " + agreement.Title

@@ -190,6 +190,9 @@ func (c appController) Prepare(ctx context.Context, change workrun.AppChange) (w
 	if change.Setting == "basket" {
 		return c.prepareBasket(change)
 	}
+	if change.Setting == "feature" {
+		return c.prepareFeature(change)
+	}
 	if change.Setting == "noid" {
 		return c.prepareNoid(change)
 	}

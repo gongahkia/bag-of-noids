@@ -1,0 +1,1 @@
+Use calculate for exact totals, elapsed-time shifts, and overlap checks. Copy operands from the latest user correction or verified tool results. Report what was checked and keep an overlap of supplied times distinct from calendar availability.

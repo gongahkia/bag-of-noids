@@ -95,10 +95,15 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	if err := applyUpdateContext(stateDir, request); err != nil {
 		return workrun.Service{}, err
 	}
-	if err := applyMemoryContext(stateDir, request); err != nil {
+	request.Features = currentFeatures(stateDir, settings)
+	if !request.Features.On("memory") {
+		request.LearnFromChats = false
+	} else if err := applyMemoryContext(stateDir, request); err != nil {
 		return workrun.Service{}, err
 	}
-	if err := applyNoteContext(stateDir, request); err != nil {
+	if !request.Features.On("memory") {
+		request.NoteContext = ""
+	} else if err := applyNoteContext(stateDir, request); err != nil {
 		return workrun.Service{}, err
 	}
 	if err := applyKnowledgeSelection(stateDir, request); err != nil {

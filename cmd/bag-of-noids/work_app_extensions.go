@@ -182,6 +182,11 @@ func (c appController) inspectExtensions(query workrun.AppQuery) (any, error) {
 		if item.Builtin {
 			entry["built_in"] = true
 		}
+		if query.ID != "" {
+			if err := describeFeature(c.stateDir, item, entry); err != nil {
+				return nil, err
+			}
+		}
 		if len(item.Manifest.Settings) > 0 {
 			entry["settings"] = item.Manifest.Settings
 			entry["setting_values"] = item.Manifest.SettingValues(pluginSettings(c.stateDir)(item.Manifest.ID))
@@ -567,15 +572,15 @@ func chatExtensions(stateDir string, settings config.Settings, own bool) (instal
 		set = extension.Set{}
 	}
 	all := set
-	chosen := pluginSettings(stateDir)
+	chosen, features := pluginSettings(stateDir), currentFeatures(stateDir, settings)
 	if own {
 		builtins := resolver.LoadBuiltins()
-		builtin, all = pluginInstructions(builtins, chosen), set.With(builtins)
+		builtin, all = pluginInstructions(builtins, chosen, features), set.With(builtins)
 	}
 	if all.Empty() {
 		return "", "", nil
 	}
-	return pluginInstructions(set, chosen), builtin, func(root workspace.Root) []workrun.ExtensionTool {
+	return pluginInstructions(set, chosen, features), builtin, func(root workspace.Root) []workrun.ExtensionTool {
 		return pluginTools(stateDir, all, root)
 	}
 }

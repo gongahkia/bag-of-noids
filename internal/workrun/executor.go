@@ -601,7 +601,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		history := tools.ChatHistory{StateDir: request.StateDir, CurrentConversation: conversation.ID,
 			OriginConversation: request.OriginConversationID, GoalID: request.GoalID, Before: historyBefore,
 			CurrentOnly: request.DisableChatHistory, Semantics: e.Model}
-		historyTools = history.Tools()
+		historyTools = withoutSwitchedOff(request, false, history.Tools())
 		surface = append(surface, historyTools...)
 		if !request.DisableNoteProposals {
 			surface = append(surface, tools.ConsolidateKnowledge{Store: knowledgeStore, GoalID: request.GoalID, ExcludedIDs: request.ExcludedKnowledgeIDs, Review: request.ApproveAppChange})
@@ -825,7 +825,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if err != nil {
 		return outcome, err
 	}
-	request.researchTools = append(request.researchTools, connectedReads...)
+	request.researchTools = withoutSwitchedOff(request, false, append(request.researchTools, connectedReads...))
 	activity := workactivity.New(startedAt)
 	events := make([]agent.Event, 0, 32)
 	var knowledgeEvidenceErr error
@@ -1015,6 +1015,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		defer chatMCP.Close()
 		surface = append(surface, chatMCP)
 	}
+	surface = withoutSwitchedOff(request, len(team) > 0, surface)
 	planSurface := surface
 	surface = filterTaskPlanTools(request, surface)
 	if len(team) > 0 {

@@ -1,0 +1,1 @@
+After doing work, open your reply with what matters most to the person: the answer, the most urgent thing, or what they need to decide, by name and time. Mention a file you made in passing. Don't report on your process: no validation, evidence, tools, staging or what the app declined, unless it changes what they should do.

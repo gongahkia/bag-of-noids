@@ -45,12 +45,15 @@ func pluginSettings(stateDir string) func(string) map[string]json.RawMessage {
 }
 
 // pluginInstructions joins each plugin's guidance with its current settings.
-func pluginInstructions(set extension.Set, chosen func(string) map[string]json.RawMessage) string {
+func pluginInstructions(set extension.Set, chosen func(string) map[string]json.RawMessage, features extension.Features) string {
 	var parts []string
 	for _, item := range set.Installed() {
 		text, err := extension.NewSet(item).Instructions()
 		if err != nil {
 			continue // one unreadable plugin does not silence the others
+		}
+		if item.Builtin {
+			text = features.Guidance(item.Manifest)
 		}
 		if note := item.Manifest.SettingsNote(item.Manifest.SettingValues(chosen(item.Manifest.ID))); note != "" {
 			text = strings.TrimSpace(text + "\n" + note)
@@ -357,7 +360,7 @@ func pluginControls(stateDir string, item extension.Installed, enabled bool) ([]
 			if setting.Type == "number" {
 				kind, text = "number", strconv.FormatFloat(value.(float64), 'f', -1, 64)
 			}
-			actions = append(actions, workapp.ControlAction{Label: setting.Label, Detail: setting.Help, Action: "set-setting", Args: pin(setting.Name), Group: "Settings", Identity: setting.Name, State: "value:" + text,
+			actions = append(actions, workapp.ControlAction{Label: setting.Label, Detail: setting.Help, Action: "set-setting", Args: pin(setting.Name), Save: true, Group: "Settings", Identity: setting.Name, State: "value:" + text,
 				Description: setting.Help, Fields: []workapp.ControlField{{Label: setting.Label, Kind: kind, Value: text, Help: setting.Help}}})
 		}
 	}
@@ -387,7 +390,8 @@ func pluginControls(stateDir string, item extension.Installed, enabled bool) ([]
 		}
 		actions = append(actions, value)
 	}
-	return actions, nil
+	words, err := featureControls(stateDir, item)
+	return append(actions, words...), err
 }
 
 // settingInput turns what a form or switch sent into the setting's type.
@@ -433,7 +437,7 @@ func removeBrokenPlugin(stateDir string, store extension.Store, access extension
 	}); err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	screen, err := extensionList(store, access, settingsStore)
+	screen, err := extensionList(stateDir, store, access, settingsStore)
 	screen.Panel.Notice = "Removed " + id + "."
 	return screen, err
 }

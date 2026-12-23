@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/bag-of-noids/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
 	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
 	"github.com/gongahkia/bag-of-noids/internal/workhome"
 )
@@ -33,7 +34,9 @@ type ControlAction struct {
 	Review                          bool
 	// Preview asks the authoritative controller for a computed review before a
 	// separate save action. Invalid previews retain the editable fields.
-	Preview         bool
+	Preview bool
+	// Save sends the fields at once, for an edit that needs no second look.
+	Save            bool
 	ConnectorID     string
 	ConnectorReview string
 	// Group puts the row under a heading, such as Connected or Available.
@@ -204,7 +207,7 @@ func (m Model) updateControls(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		switch key.String() {
 		case "ctrl+r":
-			if f.Preview {
+			if f.Preview || f.Save {
 				copy := *f
 				copy.Fields = append([]ControlField(nil), f.Fields...)
 				m.controlPreviewReturn = &controlPreviewReturn{m.controlScreen, copy, m.controlField, m.selected}
@@ -400,7 +403,11 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 				if value == "" {
 					value = " "
 				}
-				input := bridgeInput(field.Value, 8192, false)
+				limit, long := 8192, field.Kind == "multiline"
+				if long {
+					limit = extension.MaximumWords
+				}
+				input := bridgeInput(field.Value, limit, long)
 				input.Kind, input.Help = field.Kind, field.Help
 				input.Options = append([]uisnapshot.Option(nil), field.Options...)
 				if field.Kind == "mappings" {
@@ -411,7 +418,11 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 				}
 				p.Rows = append(p.Rows, uisnapshot.Row{Label: field.Label, Detail: value, Input: input})
 			}
-			p.Hints = []uisnapshot.Hint{{Shortcut: "Tab", Action: "next field"}, {Shortcut: "Ctrl+R", Action: "review"}, {Shortcut: "Ctrl+U", Action: "clear"}, {Shortcut: "Esc", Action: "cancel"}}
+			next := "review"
+			if f.Save {
+				next = "Save"
+			}
+			p.Hints = []uisnapshot.Hint{{Shortcut: "Tab", Action: "next field"}, {Shortcut: "Ctrl+R", Action: next}, {Shortcut: "Ctrl+U", Action: "clear"}, {Shortcut: "Esc", Action: "cancel"}}
 		}
 		return p
 	}

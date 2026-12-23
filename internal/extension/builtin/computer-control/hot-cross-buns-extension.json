@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "computer-control",
+  "name": "Computer control",
+  "description": "Reads and acts in a Mac app you share for a task.",
+  "covers": [
+    "desktop_*",
+    "computer_action"
+  ]
+}

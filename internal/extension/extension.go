@@ -61,6 +61,9 @@ type Manifest struct {
 	Checks      []CheckManifest   `json:"checks,omitempty"`
 	Pages       []PageManifest    `json:"pages,omitempty"`
 	Buttons     []ButtonManifest  `json:"buttons,omitempty"`
+	// Words and Covers are for the app's own features only (features.go).
+	Words  []WordsManifest `json:"words,omitempty"`
+	Covers []string        `json:"covers,omitempty"`
 }
 
 // CommandManifest exposes a prompt template through the TUI command palette.

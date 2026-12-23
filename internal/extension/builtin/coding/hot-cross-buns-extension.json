@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "coding",
+  "name": "Coding",
+  "description": "Changes and tests code in a private copy of a project.",
+  "words": [
+    {
+      "name": "working",
+      "title": "How it works on code",
+      "file": "prompts/working.md"
+    }
+  ],
+  "covers": [
+    "code_*",
+    "integrate_code"
+  ]
+}

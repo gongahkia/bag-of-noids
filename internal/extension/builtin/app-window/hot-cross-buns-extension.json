@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "app-window",
+  "name": "App window",
+  "description": "The app's own accent colour, text size, width and motion. Off means the usual look.",
+  "settings": [
+    {"name": "accent", "label": "Accent colour", "type": "choice", "default": "Sage", "choices": ["Sage", "Ocean", "Plum", "Clay", "Ink"]},
+    {"name": "text_size", "label": "Text size", "type": "choice", "default": "Normal", "choices": ["Small", "Normal", "Large"]},
+    {"name": "width", "label": "Chat width", "type": "choice", "default": "Normal", "choices": ["Narrow", "Normal", "Wide"]},
+    {"name": "send_motion", "label": "Animate sent messages", "help": "Your text moves from the message box into the chat.", "type": "switch", "default": true}
+  ]
+}

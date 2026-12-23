@@ -96,6 +96,10 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 				return workapp.ControlScreen{}, err
 			}
 			notice = "Saved."
+		case "set-words", "set-added", "undo-change", "reset-changes":
+			if notice, err = changeFeature(stateDir, action, current, args); err != nil {
+				return workapp.ControlScreen{}, err
+			}
 		case "check-on", "check-off":
 			if len(args) != 3 || !slices.ContainsFunc(current.Manifest.Checks, func(item extension.CheckManifest) bool { return item.Name == args[2] }) {
 				return workapp.ControlScreen{}, errors.New("this plugin has no such check")
@@ -207,14 +211,14 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			}); err != nil {
 				return workapp.ControlScreen{}, err
 			}
-			screen, err := extensionList(store, access, settingsStore)
+			screen, err := extensionList(stateDir, store, access, settingsStore)
 			screen.Panel.Notice = "Removed " + id + ", its previous version and its always-allowed tools."
 			return screen, err
 		default:
 			return workapp.ControlScreen{}, errors.New("unknown plugin action")
 		}
 		if list {
-			screen, err := extensionList(store, access, settingsStore)
+			screen, err := extensionList(stateDir, store, access, settingsStore)
 			screen.Panel.Notice = notice
 			return screen, err
 		}
@@ -238,10 +242,10 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 	if action != "status" || len(args) != 0 {
 		return workapp.ControlScreen{}, errors.New("unknown plugin action")
 	}
-	return extensionList(store, access, settingsStore)
+	return extensionList(stateDir, store, access, settingsStore)
 }
 
-func extensionList(store extension.Store, access extensionaccess.Store, settingsStore config.Store) (workapp.ControlScreen, error) {
+func extensionList(stateDir string, store extension.Store, access extensionaccess.Store, settingsStore config.Store) (workapp.ControlScreen, error) {
 	installed, broken, err := store.ListUsable()
 	if err != nil {
 		return workapp.ControlScreen{}, err
@@ -263,6 +267,10 @@ func extensionList(store extension.Store, access extensionaccess.Store, settings
 	if len(installed) == 0 {
 		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Lines: []string{"None added yet. Try asking: “make yourself a plugin that shows tomorrow’s weather as a card each evening”."}})
 	}
+	tweaks := map[string]extension.Tweak{}
+	if state, err := plugins.OpenState(stateDir); err == nil {
+		tweaks, _ = state.Tweaks()
+	}
 	for i, item := range append(builtins, installed...) {
 		on := pluginEnabled(settings.Extensions, item)
 		group := "Added by you"
@@ -276,6 +284,9 @@ func extensionList(store extension.Store, access extensionaccess.Store, settings
 			}
 		}
 		detail := item.Manifest.Description
+		if !tweaks[item.Manifest.ID].Empty() {
+			detail += " · changed by you"
+		}
 		if detail == "" {
 			detail = plural(len(item.Manifest.Tools), "tool")
 		}
@@ -343,6 +354,9 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 	}
 	if len(toolLines) == 0 {
 		toolLines = []string{"No tools; this plugin only adds instructions."}
+		if len(item.Manifest.Covers) > 0 {
+			toolLines = []string{"Built into the app: " + strings.Join(item.Manifest.Covers, ", ") + ". They go when you switch this off."}
+		}
 	}
 	blocks := []uisnapshot.Block{{Title: "Tools", Lines: toolLines}}
 	var places []string
@@ -418,7 +432,7 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 		blocks = append(blocks, uisnapshot.Block{Title: "Access", Lines: append(accessLines, "Changing access means sending a new version for review.")})
 	}
 	blocks = append(blocks, uisnapshot.Block{Title: "Version", Lines: version})
-	if instructions, err := extensionInstructions(item); err == nil && instructions != "" {
+	if instructions, err := extensionInstructions(item); err == nil && instructions != "" && !item.Builtin {
 		blocks = append(blocks, uisnapshot.Block{Title: "Instructions", Lines: strings.Split(instructions, "\n"), Collapsible: true})
 	}
 	failures, err := access.Failures(id)

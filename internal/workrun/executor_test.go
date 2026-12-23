@@ -21,6 +21,7 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/auth"
 	"github.com/gongahkia/bag-of-noids/internal/connector"
 	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
 	"github.com/gongahkia/bag-of-noids/internal/learning"
 	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 	"github.com/gongahkia/bag-of-noids/internal/workhistory"
@@ -815,20 +816,20 @@ func TestExecutorConnectedRequestNeedsNoInventedOutputFile(t *testing.T) {
 
 func TestWorkGuidanceSavesSteeringAndLearnsFromUse(t *testing.T) {
 	for _, want := range []string{`"setting":"steering"`, "remember how you did that", "steps you actually took"} {
-		if !strings.Contains(appChatGuidance, want) {
+		if !strings.Contains(chatGuidance(extension.Features{}), want) {
 			t.Errorf("work guidance misses %q", want)
 		}
 	}
 }
 
 func TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests(t *testing.T) {
-	if !strings.Contains(appChatGuidance, "at least three earlier days") {
+	if !strings.Contains(chatGuidance(extension.Features{}), "at least three earlier days") {
 		t.Error("work guidance misses routine suggestions")
 	}
 }
 
 func TestWorkGuidanceNamesBrandsSoFollowupsGetALogo(t *testing.T) {
-	if !strings.Contains(appChatGuidance, "spell it the usual way in the title") {
+	if !strings.Contains(chatGuidance(extension.Features{}), "spell it the usual way in the title") {
 		t.Error("work guidance misses follow-up naming")
 	}
 }

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "helpers",
+  "name": "Helpers",
+  "description": "Brings in sub-noids, including your own noids, to work on parts of a bigger task.",
+  "words": [
+    {
+      "name": "using",
+      "title": "When to use helpers",
+      "file": "prompts/using.md"
+    },
+    {
+      "name": "making",
+      "title": "Making new helpers",
+      "file": "prompts/making.md"
+    }
+  ],
+  "covers": [
+    "list_agents",
+    "start_agent",
+    "inspect_agent",
+    "await_agent",
+    "steer_agent",
+    "cancel_agent",
+    "delegate_agents",
+    "create_agent",
+    "agent_profiles"
+  ]
+}

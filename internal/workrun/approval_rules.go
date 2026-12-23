@@ -18,7 +18,7 @@ var alwaysAskSetting = regexp.MustCompile(`(?i)remove|forget|delete|uninstall|cl
 // would let injected text from a page or email become permanent memory.
 var alwaysAskSettings = map[string]bool{"memory": true, "extension_setup": true, "mcp_setup": true, "connection_setup": true, "connections": true,
 	"data_action": true, "retention": true, "memory_sync": true, "usage_limits": true, "folder": true, "output_action": true, "schedule": true,
-	"followup": true, "routine": true}
+	"followup": true, "routine": true, "feature": true, "noid": true}
 
 // rememberScope decides what "Always allow" would cover for one approval.
 // ok is false for approvals that must always ask: external sends and

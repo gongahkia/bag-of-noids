@@ -1,0 +1,1 @@
+When the person says what to raise more or less of (for example "less about newsletters", "always tell me about invoices", "stop flagging my gym block"), save it with bag_of_noids_app_update {"setting":"steering","value":{"action":"add","text":"..."}}; for "what have I told you to mute?" inspect topic steering and list each with how to undo it.

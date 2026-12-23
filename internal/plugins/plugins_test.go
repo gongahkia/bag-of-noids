@@ -1,9 +1,12 @@
 package plugins
 
 import (
+	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -124,5 +127,49 @@ func TestAChecksRunsOnlyForTheVersionItWasSwitchedOnForAndStopsAfterThreeFailure
 	}
 	if on, _ := state.Checks("one"); len(on) != 0 {
 		t.Fatal("still on after three failures in a row")
+	}
+}
+
+func TestAPluginsChangesCanBeUndoneOneByOne(t *testing.T) {
+	store, err := OpenState(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	start, _, _ := store.Shape("reply-style")
+	first := Shape{Tweak: extension.Tweak{Added: "Be brief."}}
+	if err := store.Reshape("reply-style", first, start.Digest(), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Reshape("reply-style", Shape{}, start.Digest(), now); !errors.Is(err, ErrTweaked) {
+		t.Fatalf("a change to an old version was saved: %v", err)
+	}
+	if err := store.SetSetting("reply-style", "gap", json.RawMessage("5")); err != nil {
+		t.Fatal(err)
+	}
+	second, steps, _ := store.Shape("reply-style")
+	if second.Added != "Be brief." || string(second.Settings["gap"]) != "5" || len(steps) != 2 {
+		t.Fatalf("%+v %d", second, len(steps))
+	}
+	if err := store.UndoLast("reply-style", second.Digest()); err != nil {
+		t.Fatal(err)
+	}
+	if tweaks, _ := store.Tweaks(); tweaks["reply-style"].Added != "Be brief." {
+		t.Fatal("undo went back too far")
+	}
+	if err := store.UndoLast("reply-style", first.Digest()); err != nil {
+		t.Fatal(err)
+	}
+	last, steps, _ := store.Shape("reply-style")
+	if !last.Empty() || len(steps) != 0 || store.UndoLast("reply-style", last.Digest()) == nil {
+		t.Fatal("undo did not stop at the start")
+	}
+	for i := range UndoSteps + 5 {
+		if err := store.SetSetting("reply-style", "gap", json.RawMessage(strconv.Itoa(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, steps, _ = store.Shape("reply-style"); len(steps) != UndoSteps {
+		t.Fatalf("kept %d steps", len(steps))
 	}
 }
