@@ -17,7 +17,6 @@ const { outputFiles } = await build({
   bundle: true, write: false, format: "esm", platform: "browser", external: ["/vendor/mermaid-entry.mjs"],
   plugins: [{ name: "local-browser-dependencies", setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/(math-entry|render-deps|icons-entry)\.mjs$/ }, args => ({ path: fileURLToPath(new URL(vendor[args.path.slice(8, -4)], import.meta.url)) }));
-    builder.onResolve({ filter: /^\/bakery\.json$/ }, () => ({ path: fileURLToPath(new URL('../../internal/branding/bakery.json', import.meta.url)) }));
   } }],
 });
 const { updateCard, quietCard, visibleSummary } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));

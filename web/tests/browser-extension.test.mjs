@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lookKey } from '../public/bread-look.mjs';
+import { lookKey } from '../public/noid-look.mjs';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -49,13 +49,13 @@ test('the unpacked extension shares only selected tabs, pauses on takeover and d
   assert.equal(view.capture, false);
   assert.equal(view.tabs[0].url, page);
   const groups = () => worker.evaluate(async () => (await chrome.tabGroups.query({})).map(g => [g.title, g.color]));
-  assert.deepEqual(await groups(), [['🍞', 'cyan']]);
+  assert.deepEqual(await groups(), [['Noids', 'cyan']]);
   assert.equal(await hidden.evaluate(() => document.querySelectorAll('button').length), 1);
   await selected.bringToFront();
   await selected.keyboard.press('Escape');
   await until(async () => (await status()).paused, 'Escape takeover');
   await panel.getByRole('button', { name: 'Resume sharing' }).waitFor();
-  assert.deepEqual(await groups(), [['🍞', 'grey']]);
+  assert.deepEqual(await groups(), [['Noids', 'grey']]);
   assert.equal(await panel.locator('#badge').innerText(), 'Paused');
   await toolbar(worker, 'II', 'Bag of Noids · Paused');
   await shot(panel, 'panel-paused');
@@ -1569,24 +1569,24 @@ test('editable regions accept reviewed plain text and keep the previous body pri
   assert.doesNotMatch(JSON.stringify([link.app.payloads, await link.status()]), /Initial-|Child-|Untouched-|Protected-602/);
 });
 
-test('the side panel shows the same bread as the app and can change it', options, async t => {
+test('the side panel shows the same noid as the app and can change it', options, async t => {
   const link = await companion(t, scenario([]));
   const { panel, desktop, worker, app } = link;
-  const bread = panel.locator('header .bread-avatar');
-  // Before pairing it sleeps; the 3D copy is the extension's own (vendor/bread.js).
-  await panel.locator('header .bread-avatar canvas').waitFor({ timeout: 30000 });
-  await until(async () => (await bread.getAttribute('data-mood')) === 'sleeping', 'asleep before pairing');
+  const noid = panel.locator('header .noid-avatar');
+  // Before pairing it sleeps; the drawing code is the extension's own copy (vendor/noid.js).
+  await panel.locator('header .noid-avatar svg path').first().waitFor({ timeout: 30000 });
+  await until(async () => (await noid.getAttribute('data-mood')) === 'sleeping', 'asleep before pairing');
   await worker.evaluate(port => chrome.storage.local.set({ hcbPort: port }), Number(new URL(app.url).port));
   await click(panel, 'Connect to Bag of Noids');
   const card = desktop.getByRole('alertdialog', { name: 'Connect browser panel' });
   await card.waitFor();
   await click(card, 'Allow');
   await until(async () => (await link.status()).paired, 'paired after Allow');
-  await until(async () => (await bread.getAttribute('data-mood')) === 'idle', 'awake once paired');
-  assert.equal(await bread.getAttribute('aria-label'), 'Bag of Noids: Here. Change your bread');
+  await until(async () => (await noid.getAttribute('data-mood')) === 'idle', 'awake once paired');
+  assert.equal(await noid.getAttribute('aria-label'), 'Bag of Noids: Here. Change your noid');
 
-  await bread.click();
-  const dialog = panel.getByRole('dialog', { name: 'Your bread' });
+  await noid.click();
+  const dialog = panel.getByRole('dialog', { name: 'Your noid' });
   await dialog.waitFor();
   // As in the app: a name and a new look at random, each saved as it is made.
   const saved = async () => { try { return JSON.parse(await readFile(join(app.userData, 'avatar.json'), 'utf8')).look; } catch {} };
@@ -1598,9 +1598,8 @@ test('the side panel shows the same bread as the app and can change it', options
   assert.equal((await saved()).name, 'Pip');
   await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'detached' });
-  // The app's own bread shows it too.
-  await desktop.locator('#bread-avatar.bread-avatar-ready').waitFor({ timeout: 30000 });
-  await until(async () => (await desktop.locator('#bread-name').textContent()) === 'Pip', 'the same bread in the app');
-  await shot(panel, 'side-panel-bread');
+  // The app's own noid shows it too.
+  await until(async () => (await desktop.locator('#noid-name').textContent()) === 'Pip', 'the same noid in the app');
+  await shot(panel, 'side-panel-noid');
   assert.deepEqual(link.errors, []);
 });

@@ -1,4 +1,4 @@
-import { taskBread } from './task-identity.mjs';
+import { taskNoid } from './task-identity.mjs';
 import { panelNodes } from './panel-view.mjs';
 import { sourceChips } from './source-chips.mjs';
 import { focusPath, restoreFocus } from './transcript-focus.mjs';
@@ -30,7 +30,7 @@ import { transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { followupCard, askText, followupCorrection } from './followup-card.mjs';
 import { merge3, changed } from './draft-merge.mjs';
-import { breadAvatar } from './bread-avatar.mjs';
+import { noidAvatar } from './noid-avatar.mjs';
 import { fileReferences } from './file-references.mjs';
 import { browserSharing } from './browser-sharing.mjs';
 import { skillAnswer, skillQuestion } from './browser-activity.mjs';
@@ -593,6 +593,7 @@ function flush() {
   return save();
 }
 input.addEventListener("input", () => {
+  avatar.nudge(.12);
   // Counted even while a draft loads, so the loaded draft never replaces
   // what was typed in the meantime.
   revision++;
@@ -1287,10 +1288,10 @@ const chips = sourceChips({ call, current: () => snapshot.context, browser,
   openSources: (node, run) => { openDetail('Sources', node); detail.dataset.fileRun = run; },
   detailShows: node => dialog.open && detail.contains(node) });
 
-// The bread in the top bar (bread-avatar.mjs); its look is kept on the laptop.
-const avatar = breadAvatar({
-  button: $('bread-avatar'),
-  nameTag: $('bread-name'),
+// The noid over the chat (noid-avatar.mjs); its look is kept on the laptop.
+const avatar = noidAvatar({
+  button: $('noid-avatar'),
+  nameTag: $('noid-name'),
   save: async look => (await call({ op: 'avatar', look })).look,
   onError: error => { issue = error.message; status(); },
 });
@@ -1521,7 +1522,7 @@ function renderTranscript(state) {
         const peer = (state.peers || []).find(item => item.conversation_id === value.task_chat && item.turn_id === value.id);
         const card=element('article',undefined,'turn assistant-task');card.setAttribute('aria-label','Task update');
         const title = value.task_title || (snapshot.tasks || []).find(task => task.id === value.task_chat)?.title || value.text;
-        card.append(taskHandoff({ id: value.task_chat, title, emoji: value.task_emoji, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued, request: value.text,
+        card.append(taskHandoff({ id: value.task_chat, title, look: value.look, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued, request: value.text,
           open: () => void execute(() => openTaskConversation(value.task_chat)) }));
         if (value.task_result || peer?.summary) { const result = element('div', undefined, 'response-content'); result.append(prose(value.task_result || peer.summary)); filePreviews.decorate(result, peer?.run_id); card.append(result); }
         // The task's answer takes Reply and React, as a direct reply would.
@@ -1736,7 +1737,7 @@ function applyFrame(next, fromSaved = false) {
     else { pending = undefined; remember(":pending", null); issue = receipt.error; }
   }
   $("title").textContent = state.primary ? "Bag of Noids" : state.title && !["Bag of Noids","New chat"].includes(state.title) ? state.title : "Task details";
-  if (!state.primary && state.task_thread && state.conversation_id) { const bread = element('span', taskBread(state.conversation_id, state.task_emoji), 'task-bread'); bread.setAttribute('aria-hidden', 'true'); $('title').prepend(bread, document.createTextNode(' ')); }
+  if (!state.primary && state.task_thread && state.conversation_id) $('title').prepend(taskNoid(state.conversation_id, { look: state.look }), document.createTextNode(' '));
   input.placeholder = state.primary ? "Message Bag of Noids…" : "Reply about this task…";
   $('title').classList.toggle('sr-only',!!state.primary);
   document.title = !state.primary && state.conversation_id ? $("title").textContent + " · Bag of Noids" : "Bag of Noids";

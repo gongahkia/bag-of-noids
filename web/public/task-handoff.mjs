@@ -1,11 +1,11 @@
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
-import { taskBread } from './task-identity.mjs';
+import { taskNoid } from './task-identity.mjs';
 
 const labels = { running: 'Working on it', queued: 'Queued', review: 'Needs you', completed: 'Done', failed: 'Needs attention', interrupted: 'Interrupted', stopped: 'Stopped', unconfirmed: 'Unconfirmed' };
-export function taskHandoff({ id, title, emoji, state, continuing = false, open, request }) {
+export function taskHandoff({ id, title, look, state, continuing = false, open, request }) {
   const button = element('button', undefined, 'quiet task-handoff'); button.type = 'button';
-  const bread = element('span', taskBread(id, emoji), 'task-bread'); bread.setAttribute('aria-hidden', 'true');
+  const noid = taskNoid(id, { look, state });
   const copy = element('span', undefined, 'task-handoff-copy');
   const name = String(title || 'Your request').slice(0, 180);
   const action = continuing ? 'Continued task' : 'Opened task', status = labels[state] || 'Awaiting confirmation';
@@ -13,7 +13,7 @@ export function taskHandoff({ id, title, emoji, state, continuing = false, open,
   if (request && String(request).trim() === String(title || '').trim()) copy.append(element('span', action, 'task-handoff-title'));
   else copy.append(element('small', action, 'hint'), element('span', name, 'task-handoff-title'));
   const progress = element('span', status, 'task-handoff-status hint');
-  button.append(bread, copy, progress, icon('chevron-right'));
+  button.append(noid, copy, progress, icon('chevron-right'));
   button.setAttribute('aria-label', `${action}: ${name} · ${status} · Open task conversation`);
   button.addEventListener('click', open);
   return button;

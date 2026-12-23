@@ -1,6 +1,6 @@
 import { conversation, earlierRequests } from './chat.mjs';
 import { activity, button, composer, el } from './activity.mjs';
-import { sidePanelBread } from './bread.mjs';
+import { sidePanelNoid } from './noid.mjs';
 
 const $ = id => document.getElementById(id);
 const port = chrome.runtime.connect({ name: 'noids-panel' });
@@ -23,11 +23,11 @@ revoke.hidden = true;
 document.querySelector('header').append(revoke);
 document.body.append(editor.root);
 let view = {}, tabs;
-const bread = sidePanelBread({ slot: document.querySelector('header .bread'), send });
+const noid = sidePanelNoid({ slot: document.querySelector('header .noid'), send });
 
 function render(state) {
   view = state.view;
-  bread.update(view);
+  noid.update(view);
   $('error').textContent = state.trouble || '';
   $('badge').textContent = !view.paired ? 'Not connected' : !view.session ? 'Connected' : view.paused ? 'Paused' : 'Shared';
   $('badge').dataset.active = String(!!view.paired);

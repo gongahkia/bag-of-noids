@@ -63,8 +63,11 @@ const assets = new Map([
   ['/followup-card.mjs', ['followup-card.mjs', 'text/javascript; charset=utf-8']],
   ['/card.mjs', ['card.mjs', 'text/javascript; charset=utf-8']],
   ['/draft-merge.mjs', ['draft-merge.mjs', 'text/javascript; charset=utf-8']],
-  ['/bread-look.mjs', ['bread-look.mjs', 'text/javascript; charset=utf-8']],
-  ['/bread-avatar.mjs', ['bread-avatar.mjs', 'text/javascript; charset=utf-8']],
+  ['/noid.mjs', ['noid.mjs', 'text/javascript; charset=utf-8']],
+  ['/noid-look.mjs', ['noid-look.mjs', 'text/javascript; charset=utf-8']],
+  ['/noid-avatar.mjs', ['noid-avatar.mjs', 'text/javascript; charset=utf-8']],
+  ['/noid-dialog.mjs', ['noid-dialog.mjs', 'text/javascript; charset=utf-8']],
+  ['/gif.mjs', ['gif.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
@@ -73,7 +76,6 @@ const assets = new Map([
   ["/composer-action.mjs", ["composer-action.mjs", "text/javascript; charset=utf-8"]],
   ["/file-mentions.mjs", ["file-mentions.mjs", "text/javascript; charset=utf-8"]],
   ["/prompt-history.mjs", ["prompt-history.mjs", "text/javascript; charset=utf-8"]],
-  ["/bakery.json", ["../../internal/branding/bakery.json", "application/json"]],
 ["/context-meter.mjs",["context-meter.mjs","text/javascript; charset=utf-8"]],
   ["/event-hooks.mjs", ["event-hooks.mjs", "text/javascript; charset=utf-8"]],
   ["/answer-context.mjs", ["answer-context.mjs", "text/javascript; charset=utf-8"]],
@@ -241,7 +243,7 @@ function projection(host, corrections, raised, avatar) {
     followups: state?.primary ? raised?.current() : undefined,
     state: state && {
       conversation_id: state.conversation_id, title: state.title, recent: state.recent_conversations,
-      primary: state.primary, primary_conversation_id: state.primary_conversation_id, task_thread: !!state.dialogue_task?.parent_id, task_emoji: state.dialogue_task?.task_emoji,
+      primary: state.primary, primary_conversation_id: state.primary_conversation_id, task_thread: !!state.dialogue_task?.parent_id,
       source: state.source,
       recentId: state.recent_id, recentIssue: state.recent_issue, provider: state.provider, model: state.model,
       messages: state.messages, dialogue: state.dialogue, peers: state.dialogue_peers,
@@ -286,7 +288,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return { installed: value.installed, current: value.current, service: runningAsService, supported: ["darwin", "linux", "win32"].includes(spec.platform) };
   }
   const phone = phoneAccess(options.userData);
-  // The bread's look, shared by every screen (avatar-settings.mjs).
+  // The noid's look, shared by every screen (avatar-settings.mjs).
   const avatar = avatarSettings(options.userData ? join(options.userData, 'avatar.json') : undefined);
   // Follow-ups raised in the main chat (followups.mjs): read when a page
   // connects and every few minutes on their own, so a new one shows in an
@@ -372,9 +374,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   }
   await Promise.all([buildBrowserDependencies(), avatar.ready()]);
   const host = new Application({ ...options, env: { ...(options.env ?? process.env), BAG_OF_NOIDS_UI_FRONTEND: 'web',
-    // The model changes the bread through the in-chat settings tool, which
-    // writes this file (work_app_bread.go); the watcher below redraws it.
-    ...(avatar.file ? { BAG_OF_NOIDS_BREAD_FILE: resolve(avatar.file) } : {}) } });
+    // The model changes the noid through the in-chat settings tool, which
+    // writes this file (work_app_look.go); the watcher below redraws it.
+    ...(avatar.file ? { BAG_OF_NOIDS_LOOK_FILE: resolve(avatar.file) } : {}) } });
   const screens = options.pluginScreens ?? pluginScreens(host);
   let profile, notificationRegistration;
   const announcedReviews = new WeakMap();
@@ -398,18 +400,18 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     for (const stream of streams) if (stream.changes && stream.writableLength < 1024 * 1024) stream.write(frame);
   }
   let tail = Promise.resolve(), closing = false;
-  // The model saved a new look (work_app_bread.go): show it everywhere.
-  let breadWatch, breadTimer;
+  // The model saved a new look (work_app_look.go): show it everywhere.
+  let lookWatch, lookTimer;
   if (avatar.file) {
     try {
-      breadWatch = watch(dirname(avatar.file), (event, name) => {
+      lookWatch = watch(dirname(avatar.file), (event, name) => {
         if (name && name !== basename(avatar.file)) return;
-        clearTimeout(breadTimer);
-        breadTimer = setTimeout(() => void avatar.reload().then(changed => { if (changed && !closing) { link.avatarChanged(); broadcast(); } }, () => {}), 80);
+        clearTimeout(lookTimer);
+        lookTimer = setTimeout(() => void avatar.reload().then(changed => { if (changed && !closing) { link.avatarChanged(); broadcast(); } }, () => {}), 80);
       });
-      breadWatch.on('error', () => {});
+      lookWatch.on('error', () => {});
       // Never the reason the process stays up.
-      breadWatch.unref();
+      lookWatch.unref();
     } catch {}
   }
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
@@ -865,7 +867,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         const items = (result.page?.items || []).map(item => {
           const selection = randomUUID();
           chatSelections.set(selection, { owner, context, id: item.id, version: item.version, query, tasksOnly: body.tasksOnly === true, after: body.after || '' });
-          return { id: item.id, task_emoji: item.task_emoji, title: item.title, snippet: item.snippet, match: item.match, pinned: item.pinned, archived: item.archived, updated_at: item.updated_at, selection };
+          return { id: item.id, title: item.title, snippet: item.snippet, match: item.match, pinned: item.pinned, archived: item.archived, updated_at: item.updated_at, selection };
         });
         while (chatSelections.size > 10000) chatSelections.delete(chatSelections.keys().next().value);
         return { items, next: result.page?.next || '', incomplete: !!result.page?.incomplete, skipped: result.page?.skipped || 0 };
@@ -1259,7 +1261,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         if (gate.share) return await shareRequest(req, res);
         origin = gate.origin;
         if (!gate.device) {
-          // Before pairing, the bundled icons only (the bread may be personal).
+          // Before pairing, the bundled icons only (the noid may be personal).
           const asset = assets.get(new URL(req.url, 'http://phone.invalid').pathname) ?? assets.get('/icon-192.png');
           const data = await readFile(new URL("./public/" + asset[0], import.meta.url));
           res.writeHead(200, { ...headers, "Content-Type": asset[1] });
@@ -1315,7 +1317,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         res.writeHead(200, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
         return res.end(data);
       }
-      // The bread as the app's icons once a page has drawn them
+      // The noid as the app's icons once a page has drawn them
       // (avatar-settings.mjs); the bundled icons until then.
       if (req.method === "GET" && ["/icon-192.png", "/icon-512.png", "/favicon.png", "/favicon.ico"].includes(url.pathname)) {
         const size = url.pathname === "/icon-512.png" ? 512 : url.pathname === "/icon-192.png" ? 192 : 32;
@@ -1505,7 +1507,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
-      clearInterval(ping); clearInterval(followupTimer); clearInterval(basketTimer); breadWatch?.close(); clearTimeout(breadTimer); clearTimeout(frameTimer);
+      clearInterval(ping); clearInterval(followupTimer); clearInterval(basketTimer); lookWatch?.close(); clearTimeout(lookTimer); clearTimeout(frameTimer);
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();

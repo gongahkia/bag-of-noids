@@ -137,7 +137,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       preview: picture && { session: picture.session, tab: picture.tab, at: picture.at }, focus: session && controller.focus,
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
-      // The bread's look, the same on every screen (avatar-settings.mjs).
+      // The noid's look, the same on every screen (avatar-settings.mjs).
       avatar: avatar?.(),
       ...(include ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope, skillQuestion: question,
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
@@ -476,7 +476,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   }
 
   return {
-    // The bread's look changed: the side panel picks it up on its next poll.
+    // The noid's look changed: the side panel picks it up on its next poll.
     avatarChanged() { changed(); },
     async desktop(body, port) {
       expire();
@@ -593,7 +593,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       }
       if (body.op === 'share') { await share(body, port); return status(); }
       if (body.op === 'send') return send(binding, body);
-      // A new look for the bread, chosen in the side panel.
+      // A new look for the noid, chosen in the side panel.
       if (body.op === 'avatar') {
         if (peer !== binding || !bound(binding) || !setAvatar) denied();
         await setAvatar(body.look);

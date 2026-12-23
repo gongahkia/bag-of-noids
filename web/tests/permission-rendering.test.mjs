@@ -8,7 +8,6 @@ const result = await build({
  stdin: { contents: 'export {settingsView} from "./public/views.mjs";export {inlineApproval} from "./public/reviews.mjs";export {composerProgress} from "./public/task-inspector.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
  bundle: true, write: false, platform: 'browser', format: 'esm',
  plugins: [{ name: 'local-assets', setup(builder) {
-  builder.onResolve({ filter: /^\/bakery\.json$/ }, () => ({ path: fileURLToPath(new URL('../../internal/branding/bakery.json', import.meta.url)) }));
   builder.onResolve({ filter: /^\/vendor\/(render-deps|icons-entry)\.mjs$/ }, args => ({ path: fileURLToPath(new URL('..' + args.path.replace('/vendor', ''), import.meta.url)) }));
  } }],
 });

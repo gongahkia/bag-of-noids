@@ -1,7 +1,7 @@
 import { eligibleSite, pairCode, rulesFor } from './scope.mjs';
 
 const panelURL = chrome.runtime.getURL('panel.html');
-const groupTitle = '🍞';
+const groupTitle = 'Noids';
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fault = message => { throw new Error(message); };
 const problem = code => Object.assign(new Error('Check the shared tabs and try again.'), { code });
@@ -87,14 +87,14 @@ async function removeGroup(saved) {
   if (ours.length) await chrome.tabs.ungroup(ours).catch(() => {});
   await chrome.storage.session.remove('cleanup');
 }
-// The toolbar icon is the person's bread once the side panel has drawn it
-// (bread.mjs keeps 16 and 32 pixel PNGs in local storage).
-async function showBreadIcon() {
-  const { breadIcon } = await chrome.storage.local.get('breadIcon');
-  if (!breadIcon?.[16] || !breadIcon?.[32]) return;
+// The toolbar icon is the person's noid once the side panel has drawn it
+// (noid.mjs keeps 16 and 32 pixel PNGs in local storage).
+async function showNoidIcon() {
+  const { noidIcon } = await chrome.storage.local.get('noidIcon');
+  if (!noidIcon?.[16] || !noidIcon?.[32]) return;
   const imageData = {};
   for (const size of [16, 32]) {
-    const bytes = Uint8Array.from(atob(breadIcon[size]), c => c.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(noidIcon[size]), c => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
     const canvas = new OffscreenCanvas(size, size), context = canvas.getContext('2d');
     context.drawImage(bitmap, 0, 0, size, size);
@@ -102,8 +102,8 @@ async function showBreadIcon() {
   }
   await chrome.action.setIcon({ imageData });
 }
-void showBreadIcon().catch(() => {});
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.breadIcon) void showBreadIcon().catch(() => {}); });
+void showNoidIcon().catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.noidIcon) void showNoidIcon().catch(() => {}); });
 let cleaning = chrome.storage.session.get('cleanup').then(({ cleanup }) => removeGroup(cleanup));
 
 async function check(item, current) {

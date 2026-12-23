@@ -45,7 +45,7 @@ button { border: 0; border-radius: .35rem; background: transparent; padding: .3r
 .history nav button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-settings { display: flex; flex-wrap: wrap; }
 main { display: flex; flex-direction: column; min-height: calc(100dvh - 3.3rem); }
-/* Room at the top for the bread floating over the conversation. */
+/* Room at the top for the noid floating over the conversation. */
 .paper { width: min(var(--measure), calc(100% - 2rem)); margin: clamp(4.2rem, 10vh, 6rem) auto 1.2rem; flex: 1; }
 h1 { margin: 0 0 2.1rem; font-size: clamp(1.65rem, 4vw, 2rem); line-height: 1.2; font-weight: 650; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .turn { margin: 0 0 1.4rem; overflow-wrap: anywhere; }
@@ -119,7 +119,6 @@ dialog[open]::backdrop { opacity: 1; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 520px) { .paper { margin-top: 3.6rem; } h1 { margin-bottom: 1.5rem; } }
 
-.bread { font-size: 1.05rem; line-height: 1; }
 .turn > :last-child { margin-bottom: 0; }
 .turn blockquote { border-left: 3px solid #deddd9; padding-left: 1rem; margin: 1rem 0; }
 .turn table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1.25rem 0; font-size: .92rem; }
@@ -994,10 +993,10 @@ a.view-link small { display: block; color: var(--muted); }
   .model-picker #model-label { max-width: 34vw; }
 }
 
-.task-bread { flex: 0 0 auto; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-weight: 400; font-variant-emoji: emoji; }
-.chat-row > .task-bread { flex: 0 0 1.25em; overflow: visible; }
+.noid-icon { flex: 0 0 auto; width: 1.45em; height: 1.45em; vertical-align: -.38em; overflow: visible; }
+.chat-row > .noid-icon { flex: 0 0 auto; width: 1.45em; height: 1.45em; vertical-align: -.38em; overflow: visible; }
 .assistant-task > .task-handoff { display: flex; max-width: 100%; gap: .65rem; text-align: left; }
-.task-handoff > .task-bread { font-size: 1.2rem; }
+.task-handoff > .noid-icon { flex: 0 0 auto; width: 1.45em; height: 1.45em; vertical-align: -.38em; overflow: visible; }
 .task-handoff-copy { display: grid; min-width: 0; line-height: 1.5; }
 .task-handoff-copy > small { font-size: .72rem; }
 .task-handoff-title { font-weight: 500; overflow-wrap: anywhere; }
@@ -1332,30 +1331,23 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
   .info-card-image { flex-basis: 2rem; width: 2rem; height: 2rem; }
 }
 
-/* The bread floats at the top centre of the conversation column, its name
-   in a pill under it, and the chat scrolls under it (bread-avatar.mjs). It
+/* The noid floats at the top centre of the conversation column, its name
+   in a pill under it, and the chat scrolls under it (noid-avatar.mjs). It
    stays centred over the chat when the browser pane takes the right side. */
-.bread-perch { position: fixed; z-index: 4; top: .4rem; left: 50%; translate: -50% 0; display: grid; justify-items: center; pointer-events: none; }
-.local-browser-open .bread-perch { left: calc(var(--browser-chat-width, 50vw) / 2); }
-.bread-perch > * { pointer-events: auto; }
-.bread-name { margin-top: -.55rem; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .12rem .6rem;
+.noid-perch { position: fixed; z-index: 4; top: .3rem; left: 50%; translate: -50% 0; display: grid; justify-items: center; pointer-events: none; }
+.local-browser-open .noid-perch { left: calc(var(--browser-chat-width, 50vw) / 2); }
+.noid-perch > * { pointer-events: auto; }
+.noid-name { margin-top: -.5rem; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .12rem .6rem;
   border-radius: 999px; background: var(--paper); color: #37352f; font-size: .76rem; font-weight: 500; line-height: 1.35;
-  box-shadow: 0 .1rem .45rem #3527191f; pointer-events: none; }
-/* Messages fade out as they scroll up under the bread. */
+  box-shadow: 0 .1rem .45rem #26223a1f; pointer-events: none; }
+/* Messages fade out as they scroll up under the noid. */
 .top::after { content: ''; position: absolute; inset: 100% 0 auto; height: 3.4rem; pointer-events: none;
   background: linear-gradient(var(--paper), color-mix(in srgb, var(--paper) 0%, transparent)); }
-.bread-avatar { display: inline-grid; place-items: center; width: 4.5rem; height: 4.5rem; flex: 0 0 4.5rem; padding: 0; border-radius: 50%;
-  border: 2px solid var(--paper); background: radial-gradient(circle at 50% 35%, #fffaf0 0, #f4e8d6 75%); cursor: pointer; overflow: hidden;
-  box-shadow: 0 .3rem 1rem #3527191c; transition: box-shadow 160ms ease-out, transform 160ms ease-out; }
-@media (max-width: 520px) { .bread-avatar { width: 3.6rem; height: 3.6rem; flex-basis: 3.6rem; } .bread-name { font-size: .7rem; max-width: 8.5rem; } }
-.bread-avatar:hover { box-shadow: 0 .3rem 1rem #3527191c, 0 0 0 3px rgba(217, 160, 91, .25); }
-.bread-avatar:active { transform: scale(.94); }
-.bread-avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bread-avatar canvas { width: 100%; height: 100%; display: block; }
-.bread-avatar-fallback { font-size: 2.2rem; line-height: 1; }
-.bread-avatar[data-mood="waiting"] { box-shadow: 0 .3rem 1rem #3527191c, 0 0 0 3px rgba(224, 122, 47, .55); }
-.bread-avatar[data-mood="sleeping"] { filter: saturate(.6); }
-@media (prefers-reduced-motion: reduce) { .bread-avatar { transition: none; } }
+.noid-avatar { display: inline-grid; place-items: center; width: 5.2rem; height: 5.2rem; flex: 0 0 5.2rem; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; filter: drop-shadow(0 .25rem .5rem #26223a26); }
+.noid-avatar svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.noid-avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 520px) { .noid-avatar { width: 4.2rem; height: 4.2rem; flex-basis: 4.2rem; } .noid-name { font-size: .7rem; max-width: 8.5rem; } }
 
 /* Messages written on a phone while the laptop sleeps (send-later.mjs). */
 .send-later { margin: .5rem 0; padding: .7rem .8rem; border: 1px dashed var(--line); border-radius: .7rem; }

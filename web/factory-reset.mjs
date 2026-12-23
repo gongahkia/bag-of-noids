@@ -7,7 +7,7 @@
 // connection keys in the Keychain, and refuses, deleting nothing, while other
 // work uses the profile or background checks run. Only then does this clear
 // what the web app keeps itself: its keys and saved passwords in the Keychain
-// and its own folder (the bread, drafts, follow-ups, phone pairing, logs and
+// and its own folder (the noid, drafts, follow-ups, phone pairing, logs and
 // the default workspace). Sign-ins of Codex, Claude Code and other agent tools
 // live in their own folders and stay. Tests use NOIDS_TEST_SECRETS_DIR and never
 // touch the real Keychain.

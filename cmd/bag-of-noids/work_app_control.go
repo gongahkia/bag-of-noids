@@ -136,8 +136,8 @@ func (c appController) Inspect(ctx context.Context, query workrun.AppQuery) (any
 		return status, err
 	case "basket":
 		return c.inspectBasket(ctx)
-	case "bread":
-		return c.inspectBread()
+	case "look":
+		return c.inspectLook()
 	default:
 		return nil, fmt.Errorf("unknown Bag of Noids app topic %q", query.Topic)
 	}
@@ -188,8 +188,8 @@ func (c appController) Prepare(ctx context.Context, change workrun.AppChange) (w
 	if change.Setting == "basket" {
 		return c.prepareBasket(change)
 	}
-	if change.Setting == "bread" {
-		return c.prepareBread(change)
+	if change.Setting == "look" {
+		return c.prepareLook(change)
 	}
 	if change.Setting == "routine" {
 		return c.prepareRoutine(change)

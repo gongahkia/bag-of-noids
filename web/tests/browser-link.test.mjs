@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { browserLink } from '../browser-link.mjs';
-import { DEFAULT_LOOK } from '../public/bread-look.mjs';
+import { DEFAULT_LOOK } from '../public/noid-look.mjs';
 import { fixture } from './fixture.mjs';
 
 const origin = 'chrome-extension://' + 'a'.repeat(32);
@@ -539,22 +539,22 @@ test('allowing a fill for this page covers the next field but a click asks again
   await extension({ op: 'review', id: click.id, session, policy, approved: false });
 });
 
-test('the side panel shows the saved bread and can change it once paired', async t => {
+test('the side panel shows the saved noid and can change it once paired', async t => {
   const { app, pair, extension } = await client(t);
-  await extension({ op: 'avatar', look: { kind: 'toast' } }, 403);
+  await extension({ op: 'avatar', look: { shape: 'star' } }, 403);
   await pair();
   const before = await extension({ op: 'next' });
   assert.deepEqual(before.view.avatar, DEFAULT_LOOK);
-  await extension({ op: 'avatar', look: { kind: 'baguette', color: '#E8A0A8', texture: 'floured', hat: 'chef', held: 'whisk', limbs: '#C2413B', extra: 1 } });
-  const look = { ...DEFAULT_LOOK, kind: 'baguette', color: '#e8a0a8', texture: 'floured', hat: 'chef', held: 'whisk', limbs: '#c2413b' };
+  await extension({ op: 'avatar', look: { shape: 'cloud', color: '#E8A0A8', accent: '#C2413B', finish: 'rings', eyes: 'happy', move: 'bounce', extra: 1 } });
+  const look = { ...DEFAULT_LOOK, shape: 'cloud', color: '#e8a0a8', accent: '#c2413b', finish: 'rings', eyes: 'happy', move: 'bounce' };
   const after = await extension({ op: 'next', version: before.view.version });
   assert.deepEqual(after.view.avatar, look);
   // The app's own pages get the same look with their state.
   assert.deepEqual((await page(app)).avatar, look);
   // And a change made in the app reaches the side panel.
   const response = await fetch(app.url + '/api/action', { method: 'POST', headers: { 'content-type': 'application/json', origin: app.url },
-    body: JSON.stringify({ op: 'avatar', look: { kind: 'brioche' } }) });
+    body: JSON.stringify({ op: 'avatar', look: { shape: 'drop' } }) });
   assert.equal(response.status, 200);
   const latest = await extension({ op: 'next', version: after.view.version });
-  assert.deepEqual(latest.view.avatar, { ...DEFAULT_LOOK, kind: 'brioche' });
+  assert.deepEqual(latest.view.avatar, { ...DEFAULT_LOOK, shape: 'drop' });
 });

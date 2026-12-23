@@ -23,7 +23,7 @@ web/node_modules/.package-lock.json: web/package.json web/package-lock.json
 runtime:
 	node scripts/build-runtime.mjs
 
-# The browser extension's own copy of the 3D bread.
+# The browser extension's own copy of the noid.
 extension: setup
 	node web/build.mjs extension
 

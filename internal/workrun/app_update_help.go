@@ -43,8 +43,8 @@ setting:connections value:{ids:[...]}. Select already configured accounts for fu
 		return `setting:shortcuts value:{action,shortcut}. Use an inspected existing action; shortcut:default resets it. Reserved keys and platform resolution are host-validated.`
 	case "basket":
 		return `setting:basket value:{action:ask|answer|decline,...}. ask needs friend (id, state joined) and kind: free_busy or plans with start and end (RFC3339 with offset, at most 14 days), setup with nothing else, or question with text. answer needs question (an id from waiting_for_you) and text; decline needs question. There is no plain message: to tell a friend something, answer what they asked, or send it as kind question. The person reviews the exact words before anything is sent, so propose it directly. Put in an answer only what the person said to share, or facts they just asked you to share. Answers arrive later: say so instead of waiting, and inspect topic basket when they ask.`
-	case "bread":
-		return `setting:bread value:{kind?,color?,texture?,hat?,eyewear?,neck?,held?,feet?,eyes?,mouth?,cheeks?,marks?,limbs?,name?}. Send only the fields that change, each as an id from the inspected options (colours and limbs may be any #rrggbb); none takes an extra off. Pick what best matches the person's description yourself, then reply briefly in your own words with what changed.`
+	case "look":
+		return `setting:look value:{shape?,color?,accent?,finish?,eyes?,move?,name?}. Send only the fields that change, each as an id from the inspected options (color and accent may be any #rrggbb). Pick what best matches the person's description yourself, then reply briefly in your own words with what changed.`
 	case "voice":
 		return `setting:voice value:{enabled,spoken_replies,provider,model,language,rate}. Transcription is off by default. Inspect installed/configured voice choices; downloads and provider setup require their dedicated Models controls.`
 	default:

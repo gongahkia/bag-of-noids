@@ -16,9 +16,7 @@ const { outputFiles } = await build({
   define: { PACKAGE_VERSION: JSON.stringify(mathjaxPackage.version) },
     bundle: true, write: false, format: "esm", platform: "browser",
   external: ["/vendor/mermaid-entry.mjs"],
-  plugins: [{ name: 'bakery-catalog', setup(builder) {
-    builder.onResolve({filter:/^\/bakery\.json$/},()=>({path:fileURLToPath(new URL('../../internal/branding/bakery.json',import.meta.url))}));
-  } }, { name: "local-browser-dependencies", setup(builder) {
+  plugins: [{ name: "local-browser-dependencies", setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/math-entry\.mjs$/ }, () => ({
       path: fileURLToPath(new URL("../math-entry.mjs", import.meta.url)),
     }));
@@ -30,7 +28,7 @@ const { outputFiles } = await build({
     }));
   } }],
 });
-const { memorySyncView, sourceChip, taskConversations, technicalActivity, taskBread, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+const { memorySyncView, sourceChip, taskConversations, technicalActivity, taskNoid, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
 
 test('Plan is scoped to active retained planning rather than draft preferences or ordinary chat',()=>{
   assert.equal(currentPlan(),null);assert.equal(currentPlan({plans:[],peers:[]}),null);
@@ -1571,21 +1569,21 @@ test('the retained task list requests only agent-created conversations and keeps
 });
 
 
-test('bread handoffs name the task, distinguish continuation and keep identity across surfaces', async () => {
+test('task handoffs name the task, distinguish continuation and keep identity across surfaces', async () => {
+  // Two noids are the same one when their bodies have the same colours.
+  const colour=node=>[...node.querySelectorAll('.noid-icon stop')].slice(0,2).map(stop=>stop.getAttribute('stop-color')).join();
   let opened = 0;
   const first = taskHandoff({id:'research-2025',title:'2025 Iran war',state:'running',open:()=>opened++});
   const follow = taskHandoff({id:'research-2025',title:'2025 Iran war',state:'completed',continuing:true,open:()=>opened++});
-  assert.equal(first.querySelector('.task-bread').textContent,follow.querySelector('.task-bread').textContent);
+  assert.equal(colour(first),colour(follow));
   assert.match(first.getAttribute('aria-label'),/Opened task: 2025 Iran war · Working on it/);
   assert.match(follow.getAttribute('aria-label'),/Continued task: 2025 Iran war · Done/);
-  assert.equal(first.querySelector('.task-bread').getAttribute('aria-hidden'),'true');
-  assert.equal(first.querySelector('.task-bread').childElementCount,0);
-  assert.match(first.querySelector('.task-bread').textContent,/^\p{Emoji_Presentation}$/u);
+  assert.equal(first.querySelector('.noid-icon').getAttribute('aria-hidden'),'true');
   first.click();assert.equal(opened,1);
   const unknown = taskHandoff({id:'unconfirmed',title:'Check my inbox',open(){}});
   assert.match(unknown.textContent,/Awaiting confirmation/);assert.doesNotMatch(unknown.textContent,/Working on it/);
   const menu=chatMenu({tasksOnly:true,request:async()=>({items:[{id:'research-2025',title:'2025 Iran war',selection:'selected'}]}),open(){}});
-  await menu.load('main');assert.equal(menu.element.querySelector('.task-bread').textContent,taskBread('research-2025'));
+  await menu.load('main');assert.equal(colour(menu.element),colour(first));
   const unsafe=taskHandoff({id:'safe',title:'<script>bad()</script>',state:'failed',open(){}});assert.equal(unsafe.querySelector('script'),null);
 });
 
@@ -1609,12 +1607,12 @@ test('technical activity lists checked apps, hides internal services and exposes
 });
 
 
-test('new bakery assignments are native emoji while legacy task identities stay stable', () => {
-  assert.equal(taskBread('research-2025','🧁'),'🧁');
-  assert.equal(taskBread('research-2025','<svg>'),taskBread('research-2025'));
-  const handoff=taskHandoff({id:'new-task',title:'Report',emoji:'🥧',open(){}});
-  assert.equal(handoff.querySelector('.task-bread').textContent,'🥧');
-  assert.equal(handoff.querySelector('.task-bread').childElementCount,0);
+test('a task keeps its own noid, and one of the person’s noids brings its own look', () => {
+  const colours=node=>[...node.querySelectorAll('stop')].map(stop=>stop.getAttribute('stop-color')).join();
+  assert.equal(colours(taskNoid('research-2025')),colours(taskNoid('research-2025')));
+  assert.notEqual(colours(taskNoid('research-2025')),colours(taskNoid('another-task')));
+  const chosen=taskHandoff({id:'new-task',title:'Report',look:{shape:'star',color:'#3d6bff',accent:'#62d6ff',finish:'flat'},open(){}});
+  assert.ok(chosen.querySelector('.noid-icon path[fill="#3d6bff"]'));
 });
 
 test('repeated tools share a live count while every call and mixed outcome stays inspectable', () => {

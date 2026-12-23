@@ -90,10 +90,10 @@ test('a failed Work run exposes its own public reason alongside successful tools
 
 test('open completed task conversations remain inspectable under the robot without becoming active agents', () => {
   const parent={state:{conversation_id:'main'}};
-  const child={closed:false,state:{conversation_id:'research',title:'Report',dialogue_task:{parent_id:'main',task_emoji:'🥧'},messages:[{text:'A result',activity:finished}]}};
+  const child={closed:false,state:{conversation_id:'research',title:'Report',dialogue_task:{parent_id:'main'},messages:[{text:'A result',activity:finished}]}};
   const host=fixture([parent,child],parent,[]);
   host.sessions.canOpen=id=>['main','research'].includes(id);
   const tasks=taskSummaries(host);
-  assert.equal(tasks.length,1);assert.equal(tasks[0].open,true);assert.equal(tasks[0].active,false);assert.equal(tasks[0].task_emoji,'🥧');
+  assert.equal(tasks.length,1);assert.equal(tasks[0].open,true);assert.equal(tasks[0].active,false);
   child.closed=true;assert.equal(taskSummaries(host).length,0);
 });

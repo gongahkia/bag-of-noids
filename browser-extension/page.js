@@ -169,7 +169,7 @@
     const ring = document.createElement('span'), tag = document.createElement('span');
     ring.className = 'ring';
     tag.className = 'tag';
-    tag.textContent = '🍞 Noids';
+    tag.textContent = 'Noids';
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 22 26');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -228,7 +228,7 @@
     const verb = { click: 'Click', fill: 'Fill in', select: 'Choose', press: 'Press', upload: 'Upload', download: 'Download' };
     // One label says what will happen, with the value when there is one.
     const shown = typeof value === 'string' && value ? ' · ' + (value.length > 40 ? value.slice(0, 39) + '…' : value) : '';
-    label.textContent = '🍞 ' + (verb[action] || 'Review') + shown;
+    label.textContent = (verb[action] || 'Review') + shown;
     label.style.maxWidth = 'min(80vw, 420px)';
     label.style.overflow = 'hidden';
     label.style.textOverflow = 'ellipsis';
@@ -296,7 +296,7 @@
       pill.className = 'pill';
       pill.append(document.createElement('span'), document.createElement('span'), document.createElement('b'), document.createElement('small'));
       pill.children[0].className = 'dot';
-      pill.children[1].textContent = '🍞';
+      pill.children[1].textContent = '●';
       shadow.append(style, glow, pill);
       presence.pill = pill;
     }
