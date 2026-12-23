@@ -10,5 +10,5 @@ export async function reviewFixture() {
   let app;
   try { app = await startWeb({ binary, workspace, userData: join(root, 'app'), env: { ...process.env, BAG_OF_NOIDS_STATE_DIR: join(root, 'state'), BAG_OF_NOIDS_CONFIG_DIR: join(root, 'config') } }, 0); }
   catch (error) { await rm(root, { recursive: true, force: true }); throw error; }
-  return { url: app.url, async close() { try { await app.close(); } finally { await rm(root, { recursive: true, force: true }); } } };
+  return { url: app.url, async close() { try { await app.close(); } finally { await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } } };
 }

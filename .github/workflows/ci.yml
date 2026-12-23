@@ -219,7 +219,9 @@ jobs:
           npm ci --prefix app-host
           npm ci --prefix web
           node scripts/build-runtime.mjs
-          node --test web/tests/*.test.mjs
+          # Something a work-journeys test starts keeps node open on Windows after
+          # every test has passed, so files end once their tests are done.
+          node --test --test-force-exit web/tests/*.test.mjs
           BAG_OF_NOIDS_INDEPENDENCE_BINARY="$PWD/runtime/bag-of-noids-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
           node --test scripts/google-oauth-build.test.mjs scripts/update.test.mjs
           node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
