@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	hotcrossbunsbrowser "github.com/gongahkia/hot-cross-buns/internal/browser"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	noidsbrowser "github.com/gongahkia/bag-of-noids/internal/browser"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 type BrowserSessionOptions struct {
 	SessionID  string
 	TextOnly   bool
-	Controller hotcrossbunsbrowser.Controller
+	Controller noidsbrowser.Controller
 	Policy     CommandPolicy
 }
 
@@ -59,7 +59,7 @@ func BrowserSessionTools(options BrowserSessionOptions) []agent.Tool {
 
 type browserSessionTool struct {
 	sessionID  string
-	controller hotcrossbunsbrowser.Controller
+	controller noidsbrowser.Controller
 	policy     CommandPolicy
 }
 
@@ -92,8 +92,8 @@ func (tool browserTabsTool) Execute(ctx context.Context, raw json.RawMessage) (a
 		return agent.ToolResult{}, err
 	}
 	return browserSuccess(struct {
-		Tabs    []hotcrossbunsbrowser.Tab    `json:"tabs"`
-		Uploads []hotcrossbunsbrowser.Upload `json:"uploads,omitempty"`
+		Tabs    []noidsbrowser.Tab    `json:"tabs"`
+		Uploads []noidsbrowser.Upload `json:"uploads,omitempty"`
 	}{Tabs: tabs, Uploads: session.AllowedUploads})
 }
 
@@ -156,7 +156,7 @@ func (tool browserScreenshotTool) Execute(ctx context.Context, raw json.RawMessa
 	if !session.VisualCapture {
 		return agent.ToolResult{}, errors.New("developer has not enabled model-visible screenshots for this browser session")
 	}
-	if session.Mode == hotcrossbunsbrowser.ModeExtension {
+	if session.Mode == noidsbrowser.ModeExtension {
 		if err := tool.approve(ctx, "screenshot", arguments.TabID, "Visible page only"); err != nil {
 			return agent.ToolResult{}, err
 		}
@@ -166,7 +166,7 @@ func (tool browserScreenshotTool) Execute(ctx context.Context, raw json.RawMessa
 		return agent.ToolResult{}, err
 	}
 	result, err := browserSuccess(struct {
-		Artifact hotcrossbunsbrowser.Artifact `json:"artifact"`
+		Artifact noidsbrowser.Artifact `json:"artifact"`
 	}{Artifact: capture.Artifact})
 	if err != nil {
 		return agent.ToolResult{}, err
@@ -197,7 +197,7 @@ func (tool browserNavigateTool) Execute(ctx context.Context, raw json.RawMessage
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	if len(arguments.URL) > maxBrowserValueBytes || !hotcrossbunsbrowser.AllowsURL(session.Origins, arguments.URL) {
+	if len(arguments.URL) > maxBrowserValueBytes || !noidsbrowser.AllowsURL(session.Origins, arguments.URL) {
 		return agent.ToolResult{}, errors.New("browser URL origin is not approved for this session; use the CLI or TUI to grant the exact origin")
 	}
 	if err := tool.approve(ctx, "navigate", arguments.TabID, arguments.URL); err != nil {
@@ -332,7 +332,7 @@ func (tool browserDownloadTool) Execute(ctx context.Context, raw json.RawMessage
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
 	return browserSuccess(struct {
-		Artifact hotcrossbunsbrowser.Artifact `json:"artifact"`
+		Artifact noidsbrowser.Artifact `json:"artifact"`
 	}{Artifact: artifact})
 }
 
@@ -366,7 +366,7 @@ func (tool browserUploadTool) Execute(ctx context.Context, raw json.RawMessage) 
 }
 
 func (browserSignInTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_sign_in", Description: "Sign in on a shared tab's sign-in page with the username and password the user saved for that exact site in Hot Cross Buns (Settings > Secure Store). Use it when a page asks for a username or password: you never see or type the password. Hot Cross Buns fills the visible sign-in fields and submits that form, only over HTTPS on the saved site. It always requires fresh user approval. If no password is saved for the site, pause for the user to sign in.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128}}}`)}
+	return agent.ToolDefinition{Name: "browser_sign_in", Description: "Sign in on a shared tab's sign-in page with the username and password the user saved for that exact site in Bag of Noids (Settings > Secure Store). Use it when a page asks for a username or password: you never see or type the password. Bag of Noids fills the visible sign-in fields and submits that form, only over HTTPS on the saved site. It always requires fresh user approval. If no password is saved for the site, pause for the user to sign in.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128}}}`)}
 }
 
 func (tool browserSignInTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
@@ -374,16 +374,16 @@ func (tool browserSignInTool) Execute(ctx context.Context, raw json.RawMessage) 
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	signer, ok := tool.controller.(hotcrossbunsbrowser.SignInController)
+	signer, ok := tool.controller.(noidsbrowser.SignInController)
 	if !ok {
-		return agent.ToolResult{}, hotcrossbunsbrowser.ErrSignInUnavailable
+		return agent.ToolResult{}, noidsbrowser.ErrSignInUnavailable
 	}
 	session, err := tool.controller.Session(ctx, tool.sessionID)
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	if session.Mode != hotcrossbunsbrowser.ModeExtension {
-		return agent.ToolResult{}, hotcrossbunsbrowser.ErrSignInUnavailable
+	if session.Mode != noidsbrowser.ModeExtension {
+		return agent.ToolResult{}, noidsbrowser.ErrSignInUnavailable
 	}
 	// The review names the site and the saved account; the password is
 	// added by the local web host when the extension receives the command.

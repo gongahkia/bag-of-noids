@@ -4,7 +4,7 @@ export function validateRemoteAction(a,target){
   const allowed=['id','run_id','target','operation','specialist','question','instruction','answers','decision_id','preview_digest','approved'];
   if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!allowed.includes(k))||!hex32.test(a.id)||!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(a.run_id)||!['cancel','steer','answer','decision'].includes(a.operation)||Buffer.byteLength(JSON.stringify(a))>24576)throw new Error('Invalid semantic action.');
   const b=a.target;
-  if(!b||Object.keys(b).some(k=>!['id','backend','owner','generation','incarnation'].includes(k))||b.id!==target||!/^target-[a-f0-9]{32}$/.test(b.id)||b.backend!=='hot_cross_buns_work'||!hex32.test(b.generation)||typeof b.owner!=='string'||b.owner.length>256||typeof b.incarnation!=='string'||b.incarnation.length>512)throw new Error('Invalid target binding.');
+  if(!b||Object.keys(b).some(k=>!['id','backend','owner','generation','incarnation'].includes(k))||b.id!==target||!/^target-[a-f0-9]{32}$/.test(b.id)||b.backend!=='bag_of_noids_work'||!hex32.test(b.generation)||typeof b.owner!=='string'||b.owner.length>256||typeof b.incarnation!=='string'||b.incarnation.length>512)throw new Error('Invalid target binding.');
   const input=v=>typeof v==='string'&&v.trim()&&Buffer.byteLength(v)<=8192&&!v.includes('\0');
   if(a.operation!=='steer'&&a.instruction!==undefined||a.operation!=='answer'&&(a.question!==undefined||a.answers!==undefined)||a.operation!=='decision'&&(a.decision_id!==undefined||a.preview_digest!==undefined||a.approved!==undefined)||a.operation==='cancel'&&a.specialist!==undefined)throw new Error('Unrelated semantic fields.');
   if(['steer','answer'].includes(a.operation)&&!specialist.test(a.specialist||''))throw new Error('Select an exact specialist.');
@@ -32,12 +32,12 @@ export function validateControlReply(value,target,id){
   if(!value||Buffer.byteLength(JSON.stringify(value))>16384)throw new Error('Invalid control response.');
   if(!value.receipt)return{authorized:value.authorized===true};
   const r=value.receipt;
-  if(r.id!==id||r.target?.id!==target||r.target.backend!=='hot_cross_buns_work'||!hex32.test(r.target.generation)||!['not_dispatched','dispatch_acknowledged','outcome_unknown'].includes(r.delivery)||!['claimed','settled'].includes(r.phase)||!['cancel','steer','answer','decision'].includes(r.operation)||typeof r.note!=='string'||r.note.length>256||!hex64.test(r.digest))throw new Error('Invalid action receipt.');
-  return{observation:value.observation==='work_lease_stopped'?'work_lease_stopped':undefined,receipt:{version:r.version,id:r.id,run_id:r.run_id,target:{id:r.target.id,backend:'hot_cross_buns_work',owner:r.target.owner,generation:r.target.generation,incarnation:r.target.incarnation},operation:r.operation,scope:r.scope,digest:r.digest,phase:r.phase,delivery:r.delivery,note:r.note,created_at:r.created_at,updated_at:r.updated_at}};
+  if(r.id!==id||r.target?.id!==target||r.target.backend!=='bag_of_noids_work'||!hex32.test(r.target.generation)||!['not_dispatched','dispatch_acknowledged','outcome_unknown'].includes(r.delivery)||!['claimed','settled'].includes(r.phase)||!['cancel','steer','answer','decision'].includes(r.operation)||typeof r.note!=='string'||r.note.length>256||!hex64.test(r.digest))throw new Error('Invalid action receipt.');
+  return{observation:value.observation==='work_lease_stopped'?'work_lease_stopped':undefined,receipt:{version:r.version,id:r.id,run_id:r.run_id,target:{id:r.target.id,backend:'bag_of_noids_work',owner:r.target.owner,generation:r.target.generation,incarnation:r.target.incarnation},operation:r.operation,scope:r.scope,digest:r.digest,phase:r.phase,delivery:r.delivery,note:r.note,created_at:r.created_at,updated_at:r.updated_at}};
 }
 export function callControl(binary,workspace,env,mode,input){
   return new Promise((resolve,reject)=>{
-    const child=execFile(binary,['companion-control',mode],{cwd:workspace,env:{...env,HOT_CROSS_BUNS_COMPANION_CONTROL:'1'},timeout:20000,maxBuffer:16384,windowsHide:true},(error,stdout)=>{if(error)return reject(Object.assign(new Error('Action status unconfirmed. Retrieve its receipt; do not resend automatically.'),{code:'CONTROL_UNCONFIRMED'}));try{resolve(JSON.parse(stdout));}catch{reject(new Error('Unconfirmed owner reply.'));}});
+    const child=execFile(binary,['companion-control',mode],{cwd:workspace,env:{...env,BAG_OF_NOIDS_COMPANION_CONTROL:'1'},timeout:20000,maxBuffer:16384,windowsHide:true},(error,stdout)=>{if(error)return reject(Object.assign(new Error('Action status unconfirmed. Retrieve its receipt; do not resend automatically.'),{code:'CONTROL_UNCONFIRMED'}));try{resolve(JSON.parse(stdout));}catch{reject(new Error('Unconfirmed owner reply.'));}});
     child.stdin.on('error',()=>{});child.stdin.end(JSON.stringify(input));
   });
 }

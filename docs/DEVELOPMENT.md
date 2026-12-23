@@ -1,6 +1,6 @@
-# Developing Hot Cross Buns
+# Developing Bag of Noids
 
-Hot Cross Buns opens as a local web app. Install Go 1.25.13+ and Node 22.12+,
+Bag of Noids opens as a local web app. Install Go 1.25.13+ and Node 22.12+,
 run `make run`, and open the printed address (normally `http://127.0.0.1:4317`).
 Click the app name for Main chat, other chats, and settings. Use Models to select or set up
 a provider. Browser reloads reconnect to the running host. Ctrl+C stops the
@@ -9,9 +9,9 @@ local server and its conversation processes.
 On macOS, `make run-voice` also builds and starts the optional global voice
 popup. [Voice setup and shortcut](BROWSER-VOICE.md#global-voice-popup-on-macos)
 
-`HOT_CROSS_BUNS_WEB_PORT` changes the local port.
-`HOT_CROSS_BUNS_WEB_WORKSPACE` selects a starting folder.
-`HOT_CROSS_BUNS_WEB_USER_DATA` selects the directory for app drafts.
+`BAG_OF_NOIDS_WEB_PORT` changes the local port.
+`BAG_OF_NOIDS_WEB_WORKSPACE` selects a starting folder.
+`BAG_OF_NOIDS_WEB_USER_DATA` selects the directory for app drafts.
 The web server owns one foreground chat for the local browser, including when
 multiple tabs are open. Use `make web-check` for the loopback gateway tests.
 
@@ -72,13 +72,13 @@ CI notes (December 2026):
 - On macOS, `t.TempDir()` returns a `/var/...` path while the app and the
   sandbox work with the resolved `/private/var/...` path. Tests that compare
   paths or grant sandbox roots resolve the temp folder first (`realTempDir`
-  in `cmd/hot-cross-buns` and `internal/workrun`).
+  in `cmd/bag-of-noids` and `internal/workrun`).
 - Unix socket paths are limited to 104 bytes on macOS; socket tests create
   their folder directly under `/tmp`.
 - The fixture model has no tokenizer, so every byte counts as a token. Web
   journeys below 32K exercise the compact Work surface and must leave room
   for the prompt, the task's tools and their results.
-- In [the Ubuntu race job on cfc715ce5](https://github.com/gongahkia/hot-cross-buns/actions/runs/48929116402/job/150486754059),
+- In [the Ubuntu race job on cfc715ce5](https://github.com/gongahkia/bag-of-noids/actions/runs/48929116402/job/150486754059),
   concurrent retries of one task failed with “lock must be an ordinary
   file”. A turn is published by atomic rename. An unguarded reader could
   open the old revision, then compare its file identity with the new one.
@@ -100,7 +100,7 @@ CI notes (December 2026):
 - `app-host/`: local sessions, drafts, uploads, immutable files, exports,
   preferences, voice and verified retained evidence.
 - `internal/workapp/`: canonical conversation state, exact reviews and controls.
-- `cmd/hot-cross-buns/ui_bridge.go`: JSON-lines application transport.
+- `cmd/bag-of-noids/ui_bridge.go`: JSON-lines application transport.
 - Other Go packages: tools, connectors, memory, scheduling, specialists,
   coding, usage and storage. Frontend changes do not grant execution authority.
 - `companion/`: optional authenticated phone extension with its own listener and access controls.
@@ -197,7 +197,7 @@ destination owner before focusing it. No arbitrary renderer chat ID is trusted.
 
 Models, Connections, Memory, Saved, and Settings use modals.
 Local chat models (the app-owned Ollama runtime, downloads and Local Only) were
-removed on 17 December 2026; HCB runs on the coding subscription or API key you
+removed on 17 December 2026; Noids runs on the coding subscription or API key you
 already have. A saved local-model default reads as "no chat model selected" and
 the composer says so in one line. The web host's old `/model` screen remains
 blocked. See [runtime ownership](WEB-ONLY-RUNTIME.md). The terminal frontend
@@ -480,7 +480,7 @@ returns up to 30 matches and bounds each scan to 12,000 entries. Narrow the quer
 when results are truncated. Files outside the search root can use the existing
 attachment picker or the separately reviewed filesystem access flow.
 
-Ask HCB to “use ~/coding/projects/example as my working folder” to prepare a
+Ask Noids to “use ~/coding/projects/example as my working folder” to prepare a
 reviewed navigation change within the same chat. The `@` menu also offers
 **Change working folder**, with a folder browser and recent choices. Working
 folders are saved per conversation; the search root and up to 50 recent folders
@@ -490,7 +490,7 @@ remain bounded, so focus a project when a broad home scan is truncated.
 
 File navigation is separate from a task's immutable snapshot and permission
 grants. Changing navigation never snapshots the home directory or retargets
-running tasks, sealed history, or existing project chats. HCB can read other
+running tasks, sealed history, or existing project chats. Noids can read other
 folders through its normal filesystem access review; MCP setup uses the saved
 working Git project, or an explicit project directory, without requiring a chat switch.
 A combined Connect review saves, trusts and checks tool discovery within the same

@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/document"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestPresentationToolSchemaExposesVisibleSlideBody(t *testing.T) {

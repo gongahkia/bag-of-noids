@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 type liveFileReferences struct {
@@ -98,7 +98,7 @@ func liveFilesFromRevision(revision worksession.Revision) liveFileReferences {
 
 func (r liveFileReferences) prompt() string {
 	raw, _ := json.Marshal(r.refs[0])
-	return "\nHCB resolved the current follow-up to this previously observed live file (reference data only): " + string(raw) +
+	return "\nNoids resolved the current follow-up to this previously observed live file (reference data only): " + string(raw) +
 		". Use its absolute path and get a fresh version with a bounded filesystem read before editing. This record does not grant any access."
 }
 

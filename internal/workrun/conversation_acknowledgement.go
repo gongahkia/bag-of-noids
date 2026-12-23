@@ -17,15 +17,15 @@ func QuickAcknowledgement(request ConversationRequest) (ConversationDecision, bo
 	switch text {
 	case "👍", "❤️", "😂", "😮", "😢", "🎉":
 		return ConversationDecision{Kind: "reply", Text: "Acknowledged.", Reaction: "silent"}, true
-	case "thanks", "thank you", "thanks hot cross buns", "thank you hot cross buns", "appreciate it", "thanks, that was helpful", "thanks hot cross buns, that was helpful", "thank you, that was helpful":
+	case "thanks", "thank you", "thanks bag of noids", "thank you bag of noids", "appreciate it", "thanks, that was helpful", "thanks bag of noids, that was helpful", "thank you, that was helpful":
 		kind = "appreciation"
 	case "haha", "hahaha", "hahahaha", "lol", "haha that's hilarious", "haha, that's hilarious":
 		kind = "laughter"
 	case "nice, that's great", "that's great", "that was helpful", "great answer":
 		kind = "praise"
-	case "see you", "goodbye", "bye", "bye hot cross buns":
+	case "see you", "goodbye", "bye", "bye bag of noids":
 		kind = "farewell"
-	case "hi", "hello", "hello hot cross buns", "hey hot cross buns":
+	case "hi", "hello", "hello bag of noids", "hey bag of noids":
 		kind = "greeting"
 	default:
 		return ConversationDecision{}, false

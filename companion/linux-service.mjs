@@ -20,8 +20,8 @@ export function userService(config) {
   if (config.origin !== undefined && (typeof config.origin !== 'string' || new URL(config.origin).origin !== config.origin || new URL(config.origin).protocol !== 'https:')) throw new Error('Use an exact HTTPS origin, with no trailing slash.');
   const args = [config.node, config.entry, config.runtime, config.workspace, config.tokenFile, config.port];
   const environment = {
-    HOT_CROSS_BUNS_CONFIG_DIR: config.configDir, HOT_CROSS_BUNS_STATE_DIR: config.stateDir,
-    HOT_CROSS_BUNS_COMPANION_ORIGIN: config.origin || '',
+    BAG_OF_NOIDS_CONFIG_DIR: config.configDir, BAG_OF_NOIDS_STATE_DIR: config.stateDir,
+    BAG_OF_NOIDS_COMPANION_ORIGIN: config.origin || '',
     ...hostOptions(config),
     PATH: `${posix.dirname(config.node)}:/usr/local/bin:/usr/bin:/bin`,
   };
@@ -29,7 +29,7 @@ export function userService(config) {
   // keeps trailing spaces or a literal backslash from becoming unit syntax.
   const workingDirectory = config.workspace.replace(/%/g, '%%') + '/';
   return `[Unit]
-Description=Hot Cross Buns companion listener
+Description=Bag of Noids companion listener
 
 [Service]
 Type=exec

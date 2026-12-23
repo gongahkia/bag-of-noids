@@ -4,11 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { companion, runtime, site, scenario, until } from './browser-extension-fixture.mjs';
 
-const enabled = runtime && process.env.HCB_BROWSER_EVAL_NATIVE === '1';
+const enabled = runtime && process.env.NOIDS_BROWSER_EVAL_NATIVE === '1';
 test('toolbar activation opens an actual side panel with activeTab and synchronizes a real review', {
-  timeout: 100000, skip: !enabled && 'Run inside the private Xvfb fixture with HCB_BROWSER_EVAL_NATIVE=1.',
+  timeout: 100000, skip: !enabled && 'Run inside the private Xvfb fixture with NOIDS_BROWSER_EVAL_NATIVE=1.',
 }, async t => {
-  const { DISPLAY, XAUTHORITY, WAYLAND_DISPLAY, HCB_BROWSER_EVAL_SHOTS } = process.env;
+  const { DISPLAY, XAUTHORITY, WAYLAND_DISPLAY, NOIDS_BROWSER_EVAL_SHOTS } = process.env;
   assert.ok(process.platform === 'linux' && /^:\d+$/.test(DISPLAY) && XAUTHORITY?.includes('/xvfb-run.') && !WAYLAND_DISPLAY,
     'Use xvfb-run with a fresh local virtual display');
   const x = (...args) => execFileSync('xdotool', args, { encoding: 'utf8', timeout: 5000 }).trim();
@@ -52,7 +52,7 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   // another tab has the same hostname. Loopback is only the test server.
   assert.equal(await active(link.worker), false);
   await panel.click('#add');
-  await panel.wait('#error', 'On a regular HTTPS page, click the HCB toolbar icon to allow access, then add that tab.');
+  await panel.wait('#error', 'On a regular HTTPS page, click the Noids toolbar icon to allow access, then add that tab.');
   x('key', 'alt+shift+h');
   await until(() => active(link.worker), 'second independent toolbar grant');
   await panel.click('#add');
@@ -60,7 +60,7 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   await page.bringToFront();
   await panel.click('#capture');
   await panel.click('#share');
-  await panel.click('.hcb-activity button', 'Resume sharing');
+  await panel.click('.noids-activity button', 'Resume sharing');
   const view = await until(async () => {
     const v = await link.status();
     return v.session && !v.paused && !v.resuming && v;
@@ -70,28 +70,28 @@ test('toolbar activation opens an actual side panel with activeTab and synchroni
   tab_id = view.tabs[0].id;
   noticeTab = view.tabs[1].id;
   const request = 'Check the pickup notice against my calendar and show me a visual confirmation.';
-  await panel.value('.hcb-compose textarea', request);
-  await panel.click('.hcb-compose input');
-  await panel.click('.hcb-compose button', 'Send');
+  await panel.value('.noids-compose textarea', request);
+  await panel.click('.noids-compose input');
+  await panel.click('.noids-compose button', 'Send');
   await until(async () => (await link.status()).review?.action === 'click', 'review');
   await page.waitForFunction(() => !!document.querySelector('html > div[aria-hidden=true]'));
-  await panel.wait('.hcb-review button', 'Allow once');
+  await panel.wait('.noids-review button', 'Allow once');
   await panel.visibleMessage(request);
-  if (HCB_BROWSER_EVAL_SHOTS) execFileSync('import',
-    ['-display', DISPLAY, '-window', 'root', join(HCB_BROWSER_EVAL_SHOTS, 'native-review.png')], { timeout: 5000 });
-  await panel.click('.hcb-review button', 'Allow once');
+  if (NOIDS_BROWSER_EVAL_SHOTS) execFileSync('import',
+    ['-display', DISPLAY, '-window', 'root', join(NOIDS_BROWSER_EVAL_SHOTS, 'native-review.png')], { timeout: 5000 });
+  await panel.click('.noids-review button', 'Allow once');
   await page.getByText('No conflicts').waitFor();
   await until(async () => (await link.status()).review?.action === 'screenshot', 'separate capture review');
   assert.equal((await link.status()).history.some(item => item.action === 'screenshot'), false);
-  await panel.wait('.hcb-review strong', 'Capture visible page');
-  await panel.click('.hcb-review button', 'Allow once');
+  await panel.wait('.noids-review strong', 'Capture visible page');
+  await panel.click('.noids-review button', 'Allow once');
   await until(async () => !(await link.status()).running, 'native task completion');
   assert.deepEqual(plan.issues, []);
   assert.ok((await link.status()).history.some(item => item.action === 'screenshot' && item.status === 'observed'));
   await panel.visibleMessage('Checked the latest fixture evidence.');
-  if (HCB_BROWSER_EVAL_SHOTS) execFileSync('import',
-    ['-display', DISPLAY, '-window', 'root', join(HCB_BROWSER_EVAL_SHOTS, 'native-chat.png')], { timeout: 5000 });
-  await panel.click('.hcb-activity button', 'Stop sharing');
+  if (NOIDS_BROWSER_EVAL_SHOTS) execFileSync('import',
+    ['-display', DISPLAY, '-window', 'root', join(NOIDS_BROWSER_EVAL_SHOTS, 'native-chat.png')], { timeout: 5000 });
+  await panel.click('.noids-activity button', 'Stop sharing');
   await until(async () => !(await link.status()).session, 'native stop');
 });
 
@@ -134,7 +134,7 @@ async function panelControls(context, page, url) {
       const chat = document.querySelector('#chat').getBoundingClientRect();
       const line = [...document.querySelectorAll('#messages p')].find(row => row.textContent === value);
       const rect = line?.getBoundingClientRect();
-      const compose = document.querySelector('.hcb-compose textarea').getBoundingClientRect();
+      const compose = document.querySelector('.noids-compose textarea').getBoundingClientRect();
       return !!rect && rect.height > 0 && rect.top >= chat.top && rect.bottom <= chat.bottom &&
         chat.bottom <= compose.top && compose.bottom <= innerHeight;
     }, text), 'chat in view'),

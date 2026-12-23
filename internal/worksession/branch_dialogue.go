@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 type InheritedDialogue struct {

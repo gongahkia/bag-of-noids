@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 type visibleRecord struct {
@@ -26,7 +26,7 @@ type visibleRecord struct {
 
 func latestVisibleRecord(t *testing.T, state string) visibleRecord {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(state, "hot-cross-buns", "agent-changes", "*", "*.json"))
+	files, err := filepath.Glob(filepath.Join(state, "bag-of-noids", "agent-changes", "*", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestVisibleLiveFileChangeRequiresApprovalAndCurrentRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tool := Filesystem{Task: task, Changes: workchange.Open(state, "thread", "live").Actor("Hot Cross Buns", "Live file")}
+	tool := Filesystem{Task: task, Changes: workchange.Open(state, "thread", "live").Actor("Bag of Noids", "Live file")}
 	ctx := context.Background()
 	read, err := task.Execute(ctx, "read", path, "", "", "", "")
 	if err != nil {

@@ -17,7 +17,7 @@ export function memorySyncView({request}) {
     if(cfg.folder){
       const status=element('p',cfg.enabled?(report.delivery||'Automatic sync is ready.'): 'Automatic sync is paused.');status.setAttribute('role','status');content.append(status);
       if(report.last_run&&!report.last_run.startsWith('0001-'))content.append(element('p','Last checked '+new Date(report.last_run).toLocaleString(),'hint'));
-      if(report.imported_devices)content.append(element('p','This revision has been imported by '+report.imported_devices+' other HCB device'+(report.imported_devices===1?'':'s')+'.','hint'));
+      if(report.imported_devices)content.append(element('p','This revision has been imported by '+report.imported_devices+' other Noids device'+(report.imported_devices===1?'':'s')+'.','hint'));
       for(const issue of report.issues||[])content.append(element('p',issue,'hint'));
       const actions=element('div',undefined,'memory-controls');
       if(cfg.enabled)actions.append(button('Sync now',()=>({action:'run'})));
@@ -25,7 +25,7 @@ export function memorySyncView({request}) {
       content.append(element('p','Shared folder · '+cfg.folder,'hint'));
     }
     for(const conflict of report.conflicts||[]){
-      const details=element('details',undefined,'memory-sync-conflict');details.append(element('summary','Conflicting update · '+conflict.key),element('p','Both edits are preserved. Choose the version to keep; HCB will check these exact revisions before applying it.','hint'));
+      const details=element('details',undefined,'memory-sync-conflict');details.append(element('summary','Conflicting update · '+conflict.key),element('p','Both edits are preserved. Choose the version to keep; Noids will check these exact revisions before applying it.','hint'));
       for(const choice of conflict.choices){const section=element('section');section.append(element('p','Device '+choice.device.slice(0,8),'hint'),element('pre',choice.text||'Privacy metadata changed.'),button('Keep this version',()=>({action:'resolve',key:conflict.key,revision:conflict.revision,choice:choice.hash})));details.append(section);}content.append(details);
     }
     const setup=element(cfg.folder?'details':'section',undefined,'memory-sync-connection');
@@ -35,7 +35,7 @@ export function memorySyncView({request}) {
     const endpoint=field('Local Syncthing API','url',cfg.endpoint||'http://127.0.0.1:8384','http://127.0.0.1:8384');endpoint.required=true;
     const folder=field('Syncthing folder ID','text',cfg.folder_id,'The ID in Syncthing’s folder settings');folder.required=true;
     const key=field('Syncthing API key','password','','Stored privately on this device');
-    form.append(element('p','Choose an existing send-and-receive folder paired with your own devices. HCB writes only its hcb-memory-profile subfolder. The API key is never included in synced memory.','hint'));
+    form.append(element('p','Choose an existing send-and-receive folder paired with your own devices. Noids writes only its hcb-memory-profile subfolder. The API key is never included in synced memory.','hint'));
     const connect=element('button','Connect and sync automatically','send');connect.type='submit';form.append(connect);form.addEventListener('submit',event=>{event.preventDefault();if(!form.reportValidity())return;void perform(()=>({action:'configure',revision:state.revision,endpoint:endpoint.value,folder_id:folder.value,api_key:key.value}));});
     setup.append(form);content.append(setup);
   }

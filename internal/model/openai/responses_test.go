@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/telemetry"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/telemetry"
 )
 
 func TestResponsesCompleteConvertsToolCall(t *testing.T) {

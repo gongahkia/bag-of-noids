@@ -35,7 +35,7 @@ if (paired && (!live || !options['paired-binary'] || !options['paired-out'] || r
   throw new Error('Use --paired-binary and --paired-out together in live mode with distinct new report directories.');
 }
 const binary = options.binary ? resolve(options.binary) : fileURLToPath(new URL(
-  '../../runtime/hot-cross-buns-runtime' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url));
+  '../../runtime/bag-of-noids-runtime' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url));
 const hash = async path => createHash('sha256').update(await readFile(path)).digest('hex');
 const builds = [{ binary, root: resolve(options.out), results: [] }];
 if (paired) builds.push({ binary: resolve(options['paired-binary']), root: resolve(options['paired-out']), results: [] });
@@ -48,21 +48,21 @@ async function run({ binary, root, results, dataset }, label, ids, limit, positi
   const config = join(path, 'config');
   const env = {
     ...process.env,
-    HOT_CROSS_BUNS_STATE_DIR: join(path, 'state'), HOT_CROSS_BUNS_CONFIG_DIR: config, HOT_CROSS_BUNS_DATA_DIR: join(path, 'data'),
-    HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1', HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT: effort,
+    BAG_OF_NOIDS_STATE_DIR: join(path, 'state'), BAG_OF_NOIDS_CONFIG_DIR: config, BAG_OF_NOIDS_DATA_DIR: join(path, 'data'),
+    BAG_OF_NOIDS_INTERNAL_COMMANDS: '1', BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT: effort,
     XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(path, 'data'), XDG_STATE_HOME: join(path, 'state'),
     XDG_CACHE_HOME: join(path, 'cache'),
   };
-  for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'HOT_CROSS_BUNS_OTLP_ENDPOINT']) delete env[key];
-  await mkdir(join(config, 'hot-cross-buns'), { recursive: true, mode: 0o700 });
+  for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'BAG_OF_NOIDS_OTLP_ENDPOINT']) delete env[key];
+  await mkdir(join(config, 'bag-of-noids'), { recursive: true, mode: 0o700 });
   if (live) {
     Object.assign(env, {
-      HOT_CROSS_BUNS_PIN_WORK_MODEL: '1', HOT_CROSS_BUNS_BASIC_RECALL: '1',
-      HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL: options.model,
-      HOT_CROSS_BUNS_PI: 'off', HOT_CROSS_BUNS_ACP: 'off',
+      BAG_OF_NOIDS_PIN_WORK_MODEL: '1', BAG_OF_NOIDS_BASIC_RECALL: '1',
+      BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL: options.model,
+      BAG_OF_NOIDS_PI: 'off', BAG_OF_NOIDS_ACP: 'off',
     });
     const settings = { version: 4, inference_mode: 'allow_cloud', defaults: { provider: 'codex-cli', model: options.model } };
-    await writeFile(join(config, 'hot-cross-buns', 'config.json'), JSON.stringify(settings), { mode: 0o600 });
+    await writeFile(join(config, 'bag-of-noids', 'config.json'), JSON.stringify(settings), { mode: 0o600 });
   }
   const report = join(path, 'work');
   const args = ['work', 'eval', 'run', dataset, '--id', 'week', '--split', options.split,

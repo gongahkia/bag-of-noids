@@ -14,8 +14,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 // LocalFirstProfile selects reference transcripts, not live model adapters.

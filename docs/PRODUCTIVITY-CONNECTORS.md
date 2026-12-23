@@ -1,7 +1,7 @@
 # Productivity connections
 
 Open **Settings → Connections** to add Microsoft 365, Linear, Todoist, Dropbox,
-or a custom MCP server. HCB can also guide setup in chat: ask “Help me connect
+or a custom MCP server. Noids can also guide setup in chat: ask “Help me connect
 Todoist” or “Connect this remote MCP server”. It inspects supported choices,
 collects public configuration, and prepares an exact review. The saved connection
 opens in Connections after the reply for private authentication. Never paste
@@ -17,7 +17,7 @@ an account does not add tools to a running request or grant permission.
 
 All responses are bounded to 256 KiB. Continue lists with the service cursor; no
 connector silently downloads an entire account. Read descriptions identify
-`resource_id` formats and cursor semantics. Writes use HCB's existing exact-action
+`resource_id` formats and cursor semantics. Writes use Noids' existing exact-action
 review and evidence journal. Unknown outcomes require inspection before retrying.
 No automatic write retry is added. These connectors do not implement arbitrary
 provider APIs, large file transfer, file synchronization or background webhooks.

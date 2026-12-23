@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/workhome"
+	"github.com/gongahkia/bag-of-noids/internal/workhome"
 )
 
 type overviewRefreshed struct {

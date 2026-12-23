@@ -200,7 +200,12 @@ func (m *contextModel) ComputerUse() (ComputerUse, bool) {
 	return ComputerUse{}, false
 }
 
-const compactedContextPrefix = "Hot Cross Buns compacted context from earlier turns:\n"
+const compactedContextPrefix = "Bag of Noids compacted context from earlier turns:\n"
+
+// A task saved before the app was renamed resumes with the former prefix.
+func isCompacted(content string) bool {
+	return strings.HasPrefix(content, compactedContextPrefix) || strings.HasPrefix(content, "Hot Cross Buns compacted context from earlier turns:\n")
+}
 
 // HistoryProjection can shorten tool history for model input. A non-nil
 // result must preserve message order and count and leave user messages intact.
@@ -263,7 +268,7 @@ func CompactContext(ctx context.Context, model Model, r TurnRequest, task string
 		if len(pending) == 0 && m.Role != RoleTool {
 			starts = append(starts, i)
 		}
-		if m.Role == RoleUser && !m.IsObservation && !strings.HasPrefix(m.Content, compactedContextPrefix) {
+		if m.Role == RoleUser && !m.IsObservation && !isCompacted(m.Content) {
 			anchor = i
 		}
 		for _, call := range m.ToolCalls {

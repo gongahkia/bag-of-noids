@@ -7,20 +7,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/model/openai"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/model/openai"
 )
 
 // Explicit opt-in: one cloud request, no local tools, private profile or writes.
 func TestLiveHarnessStructuredContract(t *testing.T) {
-	if os.Getenv("HOT_CROSS_BUNS_LIVE_HARNESS") != "1" {
+	if os.Getenv("BAG_OF_NOIDS_LIVE_HARNESS") != "1" {
 		t.Skip("requires explicit live harness opt-in")
 	}
 	key := os.Getenv("OPENAI_API_KEY")
 	if key == "" {
 		t.Fatal("live harness requires OPENAI_API_KEY")
 	}
-	model := os.Getenv("HOT_CROSS_BUNS_LIVE_MODEL")
+	model := os.Getenv("BAG_OF_NOIDS_LIVE_MODEL")
 	if model == "" {
 		model = openai.DefaultModel()
 	}

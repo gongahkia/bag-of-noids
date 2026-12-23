@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
 )
 
 func TestConversationQueuesGoalWithoutActivatingIt(t *testing.T) {

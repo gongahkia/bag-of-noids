@@ -7,7 +7,7 @@ import { phoneAccess, pairableOrigin, cookieValue } from '../phone.mjs';
 
 test('pairing codes are single use, expire, and lock after five wrong tries', async () => {
   let clock = 1_000_000;
-  const access = phoneAccess(await mkdtemp(join(tmpdir(), 'hcb-phone-')), { now: () => clock });
+  const access = phoneAccess(await mkdtemp(join(tmpdir(), 'noids-phone-')), { now: () => clock });
   await assert.rejects(access.startPairing(), /Turn on phone access/);
   await access.setEnabled(true);
   const { pairing } = await access.startPairing();

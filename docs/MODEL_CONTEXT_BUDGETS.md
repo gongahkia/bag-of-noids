@@ -1,12 +1,12 @@
 # Model-aware context budgets
 
-HCB treats a model's input window separately from the task's aggregate request,
+Noids treats a model's input window separately from the task's aggregate request,
 time and usage limits. A context-window selection grants no tool or account
 permission. CLI specialists retain their own harnesses and context management.
 
 ## Capacity resolution
 
-Native HCB-managed models carry a `ContextPolicy` through usage, budget and
+Native Noids-managed models carry a `ContextPolicy` through usage, budget and
 streaming wrappers. It contains the deployment window, an optional input-only
 maximum, output reserve, text estimator and metadata source.
 
@@ -68,7 +68,7 @@ shortened historical excerpts are labeled. Exclusions, withdrawal screening and
 source validity checks remain authoritative. Unprofiled internal test/adaptor
 callers retain the earlier bounded compatibility policy.
 
-Before estimating a Work turn, HCB shortens duplicate live filesystem reads
+Before estimating a Work turn, Noids shortens duplicate live filesystem reads
 and replaces superseded file text with a small verified change when it can.
 The model still sees the path, version hashes, write receipt, and latest full
 text. Once a matching readback is present, replay also omits the duplicate
@@ -112,7 +112,7 @@ Checked 2026-11-26. Registry entries use exact IDs rather than family-name guess
 - OpenAI GPT-5 mini: 400,000-token window. [Model reference](https://developers.openai.com/api/docs/models/gpt-5-mini).
 - OpenAI GPT-6.2 Sol: 1,050,000-token window and 922,000 maximum input. [Model reference](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
 - Claude exact identities and their 200K/1M windows: [Anthropic model reference](https://platform.claude.com/docs/en/models/overview).
-- Gemini 3.5 Flash: 1,048,576 input tokens; its documented alias now redirects to 3.6 Flash. HCB does not change a user's model selection during this work. [Google model reference](https://aistudio.google.com/docs/models/gemini-3.5-flash).
+- Gemini 3.5 Flash: 1,048,576 input tokens; its documented alias now redirects to 3.6 Flash. Noids does not change a user's model selection during this work. [Google model reference](https://aistudio.google.com/docs/models/gemini-3.5-flash).
 - Codex CLI route (`codex-cli`): the default `context_window` the signed-in Codex CLI (0.174.0) reports for each listed model, checked 2026-12-09. That is 500,000 tokens for `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6.1-sol`, and 272,000 for `gpt-6.2-astra`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna` and `gpt-5.6-luna`. Their 872,000-token maximum is opt-in and not used. Other Codex models use the 32,768-token fallback until added. See [RECURRING_FEEDBACK_REPLAY.md](RECURRING_FEEDBACK_REPLAY.md).
 - Pi route (`pi`): each model uses the `contextWindow` and `maxTokens` that the installed Pi's catalogue reports. The output reserve is the smaller of 32,768 tokens, one eighth of the window, and the model's maximum output. A model without a reported window uses the 32,768-token fallback. See [ORCHESTRATION.md](ORCHESTRATION.md#use-any-model-pi-is-signed-in-to).
 - Embedded encodings and tokenizer API: [upstream tokenizer](https://github.com/tiktoken-go/tokenizer).

@@ -1,9 +1,9 @@
 # Task conversations
 
-HCB remains one assistant with one main conversation. Its wordmark menu includes
+Noids remains one assistant with one main conversation. Its wordmark menu includes
 a searchable, scrollable **Tasks** list containing only conversations created by
 the main assistant. Ordinary legacy chats remain available through Cmd/Ctrl-P.
-Opening a task shows its own history and composer; Back to HCB returns home.
+Opening a task shows its own history and composer; Back to Noids returns home.
 
 For a clear follow-up to a completed task, the conversational router can choose
 `continue` with that exact task ID. Ambiguous references should produce a short
@@ -31,6 +31,6 @@ large histories still have the catalog's documented read/size limits.
 
 Verification includes native continuation/admission/retry tests, preserved
 scope and results, direct task replies, task-only search, and an opt-in live
-orchestrator routing evaluation (`HOT_CROSS_BUNS_LIVE_ROUTING=1`). The live check
+orchestrator routing evaluation (`BAG_OF_NOIDS_LIVE_ROUTING=1`). The live check
 covers Iran-war and Tokyo-trip follow-ups plus unrelated filesystem work and an ambiguous reference that should clarify. It
 checks routing only and does not send messages or change external accounts.

@@ -1,4 +1,4 @@
-// Package keychain keeps secrets for connections made in Hot Cross Buns (for
+// Package keychain keeps secrets for connections made in Bag of Noids (for
 // example a key for a connector built in the chat) in the macOS Keychain.
 // Writes go to `security -i` on standard input, so a secret never appears in
 // a process list. Tests use Directory, never the real Keychain.
@@ -64,7 +64,7 @@ func (system) Set(name, value string) error {
 		return err
 	}
 	command := exec.Command("/usr/bin/security", "-i")
-	command.Stdin = strings.NewReader("add-generic-password -U -s " + quote(service) + " -a " + quote(name) + " -l " + quote("Hot Cross Buns connection") + " -w " + quote(value) + "\n")
+	command.Stdin = strings.NewReader("add-generic-password -U -s " + quote(service) + " -a " + quote(name) + " -l " + quote("Bag of Noids connection") + " -w " + quote(value) + "\n")
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	if err := command.Run(); err != nil {
@@ -119,9 +119,9 @@ func (d directory) Delete(name string) error {
 }
 
 // ForProcess picks the backend for this process: a test folder when
-// HCB_TEST_SECRETS_DIR is set, the Keychain on macOS, otherwise none.
+// NOIDS_TEST_SECRETS_DIR is set, the Keychain on macOS, otherwise none.
 func ForProcess() Backend {
-	if root := os.Getenv("HCB_TEST_SECRETS_DIR"); root != "" {
+	if root := os.Getenv("NOIDS_TEST_SECRETS_DIR"); root != "" {
 		return Directory(root)
 	}
 	if _, err := os.Stat("/usr/bin/security"); err == nil {
@@ -130,7 +130,7 @@ func ForProcess() Backend {
 	return nil
 }
 
-// Clear deletes every secret Hot Cross Buns saved for its connections (the
+// Clear deletes every secret Bag of Noids saved for its connections (the
 // factory reset): each Keychain item under this service, or each file of a
 // test folder. Subfolders of a test folder belong to other stores and stay.
 func Clear(backend Backend) error {

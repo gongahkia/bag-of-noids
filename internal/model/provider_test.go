@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/model/anthropic"
-	"github.com/gongahkia/hot-cross-buns/internal/model/chatcompletions"
-	"github.com/gongahkia/hot-cross-buns/internal/model/gemini"
-	"github.com/gongahkia/hot-cross-buns/internal/model/openai"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/model/anthropic"
+	"github.com/gongahkia/bag-of-noids/internal/model/chatcompletions"
+	"github.com/gongahkia/bag-of-noids/internal/model/gemini"
+	"github.com/gongahkia/bag-of-noids/internal/model/openai"
 )
 
 func TestNewBuildsCloudBackendsWithoutCrossProviderCredentials(t *testing.T) {

@@ -23,7 +23,7 @@ T1 adds read-only Work inspection to the existing companion. It builds on
 When an existing foreground Work control channel starts, its owner issues one
 opaque Work target binding. The binding's owner and native incarnation identify
 that control-channel instance using its random nonce; its generation is separately
-random. The private `hot-cross-buns/work-control/RUN.json` record includes the binding
+random. The private `bag-of-noids/work-control/RUN.json` record includes the binding
 alongside the existing loopback endpoint, control token, and nonce. Old controls
 without an inspection binding remain unsupported. Existing execution leases,
 lifetimes, cancellation, verification, and control operations are unchanged.
@@ -59,12 +59,12 @@ token. The host operator explicitly grants Inspect on one currently live owner
 to one enrolled device (or the current owner-token principal):
 
 ```sh
-# Use the same HOT_CROSS_BUNS_STATE_DIR as the execution host.
+# Use the same BAG_OF_NOIDS_STATE_DIR as the execution host.
 node companion/devices.mjs /private/path/owner.token list
-node companion/inspection-access.mjs /path/to/hot-cross-buns-runtime \
+node companion/inspection-access.mjs /path/to/bag-of-noids-runtime \
   /private/path/owner.token RUN_ID DEVICE_ID 300
 # Explicit local revocation; 0 revokes, 1–900 grants for that many seconds.
-node companion/inspection-access.mjs /path/to/hot-cross-buns-runtime \
+node companion/inspection-access.mjs /path/to/bag-of-noids-runtime \
   /private/path/owner.token RUN_ID DEVICE_ID 0
 ```
 

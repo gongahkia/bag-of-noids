@@ -2,7 +2,7 @@ package workapp
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
 )
 
 type reviewQueueFinished struct{ Result suggestion.QueueResult }

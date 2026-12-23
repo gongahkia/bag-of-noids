@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/extension"
-	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
+	"github.com/gongahkia/bag-of-noids/internal/extensionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // ExtensionReview is the host-built preview for one extension tool call.
@@ -87,7 +87,7 @@ func (t reviewedExtensionTool) Execute(ctx context.Context, arguments json.RawMe
 		return t.run(ctx, store, arguments, attempt)
 	}
 	if t.request.ApproveExtensionCall == nil || !t.request.ForegroundApp {
-		return agent.ToolResult{}, errors.New("this extension tool needs review in the foreground Hot Cross Buns app; the user can always allow it there")
+		return agent.ToolResult{}, errors.New("this extension tool needs review in the foreground Bag of Noids app; the user can always allow it there")
 	}
 	effect := "Run this installed extension tool, sandboxed without network access and without write access to your files."
 	if t.access != "" {

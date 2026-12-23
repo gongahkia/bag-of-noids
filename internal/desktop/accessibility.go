@@ -150,7 +150,7 @@ func (c *Controller) AccessibilityAction(ctx context.Context, id, snapshot, ref,
 	if err != nil || !trusted {
 		return Window{}, errors.New("Accessibility permission is no longer available")
 	}
-	// Approval happens in HCB. Returning to the frozen target is part of the
+	// Approval happens in Noids. Returning to the frozen target is part of the
 	// reviewed action; recheck its window identity and bounds before dispatch.
 	if err := c.runtime.Activate(ctx, capture.window.Application.BundleID); err != nil {
 		return Window{}, err

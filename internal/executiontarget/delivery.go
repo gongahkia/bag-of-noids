@@ -1,6 +1,6 @@
 package executiontarget
 
-import "github.com/gongahkia/hot-cross-buns/internal/action"
+import "github.com/gongahkia/bag-of-noids/internal/action"
 
 type Delivery string
 

@@ -21,7 +21,7 @@ func TestReviewedLiveFilesStayScopedAndProtectPermissionOwner(t *testing.T) {
 	checkout := canonical(t.TempDir())
 	allowed := canonical(t.TempDir())
 	outside := canonical(t.TempDir())
-	control := filepath.Join(allowed, "hcb-control")
+	control := filepath.Join(allowed, "noids-control")
 	os.Mkdir(control, 0700)
 	os.WriteFile(filepath.Join(allowed, "note"), []byte("visible"), 0600)
 	os.WriteFile(filepath.Join(outside, "secret"), []byte("outside"), 0600)

@@ -1,10 +1,10 @@
 // swift-tools-version: 6.2
-// hcb-parakeet: on-device transcription with NVIDIA Parakeet through
+// noids-parakeet: on-device transcription with NVIDIA Parakeet through
 // FluidAudio's Core ML build. `make` builds it into runtime/.
 import PackageDescription
 
 let package = Package(
-    name: "hcb-parakeet",
+    name: "noids-parakeet",
     platforms: [.macOS(.v14)],
     dependencies: [
         // Exact release. No traits: speech recognition only, so neither the
@@ -14,7 +14,7 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "hcb-parakeet",
+            name: "noids-parakeet",
             dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]
         ),
     ]

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestHostedCodeSpecialistUsesHostedBackend(t *testing.T) {

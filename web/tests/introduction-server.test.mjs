@@ -76,7 +76,7 @@ test('first-load timezone is detected once and introduction answers save in one 
   assert.equal((await request({...answers,context:'conversation:stale'})).status,409);
   const again=await request({op:'introduction',action:'intro_status',timezone:'UTC'});assert.equal(again.value.status,'completed');assert.equal(again.value.timezone,'Asia/Singapore');
   assert.equal((await request({op:'introduction',action:'intro_status',timezone:'not/a-zone'})).status,409);
-  const root=dirname(dirname(dirname(app.draftFile)));const settings=JSON.parse(await readFile(join(root,'config','hot-cross-buns','config.json'),'utf8'));assert.equal(settings.job_defaults.timezone,'Asia/Singapore');
+  const root=dirname(dirname(dirname(app.draftFile)));const settings=JSON.parse(await readFile(join(root,'config','bag-of-noids','config.json'),'utf8'));assert.equal(settings.job_defaults.timezone,'Asia/Singapore');
   assert.equal(app.payloads.length,0);
  }finally{abort.abort();await app.close();}
 });
@@ -85,7 +85,7 @@ test('the web-owned scheduler starts on return and stops with its host', {timeou
  const app=await fixture({startScheduler:true}),root=dirname(dirname(dirname(app.draftFile)));let pid;
  try{
   for(let attempt=0;attempt<100;attempt++){
-   try{pid=JSON.parse(await readFile(join(root,'state','hot-cross-buns','jobs','supervisor.json'),'utf8')).pid;if(pid)break;}catch{}
+   try{pid=JSON.parse(await readFile(join(root,'state','bag-of-noids','jobs','supervisor.json'),'utf8')).pid;if(pid)break;}catch{}
    await new Promise(resolve=>setTimeout(resolve,30));
   }
   assert.ok(pid,'Local scheduler did not start');assert.doesNotThrow(()=>process.kill(pid,0));assert.equal(app.payloads.length,0);

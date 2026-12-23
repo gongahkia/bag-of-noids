@@ -1,22 +1,22 @@
-# One Hot Cross Buns assistant
+# One Bag of Noids assistant
 
-HCB has one conversational home. People ask for help there while independent
+Noids has one conversational home. People ask for help there while independent
 tasks, schedules, projects and specialists keep their own execution context
 underneath it. The ordinary interface has no Main chat / New chat choice or
 response-fork action.
 
 ## Interaction
 
-- Start and return to HCB's existing persistent home conversation.
+- Start and return to Noids' existing persistent home conversation.
 - Requests that need tools appear in that conversation as compact task updates.
   Their results appear there when available; opening the status inspects their
   history, public activity and generated files without leaving the home draft.
-- **Reply in HCB** selects that task in the existing composer. The selection is
+- **Reply in Noids** selects that task in the existing composer. The selection is
   visible and can be cleared. It carries an explicit task identity through draft
   storage, admission and routing. Routing cannot use that selection to control a
   different task. Existing fresh-state and permission checks still apply.
 - Exact approvals, recovery and detailed task work can open the original task
-  context. **Back to HCB** returns to the same home and its draft.
+  context. **Back to Noids** returns to the same home and its draft.
 - Past work retains older tasks and conversations from previous versions.
   Command/Ctrl-P opens searchable, paginated results on demand; the wordmark menu
   contains settings and connections rather than an empty or duplicate history list. Command/Ctrl-K opens commands;

@@ -109,7 +109,7 @@ Machine-readable evidence: [desktop-assistant-2026-11-26.json](verification/desk
   GitHub branch rules and merge's SHA guard remain authoritative.
 - Event endpoints remain loopback-only. A remote service needs an explicitly
   configured authenticated forwarder/adapter. Native GitHub/Gmail webhook
-  signature formats are not accepted directly as the HCB HMAC protocol.
+  signature formats are not accepted directly as the Noids HMAC protocol.
   Replay identities are retained for 30 days; the queue is bounded and can refuse
   overload. Event batches are admitted at most once per minute, with up to eight
   deliveries per execution; this is not a real-time message bus.

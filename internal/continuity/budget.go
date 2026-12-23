@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 var ErrContextBudget = errors.New("selected model leaves too little context for conversation metadata; shorten the message or configure a larger context window")

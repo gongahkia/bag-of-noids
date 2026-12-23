@@ -3,7 +3,7 @@ import { activity, button, composer, el } from './activity.mjs';
 import { sidePanelBread } from './bread.mjs';
 
 const $ = id => document.getElementById(id);
-const port = chrome.runtime.connect({ name: 'hcb-panel' });
+const port = chrome.runtime.connect({ name: 'noids-panel' });
 const waiting = new Map();
 const send = data => new Promise(resolve => {
   const request = crypto.randomUUID();
@@ -34,8 +34,8 @@ function render(state) {
   $('badge').dataset.paused = String(!!view.paused);
   $('setup').hidden = !!view.paired;
   $('connect').disabled = !!state.connecting;
-  $('connect').textContent = state.connecting ? 'Waiting for you to allow it in Hot Cross Buns…' : 'Connect to Hot Cross Buns';
-  $('connect-id').textContent = state.connecting ? 'Check that the card in Hot Cross Buns shows extension ID ending in ' + chrome.runtime.id.slice(-6) + '.' : '';
+  $('connect').textContent = state.connecting ? 'Waiting for you to allow it in Bag of Noids…' : 'Connect to Bag of Noids';
+  $('connect-id').textContent = state.connecting ? 'Check that the card in Bag of Noids shows extension ID ending in ' + chrome.runtime.id.slice(-6) + '.' : '';
   revoke.hidden = !view.paired;
   $('selection-options').hidden = !state.choices.length;
   document.body.classList.toggle('paired', !!view.paired);
@@ -49,9 +49,9 @@ function render(state) {
     tabs = list;
     $('choices').replaceChildren(...state.choices.map(({ id, url, title }, index) => {
       const row = el('li');
-      const remove = button('Remove', () => send({ op: 'remove', id }), 'hcb-quiet');
+      const remove = button('Remove', () => send({ op: 'remove', id }), 'noids-quiet');
       remove.setAttribute('aria-label', 'Remove tab ' + (index + 1));
-      // The page title says which tab this is; the site says what HCB may reach.
+      // The page title says which tab this is; the site says what Noids may reach.
       let site = url;
       try { site = new URL(url).host; } catch {}
       const name = el('span', '', 'choice-name');
@@ -74,7 +74,7 @@ port.onMessage.addListener(message => {
 port.onDisconnect.addListener(() => {
   for (const resolve of waiting.values()) resolve(false);
   waiting.clear();
-  render({ view: {}, choices: [], trouble: 'Panel disconnected. Close other HCB panels and reopen from the toolbar.' });
+  render({ view: {}, choices: [], trouble: 'Panel disconnected. Close other Noids panels and reopen from the toolbar.' });
   $('pair').querySelector('button').disabled = $('connect').disabled = true;
 });
 

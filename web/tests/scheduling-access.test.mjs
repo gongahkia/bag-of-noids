@@ -29,7 +29,7 @@ test('an exact reminder opens review and saves a literal one-time job without in
   const saved=await live.until(s=>!s.state?.running&&s.scheduled?.entries?.length===1);
   assert.ok(saved.state.messages.some(m=>m.text?.includes('Reminder saved for')));
   assert.equal(saved.scheduled.entries[0].kind,'once');
-  const stateRoot=join(dirname(dirname(dirname(app.draftFile))),'state','hot-cross-buns');
+  const stateRoot=join(dirname(dirname(dirname(app.draftFile))),'state','bag-of-noids');
   const id=saved.scheduled.entries[0].id;
   const record=JSON.parse(await readFile(join(stateRoot,'jobs','definitions',id+'.json'),'utf8'));
   assert.equal(record.reminder,true);
@@ -54,7 +54,7 @@ for(const choice of ['once','always','deny'])test(`chat schedule ${choice} uses 
   state=await live.until(value=>!value.state?.running&&!value.state?.needsApproval&&value.state?.messages?.some(message=>message.text?.includes('Fixture answer')));
   if(choice!=='deny')state=await live.until(value=>value.scheduled?.entries?.length===1);
   assert.equal(state.scheduled.entries.length,choice==='deny'?0:1);
-  const root=dirname(dirname(dirname(app.draftFile))),path=join(root,'state','hot-cross-buns','schedule-permissions','permissions.json');
+  const root=dirname(dirname(dirname(app.draftFile))),path=join(root,'state','bag-of-noids','schedule-permissions','permissions.json');
   let permission;try{permission=JSON.parse(await readFile(path,'utf8'));}catch(error){assert.equal(error.code,'ENOENT');}
   assert.equal(permission?.always_allow===true,choice==='always');
   assert.equal((await action(app,{op:'navigate',context,route:'/permissions'})).status,200);
@@ -73,11 +73,11 @@ for(const choice of ['once','always','deny'])test(`chat schedule ${choice} uses 
 test('a signed event executes one reviewed background task with saved personal context', {timeout:60000}, async()=>{
  const preference='Present unresolved decisions first.';
  const app=await fixture({startInSide:true,schedulingTask:'event',startScheduler:true,memories:[preference],respond:(request)=>{
-  const preparing=request.tools?.some(tool=>tool.function?.name==='hot_cross_buns_app_update');
+  const preparing=request.tools?.some(tool=>tool.function?.name==='bag_of_noids_app_update');
   const inspected=request.messages.some(item=>item.role==='tool'&&item.content.includes('"management_permission"'));
   if (!preparing || !inspected || request.messages.some(item=>item.role==='tool'&&item.content.includes('"setting":"schedule"'))) return;
   return {role:'assistant',tool_calls:[{id:'create-personal-schedule',type:'function',function:{
-   name:'hot_cross_buns_app_update',arguments:JSON.stringify({setting:'schedule',value:{action:'create',title:'Fixture issue review',
+   name:'bag_of_noids_app_update',arguments:JSON.stringify({setting:'schedule',value:{action:'create',title:'Fixture issue review',
     prompt:'Review the received item.',personal_context:true,trigger:{types:['issue'],match:{repository:'fixture'}}}})
   }}]};
  }});let live;

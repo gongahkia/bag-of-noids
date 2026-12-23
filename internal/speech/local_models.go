@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"net/http"
 	"os"
@@ -14,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 const LocalProvider = "whisper-local"
@@ -74,7 +75,7 @@ func OpenLocalStore(stateDir string) (*LocalStore, error) {
 	}
 	defer base.Close()
 	relative := ""
-	for _, part := range []string{"hot-cross-buns", "speech", "models"} {
+	for _, part := range []string{names.Data(stateDir), "speech", "models"} {
 		relative = filepath.Join(relative, part)
 		if err := base.Mkdir(relative, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err

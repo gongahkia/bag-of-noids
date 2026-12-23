@@ -15,11 +15,11 @@ Cloud transcription is optional. The Voice screen offers OpenAI and Gemini provi
 
 ## Live conversation with ElevenLabs
 
-Set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in the environment that starts HCB or in the checkout's local `.env`. Allow cloud inference in Models, enable transcription in **Models → Voice**, then turn on **Use ElevenLabs for live conversations**. Start a voice conversation from the browser or use the macOS shortcut. The composer microphone still uses the selected dictation model.
+Set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in the environment that starts Noids or in the checkout's local `.env`. Allow cloud inference in Models, enable transcription in **Models → Voice**, then turn on **Use ElevenLabs for live conversations**. Start a voice conversation from the browser or use the macOS shortcut. The composer microphone still uses the selected dictation model.
 
-One live session keeps the microphone open for up to five minutes. ElevenLabs detects the end of each spoken turn and sends the transcript to the current HCB chat. HCB runs the selected orchestrator and streams the completed answer as audio. Start speaking during playback to interrupt it. The next spoken turn can be sent after playback starts. If an action needs review, HCB ends voice and shows the review in the chat.
+One live session keeps the microphone open for up to five minutes. ElevenLabs detects the end of each spoken turn and sends the transcript to the current Noids chat. Noids runs the selected orchestrator and streams the completed answer as audio. Start speaking during playback to interrupt it. The next spoken turn can be sent after playback starts. If an action needs review, Noids ends voice and shows the review in the chat.
 
-Live mode sends microphone audio to ElevenLabs Scribe v2 Realtime and the text of each spoken answer to ElevenLabs Flash v2.5. The browser receives a short-lived microphone token. HCB keeps the API key in its local server and owns the chat, tool calls, action approvals, and scheduler. [ElevenLabs real-time transcription](https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/client-side-streaming) · [Streaming speech API](https://elevenlabs.io/docs/api-reference/text-to-speech/stream)
+Live mode sends microphone audio to ElevenLabs Scribe v2 Realtime and the text of each spoken answer to ElevenLabs Flash v2.5. The browser receives a short-lived microphone token. Noids keeps the API key in its local server and owns the chat, tool calls, action approvals, and scheduler. [ElevenLabs real-time transcription](https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/client-side-streaming) · [Streaming speech API](https://elevenlabs.io/docs/api-reference/text-to-speech/stream)
 
 ## Global voice popup on macOS
 
@@ -29,11 +29,11 @@ Xcode Command Line Tools. Enable transcription in **Settings → Voice**
 in the browser and choose the transcription provider there.
 
 Press **Command–Shift–Space** from another app to start a voice conversation
-with the active HCB chat. The panel shows when it is listening, transcribing,
+with the active Noids chat. The panel shows when it is listening, transcribing,
 working, or speaking. Press the shortcut again or click the close button to
-end voice. Use **Open Hot Cross Buns** for the full conversation and any pending
-review. To change the shortcut, set `HOT_CROSS_BUNS_VOICE_SHORTCUT` before
-launching, for example `HOT_CROSS_BUNS_VOICE_SHORTCUT=ctrl+option+v make run-voice`.
+end voice. Use **Open Bag of Noids** for the full conversation and any pending
+review. To change the shortcut, set `BAG_OF_NOIDS_VOICE_SHORTCUT` before
+launching, for example `BAG_OF_NOIDS_VOICE_SHORTCUT=ctrl+option+v make run-voice`.
 Choose a letter or `space` with at least one of `cmd`, `ctrl`, or `option`.
 You can also add `shift`. Letters use their physical ANSI key position.
 
@@ -43,12 +43,12 @@ browser. It sends spoken turns independently of the typed draft. Closing it
 releases audio capture and stops playback. Already submitted work can finish in
 the chat. With one owned task running, use the shortcut and say what it should
 focus on, or say “stop this task.” A live ElevenLabs popup can also accept
-guidance while waiting on that task. HCB checks the current task and its run
+guidance while waiting on that task. Noids checks the current task and its run
 identity before forwarding guidance or stopping it.
 
 Action and plan reviews release the microphone. If the popup stays open while
 you resolve the review in chat, listening can resume in the same conversation.
-**Open Hot Cross Buns** closes the popup, so use the shortcut after review to
+**Open Bag of Noids** closes the popup, so use the shortcut after review to
 resume voice. Closing the local server also stops the shortcut helper.
 
 ## Drafts, permissions and cancellation

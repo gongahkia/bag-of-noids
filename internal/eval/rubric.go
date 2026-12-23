@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/presentation"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/presentation"
 )
 
 type Rubric struct {

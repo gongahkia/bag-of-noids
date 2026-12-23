@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import { watchPhoneOutbox } from '../phone-outbox.mjs';
 
 test('scheduled updates reach the phone once, across restarts and a recreated outbox', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'hcb-phone-outbox-'));
+  const root = await mkdtemp(join(tmpdir(), 'noids-phone-outbox-'));
   try {
     const stateRoot = join(root, 'state'), userData = join(root, 'app');
-    await mkdir(join(stateRoot, 'hot-cross-buns'), { recursive: true });
-    const write = (items, next) => writeFile(join(stateRoot, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({ version: 1, next, items }));
+    await mkdir(join(stateRoot, 'bag-of-noids'), { recursive: true });
+    const write = (items, next) => writeFile(join(stateRoot, 'bag-of-noids', 'phone-outbox.json'), JSON.stringify({ version: 1, next, items }));
     const item = (seq, id) => ({ seq, id, title: 'Job ' + id, body: 'Done ' + id });
     const sent = [];
     const start = () => watchPhoneOutbox({ stateRoot, userData, notify: message => { sent.push(message); }, interval: 60000 });
@@ -18,8 +18,8 @@ test('scheduled updates reach the phone once, across restarts and a recreated ou
     const empty = join(root, 'empty');
     const first = watchPhoneOutbox({ stateRoot: empty, userData: join(root, 'app-empty'), notify: message => { sent.push(message); }, interval: 60000 });
     await first.tick();
-    await mkdir(join(empty, 'hot-cross-buns'), { recursive: true });
-    await writeFile(join(empty, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({ version: 1, next: 2, items: [item(1, 'first')] }));
+    await mkdir(join(empty, 'bag-of-noids'), { recursive: true });
+    await writeFile(join(empty, 'bag-of-noids', 'phone-outbox.json'), JSON.stringify({ version: 1, next: 2, items: [item(1, 'first')] }));
     await first.tick();
     first.stop();
     assert.deepEqual(sent.splice(0).map(m => m.tag), ['update:first'], 'the first update after a fresh start is pushed');
@@ -63,12 +63,12 @@ test('scheduled updates reach the phone once, across restarts and a recreated ou
 });
 
 test('a sequence-only cursor upgrades without replaying an earlier update', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'hcb-phone-outbox-'));
+  const root = await mkdtemp(join(tmpdir(), 'noids-phone-outbox-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, 'hot-cross-buns'));
+  await mkdir(join(root, 'bag-of-noids'));
   const cursor = join(root, 'phone-outbox-cursor.json');
   await writeFile(cursor, JSON.stringify({ version: 1, seq: 1 }));
-  await writeFile(join(root, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({
+  await writeFile(join(root, 'bag-of-noids', 'phone-outbox.json'), JSON.stringify({
     version: 1, next: 2, items: [{ seq: 1, id: 'known', body: 'private text' }],
   }));
   const sent = [];
@@ -80,14 +80,14 @@ test('a sequence-only cursor upgrades without replaying an earlier update', asyn
 });
 
 test('shutdown finishes the current push and leaves the rest of the batch for restart', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'hcb-phone-outbox-'));
+  const root = await mkdtemp(join(tmpdir(), 'noids-phone-outbox-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, 'hot-cross-buns'));
+  await mkdir(join(root, 'bag-of-noids'));
   const start = notify => watchPhoneOutbox({ stateRoot: root, userData: root, notify });
   const sent = [], started = Promise.withResolvers(), release = Promise.withResolvers();
   const watcher = start(message => { sent.push(message.tag); started.resolve(); return release.promise; });
   await watcher.tick();
-  await writeFile(join(root, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({
+  await writeFile(join(root, 'bag-of-noids', 'phone-outbox.json'), JSON.stringify({
     version: 1, next: 3, items: [{ seq: 1, id: 'first' }, { seq: 2, id: 'second' }],
   }));
   const pending = watcher.tick();

@@ -39,7 +39,7 @@ available. Goal-bound histories and their task/branch ancestry stay scoped.
 ## Incremental local archive
 
 Canonical conversation/revision JSON remains authoritative. A private, disposable
-SQLite cache at `hot-cross-buns/cache/conversations-v1.sqlite` contains public
+SQLite cache at `bag-of-noids/cache/conversations-v1.sqlite` contains public
 history sources, overlapping 1,500-character chunks, FTS5 search, summary nodes,
 dependencies, embedding vectors and progress checkpoints. Captured options,
 credentials, attachment bytes, tool replay and action tokens are excluded.
@@ -145,7 +145,7 @@ not longitudinal recall quality. See [verification](verification/continuity-arch
 An opt-in synthetic model check uses the configured provider and credential store:
 
 ```sh
-HOT_CROSS_BUNS_LIVE_CONTINUITY=1 go test ./cmd/hot-cross-buns -run '^TestLiveConversationContinuity$' -count=1 -v -timeout=150s
+BAG_OF_NOIDS_LIVE_CONTINUITY=1 go test ./cmd/bag-of-noids -run '^TestLiveConversationContinuity$' -count=1 -v -timeout=150s
 ```
 
 It uses temporary state and no connected-account actions. It tests a correction

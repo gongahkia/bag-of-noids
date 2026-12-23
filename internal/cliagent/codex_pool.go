@@ -14,10 +14,10 @@ import (
 var codexIdle = 90 * time.Second
 
 // codexMaxAge bounds how long one process serves steps, so a login change or
-// Codex update reaches HCB without a restart.
+// Codex update reaches Noids without a restart.
 var codexMaxAge = 15 * time.Minute
 
-// codexProcess is one running App Server. Each HCB step still starts its own
+// codexProcess is one running App Server. Each Noids step still starts its own
 // ephemeral thread with the full history, so reuse changes only the process
 // start and handshake, not what the model sees.
 type codexProcess struct {
@@ -29,7 +29,7 @@ type codexProcess struct {
 	// threads holds every thread this process ran. Late requests from them
 	// are ignored rather than treated as unexpected.
 	threads map[string]bool
-	// stale lists turns that ended at an HCB tool call; Codex still waits
+	// stale lists turns that ended at a Noids tool call; Codex still waits
 	// for a result that never comes, so they are interrupted before reuse.
 	stale []codexTurnRef
 }

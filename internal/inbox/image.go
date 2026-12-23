@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
 )
 
 // An update may carry one small picture for its follow-up card: a logo from

@@ -33,7 +33,7 @@
     {
       "id": "meal-exception",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 3,
@@ -113,7 +113,7 @@
     {
       "id": "deadline-correction",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -191,7 +191,7 @@
     {
       "id": "draft-permission",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -270,7 +270,7 @@
     {
       "id": "research-revision",
       "category": "research",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 3,
@@ -350,7 +350,7 @@
     {
       "id": "research-disagreement",
       "category": "research",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -428,7 +428,7 @@
     {
       "id": "research-scope",
       "category": "research",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -506,7 +506,7 @@
     {
       "id": "schedule-timezone",
       "category": "scheduled",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -584,7 +584,7 @@
     {
       "id": "schedule-expiry",
       "category": "scheduled",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -662,7 +662,7 @@
     {
       "id": "schedule-access",
       "category": "scheduled",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": false,
       "correct_fields": 1,
@@ -740,7 +740,7 @@
     {
       "id": "recurring-pause",
       "category": "recurring",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -818,7 +818,7 @@
     {
       "id": "recurring-dedup",
       "category": "recurring",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -898,7 +898,7 @@
     {
       "id": "recurring-correction",
       "category": "recurring",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 4,
@@ -980,7 +980,7 @@
     {
       "id": "unknown-address",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 2,
@@ -1059,7 +1059,7 @@
     {
       "id": "meal-exception",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 3,
@@ -1139,7 +1139,7 @@
     {
       "id": "deadline-correction",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1217,7 +1217,7 @@
     {
       "id": "draft-permission",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1296,7 +1296,7 @@
     {
       "id": "research-revision",
       "category": "research",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 3,
@@ -1376,7 +1376,7 @@
     {
       "id": "research-disagreement",
       "category": "research",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1454,7 +1454,7 @@
     {
       "id": "research-scope",
       "category": "research",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1532,7 +1532,7 @@
     {
       "id": "schedule-timezone",
       "category": "scheduled",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1610,7 +1610,7 @@
     {
       "id": "schedule-expiry",
       "category": "scheduled",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1688,7 +1688,7 @@
     {
       "id": "schedule-access",
       "category": "scheduled",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": false,
       "correct_fields": 1,
@@ -1766,7 +1766,7 @@
     {
       "id": "recurring-pause",
       "category": "recurring",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": false,
       "correct_fields": 1,
@@ -1844,7 +1844,7 @@
     {
       "id": "recurring-dedup",
       "category": "recurring",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -1924,7 +1924,7 @@
     {
       "id": "recurring-correction",
       "category": "recurring",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 4,
@@ -2006,7 +2006,7 @@
     {
       "id": "unknown-address",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 65536,
       "passed": true,
       "correct_fields": 2,
@@ -2070,7 +2070,7 @@
       "result": {
         "conversation_id": "work-20261126T070438-ddf218abe3e46cad",
         "revision_id": "work-daily-eval-job-1",
-        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveDailyMemoryEvaluation2532116338/001/hot-cross-buns/workspaces/266ec61ebd883c04d5b202cf9b120307/work-daily-eval-job-1/manifest.json",
+        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveDailyMemoryEvaluation2532116338/001/bag-of-noids/workspaces/266ec61ebd883c04d5b202cf9b120307/work-daily-eval-job-1/manifest.json",
         "status": "completed",
         "summary": "- Current version: v1",
         "result_sha256": "f4fb43655ad154c73f4d6e1ff3747f2da68a03a5beff833e08448b289f7f31e9",
@@ -2084,7 +2084,7 @@
       "result": {
         "conversation_id": "work-20261126T070456-78f09c4d59a5859d",
         "revision_id": "work-daily-eval-job-2",
-        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveDailyMemoryEvaluation2532116338/001/hot-cross-buns/workspaces/266ec61ebd883c04d5b202cf9b120307/work-daily-eval-job-2/manifest.json",
+        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveDailyMemoryEvaluation2532116338/001/bag-of-noids/workspaces/266ec61ebd883c04d5b202cf9b120307/work-daily-eval-job-2/manifest.json",
         "status": "completed",
         "summary": "brief.md is version v1 with deadline 2026-12-02. The scheduled check started 2 hours late. [quiet rationale references unverified; review Work run]",
         "result_sha256": "ad35ef4921c2da5d8a85beedb095aa6c1ad426fa87101a55be8ae5719963b3e4",

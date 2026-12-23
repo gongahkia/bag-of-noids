@@ -11,7 +11,7 @@ actually received.
 - Fixture: `internal/eval/testdata/recurring-feedback-week-v1/dataset.json`
   (synthetic Harbor Arts Fund folder, 7 daily runs 14–20 Dec 2026, expected
   outcomes and claim/support patterns fixed before any run).
-- Harness: `cmd/hot-cross-buns/recurring_feedback_replay_test.go`.
+- Harness: `cmd/bag-of-noids/recurring_feedback_replay_test.go`.
 - Each arm has its own isolated state, config and source folder. Model, effort,
   sources, settings and criteria are identical; arm order alternates by day.
   Replay time reaches the model only through the host clock line and schedule
@@ -22,26 +22,26 @@ actually received.
 Deterministic (no model, runs in CI):
 
 ```
-go test ./cmd/hot-cross-buns -run '^TestRecurringFeedbackReplayScripted$' -count=1
+go test ./cmd/bag-of-noids -run '^TestRecurringFeedbackReplayScripted$' -count=1
 ```
 
 Live, with the locally signed-in Codex CLI (about 7–14 minutes, both arms):
 
 ```
-HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT=medium \
-HOT_CROSS_BUNS_LIVE_FEEDBACK_REPLAY_REPORT=$PWD/replay.json \
-go test ./cmd/hot-cross-buns -run '^TestLiveRecurringFeedbackReplay$' -count=1 -v -timeout 3h
+BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT=medium \
+BAG_OF_NOIDS_LIVE_FEEDBACK_REPLAY_REPORT=$PWD/replay.json \
+go test ./cmd/bag-of-noids -run '^TestLiveRecurringFeedbackReplay$' -count=1 -v -timeout 3h
 ```
 
 Optional variables:
 
-- `HOT_CROSS_BUNS_LIVE_FEEDBACK_REPLAY_MODEL=provider/model` selects another
+- `BAG_OF_NOIDS_LIVE_FEEDBACK_REPLAY_MODEL=provider/model` selects another
   configured model.
-- `HOT_CROSS_BUNS_LIVE_FEEDBACK_REPLAY_RUN_TOKENS=N` overrides the chat
+- `BAG_OF_NOIDS_LIVE_FEEDBACK_REPLAY_RUN_TOKENS=N` overrides the chat
   schedule's per-run token limit for both arms (recorded as `run_token_limit`).
-- `HOT_CROSS_BUNS_FEEDBACK_REPLAY_KEEP_PROFILE=/empty/dir` keeps the feedback
+- `BAG_OF_NOIDS_FEEDBACK_REPLAY_KEEP_PROFILE=/empty/dir` keeps the feedback
   arm's profile so the chat UI can be checked against real replay state.
-- `HOT_CROSS_BUNS_FEEDBACK_REPLAY_SCRIPTED_REPORT=path` writes the scripted
+- `BAG_OF_NOIDS_FEEDBACK_REPLAY_SCRIPTED_REPORT=path` writes the scripted
   report.
 
 Credentials are never read or written by the harness. The live test only calls
@@ -121,25 +121,25 @@ No context-budget failures occurred after the fix.
 ## Findings from the original replay
 
 1. **Codex code-mode re-sampling dominated cost (fixed in live5).** Codex's
-   catalogue marks gpt-6-luna `tool_mode: code_mode_only`. HCB disabled the
+   catalogue marks gpt-6-luna `tool_mode: code_mode_only`. Noids disabled the
    code-mode host and asked for tool calls in a JSON envelope. The model
    still tried `exec` with `tools.read_file(...)`, which failed closed, and
-   Codex sampled again, resending about 19k tokens one to seven times per HCB
+   Codex sampled again, resending about 19k tokens one to seven times per Noids
    turn. With the full tool bootstrap that the correct window enables, 10 of
    14 runs exceeded the 100k per-run default (live2, live3).
 
-   The Codex adapter (`internal/cliagent/codex_model.go`) now registers HCB
+   The Codex adapter (`internal/cliagent/codex_model.go`) now registers Noids
    tools as Codex dynamic tools. On a code-mode-only model they appear as
    nested `tools.*` calls inside `exec`, so tool turns enable Codex's code-mode
    host. That host is a V8 isolate without file system or network access, and
-   it runs inside HCB's sandbox. The reader ends the Codex turn at the first
-   `item/tool/call`, after a 400 ms window that collects parallel calls. HCB
+   it runs inside Noids' sandbox. The reader ends the Codex turn at the first
+   `item/tool/call`, after a 400 ms window that collects parallel calls. Noids
    then validates and runs those calls in its own loop. Any other Codex
    request or item, or a call from another thread, is rejected. Tool turns
    opt into raw response events so each sample's usage is metered before the
    call ends the turn.
 
-   Most HCB turns are now one sample of about 18k input tokens. Some first
+   Most Noids turns are now one sample of about 18k input tokens. Some first
    turns still take two or three samples (37–57k); the raw events were not
    kept, so why is unverified. One run of 14 still exceeded 100k.
 2. **Two evidence references per decision.** The original code retained

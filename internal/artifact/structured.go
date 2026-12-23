@@ -9,7 +9,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (

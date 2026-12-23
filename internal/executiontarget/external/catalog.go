@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,12 +18,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/companionaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget/tmux"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/companionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget/tmux"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 var idPattern = regexp.MustCompile(`^target-[a-f0-9]{32}$`)
@@ -74,7 +75,7 @@ type Response struct {
 }
 
 func Open(stateDir string) (Store, error) {
-	parent := filepath.Join(stateDir, "hot-cross-buns")
+	parent := filepath.Join(stateDir, names.Data(stateDir))
 	if info, err := os.Lstat(parent); err == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
 		return Store{}, ErrDenied
 	}

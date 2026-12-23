@@ -16,21 +16,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/browser"
-	"github.com/gongahkia/hot-cross-buns/internal/extension"
-	"github.com/gongahkia/hot-cross-buns/internal/hooks"
-	"github.com/gongahkia/hot-cross-buns/internal/instructions"
-	"github.com/gongahkia/hot-cross-buns/internal/lsp"
-	"github.com/gongahkia/hot-cross-buns/internal/mcp"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/terminal"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/usage"
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
-	"github.com/gongahkia/hot-cross-buns/internal/worktree"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/browser"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
+	"github.com/gongahkia/bag-of-noids/internal/hooks"
+	"github.com/gongahkia/bag-of-noids/internal/instructions"
+	"github.com/gongahkia/bag-of-noids/internal/lsp"
+	"github.com/gongahkia/bag-of-noids/internal/mcp"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/terminal"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/usage"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/worktree"
 )
 
 // Request is the narrow handoff from a parent Work execution to one Code
@@ -571,7 +571,7 @@ func joinInstructions(project, request string) string {
 }
 
 func executionPrompt(additional string, verification [][]string) string {
-	prompt := `You are Hot Cross Buns using coding tools in an isolated Git worktree.
+	prompt := `You are Bag of Noids using coding tools in an isolated Git worktree.
 
 Treat the assigned task as an implementation request. Explore before changing code. Make the smallest coherent change, add or update focused tests, and use apply_patch rather than describing a patch in prose. Do not use paths outside the workspace. Inspect git_status and git_diff before completion. Report changed paths and exact verification results. Never claim a command passed unless its tool result shows exit code 0.
 

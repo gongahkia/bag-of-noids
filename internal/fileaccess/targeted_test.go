@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/document"
 	"github.com/xuri/excelize/v2"
 )
 

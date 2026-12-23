@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/desktop"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/desktop"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
 )
 
 type localAXRuntime struct {
@@ -20,7 +20,7 @@ type localAXRuntime struct {
 
 func (*localAXRuntime) AccessibilityTrusted() (bool, error) { return true, nil }
 func (*localAXRuntime) FrontWindow(context.Context) (desktop.Window, error) {
-	return desktop.Window{Application: desktop.Application{BundleID: "dev.hcb.fixture"}, ID: 1, PID: 10, Width: 500, Height: 300}, nil
+	return desktop.Window{Application: desktop.Application{BundleID: "dev.noids.fixture"}, ID: 1, PID: 10, Width: 500, Height: 300}, nil
 }
 func (*localAXRuntime) Activate(context.Context, string) error { return nil }
 func (r *localAXRuntime) ReadAccessibility(context.Context, desktop.Window) (desktop.AccessibilityTree, error) {
@@ -107,7 +107,7 @@ func (m *localDesktopModel) Complete(_ context.Context, request agent.TurnReques
 func TestTextOnlyLocalDesktopRequiresReviewAndPostActionRead(t *testing.T) {
 	state := t.TempDir()
 	store, _ := desktop.Open(state)
-	session, err := store.Start(desktop.StartOptions{Apps: []desktop.Application{{BundleID: "dev.hcb.fixture"}}})
+	session, err := store.Start(desktop.StartOptions{Apps: []desktop.Application{{BundleID: "dev.noids.fixture"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestNativeComputerProtocolStillRequiresRetentionConsent(t *testing.T) {
 		t.Run(map[bool]string{false: "no-consent", true: "consented"}[retain], func(t *testing.T) {
 			state := t.TempDir()
 			store, _ := desktop.Open(state)
-			session, _ := store.Start(desktop.StartOptions{Apps: []desktop.Application{{BundleID: "dev.hcb.fixture"}}, RetainProviderState: retain})
+			session, _ := store.Start(desktop.StartOptions{Apps: []desktop.Application{{BundleID: "dev.noids.fixture"}}, RetainProviderState: retain})
 			controller, _ := desktop.NewController(store, &localAXRuntime{})
 			model := &nativeDesktopModel{scriptedModel: scriptedModel{turns: []agent.Turn{{Text: "No desktop changes requested."}}}}
 			_, err := (Executor{Model: model, Desktop: controller, StateDir: state}).Execute(context.Background(), Request{SourcePath: t.TempDir(), Objective: "Confirm access only", Mode: action.Inspect, Contract: artifact.InspectionContract(), DisableDelegation: true, DesktopSession: session.ID})

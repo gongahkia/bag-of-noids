@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/config"
-	modelprovider "github.com/gongahkia/hot-cross-buns/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/config"
+	modelprovider "github.com/gongahkia/bag-of-noids/internal/model"
 )
 
 func TestCloudSetupFailureRequiresReenteringClearedCredential(t *testing.T) {

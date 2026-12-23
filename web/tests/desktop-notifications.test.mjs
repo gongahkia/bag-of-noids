@@ -7,9 +7,9 @@ test('native notification commands keep untrusted text out of scripts on every s
   const [mac, macArgs] = desktopNotificationCommand('darwin', payload, payload);
   assert.equal(mac, 'osascript');
   assert.ok(!macArgs[1].includes('rm -rf'));
-  assert.deepEqual(macArgs.slice(2), ['--', payload, 'Hot Cross Buns: ' + payload]);
+  assert.deepEqual(macArgs.slice(2), ['--', payload, 'Bag of Noids: ' + payload]);
   const [linux, linuxArgs] = desktopNotificationCommand('linux', '--help', '--icon=bad');
-  assert.deepEqual([linux, ...linuxArgs], ['notify-send', '--', 'Hot Cross Buns: --help', '--icon=bad']);
+  assert.deepEqual([linux, ...linuxArgs], ['notify-send', '--', 'Bag of Noids: --help', '--icon=bad']);
   const [win, winArgs] = desktopNotificationCommand('win32', payload, payload);
   assert.equal(win, 'powershell.exe');
   const script = Buffer.from(winArgs.at(-1), 'base64').toString('utf16le');

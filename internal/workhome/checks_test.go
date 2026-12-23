@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
 )
 
 func TestCheckAvailabilityShowsMissedWorkWithoutClaimingIt(t *testing.T) {

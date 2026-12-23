@@ -48,7 +48,7 @@ real chats, files or accounts.
 
 15 December 2026. A review of the main chat at 1280×800 and 375×812, light
 and dark system themes, and the browser side panel, using screenshots from
-the extension suite (`HCB_BROWSER_EVAL_SHOTS`). It ran on a throwaway
+the extension suite (`NOIDS_BROWSER_EVAL_SHOTS`). It ran on a throwaway
 fixture profile with the `fixture` model and synthetic pages.
 
 ### Working well
@@ -69,14 +69,14 @@ fixture profile with the `fixture` model and synthetic pages.
 | # | Where | Finding | Impact |
 | --- | --- | --- | --- |
 | 1 | App, Browser sharing | The dialog still describes the old flow ("Paste the code in the panel") and its main button is Get pairing code. With one-click Connect, the code is the fallback. Its green button also differs from the dark buttons elsewhere. | High: the first instructions a person reads are wrong |
-| 2 | Panel, before connecting | The badge reads "Offline" while HCB is running. It means "not connected yet" but reads as a fault. | High |
+| 2 | Panel, before connecting | The badge reads "Offline" while Noids is running. It means "not connected yet" but reads as a fault. | High |
 | 3 | App, while working | "Thinking" in the transcript and "Working on it" above the composer show at the same time. | Medium |
 | 4 | App, after a reply | The "Opened task" row repeats the whole message just sent, directly under it. | Medium |
 | 5 | Panel, approval | Keys and tabs use internal names: "Press ArrowRight", "Tab 1 · 127.0.0.1:58819". | Medium |
 | 6 | Panel, tab list | Shared tabs show as "1 · http://…" instead of page title and site. | Medium |
 | 7 | Panel, wording | "Group and share", "1 tab · No capture", "Allow visible page captures", "observed" and "Unpair" are app-internal terms. | Medium |
 | 8 | Panel, Activity | Rows are timestamp, verb, tab, host, "observed". The list is cut off under the composer. The chat card already words the same steps better. | Medium |
-| 9 | App, empty chat | With the introduction skipped, a new profile is a blank page with a composer. Nothing says what HCB can do. | Medium |
+| 9 | App, empty chat | With the introduction skipped, a new profile is a blank page with a composer. Nothing says what Noids can do. | Medium |
 | 10 | App and panel | No dark theme. Both stay light when the system is dark. | Medium |
 | 11 | App, Tasks | The Tasks button appears only after the first task. Its popover says "No active tasks", with finished ones folded away. | Low |
 | 12 | App, menu | Browser sharing is the only menu item without an icon. Connections is also in Settings › Connectors. | Low |
@@ -86,12 +86,12 @@ fixture profile with the `fixture` model and synthetic pages.
 
 ### Fixed after the third pass
 
-- **1.** Browser sharing leads with **Connect to Hot Cross Buns** and the Allow in this chat. The code is under **Use a pairing code instead**, and Get pairing code is no longer the main button.
+- **1.** Browser sharing leads with **Connect to Bag of Noids** and the Allow in this chat. The code is under **Use a pairing code instead**, and Get pairing code is no longer the main button.
 - **2.** Before pairing, the panel badge reads **Not connected**.
 - **3.** The strip above the composer stays hidden until the first step or approval. Until then, the transcript's **Thinking** line is the only indicator.
 - **4.** When a task is named after the message just above it, the row shows only "Opened task" and its status.
 - **5.** Approvals name keys as people know them, such as "Press → Right arrow" and "Esc".
-- **6 and 7.** The tab picker shows each tab's page title above its site. The labels are now **Share these tabs**, **Let HCB take screenshots of these tabs**, **Screenshots on/off** and **Disconnect**.
+- **6 and 7.** The tab picker shows each tab's page title above its site. The labels are now **Share these tabs**, **Let Noids take screenshots of these tabs**, **Screenshots on/off** and **Disconnect**.
 - **8.** Activity drops "observed". Only results worth reading remain, such as "result unclear" or "choice unavailable". The list still scrolls inside its shelf.
 
 ## Fourth pass: states and screens the third pass skipped
@@ -114,12 +114,12 @@ the composer menus, and contrast, focus and target-size checks.
 
 | # | Where | Finding | Impact |
 | --- | --- | --- | --- |
-| 16 | Chat card | The test capture shows HCB's own overlay: the "needs your approval" banner and the green glow. `page.js` hides the glow and pointer for 800 ms before a real capture, and the test's slower stand-in capture probably missed that window. Check once in real Chrome; if the banner shows, hide it until the capture returns rather than for a fixed time. | To check |
+| 16 | Chat card | The test capture shows Noids' own overlay: the "needs your approval" banner and the green glow. `page.js` hides the glow and pointer for 800 ms before a real capture, and the test's slower stand-in capture probably missed that window. Check once in real Chrome; if the banner shows, hide it until the capture returns rather than for a fixed time. | To check |
 | 17 | App, approval | One browser step can be approved in three places at once: the chat's inline approval, the Browser sharing dialog and the panel. Their main buttons look different (black, dark green, dark grey). | High |
 | 18 | App, Browser sharing | While sharing, the dialog has its own message box and Send, stacked over the chat's composer. | Medium |
 | 19 | Chat card | The capture is drawn at full height, mostly blank, so **Show tab** sits below the fold under the composer. | Medium |
-| 20 | Panel and page | The highlighted field carries two labels ("Fill in" and "HCB"). Neither shows the value that will be typed, which only the panel shows. | Medium |
-| 21 | Task replies | Reply and React sit under your own message, labelled "Reply to this response". HCB's task answer below has none. | Medium |
+| 20 | Panel and page | The highlighted field carries two labels ("Fill in" and "Noids"). Neither shows the value that will be typed, which only the panel shows. | Medium |
+| 21 | Task replies | Reply and React sit under your own message, labelled "Reply to this response". Noids' task answer below has none. | Medium |
 | 22 | Models | Tabs and labels use internal terms: "Orchestrator", "Specialists", "CLI agents", "Current orchestrator". Providers show ids such as `azure-openai`, and two rows read "Microsoft Azure". | Medium |
 | 23 | Composer, effort | Effort levels are described as "12 work steps · 8 code steps". The model picker's two left-rail icons have no visible labels. | Low |
 | 24 | Memory | The search has its own Search button, unlike Settings' search-as-you-type. Empty sections say only "Nothing here yet." and do not say how to add. "Local Markdown file" means nothing to a new user. | Low |
@@ -130,15 +130,15 @@ the composer menus, and contrast, focus and target-size checks.
 
 ### Fixed after the fourth pass
 
-- **16.** A capture hides HCB's glow and pointer until the worker reports the capture taken, with a 5-second fallback, instead of for a fixed 800 ms.
-- **17 and 18.** Browser sharing in HCB holds setup and sharing controls only. Approvals happen in the chat's approval card or the panel; the dialog says so. The dialog's own message box is gone. While sharing is on, the chat's message box offers **Use shared tabs**, ticked by default as in the panel, and sends through the shared tabs. A browser approval in the chat names the action, such as "Fill in a field on a shared tab", and shows the full value as text; the exact request data stays folded. Main buttons in the chat, the dialog and the panel all use the colour of the chat's Send button.
+- **16.** A capture hides Noids' glow and pointer until the worker reports the capture taken, with a 5-second fallback, instead of for a fixed 800 ms.
+- **17 and 18.** Browser sharing in Noids holds setup and sharing controls only. Approvals happen in the chat's approval card or the panel; the dialog says so. The dialog's own message box is gone. While sharing is on, the chat's message box offers **Use shared tabs**, ticked by default as in the panel, and sends through the shared tabs. A browser approval in the chat names the action, such as "Fill in a field on a shared tab", and shows the full value as text; the exact request data stays folded. Main buttons in the chat, the dialog and the panel all use the colour of the chat's Send button.
 - **19.** The capture is a 200px preview strip that expands on click. **Show tab** sits in the card's header.
-- **20.** The highlighted field has one label with the action and value, such as "Fill in · Cedar". The pointer's HCB tag hides while it shows.
-- **21.** Your own messages offer "Reply to this message" and "React to this message". HCB's task answers get Reply and React.
+- **20.** The highlighted field has one label with the action and value, such as "Fill in · Cedar". The pointer's Noids tag hides while it shows.
+- **21.** Your own messages offer "Reply to this message" and "React to this message". Noids' task answers get Reply and React.
 - **22 and 23.** Models tabs read Chat model, Helpers and Coding agents, with plain explanations. Provider rows drop raw ids, which move to a tooltip, and two connections to one company read "Microsoft Azure" and "Microsoft Azure · Responses API". Effort levels read "Quick questions", "Most tasks" and "Long, careful tasks" with their step limits. The model search names the provider chosen in the icon rail.
 - **24.** Memory searches as you type. Empty sections say how to add, and the file disclosure reads "Saved as a file on this computer".
 - **25.** Workspace describes the folder plainly, shows the end of a long path and keeps the full path in a tooltip.
-- **26.** Paused reads "HCB can't see or act on your tabs now. Sign in or type private details, then resume."
+- **26.** Paused reads "Noids can't see or act on your tabs now. Sign in or type private details, then resume."
 - **27.** Step times and statuses use the muted text colour, which passes WCAG AA.
 - **28.** The app and panel both say **Disconnect**, with "Disconnect chat and revoke access" as its accessible name. The top-bar button always reads **Browser**, with a dot when it needs you or is paused.
 - **11.** With nothing running, past tasks open by themselves, and the empty line reads "Nothing running now".
@@ -157,7 +157,7 @@ Asana, ClickUp, Trello, Zoom, Calendly, Zendesk, HubSpot, Airtable, Box, Figma a
 
 - Back closes the open screen and stays on the app; ✕ followed by Back also stays on the app. Checked in the browser pane at phone size.
 - At 375px all composer controls share one row.
-- `go test` passed for `./internal/workrun`, `./internal/workactivity`, and the browser setup and activity tests in `./cmd/hot-cross-buns`. The new tests are `TestWebAccessRuleLabelShowsSiteNames` and `TestBrowserSetupSpeaksToAppUsers`.
+- `go test` passed for `./internal/workrun`, `./internal/workactivity`, and the browser setup and activity tests in `./cmd/bag-of-noids`. The new tests are `TestWebAccessRuleLabelShowsSiteNames` and `TestBrowserSetupSpeaksToAppUsers`.
 - The web rendering and permission rendering tests passed (103 of 103).
-- Second pass: `go test` passed for `./internal/workapp`, `./internal/personalization`, `./internal/usage` and `./internal/websearch`, and for the introduction, search and memory tests in `./cmd/hot-cross-buns`. The new test is `TestReopenedIntroductionReturnsSavedAnswers`. The full web suite had 331 passes and 4 failures. The memory wording test was updated, and the 4 failures were already failing before this work (team routing, the CSP check, the `/private/var` path and the exports context size).
+- Second pass: `go test` passed for `./internal/workapp`, `./internal/personalization`, `./internal/usage` and `./internal/websearch`, and for the introduction, search and memory tests in `./cmd/bag-of-noids`. The new test is `TestReopenedIntroductionReturnsSavedAnswers`. The full web suite had 331 passes and 4 failures. The memory wording test was updated, and the 4 failures were already failing before this work (team routing, the CSP check, the `/private/var` path and the exports context size).
 - Checked in the app: the phone layout with your messages on the right and tap-to-reveal icons; the order of the Memory screen; Your details with Save and Cancel and a remembered-name hint; the Usage turnover line; the Recovery title; and the Search key wording.

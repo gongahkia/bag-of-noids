@@ -36,7 +36,7 @@ const (
 // once, so a relay cannot tell who wrote it. It does see who it is for.
 type Nostr struct {
 	relays []string
-	key    *btcec.PrivateKey // proves to a relay that this bun may read its letters
+	key    *btcec.PrivateKey // proves to a relay that this bag may read its letters
 
 	mu   sync.Mutex
 	done map[string]time.Time
@@ -102,7 +102,7 @@ func (n *Nostr) with(ctx context.Context, relay, purpose string, call func(*rela
 	}
 }
 
-// Nostr opens this bun's mailbox on relays, or on the public ones if none are
+// Nostr opens this bag's mailbox on relays, or on the public ones if none are
 // given. Only wss:// is allowed, or ws:// to this computer for tests.
 func (b *Basket) Nostr(relays []string) (*Nostr, error) {
 	if len(relays) == 0 {
@@ -175,7 +175,7 @@ func (n *Nostr) Send(ctx context.Context, address string, envelope []byte) error
 	return nil
 }
 
-// Waiting reads this bun's letters from every relay. It fails only if none
+// Waiting reads this bag's letters from every relay. It fails only if none
 // could be reached, so an empty answer means there is nothing new.
 func (n *Nostr) Waiting(ctx context.Context, address string) ([]Letter, error) {
 	var mu sync.Mutex
@@ -362,7 +362,7 @@ func (c *relayConn) offer(ctx context.Context, letter event) error {
 	if !errors.As(err, &refused) || !refused.wantsSignIn() {
 		return err
 	}
-	// Signing in as this bun would tell the relay who is writing to whom, so
+	// Signing in as this bag would tell the relay who is writing to whom, so
 	// use a key made for this one visit.
 	visitor, err := btcec.NewPrivateKey()
 	if err != nil {

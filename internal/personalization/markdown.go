@@ -7,14 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 type MarkdownFile struct {
@@ -50,7 +51,7 @@ func SyncMarkdown(stateDir string) ([]MarkdownFile, error) {
 	if _, err := memory.Open(stateDir); err != nil {
 		return nil, err
 	}
-	rootPath := filepath.Join(stateDir, "hot-cross-buns", "memory", "categories")
+	rootPath := filepath.Join(stateDir, names.Data(stateDir), "memory", "categories")
 	if err := os.Mkdir(rootPath, 0700); err != nil && !os.IsExist(err) {
 		return nil, err
 	}
@@ -255,7 +256,7 @@ func syncMarkdownCategory(stateDir string, root *os.Root, category, name string,
 				return errors.New("this entry requires its owning reviewed controls")
 			}
 			if topic.Revision != base.Revision {
-				return fmt.Errorf("%s changed in HCB too; preserve your edits and reconcile the current saved version", id)
+				return fmt.Errorf("%s changed in Noids too; preserve your edits and reconcile the current saved version", id)
 			}
 			if err := changeTopic(stateDir, CatalogAction{Action: "correct", ID: id, Revision: base.Revision, Text: text}); err != nil {
 				return err

@@ -15,12 +15,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/retrieval"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 const recentTurns = 8

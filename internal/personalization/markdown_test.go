@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 func TestMarkdownCandidateCannotBeActivatedByEditingItsText(t *testing.T) {
@@ -55,7 +55,7 @@ func TestMarkdownNoteCorrectionInvalidatesDerivedKnowledge(t *testing.T) {
 	if _, err := SyncMarkdown(dir); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "hot-cross-buns", "memory", "categories", "saved-notes.md")
+	path := filepath.Join(dir, "bag-of-noids", "memory", "categories", "saved-notes.md")
 	data, _ := os.ReadFile(path)
 	if err := os.WriteFile(path, []byte(strings.Replace(string(data), source.Body, "The venue holds 100 people.", 1)), 0600); err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestMarkdownCategoriesImportCorrectionsAndPreserveIdentity(t *testing.T) {
 	if err != nil || len(catalog.Entries) != 1 || len(catalog.MarkdownFiles) != 8 {
 		t.Fatalf("catalog %#v %v", catalog, err)
 	}
-	// A later HCB edit is exported rather than replaced by the last Markdown snapshot.
+	// A later Noids edit is exported rather than replaced by the last Markdown snapshot.
 	if _, err := store.Correct(record.ID, "im working on seven projects", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestMarkdownCategoriesImportCorrectionsAndPreserveIdentity(t *testing.T) {
 	}
 	data, _ = os.ReadFile(path)
 	if !strings.Contains(string(data), "seven projects") {
-		t.Fatal("HCB update did not reach Markdown")
+		t.Fatal("Noids update did not reach Markdown")
 	}
 }
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 type workRouteExpectation struct {

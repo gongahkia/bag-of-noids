@@ -1,13 +1,13 @@
 # What the assistant looks after, and how you steer it
 
-Notes on how Hot Cross Buns keeps track of what it watches for you and how
+Notes on how Bag of Noids keeps track of what it watches for you and how
 you tell it what to raise. Added 17 December 2026.
 
 ## "What are you looking after for me?"
 
 The assistant answers from one read of its own state: the inspection topic
-`looking_after` of `hot_cross_buns_app_inspect`
-(`cmd/hot-cross-buns/work_app_looking_after.go`). It combines every saved
+`looking_after` of `bag_of_noids_app_inspect`
+(`cmd/bag-of-noids/work_app_looking_after.go`). It combines every saved
 schedule and reminder, this chat's watches and follow-up checks, and what is
 waiting on you, and adds how to pause or stop each kind. The assistant lists
 each item with that, so stopping something is one more message. Nothing is
@@ -30,7 +30,7 @@ as a card in the follow-ups until the earlier event starts.
 
 Say what to raise more or less of in plain words: "less about newsletters",
 "always tell me about invoices", "stop flagging my gym block". The assistant
-saves it (`hot_cross_buns_app_update` setting `steering`, stored in
+saves it (`bag_of_noids_app_update` setting `steering`, stored in
 `steering.json` in the state folder by `internal/steering`), and every
 scheduled check and brief reads the saved list. "What have I told you to
 mute?" lists them (inspection topic `steering`) with how to undo each; undoing
@@ -56,11 +56,11 @@ days. If it finds them and no schedule already does it, it offers once to do
 it on a schedule at the days and time you usually ask, and creates the
 schedule only if you agree. A no is saved as a steering preference.
 
-Tests: `TestClashWarningsAreAPluginThatCanBeSwitchedOff` (cmd/hot-cross-buns),
+Tests: `TestClashWarningsAreAPluginThatCanBeSwitchedOff` (cmd/bag-of-noids),
 `TestWorkGuidanceSavesSteeringAndLearnsFromUse`,
 `TestWorkGuidanceSuggestsRoutinesFromRepeatedRequests` (internal/workrun),
 `TestSteeringAddListRemove` (internal/steering) and
-`TestSteeringIsSavedListedUndoneAndReadByChecks` (cmd/hot-cross-buns).
+`TestSteeringIsSavedListedUndoneAndReadByChecks` (cmd/bag-of-noids).
 
 ## Proving whole jobs get done
 
@@ -71,7 +71,7 @@ The web app records what happens to every follow-up it raises, in
 the setup step), corrected ("That's wrong…"), dismissed, or not now
 (`followups.mjs`, `record`). Nothing else is recorded: titles and sections,
 no message text. "How have you been doing this week?" reads the inspection
-topic `scorecard` (`cmd/hot-cross-buns/work_app_scorecard.go`): scheduled
+topic `scorecard` (`cmd/bag-of-noids/work_app_scorecard.go`): scheduled
 check runs by outcome (completed, unchanged, failed, limited, interrupted),
 follow-ups by outcome, items left unanswered for two days (ignored), the
 corrected and ignored titles, and "less of this" preferences saved that
@@ -103,6 +103,6 @@ without calling any brain.
 Not yet run on 17 December 2026: the owner asked to keep memory free, so the
 first table is still to be produced.
 
-Tests: `TestScorecardCountsWhatHappenedToEachItem` (cmd/hot-cross-buns) and
+Tests: `TestScorecardCountsWhatHappenedToEachItem` (cmd/bag-of-noids) and
 "what happens to each follow-up is recorded for the scorecard"
 (`web/tests/followups.test.mjs`).

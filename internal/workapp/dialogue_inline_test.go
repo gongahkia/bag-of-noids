@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func TestInlineDialogueUsesMainJournalAndDoesNotCreateTask(t *testing.T) {

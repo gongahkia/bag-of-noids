@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
-// HCB_RUN_LIVE_CODEX_MODELS=1 go test ./internal/cliagent -run TestLiveCodexListModels -v
+// NOIDS_RUN_LIVE_CODEX_MODELS=1 go test ./internal/cliagent -run TestLiveCodexListModels -v
 func TestLiveCodexListModels(t *testing.T) {
-	if os.Getenv("HCB_RUN_LIVE_CODEX_MODELS") != "1" {
+	if os.Getenv("NOIDS_RUN_LIVE_CODEX_MODELS") != "1" {
 		t.Skip("opt-in signed-in Codex model catalogue")
 	}
 	path, err := exec.LookPath("codex")
@@ -42,9 +42,9 @@ func TestLiveCodexListModels(t *testing.T) {
 	}
 }
 
-// HCB_RUN_LIVE_CODEX_MODELS=1 go test ./internal/cliagent -run TestLiveCodexReusesWarmProcess -v
+// NOIDS_RUN_LIVE_CODEX_MODELS=1 go test ./internal/cliagent -run TestLiveCodexReusesWarmProcess -v
 func TestLiveCodexReusesWarmProcess(t *testing.T) {
-	if os.Getenv("HCB_RUN_LIVE_CODEX_MODELS") != "1" {
+	if os.Getenv("NOIDS_RUN_LIVE_CODEX_MODELS") != "1" {
 		t.Skip("opt-in signed-in Codex model turns")
 	}
 	path, err := exec.LookPath("codex")
@@ -53,7 +53,7 @@ func TestLiveCodexReusesWarmProcess(t *testing.T) {
 	}
 	path, _ = filepath.EvalSymlinks(path)
 	home, _ := os.UserHomeDir()
-	model := os.Getenv("HCB_LIVE_CODEX_MODEL")
+	model := os.Getenv("NOIDS_LIVE_CODEX_MODEL")
 	engine := CodexModel{Effort: "low", Config: Config{Kind: "codex", AuthMode: "codex_login", CodexHome: filepath.Join(home, ".codex"), Executable: path, Model: model, TimeoutSeconds: 120}}
 	request := agent.TurnRequest{System: "Answer in one word.", Messages: []agent.Message{{Role: agent.RoleUser, Content: "Reply with the word ready."}}}
 	var first *codexProcess

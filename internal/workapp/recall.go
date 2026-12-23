@@ -6,7 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
 )
 
 type recallStatusDone struct {
@@ -164,26 +164,26 @@ func (m Model) updateRecallKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) recallPanel() uisnapshot.Panel {
-	p := uisnapshot.Panel{Kind: "memory", Title: "Memory & privacy", Notice: m.sectionNotice, Subtitle: "Choose how Hot Cross Buns finds saved knowledge. You control what is stored and supplied."}
+	p := uisnapshot.Panel{Kind: "memory", Title: "Memory & privacy", Notice: m.sectionNotice, Subtitle: "Choose how Bag of Noids finds saved knowledge. You control what is stored and supplied."}
 	if m.recallConfirm != "" {
 		p.Kind, p.Title = "confirmation", "Review memory setup"
 		lines := []string{}
 		if m.recallConfirm == "history-upload" {
 			lines = []string{"Allow chat-history embeddings with " + m.recall.Provider + ".", "This separately uploads eligible conversation excerpts, retained task output, and search queries to the selected embedding provider in bounded batches.", "Saved history remains local. Turning this off stops future history embedding calls; selected excerpts still go to your chosen chat model.", "Existing embedding caches can be cleared in Data & backups."}
 		} else if m.recallConfirm == "basic" {
-			lines = []string{"Use basic word matching to find saved knowledge. Nothing is downloaded or uploaded.", "Saved knowledge remains in local Hot Cross Buns storage. Selected context still goes to your configured chat model."}
+			lines = []string{"Use basic word matching to find saved knowledge. Nothing is downloaded or uploaded.", "Saved knowledge remains in local Bag of Noids storage. Selected context still goes to your configured chat model."}
 		} else {
-			lines = []string{fmt.Sprintf("Use %s for enhanced retrieval.", m.recallConfirm), "This uploads eligible saved memory and note text, plus search queries, to that embedding provider.", "A separate API key is required. Local Hot Cross Buns storage remains on this computer.", "Chat processing uses the model chosen in /model and may use a different provider."}
+			lines = []string{fmt.Sprintf("Use %s for enhanced retrieval.", m.recallConfirm), "This uploads eligible saved memory and note text, plus search queries, to that embedding provider.", "A separate API key is required. Local Bag of Noids storage remains on this computer.", "Chat processing uses the model chosen in /model and may use a different provider."}
 		}
 		p.Blocks = []uisnapshot.Block{{Title: "Data and processing", Lines: lines}}
 		label := map[string]string{"history-upload": "allow chat-history upload", "basic": "use basic word matching", "openai": "use OpenAI retrieval", "gemini": "use Gemini retrieval"}[m.recallConfirm]
 		p.Hints = []uisnapshot.Hint{{Shortcut: "Enter", Action: label}, {Shortcut: "Esc", Action: "cancel"}}
 		return p
 	}
-	p.Subtitle = "What Hot Cross Buns remembers about you, and how it uses it. Everything is stored on this computer."
+	p.Subtitle = "What Bag of Noids remembers about you, and how it uses it. Everything is stored on this computer."
 	p.Blocks = []uisnapshot.Block{
 		{Title: "Finding things", Lines: []string{valueOrNone(m.recall.State), m.recall.Detail}},
-		{Title: "Where your memories live", Collapsible: true, Lines: []string{valueOrDefault(m.recall.Storage, "Memories, notes, transcripts, and Work records are stored in your private Hot Cross Buns state directory on this computer.")}},
+		{Title: "Where your memories live", Collapsible: true, Lines: []string{valueOrDefault(m.recall.Storage, "Memories, notes, transcripts, and Work records are stored in your private Bag of Noids state directory on this computer.")}},
 		{Title: "How memories are found", Collapsible: true, Lines: []string{valueOrDefault(m.recall.Retrieval, "Basic word matching works without a model download. Enhanced recall is an optional cloud opt-in.")}},
 		{Title: "What the chat model sees", Collapsible: true, Lines: []string{valueOrDefault(m.recall.Chat, "Selected saved context and task sources are supplied to the model chosen in /model. A cloud chat model processes that context remotely even when storage and retrieval are local.")}},
 		{Title: "Summarising memories", Collapsible: true, Lines: []string{valueOrDefault(m.recall.MemorySynthesisDetail, "Starts at 40 eligible saved items or 32 KiB of saved text, with at most one bounded pass per day."), "Now and then, your chat model reads related memories and writes short summaries. Automatic saves summaries that pass a source check and sends conflicts to Suggestions. Review first sends every summary to Suggestions. Off stops it. Your original memories stay as they are.", "A cloud chat model reads these memories remotely and uses your normal provider billing. This step cannot use tools, files or take actions."}},
@@ -207,7 +207,7 @@ func (m Model) recallPanel() uisnapshot.Panel {
 	p.Blocks[0].Lines = []string{m.recall.Detail}
 	if len(m.recall.PersonalSummary) != 0 {
 		// What it knows comes first: it is what people open this screen to check.
-		p.Blocks = append([]uisnapshot.Block{{Title: "What Hot Cross Buns knows about you", Lines: append([]string{}, m.recall.PersonalSummary...)}}, p.Blocks...)
+		p.Blocks = append([]uisnapshot.Block{{Title: "What Bag of Noids knows about you", Lines: append([]string{}, m.recall.PersonalSummary...)}}, p.Blocks...)
 	}
 	if m.recallChecking > 0 {
 		p.Hints = []uisnapshot.Hint{{Shortcut: "R", Action: "refresh"}, {Shortcut: "Esc", Action: "back"}}

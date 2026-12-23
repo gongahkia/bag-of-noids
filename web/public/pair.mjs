@@ -10,7 +10,7 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify({ code: form.code.value, name: form.name.value }) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Pairing failed.');
-    status.textContent = 'Paired. Opening Hot Cross Buns…';
+    status.textContent = 'Paired. Opening Bag of Noids…';
     location.replace('/');
   } catch (error) {
     status.textContent = error.message;

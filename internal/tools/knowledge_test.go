@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 func TestKnowledgeToolsKeepGoalBoundariesAndSkillsReadOnly(t *testing.T) {

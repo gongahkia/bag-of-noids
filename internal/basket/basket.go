@@ -1,6 +1,6 @@
-// Package basket lets the Hot Cross Buns of people who know each other talk.
-// A friend's bun is untrusted: what it sends is data, it can only ask, and
-// each person decides what it may be told. See docs/BASKET-OF-BUNS.md.
+// Package basket lets the Bag of Noids of people who know each other talk.
+// A friend's bag is untrusted: what it sends is data, it can only ask, and
+// each person decides what it may be told. See docs/FRIENDS-BAGS.md.
 package basket
 
 import (
@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,10 +22,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
@@ -46,20 +47,20 @@ const (
 	invitePre   = "bun1."
 )
 
-// Kind is what a friend's bun may ask for.
+// Kind is what a friend's bag may ask for.
 type Kind string
 
 const (
 	FreeBusy Kind = "free_busy" // when the person is busy, without why
 	Plans    Kind = "plans"     // the names and times of what they have on
-	Setup    Kind = "setup"     // how their Hot Cross Buns is set up
+	Setup    Kind = "setup"     // how their Bag of Noids is set up
 	Question Kind = "question"  // anything else, in words
 )
 
 // Kinds are all of them, in the order people see them.
 var Kinds = []Kind{FreeBusy, Plans, Setup, Question}
 
-// Rule says what happens when a friend's bun asks.
+// Rule says what happens when a friend's bag asks.
 type Rule string
 
 const (
@@ -96,7 +97,7 @@ func (r Request) Validate() error {
 			return errors.New("write a question of up to 2,000 characters")
 		}
 	default:
-		return errors.New("a bun can ask about free time, plans, setup, or a question")
+		return errors.New("a bag can ask about free time, plans, setup, or a question")
 	}
 	return nil
 }
@@ -113,7 +114,7 @@ type Event struct {
 	End   time.Time `json:"end"`
 }
 
-// Fact is one line about how someone's Hot Cross Buns is set up.
+// Fact is one line about how someone's Bag of Noids is set up.
 type Fact struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
@@ -196,7 +197,7 @@ func (f Friend) Rule(kind Kind) Rule {
 	return Ask
 }
 
-// Question from a friend's bun that waits for the person.
+// Question from a friend's bag that waits for the person.
 type Incoming struct {
 	ID      string    `json:"id"`
 	Friend  string    `json:"friend"`
@@ -204,7 +205,7 @@ type Incoming struct {
 	Sent    time.Time `json:"sent"`
 }
 
-// Outgoing is something this bun asked, with its answer once there is one.
+// Outgoing is something this bag asked, with its answer once there is one.
 type Outgoing struct {
 	ID      string    `json:"id"`
 	Friend  string    `json:"friend"`
@@ -241,7 +242,7 @@ type questions struct {
 	Outgoing []Outgoing `json:"outgoing,omitempty"`
 }
 
-// Basket is this bun's side: who it knows, and what is waiting.
+// Basket is this bag's side: who it knows, and what is waiting.
 type Basket struct {
 	directory string
 	history   string
@@ -253,7 +254,7 @@ func Open(stateDir string, secrets keychain.Backend) (*Basket, error) {
 	if stateDir == "" {
 		return nil, errors.New("a basket needs a state directory")
 	}
-	root := filepath.Join(stateDir, "hot-cross-buns")
+	root := filepath.Join(stateDir, names.Data(stateDir))
 	b := &Basket{directory: filepath.Join(root, "basket"), history: filepath.Join(root, "basket-questions"), secrets: secrets, now: time.Now}
 	return b, privatefs.MkdirAll(b.directory)
 }
@@ -424,7 +425,7 @@ func hashSecret(secret string) string {
 }
 
 // Invite makes a code for one person, good for one use within a day. Only its
-// hash is saved. name is what they will see this bun's person called.
+// hash is saved. name is what they will see this bag's person called.
 func (b *Basket) Invite(name string) (code string, err error) {
 	if name, err = cleanName(name); err != nil {
 		return "", err
@@ -481,7 +482,7 @@ func (b *Basket) Accept(code, name string) (Friend, error) {
 	})
 }
 
-// Confirm says yes to someone who used this bun's invite.
+// Confirm says yes to someone who used this bag's invite.
 func (b *Basket) Confirm(id string) error {
 	return b.change(func(me identity, saved *book) error {
 		friend, ok := saved.Friends[id]
@@ -494,7 +495,7 @@ func (b *Basket) Confirm(id string) error {
 	})
 }
 
-// Remove ends it on this side at once, and tells the other bun.
+// Remove ends it on this side at once, and tells the other bag.
 func (b *Basket) Remove(id string) error {
 	return b.change(func(me identity, saved *book) error {
 		friend, ok := saved.Friends[id]
@@ -532,7 +533,7 @@ func (b *Basket) SetRule(id string, kind Kind, rule Rule) error {
 	})
 }
 
-// Send asks a friend's bun something and returns the ID its answer will carry.
+// Send asks a friend's bag something and returns the ID its answer will carry.
 func (b *Basket) Send(id string, request Request) (string, error) {
 	if err := request.Validate(); err != nil {
 		return "", err
@@ -585,7 +586,7 @@ func (b *Basket) View() (View, error) {
 // model is involved, so nothing a friend writes can steer what it returns.
 type Answerer func(ctx context.Context, request Request) (Response, error)
 
-// Active reports whether there is anyone to hear from or write to, so a bun
+// Active reports whether there is anyone to hear from or write to, so a bag
 // with an empty basket never contacts a relay.
 func (b *Basket) Active() (bool, error) {
 	saved, err := b.read()
@@ -593,7 +594,7 @@ func (b *Basket) Active() (bool, error) {
 }
 
 // Deliver takes in waiting letters, answers what the person allows, and sends
-// what is in the outbox. An answer never leads to another message, so two buns
+// what is in the outbox. An answer never leads to another message, so two bags
 // cannot keep each other talking.
 func (b *Basket) Deliver(ctx context.Context, mailbox Mailbox, answer Answerer) error {
 	var address string

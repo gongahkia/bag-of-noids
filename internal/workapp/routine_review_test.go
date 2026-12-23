@@ -3,7 +3,7 @@ package workapp
 import (
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func TestRoutineReviewShowsActualProcedureParametersAndLimits(t *testing.T) {

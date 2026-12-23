@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestAppleSpeechHelperProcess stands in for hcb-apple-speech. It is a
+// TestAppleSpeechHelperProcess stands in for noids-apple-speech. It is a
 // process fixture, not a claim that macOS recognized speech.
 func TestAppleSpeechHelperProcess(t *testing.T) {
 	args := os.Args
@@ -57,7 +57,7 @@ func appleFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrapper := filepath.Join(t.TempDir(), "hcb-apple-speech")
+	wrapper := filepath.Join(t.TempDir(), "noids-apple-speech")
 	script := "#!/bin/sh\nexec " + shellTestQuote(executable) + " -test.run=TestAppleSpeechHelperProcess -- \"$@\"\n"
 	if err := os.WriteFile(wrapper, []byte(script), 0700); err != nil {
 		t.Fatal(err)

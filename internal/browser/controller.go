@@ -54,8 +54,8 @@ type Capture struct {
 }
 
 // ErrSignInUnavailable is returned when a sign-in is asked of a browser that
-// is not a tab shared from the person's Chrome through the HCB extension.
-var ErrSignInUnavailable = errors.New("saved sign-in works only in tabs shared from Chrome with the Hot Cross Buns extension; pause for the user to sign in")
+// is not a tab shared from the person's Chrome through the Noids extension.
+var ErrSignInUnavailable = errors.New("saved sign-in works only in tabs shared from Chrome with the Bag of Noids extension; pause for the user to sign in")
 
 // SignInController is offered by controllers that can fill a saved sign-in
 // on a shared tab. The password never reaches the caller.
@@ -63,7 +63,7 @@ type SignInController interface {
 	SignIn(ctx context.Context, sessionID, tabID string) (Snapshot, error)
 }
 
-var ErrUnavailable = errors.New("browser session controller is unavailable; start or attach a local session with 'hot-cross-buns browser'")
+var ErrUnavailable = errors.New("browser session controller is unavailable; start or attach a local session with 'bag-of-noids browser'")
 
 // UnavailableController makes absence of an explicitly started local browser
 // fail closed. It is used for one-shot runs that did not configure a browser

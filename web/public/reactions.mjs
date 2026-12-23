@@ -2,7 +2,7 @@ import { element } from './text.mjs';
 
 const kinds = {
   silent: ['', 'subtle', 'Acknowledged.', ''],
-  ...Object.fromEntries(['👍','❤️','😂','😮','😢','🎉'].map(emoji => [emoji, [emoji, 'subtle', emoji, 'Hot Cross Buns reacted with ' + emoji]])),
+  ...Object.fromEntries(['👍','❤️','😂','😮','😢','🎉'].map(emoji => [emoji, [emoji, 'subtle', emoji, 'Bag of Noids reacted with ' + emoji]])),
   appreciation: ['❤️', 'subtle', "You're welcome.", 'Acknowledged with a heart'],
   laughter: ['😂', 'subtle', 'Haha!', 'Acknowledged with laughter'],
   praise: ['🙌', 'subtle', 'Thanks for the kind words.', 'Acknowledged with raised hands'],

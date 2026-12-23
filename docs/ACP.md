@@ -1,10 +1,10 @@
 # Archived ACP adapter
 
-Hot Cross Buns previously exposed a coding-oriented Agent Client Protocol adapter through
-`hot-cross-buns agent acp` and `hot-cross-buns --mode acp`. Those entry points are retired. Hot Cross Buns's
+Bag of Noids previously exposed a coding-oriented Agent Client Protocol adapter through
+`bag-of-noids agent acp` and `bag-of-noids --mode acp`. Those entry points are retired. Bag of Noids'
 product surface is the local browser conversation for persistent goals, knowledge,
 and recurring work. Local automation can use the Work JSONL protocol through
-`HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work-rpc`
+`BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work-rpc`
 from a source checkout. See [Development](DEVELOPMENT.md).
 
 The former adapter's implementation and tests remain in `internal/acp` as

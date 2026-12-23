@@ -11,12 +11,12 @@ import (
 	"time"
 )
 
-// HCB_RUN_LIVE_CODEX_CONNECTORS=1 go test ./internal/cliagent -run TestLiveCodexConnectors -v
+// NOIDS_RUN_LIVE_CODEX_CONNECTORS=1 go test ./internal/cliagent -run TestLiveCodexConnectors -v
 //
 // Lists the signed-in Codex's Google Calendar tools and calls get_colors,
 // which returns only Google's colour palette, no account data.
 func TestLiveCodexConnectors(t *testing.T) {
-	if os.Getenv("HCB_RUN_LIVE_CODEX_CONNECTORS") != "1" {
+	if os.Getenv("NOIDS_RUN_LIVE_CODEX_CONNECTORS") != "1" {
 		t.Skip("opt-in signed-in Codex connectors")
 	}
 	path, err := exec.LookPath("codex")

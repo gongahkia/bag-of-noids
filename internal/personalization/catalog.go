@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/learning"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/learning"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 type Topic struct {

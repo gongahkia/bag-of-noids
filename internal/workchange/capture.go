@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/hostproc"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/hostproc"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // Read distinguishes verified absence from a file we could not capture.

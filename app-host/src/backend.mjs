@@ -17,7 +17,7 @@ export class Backend extends EventEmitter {
 
   constructor(binary, cwd, env = process.env, args = ["ui-backend", "", ""], { logDir } = {}) {
     super();
-    this.#child = spawn(binary, args, { cwd, env: { ...env, HOT_CROSS_BUNS_UI_BACKEND: "1" }, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    this.#child = spawn(binary, args, { cwd, env: { ...env, BAG_OF_NOIDS_UI_BACKEND: "1" }, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     // Error output also goes to a rotating log, so a crash leaves details.
     const log = logDir ? appender(logDir, "chat") : undefined;
     const pid = this.#child.pid;
@@ -33,7 +33,7 @@ export class Backend extends EventEmitter {
       if (code !== 0) log?.write(stamp(`chat process exited (${code ?? signal ?? "unknown"})`).replace(/Z /, `Z [${pid}] `));
       log?.close();
       this.closed = true;
-      this.failure ||= this.#diagnostics.trim() || (code === 0 ? "Hot Cross Buns session closed." : `Hot Cross Buns exited (${code ?? "signal"}). Settings › Save diagnostics has the details.`);
+      this.failure ||= this.#diagnostics.trim() || (code === 0 ? "Bag of Noids session closed." : `Bag of Noids exited (${code ?? "signal"}). Settings › Save diagnostics has the details.`);
       this.emit("closed", this.failure);
     });
   }
@@ -42,7 +42,7 @@ export class Backend extends EventEmitter {
 
   #consume(chunk) {
     this.#buffer += chunk;
-    if (Buffer.byteLength(this.#buffer) > 16 * 1024 * 1024) { this.failure = "Hot Cross Buns sent an oversized state frame."; this.stop(); return; }
+    if (Buffer.byteLength(this.#buffer) > 16 * 1024 * 1024) { this.failure = "Bag of Noids sent an oversized state frame."; this.stop(); return; }
     let newline;
     while ((newline = this.#buffer.indexOf("\n")) >= 0) {
       const line = this.#buffer.slice(0, newline);
@@ -58,7 +58,7 @@ export class Backend extends EventEmitter {
         this.state = frame.state;
         this.emit("state", this.state);
       } catch {
-        this.failure = "Hot Cross Buns's UI connection failed. Restart the session to reconnect.";
+        this.failure = "Bag of Noids' UI connection failed. Restart the session to reconnect.";
         this.stop();
         return;
       }
@@ -67,7 +67,7 @@ export class Backend extends EventEmitter {
 
   send(frame) {
     const checked = validateFrame(frame);
-    if (this.closed || !this.#child.stdin.writable) throw new Error(this.failure || "Hot Cross Buns is disconnected");
+    if (this.closed || !this.#child.stdin.writable) throw new Error(this.failure || "Bag of Noids is disconnected");
     this.#write(checked);
   }
 
@@ -111,10 +111,10 @@ export class Backend extends EventEmitter {
   #apply(frame) {
     const nonce = randomUUID();
     return new Promise((resolve, reject) => {
-      if (this.closed) { reject(new Error(this.failure || "Hot Cross Buns is disconnected.")); return; }
+      if (this.closed) { reject(new Error(this.failure || "Bag of Noids is disconnected.")); return; }
       const finish = error => { clearTimeout(timer); this.off("action-applied", applied); this.off("closed", closed); error ? reject(new Error(error)) : resolve(); };
       const applied = id => { if (id === nonce) finish(); };
-      const closed = () => finish("Hot Cross Buns disconnected before confirming this action.");
+      const closed = () => finish("Bag of Noids disconnected before confirming this action.");
       const timer = setTimeout(() => finish("This action was not confirmed. Check the current view before trying again."), 15000);
       this.on("action-applied", applied); this.once("closed", closed);
       this.#write({ ...frame, nonce });
@@ -198,11 +198,11 @@ export class Backend extends EventEmitter {
 
   #waitForState(accepted, send, timeout) {
     return new Promise((resolve, reject) => {
-      if (this.closed) { reject(new Error(this.failure || "Hot Cross Buns is disconnected.")); return; }
+      if (this.closed) { reject(new Error(this.failure || "Bag of Noids is disconnected.")); return; }
       const finish = error => { clearTimeout(timer); this.off("state", changed); this.off("closed", closed); error ? reject(new Error(error)) : resolve(); };
       const changed = state => { if (accepted(state)) finish(); };
-      const closed = () => finish(this.failure || "Hot Cross Buns disconnected while opening this chat.");
-      const timer = setTimeout(() => finish("Hot Cross Buns did not confirm this chat. Try opening it again."), timeout);
+      const closed = () => finish(this.failure || "Bag of Noids disconnected while opening this chat.");
+      const timer = setTimeout(() => finish("Bag of Noids did not confirm this chat. Try opening it again."), timeout);
       this.on("state", changed); this.once("closed", closed);
       try { send(); if (this.state) changed(this.state); } catch (error) { finish(error.message); }
     });
@@ -236,8 +236,8 @@ export class Backend extends EventEmitter {
         error ? reject(new Error(error)) : resolve();
       };
       const changed = (state) => { if (state.upload_result?.request_id === frame.upload.request_id) finish(state.upload_result.error); };
-      const closed = () => finish("Hot Cross Buns disconnected before confirming the message. Your draft is kept.");
-      const timer = setTimeout(() => finish("Hot Cross Buns has not confirmed this message. Check the conversation before sending again."), 20000);
+      const closed = () => finish("Bag of Noids disconnected before confirming the message. Your draft is kept.");
+      const timer = setTimeout(() => finish("Bag of Noids has not confirmed this message. Check the conversation before sending again."), 20000);
       this.on("state", changed); this.once("closed", closed);
       if (this.closed || !this.#child.stdin.writable) { closed(); return; }
       try { this.#write(frame); } catch (error) { finish(error.message); }
@@ -245,7 +245,7 @@ export class Backend extends EventEmitter {
   }
 
   prepareUpdate() {
-    if (this.closed || this.#updateNonce) return Promise.reject(new Error("Hot Cross Buns cannot prepare to restart right now."));
+    if (this.closed || this.#updateNonce) return Promise.reject(new Error("Bag of Noids cannot prepare to restart right now."));
     return new Promise((resolve, reject) => {
       const nonce = randomUUID();
       this.#updateNonce = nonce;
@@ -255,8 +255,8 @@ export class Backend extends EventEmitter {
         error ? reject(error) : resolve();
       };
       const ready = (frame) => { if (frame.ready === true) accepted = true; else finish(new Error(frame.reason || "Finish the current work first.")); };
-      const closed = () => finish(accepted ? undefined : new Error("Hot Cross Buns disconnected before update preparation completed."));
-      const timer = setTimeout(() => finish(new Error("Hot Cross Buns did not confirm an idle session. No work was forcibly stopped.")), 8000);
+      const closed = () => finish(accepted ? undefined : new Error("Bag of Noids disconnected before update preparation completed."));
+      const timer = setTimeout(() => finish(new Error("Bag of Noids did not confirm an idle session. No work was forcibly stopped.")), 8000);
       this.on("update-ready", ready); this.once("closed", closed);
       this.#write({ version: 1, type: "prepare_update", nonce });
     });

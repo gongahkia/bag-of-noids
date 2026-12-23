@@ -1,7 +1,7 @@
-// Follow-ups Hot Cross Buns raises in the main chat when you come back: what
+// Follow-ups Bag of Noids raises in the main chat when you come back: what
 // needs you, what is due now, what is blocked and which checks are delayed,
 // read from the same local overview as the scheduled attention digest
-// (`hot-cross-buns overview --json`; no model calls and no account reads).
+// (`bag-of-noids overview --json`; no model calls and no account reads).
 // "Not now" hides the items shown until the next day; a new item is raised
 // at once. "Dismiss" (or a correction sent from the card) drops one item for
 // as long as it stays the same: if its title or detail changes it is raised
@@ -21,7 +21,7 @@ import { dirname } from 'node:path';
 export function readOverview(host) {
   return new Promise((resolve, reject) => {
     const child = spawn(host.binary, ['overview', '--json'], { cwd: host.workspace,
-      env: { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot }, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+      env: { ...host.env, BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot }, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     let output = '', failed = false;
     const timer = setTimeout(() => { failed = true; child.kill(); }, 15000); timer.unref?.();
     child.stdout.on('data', chunk => { output += chunk; if (output.length > 1024 * 1024) { failed = true; child.kill(); } });

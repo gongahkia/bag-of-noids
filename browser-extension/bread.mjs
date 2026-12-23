@@ -28,7 +28,7 @@ export function sidePanelBread({ slot, send }) {
 
   const label = () => {
     const words = module?.MOOD_LABELS?.[mood] || '';
-    button.title = button.ariaLabel = 'Hot Cross Buns' + (words ? ': ' + words : '') + '. Change your bread';
+    button.title = button.ariaLabel = 'Bag of Noids' + (words ? ': ' + words : '') + '. Change your bread';
     button.dataset.mood = mood;
   };
   const ready = import('./vendor/bread.js').then(loaded => {
@@ -46,8 +46,8 @@ export function sidePanelBread({ slot, send }) {
     await module.openCustomizer({
       mountBread: module.mountBread, look: look || module.DEFAULT_LOOK, motion: !reduced.matches,
       save: async next => {
-        if (!paired) throw new Error('Connect to Hot Cross Buns to change your bread.');
-        if (!await send({ op: 'avatar', look: next })) throw new Error('Your bread was not saved. Check Hot Cross Buns and try again.');
+        if (!paired) throw new Error('Connect to Bag of Noids to change your bread.');
+        if (!await send({ op: 'avatar', look: next })) throw new Error('Your bread was not saved. Check Bag of Noids and try again.');
         return next;
       },
     }).catch(() => {});

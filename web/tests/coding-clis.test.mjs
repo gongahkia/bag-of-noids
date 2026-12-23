@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { codingClis } from '../coding-clis.mjs';
 
 test('coding subscriptions are detected from status only, and sign-in starts the tool itself', async t => {
-  const home = await mkdtemp(join(tmpdir(), 'hcb-clis-'));
+  const home = await mkdtemp(join(tmpdir(), 'noids-clis-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   await mkdir(join(home, '.pi/agent'), { recursive: true });
   await writeFile(join(home, '.pi/agent/auth.json'), JSON.stringify({ anthropic: { type: 'oauth' } }));

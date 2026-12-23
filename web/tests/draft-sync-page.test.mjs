@@ -1,14 +1,14 @@
 // Live draft sync between a laptop page and a paired phone page: two
 // contexts of one Chromium (never two browsers), synthetic profile only.
-// Skipped unless HCB_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
+// Skipped unless NOIDS_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 
 const ready = page => page.waitForFunction(() => document.body.dataset.connection === 'connected' && !!document.querySelector('.rich-composer') && !document.querySelector('#message').disabled, null, { timeout: 60000 });
 const text = page => page.locator('#message').inputValue();

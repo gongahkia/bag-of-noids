@@ -43,9 +43,9 @@ tracking if an older binary rewrites an entry, so back up before a downgrade.
 
 ## Native command boundary
 
-On macOS 13 and later, `make run` builds and registers the Hot Cross Buns
+On macOS 13 and later, `make run` builds and registers the Bag of Noids
 notification app for this local profile. Enable desktop notifications in the
-profile and allow Hot Cross Buns in macOS Notifications. Select a notification
+profile and allow Bag of Noids in macOS Notifications. Select a notification
 to open the retained update in its originating chat. A watch update can also
 open the original run and sources. **Reply about this update** binds a text or
 voice follow-up to that exact entry.
@@ -54,7 +54,7 @@ Live action notifications open the exact pending review. The normal review
 controls still handle approval or decline. If the action was already decided
 or its owning process ended, the old notification cannot open a new review.
 Saved update notifications can start the browser app from the source checkout
-when its server is stopped. HCB checks the profile before opening a destination.
+when its server is stopped. Noids checks the profile before opening a destination.
 The notification helper launches the browser app with its registered local
 paths. Set any required provider credentials in the app’s normal local
 `.env` for a cold start.

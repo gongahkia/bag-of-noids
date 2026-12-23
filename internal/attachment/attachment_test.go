@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestLoadPDFAndTextAttachments(t *testing.T) {

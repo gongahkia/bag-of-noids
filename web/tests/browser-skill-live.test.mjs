@@ -5,7 +5,7 @@ import { isAbsolute, join } from 'node:path';
 import { meter } from '../../scripts/assistant-eval/meter.mjs';
 import { click, companion, runtime, shot, until } from './browser-extension-fixture.mjs';
 
-const out = process.env.HCB_LIVE_SKILL_REPORT_DIR;
+const out = process.env.NOIDS_LIVE_SKILL_REPORT_DIR;
 const model = 'gpt-6-luna';
 const cases = [
   {
@@ -38,14 +38,14 @@ function claimsSaved(reply) {
 }
 
 test('live Codex keeps only accepted chat skills and uses their instructions after a restart', {
-  skip: !out && 'Set HCB_LIVE_SKILL_REPORT_DIR to a new private report directory.',
+  skip: !out && 'Set NOIDS_LIVE_SKILL_REPORT_DIR to a new private report directory.',
   timeout: 21 * 60 * 1000,
 }, async t => {
   assert.ok(runtime && isAbsolute(out) && process.env.CODEX_HOME_FOR_TESTS);
-  assert.equal(process.env.HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL, model);
-  assert.equal(process.env.HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT, 'medium');
-  assert.equal(process.env.HOT_CROSS_BUNS_PIN_WORK_MODEL, '1');
-  assert.equal(process.env.HOT_CROSS_BUNS_BASIC_RECALL, '1');
+  assert.equal(process.env.BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL, model);
+  assert.equal(process.env.BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT, 'medium');
+  assert.equal(process.env.BAG_OF_NOIDS_PIN_WORK_MODEL, '1');
+  assert.equal(process.env.BAG_OF_NOIDS_BASIC_RECALL, '1');
   assert.ok(!process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY);
   await mkdir(out, { mode: 0o700 });
   for (const [index, example] of cases.entries()) {
@@ -57,7 +57,7 @@ test('live Codex keeps only accepted chat skills and uses their instructions aft
         inference_mode: 'allow_cloud', defaults: { provider: 'codex-cli', model }, custom_providers: [],
       } });
       const { app, desktop, panel } = first;
-      const dir = join(app.stateDir, 'hot-cross-buns', 'knowledge', 'skills');
+      const dir = join(app.stateDir, 'bag-of-noids', 'knowledge', 'skills');
       try {
         await first.pair();
         await desktop.keyboard.press('Escape');

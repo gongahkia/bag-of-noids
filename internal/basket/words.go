@@ -26,7 +26,7 @@ func (r Request) Words() string {
 	case Plans:
 		return "What are your plans, " + span(r.Start, r.End) + "?"
 	case Setup:
-		return "How is your Hot Cross Buns set up?"
+		return "How is your Bag of Noids set up?"
 	}
 	return r.Text
 }

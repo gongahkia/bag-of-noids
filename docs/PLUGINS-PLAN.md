@@ -42,9 +42,9 @@ Tools receive the current settings as `settings` in their input.
 ## Where things live
 
 - Manifest rules, built-in plugins: `internal/extension/plugin.go`, `internal/extension/builtin/`
-- Cards, chosen settings, checks: `internal/plugins`, saved in `<state>/hot-cross-buns/plugin-cards` and `<state>/hot-cross-buns/plugins`
-- Chat tools and the check runner: `cmd/hot-cross-buns/work_plugins.go`
-- Settings → Plugins: `cmd/hot-cross-buns/work_extension_controls.go`, `web/public/settings-pages.mjs`
+- Cards, chosen settings, checks: `internal/plugins`, saved in `<state>/bag-of-noids/plugin-cards` and `<state>/bag-of-noids/plugins`
+- Chat tools and the check runner: `cmd/bag-of-noids/work_plugins.go`
+- Settings → Plugins: `cmd/bag-of-noids/work_extension_controls.go`, `web/public/settings-pages.mjs`
 
 Deleting chat history also deletes plugin cards, since cards can quote chats.
 
@@ -58,11 +58,11 @@ Move other features over only where it makes the code simpler.
 
 ## Limits
 
-- Checks run while Hot Cross Buns (or its background service) is running. Time spent closed is caught up with one run. A check cut off by closing the app waits for its next time.
+- Checks run while Bag of Noids (or its background service) is running. Time spent closed is caught up with one run. A check cut off by closing the app waits for its next time.
 - Plugins cannot react to events such as new mail, only to the clock.
 - Checks need the strict sandbox, so they do not run on the Windows preview.
 
-## Later: a basket of buns
+## Later: a friends’ bags
 
 People link their assistants so the assistants can talk. This comes after the single-person features.
 

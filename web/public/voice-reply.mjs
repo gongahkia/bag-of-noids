@@ -21,7 +21,7 @@ export function selectVoiceReply(value, submission) {
   if (recent[start].text !== submission.text) return { issue: 'The conversation moved on. Open the chat to see the latest replies.' };
   const end = recent.findIndex((message, i) => i > start && message.role === 'You');
   return recent.slice(start + 1, end < 0 ? undefined : end)
-    .filter(message => message.role === 'Hot Cross Buns' && message.text && !message.introduction && message.result?.kind !== 'approval')
+    .filter(message => message.role === 'Bag of Noids' && message.text && !message.introduction && message.result?.kind !== 'approval')
     .map(message => message.text).join('\n');
 }
 

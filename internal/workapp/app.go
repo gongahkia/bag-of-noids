@@ -1,33 +1,33 @@
-// Package workapp owns Hot Cross Buns's conversation application state and display-safe
+// Package workapp owns Bag of Noids' conversation application state and display-safe
 // projections. The terminal host renders its projections over the JSON-lines bridge.
 package workapp
 
 import (
 	"context"
-	"github.com/gongahkia/hot-cross-buns/internal/filenav"
-	"github.com/gongahkia/hot-cross-buns/internal/modelcatalog"
-	"github.com/gongahkia/hot-cross-buns/internal/personalization"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/filenav"
+	"github.com/gongahkia/bag-of-noids/internal/modelcatalog"
+	"github.com/gongahkia/bag-of-noids/internal/personalization"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
 	"os/exec"
 	"path/filepath"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	appconfig "github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/delivery"
-	"github.com/gongahkia/hot-cross-buns/internal/followup"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/inbox"
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
-	"github.com/gongahkia/hot-cross-buns/internal/learning"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/workhome"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	appconfig "github.com/gongahkia/bag-of-noids/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/delivery"
+	"github.com/gongahkia/bag-of-noids/internal/followup"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/inbox"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/learning"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/workhome"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 type RunResult struct {
@@ -132,7 +132,7 @@ type BundleActionRequest struct {
 }
 
 // RunOptions contains the user-selected orchestration controls that accompany
-// one prompt. They configure Hot Cross Buns and bound its internal Code specialist;
+// one prompt. They configure Bag of Noids and bound its internal Code specialist;
 // they are never editable by the manager model itself.
 type RunOptions struct {
 	ResumeCheckpoint        bool   `json:"-"`
@@ -671,7 +671,7 @@ func New(config Config) Model {
 			model.bridgeNotice = "Couldn't open your main conversation: " + err.Error()
 		} else if mainStartup {
 			model.primary = true
-			model.title = "Hot Cross Buns"
+			model.title = "Bag of Noids"
 			config.StartConversationID = id
 		} else {
 			model.primary = id != "" && config.StartConversationID == id && config.GoalID == ""

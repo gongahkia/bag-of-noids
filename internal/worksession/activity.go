@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
 )
 
 func (s Store) activityPath(conversation, revision string) string {

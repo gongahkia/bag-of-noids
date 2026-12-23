@@ -5,24 +5,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/approvalgrant"
-	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
+	"github.com/gongahkia/bag-of-noids/internal/approvalgrant"
+	"github.com/gongahkia/bag-of-noids/internal/extensionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/scheduleaccess"
 	"os/exec"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	appconfig "github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/modelcatalog"
-	"github.com/gongahkia/hot-cross-buns/internal/personalization"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
-	"github.com/gongahkia/hot-cross-buns/internal/workhome"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	appconfig "github.com/gongahkia/bag-of-noids/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/modelcatalog"
+	"github.com/gongahkia/bag-of-noids/internal/personalization"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/workhome"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 // BridgeState is a display-only projection for the desktop.
@@ -170,7 +170,7 @@ type BridgeExternal struct {
 func bridgeExternal(kind, action, id string, command *exec.Cmd) *BridgeExternal {
 	var environment []string
 	for _, value := range command.Env {
-		if strings.HasPrefix(value, "HOT_CROSS_BUNS_STATE_DIR=") || strings.HasPrefix(value, "HOT_CROSS_BUNS_CONFIG_DIR=") {
+		if strings.HasPrefix(value, "BAG_OF_NOIDS_STATE_DIR=") || strings.HasPrefix(value, "BAG_OF_NOIDS_CONFIG_DIR=") {
 			environment = append(environment, value)
 		}
 	}
@@ -420,7 +420,7 @@ func (m Model) BridgeState() BridgeState {
 		state.Messages = append(state.Messages, BridgeMessage{RevisionID: item.revisionID, RunID: item.runID, CreatedAt: item.createdAt, ReplyToUpdateID: item.replyToUpdateID, InputIDs: append([]string(nil), item.inputIDs...), Inputs: append([]string(nil), item.inputs...), Activity: item.activity.Clone(), Role: item.role, Text: item.text, Bundle: cloneBundlePointer(item.bundle), Result: item.result})
 	}
 	if intake := m.desktop.IntroductionChat; intake != nil && intake.ConversationID == m.conversation {
-		state.Messages = append(state.Messages, BridgeMessage{Introduction: true, Role: "Hot Cross Buns", Text: intake.Greeting, CreatedAt: intake.StartedAt})
+		state.Messages = append(state.Messages, BridgeMessage{Introduction: true, Role: "Bag of Noids", Text: intake.Greeting, CreatedAt: intake.StartedAt})
 	}
 	for _, item := range m.availableCommandEntries() {
 		state.Commands = append(state.Commands, BridgeCommand{
@@ -515,7 +515,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch command {
-	case "/hot-cross-buns", "/chat", "/knowledge", "/new", "/overview", "/goals", "/conversations", "/inbox", "/followup", "/history", "/memory", "/context", "/usage", "/data", "/data plan chats", "/recovery", "/connections", "/browser", "/computer", "/permissions", "/model", "/settings", "/help", "/search", "/routines", "/extensions", "/basket":
+	case "/bag-of-noids", "/chat", "/knowledge", "/new", "/overview", "/goals", "/conversations", "/inbox", "/followup", "/history", "/memory", "/context", "/usage", "/data", "/data plan chats", "/recovery", "/connections", "/browser", "/computer", "/permissions", "/model", "/settings", "/help", "/search", "/routines", "/extensions", "/basket":
 	default:
 		known := scopedContext
 		for _, entry := range m.availableCommandEntries() {
@@ -525,7 +525,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	}
-	if command == "/hot-cross-buns" && m.config.ManagedSessions && !m.controlBusy && !m.followupSaving && m.bridgeExternal == nil {
+	if command == "/bag-of-noids" && m.config.ManagedSessions && !m.controlBusy && !m.followupSaving && m.bridgeExternal == nil {
 		if m.models != nil {
 			m.closeModelPanel()
 		}
@@ -562,7 +562,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 	if command == "/chat" {
 		return m, nil
 	}
-	if command == "/hot-cross-buns" {
+	if command == "/bag-of-noids" {
 		return m.openPrimaryConversation()
 	}
 	if command == "/conversations" {

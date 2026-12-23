@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/personalization"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/personalization"
 )
 
 func TestMemorySkillAfterRestartAndModelChange(t *testing.T) {
 	type check struct{ State, Model, ID, Name, Text string }
-	if os.Getenv("HCB_TEST_SKILL_CHILD") == "1" {
+	if os.Getenv("NOIDS_TEST_SKILL_CHILD") == "1" {
 		var p check
 		if err := json.NewDecoder(os.Stdin).Decode(&p); err != nil {
 			t.Fatal(err)
@@ -68,8 +68,8 @@ func TestMemorySkillAfterRestartAndModelChange(t *testing.T) {
 			t.Fatal(err)
 		}
 		cmd := exec.CommandContext(t.Context(), bin, "-test.run=^TestMemorySkillAfterRestartAndModelChange$", "-test.count=1", "-test.parallel=1")
-		cmd.Env = append(os.Environ(), "HCB_TEST_SKILL_CHILD=1", "HOT_CROSS_BUNS_STATE_DIR="+state,
-			"HOT_CROSS_BUNS_DATA_DIR="+t.TempDir(), "HOT_CROSS_BUNS_CONFIG_DIR="+t.TempDir())
+		cmd.Env = append(os.Environ(), "NOIDS_TEST_SKILL_CHILD=1", "BAG_OF_NOIDS_STATE_DIR="+state,
+			"BAG_OF_NOIDS_DATA_DIR="+t.TempDir(), "BAG_OF_NOIDS_CONFIG_DIR="+t.TempDir())
 		cmd.Stdin = bytes.NewReader(payload)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("fresh %s model: %s: %v", name, out, err)

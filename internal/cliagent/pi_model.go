@@ -20,10 +20,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
-// PiModelProvider is the HCB provider ID for models served through the
+// PiModelProvider is the Noids provider ID for models served through the
 // user's installed Pi. Its model names are "<pi provider>/<pi model>".
 const PiModelProvider = "pi"
 
@@ -50,7 +50,7 @@ type PiInstall struct {
 func FindPi() (PiInstall, error) {
 	command, err := exec.LookPath("pi")
 	if err != nil {
-		return PiInstall{}, errors.New("install Pi and put it on Hot Cross Buns's PATH")
+		return PiInstall{}, errors.New("install Pi and put it on Bag of Noids' PATH")
 	}
 	command, err = filepath.EvalSymlinks(command)
 	if err != nil {
@@ -58,7 +58,7 @@ func FindPi() (PiInstall, error) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		return PiInstall{}, errors.New("Pi needs Node.js on Hot Cross Buns's PATH")
+		return PiInstall{}, errors.New("Pi needs Node.js on Bag of Noids' PATH")
 	}
 	dir := filepath.Dir(command)
 	for range 6 {
@@ -116,8 +116,8 @@ type PiCatalogModel struct {
 	Local         bool     `json:"local"`
 }
 
-// HCBName is the model name HCB stores for this Pi model.
-func (m PiCatalogModel) HCBName() string { return m.Provider + "/" + m.ID }
+// NoidsName is the model name Noids stores for this Pi model.
+func (m PiCatalogModel) NoidsName() string { return m.Provider + "/" + m.ID }
 
 // PiBridge owns one long-lived Node process that serves model requests
 // through Pi's runtime. Requests run concurrently and are matched by ID.
@@ -161,7 +161,7 @@ func (b *PiBridge) start(ctx context.Context) (*piProcess, error) {
 	if b.Command != nil {
 		cmd = b.Command()
 	} else {
-		dir, err := os.MkdirTemp("", "hcb-pi-bridge-")
+		dir, err := os.MkdirTemp("", "noids-pi-bridge-")
 		if err != nil {
 			return nil, err
 		}
@@ -321,7 +321,7 @@ func (b *PiBridge) Models(ctx context.Context) ([]PiCatalogModel, error) {
 	}
 	valid := models[:0]
 	for _, model := range models {
-		if piModelNamePattern.MatchString(model.HCBName()) && len(valid) < 512 {
+		if piModelNamePattern.MatchString(model.NoidsName()) && len(valid) < 512 {
 			if model.Name == "" || len(model.Name) > 128 || strings.ContainsAny(model.Name, "\r\n") {
 				model.Name = model.ID
 			}
@@ -331,7 +331,7 @@ func (b *PiBridge) Models(ctx context.Context) ([]PiCatalogModel, error) {
 	return valid, nil
 }
 
-// PiModel sends one HCB model turn through Pi's runtime. HCB keeps the
+// PiModel sends one Noids model turn through Pi's runtime. Noids keeps the
 // history, tools, permissions and results; Pi never executes a tool.
 type PiModel struct {
 	Bridge *PiBridge
@@ -364,7 +364,7 @@ func (m PiModel) Complete(ctx context.Context, request agent.TurnRequest) (agent
 			}
 		}
 		if len(tools) == 0 {
-			return agent.Turn{}, errors.New("the required HCB tool is unavailable")
+			return agent.Turn{}, errors.New("the required Noids tool is unavailable")
 		}
 		system += "\nThis turn requires a call to " + request.RequiredTool + "."
 	}
@@ -429,7 +429,7 @@ func piTurn(raw json.RawMessage, allowed map[string]bool) (agent.Turn, error) {
 			text.WriteString(block.Text)
 		case "toolCall":
 			if !allowed[block.Name] {
-				return agent.Turn{}, fmt.Errorf("Pi requested a tool HCB did not offer: %q", block.Name)
+				return agent.Turn{}, fmt.Errorf("Pi requested a tool Noids did not offer: %q", block.Name)
 			}
 			arguments := block.Arguments
 			if len(arguments) == 0 || string(arguments) == "null" {
@@ -489,7 +489,7 @@ func piMessages(messages []agent.Message) ([]any, error) {
 				stop = "toolUse"
 			}
 			result = append(result, map[string]any{
-				"role": "assistant", "content": content, "api": "hcb-history", "provider": "hcb", "model": "history",
+				"role": "assistant", "content": content, "api": "noids-history", "provider": "noids", "model": "history",
 				"usage":      map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 0, "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0}},
 				"stopReason": stop, "timestamp": now,
 			})

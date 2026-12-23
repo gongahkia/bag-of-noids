@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/followup"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/followup"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
 )
 
 type BridgeCheckAction struct {
@@ -209,7 +209,7 @@ func (m Model) applyBridgeQuietReview(action BridgeCheckAction, fail func(string
 		return fail("Invalid quiet check feedback.")
 	}
 	if action.Verdict == "missed" && note == "" {
-		return fail("Describe the change Hot Cross Buns should have reported.")
+		return fail("Describe the change Bag of Noids should have reported.")
 	}
 	if m.config.ReviewQuietCheck == nil {
 		return fail("Quiet check feedback is unavailable.")

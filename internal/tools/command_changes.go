@@ -3,8 +3,8 @@ package tools
 import (
 	"context"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func runObservedCommand(ctx context.Context, root workspace.Root, policy CommandPolicy, argv []string, op *workchange.Operation) (CommandResult, error) {

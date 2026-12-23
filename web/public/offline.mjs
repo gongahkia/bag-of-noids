@@ -1,7 +1,7 @@
 // Phone only. Keeps the last state the phone saw, in this browser's own
 // storage, so a sleeping laptop shows it read-only instead of a failed page.
 // An unpaired phone deletes it.
-const NAME = 'hcb-offline', STORE = 'state', KEY = 'last', LIMIT = 4 * 1024 * 1024;
+const NAME = 'noids-offline', STORE = 'state', KEY = 'last', LIMIT = 4 * 1024 * 1024;
 
 function open(idb) {
   return new Promise((resolve, reject) => {

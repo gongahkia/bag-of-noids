@@ -55,7 +55,7 @@ func (m Model) updateCredentialStatuses(msg credentialStatusesMsg) (tea.Model, t
 
 func (m Model) updateCredentialRemoved(msg credentialRemovedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		m.notice = notice{text: "Remove Hot Cross Buns credential: " + msg.err.Error(), kind: noticeError}
+		m.notice = notice{text: "Remove Bag of Noids credential: " + msg.err.Error(), kind: noticeError}
 		return m, nil
 	}
 	delete(m.localModels.credentials, msg.result.StoreKey)

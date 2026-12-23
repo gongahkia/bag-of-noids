@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 // AccountTrigger binds one account and a read operation to a recurring job.
@@ -22,7 +22,7 @@ type AccountTrigger struct {
 	Deadline   time.Time `json:"deadline,omitzero"`
 	Minutes    int       `json:"minutes,omitempty"`
 	// Tool is the read-only subscription tool a check calls, such as
-	// gmail.search_email_ids. HCB sets it when the connection reaches Gmail
+	// gmail.search_email_ids. Noids sets it when the connection reaches Gmail
 	// or Calendar through the coding subscription; the check then uses that
 	// connection's read operation. Empty means the connection's own
 	// operation (Todoist, and Google connections saved before 17 December

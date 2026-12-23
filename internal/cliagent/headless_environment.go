@@ -39,7 +39,7 @@ func prepareHeadlessEnvironment(cmd *exec.Cmd, cfg Config, edit bool) error {
 		if edit {
 			names = append(names, "replace", "write_file")
 		}
-		settings := map[string]any{"tools": map[string]any{"core": names, "allowed": names}, "advanced": map[string]any{"ignoreLocalEnv": true}, "telemetry": map[string]any{"enabled": false}, "hooks": map[string]any{"enabled": false}, "mcp": map[string]any{"allowed": []string{}}, "context": map[string]any{"fileName": ".hot-cross-buns-no-context.md"}, "model": map[string]any{"maxSessionTurns": 16}, "security": map[string]any{"auth": map[string]any{"selectedType": "gemini-api-key"}, "allowedExtensions": []string{"^$"}}}
+		settings := map[string]any{"tools": map[string]any{"core": names, "allowed": names}, "advanced": map[string]any{"ignoreLocalEnv": true}, "telemetry": map[string]any{"enabled": false}, "hooks": map[string]any{"enabled": false}, "mcp": map[string]any{"allowed": []string{}}, "context": map[string]any{"fileName": ".bag-of-noids-no-context.md"}, "model": map[string]any{"maxSessionTurns": 16}, "security": map[string]any{"auth": map[string]any{"selectedType": "gemini-api-key"}, "allowedExtensions": []string{"^$"}}}
 		data, _ := json.Marshal(settings)
 		file := filepath.Join(home, "gemini-settings.json")
 		if err := os.WriteFile(file, data, 0600); err != nil {

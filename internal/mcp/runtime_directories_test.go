@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 )
 
 func TestRuntimeDirectoriesArePrivateAndInvalidateTrust(t *testing.T) {
@@ -94,7 +94,7 @@ func TestStdioCanAttachOnlyToReviewedRuntimeSocket(t *testing.T) {
 	repository, _ := filepath.EvalSymlinks(t.TempDir())
 	// Unix socket paths are limited to 104 bytes on macOS, which a nested
 	// t.TempDir path can exceed, so the socket folder sits directly in /tmp.
-	short, err := os.MkdirTemp("/tmp", "hcb-sock-")
+	short, err := os.MkdirTemp("/tmp", "noids-sock-")
 	if err != nil {
 		t.Fatal(err)
 	}

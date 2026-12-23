@@ -1,6 +1,6 @@
 # Work evaluation
 
-Hot Cross Buns evaluates the product through `work.v1`, the same Work service used by
+Bag of Noids evaluates the product through `work.v1`, the same Work service used by
 the browser application, jobs, history, Code specialist, artifact verification, and local
 delivery. There is no separate legacy Code evaluation runner.
 
@@ -10,7 +10,7 @@ transaction gates, optional semantic rubric judging, and local report handling.
 Evaluation is an advanced developer/automation harness. Normal Work review
 belongs in the browser app. Experiments use an explicit source-checkout opt-in,
 dataset, output directory and split selection; they do not restore a public CLI.
-See [Developing Hot Cross Buns](DEVELOPMENT.md).
+See [Developing Bag of Noids](DEVELOPMENT.md).
 
 The recurring-watch feedback replay (baseline vs reviewed feedback over one
 synthetic week) is described in [RECURRING_FEEDBACK_REPLAY.md](RECURRING_FEEDBACK_REPLAY.md).

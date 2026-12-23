@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
 )
 
 func sessionFixture(t *testing.T) (string, SessionBinding) {

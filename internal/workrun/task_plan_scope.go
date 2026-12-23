@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 // TaskPlanReference is supplied by the foreground owner after durable claim.
@@ -158,11 +158,11 @@ func planToolEffects(tool agent.Tool, call agent.ToolCall) ([]string, error) {
 		}
 	}
 	switch name {
-	case "update_todo", "read_file", "list_files", "search_files", "list_input_files", "extract_document", "inspect_table", "sum_table", "calculate", "calculate_overlap", availabilityTool, "web_search", "http_fetch", "web_fetch", "list_evidence", "read_evidence", "check_claims", "artifact_status", "knowledge_read", "knowledge_search", "memory_status", "chat_read", "chat_search", "skill_list", "skill_read", "skill_prepare", "local_agenda", "hot_cross_buns_app_inspect":
+	case "update_todo", "read_file", "list_files", "search_files", "list_input_files", "extract_document", "inspect_table", "sum_table", "calculate", "calculate_overlap", availabilityTool, "web_search", "http_fetch", "web_fetch", "list_evidence", "read_evidence", "check_claims", "artifact_status", "knowledge_read", "knowledge_search", "memory_status", "chat_read", "chat_search", "skill_list", "skill_read", "skill_prepare", "local_agenda", "bag_of_noids_app_inspect":
 		return []string{"read"}, nil
 	case "write_artifact", "write_json_artifact", "write_table_artifact", "work_write_document", "work_edit_document", "work_write_workbook", "work_write_presentation", "reconcile_tables":
 		return []string{"draft"}, nil
-	case "memory_remember", "memory_forget", "memory_propose", "knowledge_consolidate", "local_plan", "suggest_change", "hot_cross_buns_app_update":
+	case "memory_remember", "memory_forget", "memory_propose", "knowledge_consolidate", "local_plan", "suggest_change", "bag_of_noids_app_update":
 		return []string{"settings"}, nil
 	case "code_use_integration":
 		return nil, errors.New("this dynamic coding integration is not supported by plan-first scope checking")

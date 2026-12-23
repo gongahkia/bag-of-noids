@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise two isolated HCB profiles over two real Syncthing daemons.
+"""Exercise two isolated Noids profiles over two real Syncthing daemons.
 
 No user profile or existing Syncthing configuration is opened. All listeners
 bind loopback; discovery, relays, upgrades and telemetry are disabled.
@@ -12,10 +12,10 @@ parser.add_argument('--runtime',type=pathlib.Path)
 parser.add_argument('--output',type=pathlib.Path)
 args=parser.parse_args()
 root=pathlib.Path(__file__).resolve().parent.parent
-artifacts=args.output.resolve() if args.output else root/'.hot-cross-buns/local-dev'
+artifacts=args.output.resolve() if args.output else root/'.bag-of-noids/local-dev'
 artifacts.mkdir(parents=True,exist_ok=True)
 base=pathlib.Path(tempfile.mkdtemp(prefix='sync-e2e-',dir=artifacts)).resolve();os.chmod(base,0o700)
-binary=args.syncthing.resolve();runtime=(args.runtime or root/'runtime/hot-cross-buns-runtime').resolve()
+binary=args.syncthing.resolve();runtime=(args.runtime or root/'runtime/bag-of-noids-runtime').resolve()
 def port():
  with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
 def wait_for(check,timeout=35):
@@ -46,13 +46,13 @@ def terminate(child):
   try:child.wait(timeout=15)
   except subprocess.TimeoutExpired:child.kill();child.wait(timeout=5)
 def cli(p,args,input=None):
- env=dict(os.environ,HOT_CROSS_BUNS_INTERNAL_COMMANDS='1',HOT_CROSS_BUNS_STATE_DIR=str(p['state']),HOT_CROSS_BUNS_CONFIG_DIR=str(p['config']))
+ env=dict(os.environ,BAG_OF_NOIDS_INTERNAL_COMMANDS='1',BAG_OF_NOIDS_STATE_DIR=str(p['state']),BAG_OF_NOIDS_CONFIG_DIR=str(p['config']))
  result=subprocess.run([str(runtime)]+args,input=json.dumps(input) if input is not None else None,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=35)
- if result.returncode:raise RuntimeError('HCB operation failed: '+result.stderr)
+ if result.returncode:raise RuntimeError('Noids operation failed: '+result.stderr)
  return result.stdout
 
 def start_supervisor(p):
- env=dict(os.environ,HOT_CROSS_BUNS_INTERNAL_COMMANDS='1',HOT_CROSS_BUNS_STATE_DIR=str(p['state']),HOT_CROSS_BUNS_CONFIG_DIR=str(p['config']))
+ env=dict(os.environ,BAG_OF_NOIDS_INTERNAL_COMMANDS='1',BAG_OF_NOIDS_STATE_DIR=str(p['state']),BAG_OF_NOIDS_CONFIG_DIR=str(p['config']))
  with open(p['home']/'supervisor.log','ab') as log:
   child=subprocess.Popen([str(runtime),'job','supervisor'],env=env,stdout=log,stderr=log)
  supervisors.append(child)
@@ -72,9 +72,9 @@ try:
   for node in options.findall('listenAddress'):options.remove(node)
   ET.SubElement(options,'listenAddress').text='tcp://127.0.0.1:'+str(p['listenport'])
   for node in cfg.findall('folder'):cfg.remove(node)
-  f=ET.SubElement(cfg,'folder',{'id':'hcb-memory','label':'HCB integration fixture','path':str(p['folder']),'type':'sendreceive','rescanIntervalS':'1','fsWatcherEnabled':'true','fsWatcherDelayS':'0.1'})
+  f=ET.SubElement(cfg,'folder',{'id':'hcb-memory','label':'Noids integration fixture','path':str(p['folder']),'type':'sendreceive','rescanIntervalS':'1','fsWatcherEnabled':'true','fsWatcherDelayS':'0.1'})
   for device in [p,other]:ET.SubElement(f,'device',{'id':device['id']})
-  peer=ET.SubElement(cfg,'device',{'id':other['id'],'name':'HCB fixture '+other['name'],'compression':'metadata'});ET.SubElement(peer,'address').text='tcp://127.0.0.1:'+str(other['listenport'])
+  peer=ET.SubElement(cfg,'device',{'id':other['id'],'name':'Noids fixture '+other['name'],'compression':'metadata'});ET.SubElement(peer,'address').text='tcp://127.0.0.1:'+str(other['listenport'])
   p['tree'].write(p['home']/'config.xml',encoding='utf-8',xml_declaration=True)
   start(p)
  a,b=profiles

@@ -3,7 +3,7 @@ package cliagent
 import (
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 	"strings"
 )
 

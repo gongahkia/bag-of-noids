@@ -18,22 +18,22 @@ import (
 	"github.com/btcsuite/btcd/btcec/v2"
 	"github.com/btcsuite/btcd/btcec/v2/schnorr"
 
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
 )
 
 var errTooLong = errors.New("the message is too long to send")
 
 const (
 	maxEnvelope = 23 << 10 // relays take events up to 32 KiB, after base64
-	sealInfo    = "hot-cross-buns basket seal v1"
-	signContext = "hot-cross-buns basket message v1\x00"
+	sealInfo    = "bag-of-noids basket seal v1"
+	signContext = "bag-of-noids basket message v1\x00"
 	keyName     = "basket-identity-v1"
 )
 
-var errUnreadable = errors.New("this message was not made for this bun, or was changed on the way")
+var errUnreadable = errors.New("this message was not made for this bag, or was changed on the way")
 
-// Keys are a bun's public half: Sign proves who wrote a message, messages to
-// this bun are locked with Box, and Post is where they are left.
+// Keys are a bag's public half: Sign proves who wrote a message, messages to
+// this bag are locked with Box, and Post is where they are left.
 type Keys struct {
 	Sign []byte `json:"sign"`
 	Box  []byte `json:"box"`
@@ -44,10 +44,10 @@ func (k Keys) valid() bool {
 	return len(k.Sign) == ed25519.PublicKeySize && len(k.Box) == 32 && len(k.Post) == 32
 }
 
-// Mailbox is the address letters to this bun are left at.
+// Mailbox is the address letters to this bag are left at.
 func (k Keys) Mailbox() string { return hex.EncodeToString(k.Post) }
 
-// Address names a bun: a digest of all its keys, so none can be swapped.
+// Address names a bag: a digest of all its keys, so none can be swapped.
 func (k Keys) Address() string {
 	sum := sha256.Sum256(slices.Concat([]byte("basket address\x00"), k.Sign, k.Box, k.Post))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
@@ -63,7 +63,7 @@ func (i identity) keys() Keys {
 	return Keys{Sign: i.sign.Public().(ed25519.PublicKey), Box: i.box.PublicKey().Bytes(), Post: schnorr.SerializePubKey(i.post.PubKey())}
 }
 
-// loadIdentity reads this bun's keys, making them the first time. The caller
+// loadIdentity reads this bag's keys, making them the first time. The caller
 // holds the basket lock, so two processes cannot each make a different one.
 func loadIdentity(secrets keychain.Backend) (identity, error) {
 	if secrets == nil {
@@ -76,7 +76,7 @@ func loadIdentity(secrets keychain.Backend) (identity, error) {
 	seed := make([]byte, 96)
 	if found {
 		if seed, err = base64.StdEncoding.DecodeString(saved); err != nil || len(seed) != 96 {
-			return identity{}, errors.New("this bun's saved keys are damaged")
+			return identity{}, errors.New("this bag's saved keys are damaged")
 		}
 	} else {
 		if _, err := rand.Read(seed); err != nil {
@@ -94,8 +94,8 @@ func loadIdentity(secrets keychain.Backend) (identity, error) {
 	return identity{sign: ed25519.NewKeyFromSeed(seed[:32]), box: box, post: post}, nil
 }
 
-// message is what the two buns see. Everything in it is signed, including who
-// it is for, so a friend cannot pass it on as if it were meant for another bun.
+// message is what the two bags see. Everything in it is signed, including who
+// it is for, so a friend cannot pass it on as if it were meant for another bag.
 type message struct {
 	ID   string    `json:"id"`
 	From Keys      `json:"from"`
@@ -136,7 +136,7 @@ func sealKey(shared, once, recipient []byte) (cipher.AEAD, error) {
 
 func (i identity) seal(to Keys, m message) ([]byte, error) {
 	if !to.valid() {
-		return nil, errors.New("the other bun's keys are not valid")
+		return nil, errors.New("the other bag's keys are not valid")
 	}
 	m.From, m.To = i.keys(), to.Address()
 	body, err := json.Marshal(m)

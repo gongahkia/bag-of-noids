@@ -1,4 +1,4 @@
-// Package jobs stores and schedules durable unattended Hot Cross Buns Work definitions.
+// Package jobs stores and schedules durable unattended Bag of Noids Work definitions.
 package jobs
 
 import (
@@ -8,8 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,13 +18,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/projectcapture"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/projectcapture"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"github.com/robfig/cron/v3"
 )
 
@@ -212,7 +213,7 @@ func Open(stateDir string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	root := filepath.Join(absolute, "hot-cross-buns", "jobs")
+	root := filepath.Join(absolute, names.Data(absolute), "jobs")
 	for _, directory := range []string{root, filepath.Join(root, "definitions"), filepath.Join(root, "history")} {
 		if err := os.MkdirAll(directory, 0o700); err != nil {
 			return Store{}, err

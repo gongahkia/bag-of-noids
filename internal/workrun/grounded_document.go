@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/document"
 )
 
 const groundedDocumentPrefix = "grounded draft:"

@@ -14,11 +14,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/hostproc"
+	"github.com/gongahkia/bag-of-noids/internal/hostproc"
 )
 
 // AppleProvider transcribes on this Mac with macOS 26's own speech model,
-// through the hcb-apple-speech helper built from native/apple-speech. It
+// through the noids-apple-speech helper built from native/apple-speech. It
 // needs no API key, and no download for languages macOS already has.
 const AppleProvider = "apple-speech"
 
@@ -44,12 +44,12 @@ type AppleStatus struct {
 var appleLocale = regexp.MustCompile(`^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$`)
 
 // ResolveAppleRuntime finds the helper next to the runtime executable, or at
-// HOT_CROSS_BUNS_APPLE_SPEECH_BINARY. It runs nothing.
+// BAG_OF_NOIDS_APPLE_SPEECH_BINARY. It runs nothing.
 func ResolveAppleRuntime() (string, error) {
 	if runtime.GOOS != "darwin" {
 		return "", errors.New("Apple on-device transcription is only on macOS")
 	}
-	return resolveNativeHelper("HOT_CROSS_BUNS_APPLE_SPEECH_BINARY", "hcb-apple-speech", "build HCB with make on macOS 26 to use Apple on-device transcription")
+	return resolveNativeHelper("BAG_OF_NOIDS_APPLE_SPEECH_BINARY", "noids-apple-speech", "build Noids with make on macOS 26 to use Apple on-device transcription")
 }
 
 // resolveNativeHelper finds a helper at the environment override or next to
@@ -85,12 +85,12 @@ func appleArgs(action, language string) ([]string, error) {
 	return args, nil
 }
 
-// runNativeSpeech runs an on-device speech helper (hcb-apple-speech or
-// hcb-parakeet) with no credentials in its environment. name prefixes errors.
+// runNativeSpeech runs an on-device speech helper (noids-apple-speech or
+// noids-parakeet) with no credentials in its environment. name prefixes errors.
 func runNativeSpeech(ctx context.Context, name, executable string, timeout time.Duration, input []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	working, err := os.MkdirTemp("", "hcb-speech-")
+	working, err := os.MkdirTemp("", "noids-speech-")
 	if err != nil {
 		return nil, err
 	}

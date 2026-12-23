@@ -1,6 +1,6 @@
 # Plugin screens
 
-A plugin can add pages and buttons to Hot Cross Buns. Its author writes only
+A plugin can add pages and buttons to Bag of Noids. Its author writes only
 the logic. The app draws the result with its own components, so every plugin
 looks like the rest of the app.
 
@@ -14,7 +14,7 @@ sandboxed frame; they don't say how far plugins can change its own screens.
 
 Ours is narrower on purpose:
 
-| | Pi | Hot Cross Buns |
+| | Pi | Bag of Noids |
 |---|---|---|
 | Runs | in the app's process, full access | in the plugin sandbox, declared access only |
 | Screens | any component | the fixed set below |

@@ -12,7 +12,7 @@ private struct Notice: Codable {
     let conversation: String?
 
     var valid: Bool {
-        guard path.hasPrefix("/"), path.hasSuffix("/hot-cross-buns/notification-web.json") else { return false }
+        guard path.hasPrefix("/"), path.hasSuffix("/bag-of-noids/notification-web.json") || path.hasSuffix("/hot-cross-buns/notification-web.json") else { return false }
         switch kind {
         case "update":
             return id.range(of: #"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"#, options: .regularExpression) != nil
@@ -51,7 +51,7 @@ private struct WebHost: Decodable {
         guard var components = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return nil }
         var target = URLComponents()
         target.queryItems = [
-            URLQueryItem(name: "hcb-notice", value: notice.kind),
+            URLQueryItem(name: "noids-notice", value: notice.kind),
             URLQueryItem(name: "id", value: notice.id),
             URLQueryItem(name: "profile", value: profile),
         ]
@@ -70,14 +70,14 @@ private struct WebHost: Decodable {
         process.arguments = [main.path]
         process.currentDirectoryURL = main.deletingLastPathComponent().deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment
-        for key in ["PATH", "HOT_CROSS_BUNS_CONFIG_DIR", "XDG_CONFIG_HOME", "CODEX_HOME", "HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL", "HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT"] {
+        for key in ["PATH", "BAG_OF_NOIDS_CONFIG_DIR", "XDG_CONFIG_HOME", "CODEX_HOME", "BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL", "BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT"] {
             if let value = environment?[key] { env[key] = value }
         }
-        env["HOT_CROSS_BUNS_STATE_DIR"] = stateDirectory
-        env["HOT_CROSS_BUNS_WEB_PORT"] = String(port)
-        env["HOT_CROSS_BUNS_WEB_WORKSPACE"] = workspace
-        env["HOT_CROSS_BUNS_WEB_USER_DATA"] = userData
-        env["HOT_CROSS_BUNS_WEB_BINARY"] = binary
+        env["BAG_OF_NOIDS_STATE_DIR"] = stateDirectory
+        env["BAG_OF_NOIDS_WEB_PORT"] = String(port)
+        env["BAG_OF_NOIDS_WEB_WORKSPACE"] = workspace
+        env["BAG_OF_NOIDS_WEB_USER_DATA"] = userData
+        env["BAG_OF_NOIDS_WEB_BINARY"] = binary
         process.environment = env
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -168,7 +168,7 @@ private final class NotificationApp: NSObject, NSApplicationDelegate, UNUserNoti
 
     @MainActor private func open(_ notice: Notice) async {
         guard let host = WebHost.load(notice.path), let destination = host.destination(for: notice) else {
-            showUnavailable("Open Hot Cross Buns to see this notification.")
+            showUnavailable("Open Bag of Noids to see this notification.")
             return
         }
         let configuration = URLSessionConfiguration.ephemeral
@@ -196,12 +196,12 @@ private final class NotificationApp: NSObject, NSApplicationDelegate, UNUserNoti
                 if await matchesProfile() { NSWorkspace.shared.open(destination); return }
             }
         }
-        showUnavailable(notice.kind == "review" ? "This action review is no longer available." : "Start Hot Cross Buns to open this saved update.")
+        showUnavailable(notice.kind == "review" ? "This action review is no longer available." : "Start Bag of Noids to open this saved update.")
     }
 
     @MainActor private func showUnavailable(_ message: String) {
         let alert = NSAlert()
-        alert.messageText = "Hot Cross Buns"
+        alert.messageText = "Bag of Noids"
         alert.informativeText = message
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()

@@ -1,10 +1,10 @@
 {
   "node": "/usr/bin/node",
-  "entry": "/home/hot-cross-buns/hot-cross-buns/companion/main.mjs",
-  "runtime": "/home/hot-cross-buns/hot-cross-buns/runtime/hot-cross-buns-runtime",
-  "workspace": "/home/hot-cross-buns/workspace",
-  "tokenFile": "/home/hot-cross-buns/private/access.token",
-  "configDir": "/home/hot-cross-buns/config",
-  "stateDir": "/home/hot-cross-buns/state",
+  "entry": "/home/bag-of-noids/bag-of-noids/companion/main.mjs",
+  "runtime": "/home/bag-of-noids/bag-of-noids/runtime/bag-of-noids-runtime",
+  "workspace": "/home/bag-of-noids/workspace",
+  "tokenFile": "/home/bag-of-noids/private/access.token",
+  "configDir": "/home/bag-of-noids/config",
+  "stateDir": "/home/bag-of-noids/state",
   "port": 7341
 }

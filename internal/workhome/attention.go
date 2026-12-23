@@ -1,13 +1,13 @@
 // Package workhome collects the small, read-only state needed to guide a
-// person to the next useful action when they open Hot Cross Buns.
+// person to the next useful action when they open Bag of Noids.
 package workhome
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/inbox"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/inbox"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 type Attention struct {

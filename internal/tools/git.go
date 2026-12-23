@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/hostproc"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/hostproc"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const maxGitOutputBytes = 128 * 1024
@@ -170,7 +171,7 @@ func untrackedFiles(ctx context.Context, root workspace.Root) ([]string, error) 
 			continue
 		}
 		path := strings.TrimPrefix(entry, "?? ")
-		if filepath.Clean(path) == ".hot-cross-buns" || strings.HasPrefix(filepath.ToSlash(filepath.Clean(path)), ".hot-cross-buns/") {
+		if names.InProject(filepath.ToSlash(filepath.Clean(path))) {
 			continue
 		}
 		files = append(files, path)

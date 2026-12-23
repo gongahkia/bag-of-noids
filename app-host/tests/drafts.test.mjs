@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DraftStore } from "../src/drafts.mjs";
 
 test("plan-first intent survives an empty draft restart and follows retention controls", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-plan-drafts-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-plan-drafts-"));
   try {
     const file = join(root, "drafts.json"), store = new DraftStore(file);
     const draft = { context: "conversation:one", text: "", title: "One", source: "/project", plan_first: true };
@@ -27,7 +27,7 @@ test("plan-first intent survives an empty draft restart and follows retention co
 });
 
 test("old drafts remain readable and malformed review intent never silently becomes direct work", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-plan-draft-format-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-plan-draft-format-"));
   try {
     const file = join(root, "drafts.json"), store = new DraftStore(file);
     const draft = { context: "conversation:one", text: "Keep my original text", title: "One", source: "/project", updated: Date.now() };
@@ -41,7 +41,7 @@ test("old drafts remain readable and malformed review intent never silently beco
 });
 
 test("update reply drafts retain their referent independently of text across restart", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-reply-drafts-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-reply-drafts-"));
   try {
     const file = join(root, "drafts.json"), store = new DraftStore(file);
     const draft = { context: "conversation:one", text: "", title: "One", source: "/project", reply_to_update_id: "inbox-one" };
@@ -55,7 +55,7 @@ test("update reply drafts retain their referent independently of text across res
 });
 
 test("pending draft failures remain visible to update and shutdown preparation", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-draft-flush-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-draft-flush-"));
   try {
     const file = join(root, "drafts.json");
     await writeFile(file, "{broken");
@@ -68,7 +68,7 @@ test("pending draft failures remain visible to update and shutdown preparation",
 });
 
 test("drafts survive restart, stay scoped, and save serially with private permissions", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-drafts-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-drafts-"));
   try {
     const file = join(root, "profile-a.json");
     const store = new DraftStore(file);
@@ -95,7 +95,7 @@ test("drafts survive restart, stay scoped, and save serially with private permis
 });
 
 test("expired drafts are removed and disabling clears retained text", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-drafts-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-drafts-"));
   try {
     let now = 10;
     const file = join(root, "drafts.json");
@@ -112,7 +112,7 @@ test("expired drafts are removed and disabling clears retained text", async () =
 });
 
 test("draft requests reject arbitrary fields, large text, and malformed stores recover explicitly", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hot-cross-buns-drafts-"));
+  const root = await mkdtemp(join(tmpdir(), "bag-of-noids-drafts-"));
   try {
     const file = join(root, "drafts.json"); const store = new DraftStore(file);
     for (const request of [{ action: "list", file: "/tmp/other" }, { action: "configure", enabled: "yes" }, { action: "remove", context: "" }, { action: "save", draft: { context: "conversation:one", title: "One", source: "/project", text: "🐊".repeat(32769) } }]) await assert.rejects(store.request(request));
@@ -123,7 +123,7 @@ test("draft requests reject arbitrary fields, large text, and malformed stores r
 });
 
 test('response quotes survive quote-only drafts and reject oversized or malformed references',async()=>{
- const root=await mkdtemp(join(tmpdir(),'hcb-response-draft-'));
+ const root=await mkdtemp(join(tmpdir(),'noids-response-draft-'));
  try{
   const file=join(root,'drafts.json'),store=new DraftStore(file);
   const quote={id:'dialogue:one:response',digest:'a'.repeat(64),text:'Selected context'};
@@ -136,6 +136,6 @@ test('response quotes survive quote-only drafts and reject oversized or malforme
 });
 
 test('a selected task reply survives draft reload without creating a new conversation',async()=>{
- const root=await mkdtemp(join(tmpdir(),'hcb-task-reply-'));
- try{const path=join(root,'drafts.json'),store=new DraftStore(path);const draft={context:'conversation:home',title:'Hot Cross Buns',source:'/project',text:'',reply_to_task_id:'task-owned'};await store.request({action:'save',draft});const saved=await new DraftStore(path).request({action:'list'});assert.equal(saved.drafts[0].reply_to_task_id,'task-owned');await assert.rejects(store.request({action:'save',draft:{...draft,reply_to_task_id:'../other'}}));}finally{await rm(root,{recursive:true,force:true})}
+ const root=await mkdtemp(join(tmpdir(),'noids-task-reply-'));
+ try{const path=join(root,'drafts.json'),store=new DraftStore(path);const draft={context:'conversation:home',title:'Bag of Noids',source:'/project',text:'',reply_to_task_id:'task-owned'};await store.request({action:'save',draft});const saved=await new DraftStore(path).request({action:'list'});assert.equal(saved.drafts[0].reply_to_task_id,'task-owned');await assert.rejects(store.request({action:'save',draft:{...draft,reply_to_task_id:'../other'}}));}finally{await rm(root,{recursive:true,force:true})}
 });

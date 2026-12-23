@@ -3,7 +3,7 @@ package personalization
 import (
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 )
 
 func TestMemorySkillsAcrossConversationsAndProfiles(t *testing.T) {

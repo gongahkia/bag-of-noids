@@ -7,12 +7,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/basket"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/basket"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/scheduleaccess"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func approvalMessage(interaction workrun.Interaction) message {
@@ -273,7 +273,7 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Summary = strings.ToUpper(review.Action[:1]) + review.Action[1:] + ": " + review.Title
 		result.result.Preview = nil
 		result.result.Sections = []uisnapshot.ResultSection{{Title: "Scheduled task", Lines: review.Lines}}
-		result.result.Footer = "Allow once applies to this change. Always allow scheduling lets HCB manage saved tasks until revoked in Settings → Permissions. Task execution keeps its separate file, account and action permissions."
+		result.result.Footer = "Allow once applies to this change. Always allow scheduling lets Noids manage saved tasks until revoked in Settings → Permissions. Task execution keeps its separate file, account and action permissions."
 	}
 	return result
 }

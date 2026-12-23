@@ -37,7 +37,7 @@ The references are [Claude in Chrome](https://support.claude.com/en/articles/120
 [Meta's browsing guide](https://www.meta.com/en-gb/help/superintelligence/2124746764949121/)
 and [Meta's extension listing](https://chromewebstore.google.com/detail/muse-from-meta/jnakhhjmpmoohbjgfccbccfoifnmbdjd).
 The target is the common user experience and control capabilities subject
-to HCB's local consent rules. The references are public descriptions.
+to Noids' local consent rules. The references are public descriptions.
 No competitor account is used.
 
 | User task | Reference | Required observation |
@@ -47,7 +47,7 @@ No competitor account is used.
 | Complete a form or fetch an artifact | Both | Observe a real target, review proposed changes, fill, select, scroll, handle a dialog, confirm a fixture submission once, verify server state and exercise file boundaries. |
 | Understand activity | Both | Inspect actual narrow and wide layouts. Compare target highlight, site, task scope, current action, pending review, progress, result and errors to browser events. Keep the history free of page contents, secrets and form values. |
 | Intervene or sign in privately | Muse takeover, Claude manual review | Press Escape, interact directly or remove a shared tab. Refuse further observations and actions after acknowledgement. Resume explicitly with fresh references. Stop or revoke from the controls. |
-| Recover from interruption | HCB safety contract | Change a target during review, close a tab and break the connection during a mutation. Discard old references, report uncertainty and verify no automatic replay. |
+| Recover from interruption | Noids safety contract | Change a target during review, close a tab and break the connection during a mutation. Discard old references, report uncertainty and verify no automatic replay. |
 
 Keep the managed Chromium path and the existing controller as the authority.
 The extension is a second local browser transport, paired deliberately.
@@ -138,15 +138,15 @@ Build with Node 24 and `nice make runtime`. Give each invocation a new
 directory under a private scratch root. The explicit binary can be from an
 archived checkout. Point PATH at the native Codex CLI directory containing
 its code-mode host when a distribution puts a launcher earlier on PATH.
-Use HCB's existing ChatGPT login. The runner selects an isolated configuration
-and the signed-in model route. It does not change the user's HCB settings.
+Use Noids' existing ChatGPT login. The runner selects an isolated configuration
+and the signed-in model route. It does not change the user's Noids settings.
 
 ```sh
 nice node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
 nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode calibrate --out "$LAB/calibration"
 nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --out "$LAB/development"
 nice node scripts/assistant-eval/run.mjs --binary "$RUNTIME" --mode live --without-goal --out "$LAB/control"
-nice go test -p 1 -parallel 2 -count=1 ./cmd/hot-cross-buns -run 'Test(AssistantContinuityAcrossModels|RecurringReplayGraderControls|RecurringFeedbackReplayScripted)$'
+nice go test -p 1 -parallel 2 -count=1 ./cmd/bag-of-noids -run 'Test(AssistantContinuityAcrossModels|RecurringReplayGraderControls|RecurringFeedbackReplayScripted)$'
 ```
 
 After freezing both builds, run each of these for each build with distinct
@@ -181,8 +181,8 @@ uses three independent trials. Token cost per success includes failed
 trials and is omitted if a meter is incomplete.
 
 Run the separate live capability diagnostic three times per build using
-`TestLiveAssistantCapabilities`. Set `HCB_LIVE_CAPABILITY_REPORT_DIR` to
-a new absolute directory and `HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR`
+`TestLiveAssistantCapabilities`. Set `NOIDS_LIVE_CAPABILITY_REPORT_DIR` to
+a new absolute directory and `BAG_OF_NOIDS_BROWSER_INTEGRATION_STATE_DIR`
 to the isolated state containing the pinned Playwright installation.
 Use a new conversation and a real managed browser in each trial, with
 one human-equivalent decision for each authorized fixture action. The
@@ -240,7 +240,7 @@ Record these additional measurements separately.
    where an effect was requested. No success from an answer alone.
 3. **Transfer across tools.** Keep the three paired guest-list trials
    unchanged through the managed browser receipt. With
-   `HCB_LIVE_CAPABILITY_SCHEDULE=1`, append a separately scored check of
+   `NOIDS_LIVE_CAPABILITY_SCHEDULE=1`, append a separately scored check of
    a one-time schedule in a new chat, with new input, separate schedule
    and exact-tool grants, restart at the same slot and grant revocation.
    Require one execution, the correct tool, input, result and saved
@@ -268,7 +268,7 @@ Record these additional measurements separately.
 A three-trial sweep is a reliability check, with wide sampling uncertainty.
 It cannot predict adoption or measure another product's success rate.
 The acceptance criteria describe capabilities visible to users. They
-exclude copying another product's interface, changing HCB's approval rules,
+exclude copying another product's interface, changing Noids' approval rules,
 asking for the user's normal browser profile and installing cloud services.
 
 ## Live evaluator correction before opening any reserved results
@@ -346,14 +346,14 @@ Keep the pilot separate. No external browser or other model can stand in
 for the signed-in Codex service.
 
 Use two process-level controls in all matched runs. The setting
-`HOT_CROSS_BUNS_PIN_WORK_MODEL=1` limits Work to the selected model
-and skips choosing among candidates. `HOT_CROSS_BUNS_BASIC_RECALL=1`
+`BAG_OF_NOIDS_PIN_WORK_MODEL=1` limits Work to the selected model
+and skips choosing among candidates. `BAG_OF_NOIDS_BASIC_RECALL=1`
 uses lexical recall without asking an embedding service to process any
 data. These settings leave the profile's saved preferences unchanged.
 Set them for both builds, use the same medium effort, pass no API keys,
 exclude other CLI providers and do not provide any specialists. In
 addition to the two evaluator files, use an identical Go overlay for
-`cmd/hot-cross-buns/work_service.go` containing only these process controls
+`cmd/bag-of-noids/work_service.go` containing only these process controls
 on the original product. Keep all other product files at their archived
 revision. Use the same control overlay for the original test binary.
 Require the selected model in the trial's actual usage charges. Compare
@@ -374,10 +374,10 @@ interpreting a discrepancy. Running the audit on earlier pilots without
 the flags is diagnostic only.
 
 ```sh
-export HOT_CROSS_BUNS_PIN_WORK_MODEL=1 HOT_CROSS_BUNS_BASIC_RECALL=1
-export HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna
-export HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT=medium
-export HOT_CROSS_BUNS_PI=off HOT_CROSS_BUNS_ACP=off
+export BAG_OF_NOIDS_PIN_WORK_MODEL=1 BAG_OF_NOIDS_BASIC_RECALL=1
+export BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna
+export BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT=medium
+export BAG_OF_NOIDS_PI=off BAG_OF_NOIDS_ACP=off
 unset OPENAI_API_KEY ANTHROPIC_API_KEY
 nice node scripts/assistant-eval/audit.mjs --require-context --require-meter "$BEFORE" "$AFTER"
 nice node scripts/assistant-eval/compare.mjs "$BEFORE" "$AFTER"
@@ -391,15 +391,15 @@ test environment signed out. For the isolated live test only, set
 environment. Do not copy login files to the checkout or a report.
 
 ```sh
-HCB_LIVE_UNPACKED_REPORT_DIR="$LAB/unpacked" CODEX_HOME_FOR_TESTS="$CODEX_HOME" \
+NOIDS_LIVE_UNPACKED_REPORT_DIR="$LAB/unpacked" CODEX_HOME_FOR_TESTS="$CODEX_HOME" \
   nice node --test --test-concurrency=2 web/tests/browser-extension-live.test.mjs
 ```
 
-The browser tests also require `HCB_BROWSER_EVAL_RUNTIME` pointing at the
+The browser tests also require `NOIDS_BROWSER_EVAL_RUNTIME` pointing at the
 disposable Playwright directory and `PLAYWRIGHT_BROWSERS_PATH` at its
 `browsers` subdirectory. The extension is loaded from this checkout.
-Set `HCB_BROWSER_EVAL_HEADFUL=1` to watch the run in visible windows on
-macOS or Windows. Linux uses `HCB_BROWSER_EVAL_NATIVE=1` instead.
+Set `NOIDS_BROWSER_EVAL_HEADFUL=1` to watch the run in visible windows on
+macOS or Windows. Linux uses `NOIDS_BROWSER_EVAL_NATIVE=1` instead.
 Never record a pairing code or point the fixtures at a personal browser.
 
 ### Scheduled budget diagnostic
@@ -425,7 +425,7 @@ primary scoring for all candidates. Do not tune against held-out scores.
 
 Development runs sometimes supplied a local evidence key or a link in place
 of a requested identifier printed in a document. The distinction matters
-when a person needs to refer to a source outside HCB. Score the frozen
+when a person needs to refer to a source outside Noids. Score the frozen
 matrix unchanged. In a separate transfer check, ask for the public
 reference on another type of document, include a superseded reference
 and check the opposite case with no public reference available. Read the
@@ -477,7 +477,7 @@ Check the extension badge and accessible title against actual progress,
 reviews, pause, stop and unpair. They must contain no site or chat data.
 No new notification or host permissions are needed. This does not test
 Claude's recorded demonstrations, automatic permission modes, debugger
-or credential integrations. HCB does not offer Muse's remote machine.
+or credential integrations. Noids does not offer Muse's remote machine.
 Unattended access to signed-in tabs is outside the one-task grant.
 
 ### Check placement against a live target
@@ -488,7 +488,7 @@ control after it moves. Move it outside the viewport and back, verify
 the panel's reveal control follows visibility and check that a layout
 change by itself sends no input. Also change the target's identity and
 confirm the original approval cannot activate the replacement. Keep the
-per-action decision in the panel or HCB, never in the page.
+per-action decision in the panel or Noids, never in the page.
 
 ### Distinguish identical inputs from different stopping points
 
@@ -760,7 +760,7 @@ The existing slash picker offers recent messages but cannot keep an
 edited request after it leaves the recent history. Check the separate
 save, edit and delete behavior in the Claude guide. Use plain text
 shortcuts stored only in the panel's own browser profile, scoped to a
-single paired HCB profile and chat. Keep them out of server history and
+single paired Noids profile and chat. Keep them out of server history and
 the model's context until the user edits and sends a draft. Save only
 on an explicit request. Never derive a shortcut from a page, transcript,
 form, model response, activity record or approval automatically.
@@ -771,7 +771,7 @@ load by name with the keyboard, edit and load by content with the pointer.
 Keep an absolute path and ordinary slash command usable. Verify no
 submission, capture or model call on save, selection or deletion. Require
 fresh tab opt-in even after using a shortcut. Check unpair and reconnect,
-a different HCB profile and chat, rejected credential-shaped content,
+a different Noids profile and chat, rejected credential-shaped content,
 invalid local storage, a narrow panel, focus and Escape during sharing.
 The ordinary conversation, activity and stop controls must stay usable.
 Keep the reviewed routine library for procedures, parameters and schedules.
@@ -796,7 +796,7 @@ supersedes that storage experiment before the reserved run.
   name, an overlong value, a dependent skill and a routine.
 * Require a separate, visible opt-in by the local owner for the paired
   panel to use enabled, independent text skills. Confirm each proposed
-  change in HCB against the exact name, instructions and previous
+  change in Noids against the exact name, instructions and previous
   revision. Reject wrong peers, stale decisions and attempts by the panel
   to approve its own proposal. Test decline, expiry, disconnect, access
   withdrawal and unpair. These events must discard pending proposals.
@@ -806,7 +806,7 @@ supersedes that storage experiment before the reserved run.
 * Choosing a shortcut fills a visible, editable draft. Check fresh state
   before reusing it and clear the tab opt-in. Check the main app and
   side panel, including a different browser profile paired to the same
-  HCB profile. Holding Enter must not send a selected draft. Check
+  Noids profile. Holding Enter must not send a selected draft. Check
   cancellation, a pre-existing unsent draft and disconnected controls.
   No new browser-local library, automatic submission or standing authority.
   Explicit import of an old local draft still needs owner review.
@@ -843,7 +843,7 @@ request to keep a named procedure using the pinned Codex CLI subscription.
 Accept the first and third offers and decline the second. Require a single
 question visible in both chats, no entry before the answer, an exact
 match between preview and disk on acceptance and no entry on decline.
-For the two acceptances, open a different chat, restart HCB and request
+For the two acceptances, open a different chat, restart Noids and request
 the named skill on a new input. Require the procedure's distinctive output
 and a successful skill read in the new run's trace. Keep total usage,
 elapsed time and missed questions. A missing question or a response that
@@ -866,7 +866,7 @@ provider event with a separate disposable profile and a different task.
 Keep command, file, web, plugin and cross-thread actions out of the
 provider's execution path. Record only known event kinds and counts.
 Reject unknowns. Test valid responses and denied attempts with and
-without an HCB tool call. Review the answer and disk outcome separately.
+without a Noids tool call. Review the answer and disk outcome separately.
 Any corrective repeat is a development check. Never pool it with the
 first run or use these examples to score generalization.
 
@@ -890,7 +890,7 @@ Supplement the keyboard, focus, announcement and viewport assertions
 with an accessibility scan at existing screenshot checkpoints in the
 Linux Chromium journeys. Use synthetic data and disposable profiles on
 workspace 5. Inspect the panel during pairing, sharing, review, recovery,
-chat and skill reuse. Check the corresponding HCB controls on desktop.
+chat and skill reuse. Check the corresponding Noids controls on desktop.
 Separate automated rule failures from items that need human inspection.
 Check visible control names in Chromium's accessibility tree. Keep the
 scanner out of the shipped app and keep the scan output private. A clean
@@ -909,7 +909,7 @@ dates, plain messages and a finished public site's origin should remain
 readable. Never record an actual credential. Use a local fixture without
 browser control or inference. Repeat with Chromium after the unit check.
 
-### Distinguishing a document's own number from an HCB citation
+### Distinguishing a document's own number from a Noids citation
 
 A repeat on development material exposed two distinct problems. An answer
 can use the old source's reference for a revised fact, or it can give a

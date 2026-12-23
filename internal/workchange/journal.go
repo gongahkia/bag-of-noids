@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,8 +20,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
@@ -85,12 +86,12 @@ func Open(state, conversation, run string) Recorder {
 	if state == "" || conversation == "" || !safeID.MatchString(run) {
 		return Recorder{}
 	}
-	directory := filepath.Join(state, "hot-cross-buns", "agent-changes", digest([]byte(conversation)))
+	directory := filepath.Join(state, names.Data(state), "agent-changes", digest([]byte(conversation)))
 	if err := privatefs.MkdirAll(directory); err != nil {
 		return Recorder{}
 	}
 	root, _ := workspace.Open(directory)
-	return Recorder{root: root, run: run, agent: "Hot Cross Buns", scope: "Staged output"}
+	return Recorder{root: root, run: run, agent: "Bag of Noids", scope: "Staged output"}
 }
 
 func (r Recorder) Actor(agent, scope string) Recorder {

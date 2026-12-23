@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
 )
 
 func TestMainChatPlanChangesRequireInspectionAndRespectGoalIsolation(t *testing.T) {

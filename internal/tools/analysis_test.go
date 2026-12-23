@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestExtractDocumentReturnsPDFPageEvidence(t *testing.T) {

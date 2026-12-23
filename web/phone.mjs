@@ -86,7 +86,7 @@ export function phoneAccess(userData, { now = () => Date.now() } = {}) {
     pair: (code, name, origin) => locked(async () => {
       const value = await load();
       if (!value.enabled || !pairing || pairing.expires <= now()) { pairing = undefined; throw new Error('Start pairing on your laptop, then enter the new code.'); }
-      if (!pairableOrigin(origin)) throw new Error('Open Hot Cross Buns through your private HTTPS address to pair.');
+      if (!pairableOrigin(origin)) throw new Error('Open Bag of Noids through your private HTTPS address to pair.');
       const typed = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!sameText(typed, pairing.code)) {
         if (++pairing.attempts >= CODE_ATTEMPTS) pairing = undefined;

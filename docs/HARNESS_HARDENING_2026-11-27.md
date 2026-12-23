@@ -1,6 +1,6 @@
 # Harness hardening — 27 November 2026
 
-HCB keeps its provider-neutral Go harness. These changes add runtime contracts
+Noids keeps its provider-neutral Go harness. These changes add runtime contracts
 and verification without another frontend surface or an Agents SDK dependency.
 
 ## Implemented boundaries
@@ -57,7 +57,7 @@ restore native CLI processes or replace receipt-based reconciliation. Work
 checkpoint capture is active; selecting same-run resume remains a trusted host
 operation rather than a new user-facing retry mode.
 
-Checkpoint files are private `0600` data under `hot-cross-buns/checkpoints`.
+Checkpoint files are private `0600` data under `bag-of-noids/checkpoints`.
 Screenshots/attachments are omitted and make the checkpoint non-resumable.
 History deletion and retention cover these files. Backups exclude them because
 another device must not inherit executable run state.
@@ -115,7 +115,7 @@ request; it never uses the user's application profile or sends an action.
 ```sh
 make check
 go test -race ./internal/agent ./internal/model ./internal/orchestrator
-HOT_CROSS_BUNS_LIVE_HARNESS=1 go test ./internal/model -run '^TestLiveHarnessStructuredContract$' -v -count=1
+BAG_OF_NOIDS_LIVE_HARNESS=1 go test ./internal/model -run '^TestLiveHarnessStructuredContract$' -v -count=1
 ```
 
 On this macOS host, canonicalize `TMPDIR` with `realpath` before full checks.

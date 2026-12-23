@@ -1,9 +1,9 @@
-// Package modelcatalog defines the application boundary for Hot Cross Buns's
+// Package modelcatalog defines the application boundary for Bag of Noids'
 // model catalog. Its contracts contain display-safe metadata; credential
 // ownership remains in the command layer.
 package modelcatalog
 
-import "github.com/gongahkia/hot-cross-buns/internal/config"
+import "github.com/gongahkia/bag-of-noids/internal/config"
 
 // ManagementBackend is the secret-safe command-layer boundary for cloud
 // credentials and custom OpenAI-compatible providers.

@@ -13,7 +13,7 @@ function capturedURL(value) {
 
 async function snapshot(origin) {
   const response = await fetch(origin + '/api/events', { signal: AbortSignal.timeout(4000), redirect: 'error' });
-  if (!response.ok || !response.body) throw new Error('Open Hot Cross Buns before capturing.');
+  if (!response.ok || !response.body) throw new Error('Open Bag of Noids before capturing.');
   const stream = response.body.getReader(), decoder = new TextDecoder();
   let frame = '';
   try {
@@ -26,7 +26,7 @@ async function snapshot(origin) {
   if (!frame.startsWith('data: ') || !frame.includes('\n\n')) throw new Error('The active chat could not be confirmed.');
   const value = JSON.parse(frame.slice(6, frame.indexOf('\n\n')));
   if (value.connection !== 'connected' || value.switching || !value.context || value.state?.panel || value.state?.external) {
-    throw new Error('Open the intended Hot Cross Buns chat before capturing.');
+    throw new Error('Open the intended Bag of Noids chat before capturing.');
   }
   return value.context;
 }
@@ -46,7 +46,7 @@ async function readCapture(stream, limit) {
 export async function capture({ origin = 'http://127.0.0.1:4317', mode, value, input = process.stdin, source }) {
   const endpoint = new URL(origin);
   if (endpoint.origin !== origin || endpoint.protocol !== 'http:' || endpoint.hostname !== '127.0.0.1' || !endpoint.port) {
-    throw new Error('Use the exact 127.0.0.1 Hot Cross Buns HTTP origin.');
+    throw new Error('Use the exact 127.0.0.1 Bag of Noids HTTP origin.');
   }
   const context = await snapshot(origin);
   let name, bytes;
@@ -79,7 +79,7 @@ export async function capture({ origin = 'http://127.0.0.1:4317', mode, value, i
     body: bytes, signal: AbortSignal.timeout(15000), redirect: 'error',
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Hot Cross Buns could not attach this capture.');
+  if (!response.ok) throw new Error(result.error || 'Bag of Noids could not attach this capture.');
   return result;
 }
 
@@ -87,8 +87,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [mode, value, ...rest] = process.argv.slice(2);
   try {
     if (rest.length) throw new Error('Pass one URL or file at a time.');
-    await capture({ origin: process.env.HOT_CROSS_BUNS_CAPTURE_ORIGIN, mode, value, source: mode === 'text' ? value : undefined });
-    console.log('Capture attached to the active Hot Cross Buns draft.');
+    await capture({ origin: process.env.BAG_OF_NOIDS_CAPTURE_ORIGIN, mode, value, source: mode === 'text' ? value : undefined });
+    console.log('Capture attached to the active Bag of Noids draft.');
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

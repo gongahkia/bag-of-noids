@@ -31,7 +31,7 @@ func prepareDarwin(ctx context.Context, root, scratch string, argv, environment 
 	readRoots = append(readRoots, commandRuntimeRoots(argv)...)
 	profile := darwinProfile(readRoots, writeRoots, policy.Network, policy.ProxyPort)
 	if policy.LiveFiles != nil {
-		// A broad folder/full grant must not authorize rewriting HCB's own reviews,
+		// A broad folder/full grant must not authorize rewriting Noids' own reviews,
 		// permission policy, credentials or other workers' private sessions.
 		exceptions := append([]string{root, scratch}, policy.WritableRoots...)
 		for _, protected := range policy.LiveFiles.Protected {
@@ -51,7 +51,7 @@ func prepareDarwin(ctx context.Context, root, scratch string, argv, environment 
 
 // Apple's /usr/bin/git is an xcrun shim. Invoking that shim inside Seatbelt
 // makes xcrun try to update a cache in the user's global temporary directory,
-// which is intentionally outside Hot Cross Buns's sandbox. Resolve the selected
+// which is intentionally outside Bag of Noids' sandbox. Resolve the selected
 // developer-tool Git binary before entering the sandbox instead.
 func darwinExecutable(ctx context.Context, name string) (string, error) {
 	executable, err := exec.LookPath(name)

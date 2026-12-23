@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io/fs"
 	"maps"
 	"os"
@@ -16,19 +17,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/projectcapture"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/telemetry"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/projectcapture"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/telemetry"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // SavedWork is the host's binding from one admitted request to its Work run.
@@ -63,7 +64,7 @@ func withoutRecall(request Request) Request {
 }
 
 func checkpointDirectory(state string) string {
-	return filepath.Join(state, "hot-cross-buns", "checkpoints")
+	return filepath.Join(state, names.Data(state), "checkpoints")
 }
 func resumeFilename(request string) string { return "work-" + request + ".json" }
 func validRequestIdentity(id string) bool {
@@ -283,7 +284,7 @@ func (b *workResumeBoundary) effect(call agent.ToolCall) resumeEffect {
 			return resumeOutput
 		}
 		return resumeDraft
-	case "hot_cross_buns_request_access", "skill_prepare":
+	case "bag_of_noids_request_access", "skill_prepare":
 		return resumeNever // they hold setup needs or prepared files
 	case "browser_tabs", "browser_snapshot", "browser_screenshot", "desktop_snapshot", "desktop_window", "desktop_screenshot":
 		return resumeRead
@@ -604,7 +605,7 @@ func (b *workResumeBoundary) notice(saved agent.RunCheckpoint, now time.Time) st
 	if len(parts) == 0 {
 		return ""
 	}
-	return "Note from Hot Cross Buns, not from the person: this task continues after a restart. " + strings.Join(parts, " ")
+	return "Note from Bag of Noids, not from the person: this task continues after a restart. " + strings.Join(parts, " ")
 }
 
 // lastTodo finds the to-do list the person last saw, so it stays on screen.

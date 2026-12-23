@@ -47,7 +47,7 @@ test('cold launch returns to main after visiting a side chat and preserves both 
     await action(app,{op:'open-chat',context:resumed.context,selection:retained.items.find(item=>item.id===topic.id).selection});
     const selected=await live.until(value=>value.state?.conversation_id===topic.id);
     assert.equal((await action(app,{op:'draft',context:selected.context})).text,'Side draft stays separate.');
-    await action(app,{op:'navigate',context:selected.context,route:'/hot-cross-buns'});
+    await action(app,{op:'navigate',context:selected.context,route:'/bag-of-noids'});
     const back=await live.until(value=>value.state?.primary);
     assert.equal(back.state.conversation_id,main.state.conversation_id);
     assert.equal(app.payloads.length,0);
@@ -81,7 +81,7 @@ test('returning to main leaves a side task running under its original owner',{ti
     app.blockAfterTool();
     await action(app,{op:'send',context:side.context,id:randomUUID(),text:'Read note.md for fixture activity.',files:[]});
     const working=await live.until(value=>value.state?.running&&value.state?.activity?.entries?.some(entry=>entry.kind==='tool'&&entry.state==='completed'));
-    await action(app,{op:'navigate',context:working.context,route:'/hot-cross-buns'});
+    await action(app,{op:'navigate',context:working.context,route:'/bag-of-noids'});
     const back=await live.until(value=>value.state?.primary);
     assert.equal(back.context,main.context);
     assert.equal(back.tasks.find(task=>task.id===side.state.conversation_id)?.state,'running');
@@ -148,7 +148,7 @@ test('chat opens setup for a previously discussed webpage without a browser gran
     await action(app,{op:'send',context:chat.context,id:randomUUID(),text:'Where is the product documentation?',files:[]});
     await live.until(value=>value.state?.dialogue?.some(turn=>turn.response?.includes('https://example.org/product-docs')));
     const requests=app.payloads.length;
-    await action(app,{op:'send',context:chat.context,id:randomUUID(),text:'Open that link in HCB’s browser.',files:[]});
+    await action(app,{op:'send',context:chat.context,id:randomUUID(),text:'Open that link in Noids’ browser.',files:[]});
     const setup=await live.until(value=>value.state?.panel?.kind==='browser');
     assert.ok(setup.state.panel.rows.some(row=>row.label==='Install browser and open page'));
     assert.equal(app.payloads.length,requests);

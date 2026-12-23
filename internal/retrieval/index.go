@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"math"
 	"os"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
 )
 
 // Document is eligible saved knowledge after its owner has checked scope,
@@ -238,7 +239,7 @@ func indexRoot(stateDir string) (string, error) {
 	if stateDir == "" {
 		return "", errors.New("semantic state directory is required")
 	}
-	root := filepath.Join(stateDir, "hot-cross-buns", "retrieval")
+	root := filepath.Join(stateDir, names.Data(stateDir), "retrieval")
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return "", err
 	}

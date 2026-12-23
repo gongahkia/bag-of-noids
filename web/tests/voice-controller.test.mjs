@@ -58,7 +58,7 @@ test('voice conversation submits spoken turns and waits for a final reply before
   const app = setup({ speak: () => new Promise(resolve => { finishSpeech = resolve; }) });
   const running = app.controller.listen('route', true); await turn(); app.finish(); await running;
   assert.deepEqual(app.sent, ['a']); assert.equal(app.controller.state.phase, 'waiting');
-  const reply = { ...app.value, messages: [{ role: 'Hot Cross Buns', text: 'Hello back' }] };
+  const reply = { ...app.value, messages: [{ role: 'Bag of Noids', text: 'Hello back' }] };
   await app.controller.update({ ...reply, running: true }, 'route'); assert.equal(app.controller.state.phase, 'waiting');
   const playback = app.controller.update(reply, 'route'); await turn(); assert.equal(app.controller.state.phase, 'speaking');
   app.controller.cancel(); finishSpeech(); await playback;

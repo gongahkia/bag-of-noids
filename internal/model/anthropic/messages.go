@@ -1,4 +1,4 @@
-// Package anthropic implements Hot Cross Buns's adapter for the Anthropic Messages API.
+// Package anthropic implements Bag of Noids' adapter for the Anthropic Messages API.
 package anthropic
 
 import (
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/model/providerhttp"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/model/providerhttp"
 )
 
 const (

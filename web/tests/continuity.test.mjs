@@ -58,7 +58,7 @@ test('a mixed route and prose get a bounded tool-free repair before any task sta
  const app=await fixture({contextWindow:8192,introductionStatus:'skipped',inlineWork:true,respond(request,{system}){
   if(request.messages.at(-1).content!==question || request.tools?.length) return;
   if(system.includes('The last response mixed a routing marker with prose.')) return {role:'assistant',content:reply};
-  return {role:'assistant',content:'[HCB:WORK]\nI checked the class schedule.'};
+  return {role:'assistant',content:'[Noids:WORK]\nI checked the class schedule.'};
  }});let live;
  try{
   live=await events(app);const initial=await live.until(value=>value.state?.primary);

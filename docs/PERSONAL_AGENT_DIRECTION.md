@@ -1,4 +1,4 @@
-# Hot Cross Buns as a desktop personal agent
+# Bag of Noids as a desktop personal agent
 
 > Historical interface record: the Electron and terminal frontends are retired.
 > The implementation and verification below describe their original checkpoint,
@@ -6,7 +6,7 @@
 > checks, and [Browser application and private Go runtime](WEB-ONLY-RUNTIME.md)
 > for current ownership and interface boundaries.
 
-**Interface status:** Hot Cross Buns runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
+**Interface status:** Bag of Noids runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
 
 **Interface decision, 22 October 2026:** desktop is the primary supported
 interface; the standalone CLI and React terminal renderer are retired. See
@@ -17,7 +17,7 @@ onboarding instructions. In-app slash commands remain available where offered.
 
 ## Architecture decision — 2026-10-19
 
-Hot Cross Buns remains a local, user-controlled agent runtime: one user-facing manager,
+Bag of Noids remains a local, user-controlled agent runtime: one user-facing manager,
 bounded internal specialists, persistent goals, reviewable Work, and a host-owned
 authority boundary. Improve the decisions around the existing Go runner rather
 than replace its provider-neutral tool loop. A specialist assignment is not a
@@ -28,7 +28,7 @@ foreground approval.
 The next foundation connects request interpretation, goal and memory context,
 tool selection, watch decisions, and visible authority in one retained Work
 decision. Explicit user controls always override inferred intent. The product
-shows what Hot Cross Buns is working on, what it remembered, when it will check again,
+shows what Bag of Noids is working on, what it remembered, when it will check again,
 and what it may do. Internal prompts, model routing, and specialist mechanics
 remain advanced diagnostics. Present timing and authority as separate controls,
 not a single numbered autonomy slider.
@@ -51,7 +51,7 @@ retrieval relevance still require matched live evaluation.
 
 Decision recorded 2026-10-16. The intended references are [Meta Muse](https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/), [OpenAI dots](https://learn.chatgpt.com/docs/dots), and [Hermes Agent](https://github.com/NousResearch/hermes-agent). The GitHub project named [`plyght/dot`](https://github.com/plyght/dot) is a separate terminal coding agent.
 
-The [Muse and dots feature map](MUSE_DOTS_FEATURE_MAP.md) compares first-party product claims with Hot Cross Buns's implemented boundaries and sets an evidence-based order for closing the most valuable gaps.
+The [Muse and dots feature map](MUSE_DOTS_FEATURE_MAP.md) compares first-party product claims with Bag of Noids' implemented boundaries and sets an evidence-based order for closing the most valuable gaps.
 
 ## Product promise
 
@@ -64,7 +64,7 @@ forgetting, and one-run omission. Background health comes from durable attempts
 and a fresh supervisor probe. The [project follow-up pilot](PROJECT_FOLLOWUP_PILOT.md)
 defines the human review procedure and evidence required before success claims.
 
-**Hot Cross Buns is a desktop personal agent that remembers your ongoing goals, works across local files and selected tools, and checks with you before consequential actions.**
+**Bag of Noids is a desktop personal agent that remembers your ongoing goals, works across local files and selected tools, and checks with you before consequential actions.**
 
 The job is to help a person make progress over days and weeks. A goal may produce a brief, edit a document, answer a question, or prepare an external action; no one output format defines the product. The desktop app is the primary conversation and control surface. Local state and provider choice matter, but neither by itself proves usefulness or lower resource use.
 
@@ -72,7 +72,7 @@ The job is to help a person make progress over days and weeks. A goal may produc
 
 The earlier “terminal Cowork” category already has a direct [terminal-native file agent](https://github.com/halukerenozlu/bolt-cowork), while [Hermes](https://github.com/NousResearch/hermes-agent), [OpenClaw](https://github.com/openclaw/openclaw), and [Letta](https://github.com/letta-ai/letta) cover substantial parts of the terminal/personal-agent space. A broad “AI agent in your terminal” claim is therefore crowded too. The existence of repositories does not measure their quality or adoption.
 
-Meta describes Muse as a personal agent that develops plans for goals, works across apps on a secure VM, and advances work over time. [OpenAI Docs](https://learn.chatgpt.com/docs/dots) distinguishes dots from one-off ChatGPT Work tasks: dots own an ongoing responsibility, determine next steps as things change, and follow up between conversations. Hermes already offers a terminal entry point, persistent memory, skills, tools, MCP, and messaging. Hot Cross Buns should use these as a capability bar, not claim feature parity with their cloud computers, distribution, or background operation.
+Meta describes Muse as a personal agent that develops plans for goals, works across apps on a secure VM, and advances work over time. [OpenAI Docs](https://learn.chatgpt.com/docs/dots) distinguishes dots from one-off ChatGPT Work tasks: dots own an ongoing responsibility, determine next steps as things change, and follow up between conversations. Hermes already offers a terminal entry point, persistent memory, skills, tools, MCP, and messaging. Bag of Noids should use these as a capability bar, not claim feature parity with their cloud computers, distribution, or background operation.
 
 ## Assets and remaining gaps
 
@@ -98,44 +98,44 @@ skip the model. These are polling checks, and passing fixtures alone does not pr
 that the model reliably judges which updates deserve attention. See
 [the internal-agent implementation](INTERNAL_AGENT_IMPLEMENTATION.md).
 
-`hot-cross-buns goal` now stores an explicit user-owned goal with a title, optional background context, status, and one retained conversation. Without `--source`, it creates a private empty workspace; with `--source`, it follows a selected local directory. `hot-cross-buns goal chat ID` opens the existing terminal UI bound to that goal. `hot-cross-buns work --goal ID "..."` loads the same context, resumes the goal's conversation, and refreshes the source capture each time. A goal chat defaults to inspect mode so a question does not force a `report.md`; `--artifact` or an explicit Work mode can request a deliverable or action. The context is data, not a permission grant. Paused and completed goals cannot run until resumed.
+`bag-of-noids goal` now stores an explicit user-owned goal with a title, optional background context, status, and one retained conversation. Without `--source`, it creates a private empty workspace; with `--source`, it follows a selected local directory. `bag-of-noids goal chat ID` opens the existing terminal UI bound to that goal. `bag-of-noids work --goal ID "..."` loads the same context, resumes the goal's conversation, and refreshes the source capture each time. A goal chat defaults to inspect mode so a question does not force a `report.md`; `--artifact` or an explicit Work mode can request a deliverable or action. The context is data, not a permission grant. Paused and completed goals cannot run until resumed.
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal add --context 'Compare venues and decide by Friday' 'Plan the offsite'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal chat GOAL_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work --goal GOAL_ID 'What decision is still open?'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal context GOAL_ID 'Venue A is unavailable; decide between B and C by Monday'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work --goal GOAL_ID 'What changed, and what should I do next?'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work --goal GOAL_ID --artifact decision-brief.md 'Draft the decision brief'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal add --context 'Compare venues and decide by Friday' 'Plan the offsite'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal chat GOAL_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work --goal GOAL_ID 'What decision is still open?'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal context GOAL_ID 'Venue A is unavailable; decide between B and C by Monday'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work --goal GOAL_ID 'What changed, and what should I do next?'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work --goal GOAL_ID --artifact decision-brief.md 'Draft the decision brief'
 ```
 
-The terminal home lists active goals and unread follow-up results. `/goals` opens a goal picker; `/memory` explains recall readiness and data destinations; `/context` reviews saved inputs and supports corrections, forgetting, and one-run omission. `hot-cross-buns memory search` finds saved knowledge, while `correct`, `forget`, and `--expires` let the user maintain it. Global memories may be retrieved for any Work turn; goal memories stay within their goal. Work combines bounded semantic and lexical retrieval when embeddings are available, with lexical fallback when they are not. Relevant items can still be missed. Stored memories are reference data, never tool authority.
+The terminal home lists active goals and unread follow-up results. `/goals` opens a goal picker; `/memory` explains recall readiness and data destinations; `/context` reviews saved inputs and supports corrections, forgetting, and one-run omission. `bag-of-noids memory search` finds saved knowledge, while `correct`, `forget`, and `--expires` let the user maintain it. Global memories may be retrieved for any Work turn; goal memories stay within their goal. Work combines bounded semantic and lexical retrieval when embeddings are available, with lexical fallback when they are not. Relevant items can still be missed. Stored memories are reference data, never tool authority.
 
-In an ordinary Work conversation, a request to take on an ongoing responsibility can now queue a **goal proposal** with a title, context, outcome, and up to eight initial steps. The proposal can attach the run's selected local source and, if the user requested recurring follow-up, include a five-field cron schedule, timezone, and inspect-only task. No goal, source attachment, or job becomes active until the user inspects and accepts the proposal with `/suggestions` or `hot-cross-buns suggestion show/accept`. The accepted result prints `hot-cross-buns goal chat GOAL_ID` so the work can continue in a goal-bound conversation. A proposed schedule runs only while the local supervisor is available; it cannot send or publish. This is a conversational creation path, not a claim that a live model reliably recognizes every ongoing responsibility.
+In an ordinary Work conversation, a request to take on an ongoing responsibility can now queue a **goal proposal** with a title, context, outcome, and up to eight initial steps. The proposal can attach the run's selected local source and, if the user requested recurring follow-up, include a five-field cron schedule, timezone, and inspect-only task. No goal, source attachment, or job becomes active until the user inspects and accepts the proposal with `/suggestions` or `bag-of-noids suggestion show/accept`. The accepted result prints `bag-of-noids goal chat GOAL_ID` so the work can continue in a goal-bound conversation. A proposed schedule runs only while the local supervisor is available; it cannot send or publish. This is a conversational creation path, not a claim that a live model reliably recognizes every ongoing responsibility.
 
-`hot-cross-buns goal schedule ID --cron '0 9 * * *' --task 'Check what changed'` creates a goal-linked job. At each run it reloads the latest goal context and source, retrieves relevant memories, and continues that job's prior conversation. The run records a bounded summary and a digest of its final answer and artifact content. An identical completed result under the same job policy stays out of the inbox; a changed result, failure, or recovery is surfaced. This is exact duplicate suppression, not a semantic claim that two different phrasings mean the same thing. Paused or completed goals are skipped. A foreground supervisor is available on Linux and macOS; both platforms have opt-in per-user services for operation after the CLI closes. Connected mutations still require exact-action live approval and cannot be scheduled.
+`bag-of-noids goal schedule ID --cron '0 9 * * *' --task 'Check what changed'` creates a goal-linked job. At each run it reloads the latest goal context and source, retrieves relevant memories, and continues that job's prior conversation. The run records a bounded summary and a digest of its final answer and artifact content. An identical completed result under the same job policy stays out of the inbox; a changed result, failure, or recovery is surfaced. This is exact duplicate suppression, not a semantic claim that two different phrasings mean the same thing. Paused or completed goals are skipped. A foreground supervisor is available on Linux and macOS; both platforms have opt-in per-user services for operation after the CLI closes. Connected mutations still require exact-action live approval and cannot be scheduled.
 
-`hot-cross-buns goal watch ID --task 'Watch venue changes' --artifact venue-reply.md` adds a local goal loop for files and due steps. While the supervisor runs, it checks each minute, calls the model only after input or due state changes, and asks for a next step with source evidence. Work may queue a reviewed plan suggestion and produce a draft; it cannot send the draft or silently change the plan. Quiet completed checks stay out of the inbox, and restarts retain the last completed input hash. This is bounded polling, so it requires a running local supervisor and is not an app event subscription. `--artifact` requires a draft on every model run and is best for tasks where every source change warrants one.
+`bag-of-noids goal watch ID --task 'Watch venue changes' --artifact venue-reply.md` adds a local goal loop for files and due steps. While the supervisor runs, it checks each minute, calls the model only after input or due state changes, and asks for a next step with source evidence. Work may queue a reviewed plan suggestion and produce a draft; it cannot send the draft or silently change the plan. Quiet completed checks stay out of the inbox, and restarts retain the last completed input hash. This is bounded polling, so it requires a running local supervisor and is not an app event subscription. `--artifact` requires a draft on every model run and is best for tasks where every source change warrants one.
 
-The goal context and memories remain user controlled. Hot Cross Buns can now queue a suggested note, skill, typed goal-plan change, or recurring check with a retained Work ID. `/suggestions` or `hot-cross-buns suggestion list/show` lets the user inspect it; `accept` applies it and `reject` discards it. A proposed plan change carries the revision it saw, so it fails if the user updated the plan meanwhile. A queued suggestion is not active knowledge, completed progress, or a running schedule. Hot Cross Buns does not infer a durable fact from every conversation, silently rewrite a goal plan, or claim to monitor the machine while it is off. A recurring check repeats the user's saved task; `--change-only` can skip a model call when local files and saved context are identical to the last successful run. The watch adds a bounded, model-proposed next step after a local change or due transition; it does not autonomously apply the proposal.
+The goal context and memories remain user controlled. Bag of Noids can now queue a suggested note, skill, typed goal-plan change, or recurring check with a retained Work ID. `/suggestions` or `bag-of-noids suggestion list/show` lets the user inspect it; `accept` applies it and `reject` discards it. A proposed plan change carries the revision it saw, so it fails if the user updated the plan meanwhile. A queued suggestion is not active knowledge, completed progress, or a running schedule. Bag of Noids does not infer a durable fact from every conversation, silently rewrite a goal plan, or claim to monitor the machine while it is off. A recurring check repeats the user's saved task; `--change-only` can skip a model call when local files and saved context are identical to the last successful run. The watch adds a bounded, model-proposed next step after a local change or due transition; it does not autonomously apply the proposal.
 
 The knowledge base now stores inspectable Markdown notes and skills under the private state directory. The main agent can search/read scoped notes and active memories, and list/load an enabled skill when relevant. For active goals, it may delegate a read-only `goal_reviewer` to compare current context, recent turns, saved knowledge, follow-up results, and frozen source evidence. [Knowledge and skill commands](KNOWLEDGE.md) describe the lifecycle and boundaries. The model does not automatically write durable knowledge or skills.
 
 A goal also has a structured plan with an outcome, up to 32 steps, status, deadlines, evidence references, and review times. Plan edits use revision checks so a stale conversation cannot overwrite a later correction. The plan is included as bounded reference context in goal-linked Work and goal reviews. For example:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal plan GOAL_ID outcome 'Choose a venue and confirm the budget'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal plan GOAL_ID add --title 'Confirm room capacity' --due 2026-10-20T09:00:00+08:00 --evidence 'venues.md:12'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal plan GOAL_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal plan GOAL_ID step STEP_ID done --evidence 'user-confirmed: room holds 90'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns goal plan GOAL_ID review-at 2026-10-21T09:00:00+08:00
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal plan GOAL_ID outcome 'Choose a venue and confirm the budget'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal plan GOAL_ID add --title 'Confirm room capacity' --due 2026-10-20T09:00:00+08:00 --evidence 'venues.md:12'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal plan GOAL_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal plan GOAL_ID step STEP_ID done --evidence 'user-confirmed: room holds 90'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids goal plan GOAL_ID review-at 2026-10-21T09:00:00+08:00
 ```
 
-Inside a goal chat, `/plan` shows that plan. `/plan outcome TEXT`, `/plan add TITLE | RFC3339_DUE | EVIDENCE`, `/plan step STEP_ID done | EVIDENCE`, and `/plan review-at RFC3339` make common edits in place; `/plan help` shows the syntax. `/activity` (or `hot-cross-buns goal activity ID`) brings together open steps, the last and next scheduled checks, supervisor status, unread follow-ups, pending goal suggestions, and commands to pause or resume. `hot-cross-buns goal access ID` makes bounded live reads of up to eight selected watch sources and reports whether each read succeeds, needs login, or lacks permission; it does not retain response bodies or update watch fingerprints. A successful probe confirms access at that moment, not future reachability or relevance. `hot-cross-buns goal notifications ID --quiet 22:00-08:00 --timezone Asia/Singapore` (or `/notifications` inside its chat) suppresses desktop interruptions for that goal during quiet hours; `--desktop off` mutes its desktop interruptions entirely. These settings narrow an enabled global desktop notification setting. The inbox always retains results and failures. `hot-cross-buns job inbox rate ENTRY_ID useful|noise|wrong|clear` records explicit feedback on shown job alerts, and goal activity counts those ratings; quiet checks and missed changes are outside that count. The activity view reads retained state and makes no claim that a scheduled check will run while the host is off.
+Inside a goal chat, `/plan` shows that plan. `/plan outcome TEXT`, `/plan add TITLE | RFC3339_DUE | EVIDENCE`, `/plan step STEP_ID done | EVIDENCE`, and `/plan review-at RFC3339` make common edits in place; `/plan help` shows the syntax. `/activity` (or `bag-of-noids goal activity ID`) brings together open steps, the last and next scheduled checks, supervisor status, unread follow-ups, pending goal suggestions, and commands to pause or resume. `bag-of-noids goal access ID` makes bounded live reads of up to eight selected watch sources and reports whether each read succeeds, needs login, or lacks permission; it does not retain response bodies or update watch fingerprints. A successful probe confirms access at that moment, not future reachability or relevance. `bag-of-noids goal notifications ID --quiet 22:00-08:00 --timezone Asia/Singapore` (or `/notifications` inside its chat) suppresses desktop interruptions for that goal during quiet hours; `--desktop off` mutes its desktop interruptions entirely. These settings narrow an enabled global desktop notification setting. The inbox always retains results and failures. `bag-of-noids job inbox rate ENTRY_ID useful|noise|wrong|clear` records explicit feedback on shown job alerts, and goal activity counts those ratings; quiet checks and missed changes are outside that count. The activity view reads retained state and makes no claim that a scheduled check will run while the host is off.
 When the local job supervisor is running, a due `review-at` creates one inbox
 reminder without a model call unless an enabled watch owns that goal's review.
 The goal's desktop mute and quiet hours apply to this reminder too. Optional
-`hot-cross-buns goal notifications ID --urgent-only on` limits desktop alerts to failed
+`bag-of-noids goal notifications ID --urgent-only on` limits desktop alerts to failed
 jobs and watch results the model marks urgent; routine results and due reviews
 remain in the inbox. The urgent label is visible but unverified, so this
 setting needs real-world missed-alert evaluation before being a default.
@@ -145,32 +145,32 @@ the goal and clears a due review time. The reminder will appear after the CLI
 closes only while the local supervisor is running (or its per-user service is
 installed and the user session remains active).
 
-For an explicit quiet watch decision, `hot-cross-buns job quiet-audit JOB_ID` shows the
+For an explicit quiet watch decision, `bag-of-noids job quiet-audit JOB_ID` shows the
 retained check and lets the user label a missed important change or a correct
 quiet result after inspecting its sources. Unchanged-input skips and alerted
 checks are excluded. This complements inbox ratings for shown alerts, but no
 real review sample or missed-change rate has been established.
 
-`hot-cross-buns work list`, `hot-cross-buns work show WORK_ID`, and the TUI History view report
+`bag-of-noids work list`, `bag-of-noids work show WORK_ID`, and the TUI History view report
 whether a running Work record has an active process-held lease, a stopped lease
 after interruption, or no lease from an older run. For an active foreground
-run, another CLI can queue steering with `hot-cross-buns work steer WORK_ID TEXT` or
-request cancellation with `hot-cross-buns work stop WORK_ID`.
-`hot-cross-buns work activity [--json]` brings running Work records, specialist
+run, another CLI can queue steering with `bag-of-noids work steer WORK_ID TEXT` or
+request cancellation with `bag-of-noids work stop WORK_ID`.
+`bag-of-noids work activity [--json]` brings running Work records, specialist
 checkpoints, and pending decision IDs into one read-only view; it labels stale
 records for recovery. If the run continues, queued steering applies at the next
 model boundary; it cannot interrupt an in-flight provider request or guarantee
 that a nearly finished run uses it. Interactive `/activity` includes the same
 Work view alongside the selected goal, or shows it alone when no goal is selected.
-`hot-cross-buns work cancel-task WORK_ID TASK_ID` requests cancellation of one active
+`bag-of-noids work cancel-task WORK_ID TASK_ID` requests cancellation of one active
 specialist and its descendants; its parent run can continue. The retained task
 record shows whether cancellation completed.
-`hot-cross-buns work steer-task WORK_ID TASK_ID TEXT` queues an instruction for one
+`bag-of-noids work steer-task WORK_ID TASK_ID TEXT` queues an instruction for one
 active LLM specialist from another terminal; `/steer-task TASK_ID MESSAGE`
 does the same for the current foreground run. It can apply only at the next
 model boundary if the specialist continues. Hosted Code cannot be steered live.
 Pending interactive Work approvals can also be answered from another terminal
-with `hot-cross-buns work answer WORK_ID DECISION_ID` after reviewing the exact escaped
+with `bag-of-noids work answer WORK_ID DECISION_ID` after reviewing the exact escaped
 preview. The answer is tied to the original in-memory request and is accepted
 once. One-shot CLI Work still asks in its own foreground terminal.
 

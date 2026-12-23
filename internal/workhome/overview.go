@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,18 +13,18 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gongahkia/hot-cross-buns/internal/basket"
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/inbox"
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
-	"github.com/gongahkia/hot-cross-buns/internal/plugins"
-	"github.com/gongahkia/hot-cross-buns/internal/steering"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
-	"github.com/gongahkia/hot-cross-buns/internal/usage"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/basket"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/inbox"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/plugins"
+	"github.com/gongahkia/bag-of-noids/internal/steering"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/usage"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 type OverviewItem struct {
@@ -121,7 +122,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		{ID: "delayed", Title: "Delayed checks", Items: []OverviewItem{}},
 	}}
 	var seen struct{ At time.Time }
-	data, err := os.ReadFile(filepath.Join(stateDir, "hot-cross-buns", "overview", "seen.json"))
+	data, err := os.ReadFile(filepath.Join(stateDir, names.Data(stateDir), "overview", "seen.json"))
 	if err == nil {
 		err = json.Unmarshal(data, &seen)
 		if err == nil && !seen.At.IsZero() {
@@ -351,7 +352,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		issue("shared usage", err)
 	}
 	// Restore receipts remain actionable when external projects were unavailable.
-	if data, err := os.ReadFile(filepath.Join(stateDir, "hot-cross-buns", "data-control", "restored.json")); err == nil && len(data) > 0 && !restoreReviewDone(stateDir) {
+	if data, err := os.ReadFile(filepath.Join(stateDir, names.Data(stateDir), "data-control", "restored.json")); err == nil && len(data) > 0 && !restoreReviewDone(stateDir) {
 		// Missing source folders are detected above for active goals. The receipt
 		// points to mappings and recovery guidance for historical-only sources too.
 		add(2, OverviewItem{ID: "restored", Kind: "data", Title: "Review this restored profile", Detail: "Set up providers, map missing sources, and review paused checks before enabling them."})
@@ -370,17 +371,17 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 			add(1, item)
 		}
 	}
-	// Questions from friends' buns wait for the person.
+	// Questions from friends' bags wait for the person.
 	if mine, err := basket.Open(stateDir, nil); err == nil {
 		asked, readErr := mine.View()
 		if readErr != nil {
-			issue("basket of buns", readErr)
+			issue("friends’ bags", readErr)
 		}
 		names := map[string]string{}
 		for _, friend := range asked.Friends {
 			names[friend.ID()] = friend.Name
 			if friend.State == basket.Waiting {
-				add(1, OverviewItem{ID: "basket-" + friend.ID(), Kind: "basket", Title: friend.Name + " wants to join your basket", Detail: "Say yes or no in Settings → Basket of buns.", At: friend.Since})
+				add(1, OverviewItem{ID: "basket-" + friend.ID(), Kind: "basket", Title: friend.Name + " wants to join your basket", Detail: "Say yes or no in Settings → Friends’ bags.", At: friend.Since})
 			}
 		}
 		for _, item := range asked.Incoming {
@@ -472,7 +473,7 @@ func MarkOverviewSeen(stateDir string, at time.Time) error {
 	if at.IsZero() || at.After(time.Now().Add(time.Minute)) {
 		return errors.New("invalid overview review time")
 	}
-	root := filepath.Join(stateDir, "hot-cross-buns", "overview")
+	root := filepath.Join(stateDir, names.Data(stateDir), "overview")
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
@@ -526,6 +527,6 @@ func MarkOverviewSeen(stateDir string, at time.Time) error {
 }
 
 func restoreReviewDone(root string) bool {
-	_, err := os.Stat(filepath.Join(root, "hot-cross-buns", "data-control", "restore-reviewed.json"))
+	_, err := os.Stat(filepath.Join(root, names.Data(root), "data-control", "restore-reviewed.json"))
 	return err == nil
 }

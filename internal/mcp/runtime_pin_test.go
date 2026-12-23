@@ -2,7 +2,7 @@ package mcp
 
 import (
 	"context"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
 	"os"
 	"path/filepath"
 	"testing"

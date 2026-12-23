@@ -10,7 +10,7 @@ second memory service or autonomous memory rewriting.
 
 - The wordmark menu contains product controls, without a separate History list.
   Cmd/Ctrl-P searches retained work, supports pagination and opens its existing
-  details or relevant exchange. Returning to HCB preserves one conversational
+  details or relevant exchange. Returning to Noids preserves one conversational
   home and the original work's execution/approval scope.
 - Native model capacity follows exact documented identities, explicit deployment
   configuration and read-only Ollama allocation metadata. Unknown deployments
@@ -39,13 +39,13 @@ continuity preparation, including summary maintenance and retrieval. Three
 reading strategies use the same real `gpt-5-mini` model:
 
 1. **Recent only:** the prepared recent exchange, without archive or saved memory.
-2. **HCB hybrid:** current HCB recent context, hierarchical summaries and recall.
-3. **Hybrid plus neighbors:** HCB hybrid plus up to twelve source turns adjoining
+2. **Noids hybrid:** current Noids recent context, hierarchical summaries and recall.
+3. **Hybrid plus neighbors:** Noids hybrid plus up to twelve source turns adjoining
    selected recall results. This is a controlled experiment, not a production
    change to privacy or scope screening.
 
 Each strategy runs at controlled 16,384- and 65,536-token windows, with a
-2,048-token output reserve. These are enforced HCB budgets on the same cloud
+2,048-token output reserve. These are enforced Noids budgets on the same cloud
 model, not tests of two distinct model capacities or of local-model quality.
 Expected facts are withheld from the prompts. A deterministic grader compares
 typed JSON fields exactly; a case passes only when every field matches and the
@@ -77,10 +77,10 @@ checks. There were no reading-call transport or JSON errors.
 | Controlled window | Strategy | Strict cases | Exact fields | Mean reading input tokens | Median reading latency |
 | --- | --- | --- | --- | --- | --- |
 | 16K | Recent only | 1/13 | 3/30 | 1,931 | 4.23 s |
-| 16K | HCB hybrid | 12/13 | 29/30 | 2,530 | 5.84 s |
+| 16K | Noids hybrid | 12/13 | 29/30 | 2,530 | 5.84 s |
 | 16K | Hybrid plus neighbors | 12/13 | 29/30 | 3,485 | 5.17 s |
 | 64K | Recent only | 1/13 | 2/30 | 8,511 | 3.95 s |
-| 64K | HCB hybrid | 11/13 | 28/30 | 9,402 | 5.08 s |
+| 64K | Noids hybrid | 11/13 | 28/30 | 9,402 | 5.08 s |
 | 64K | Hybrid plus neighbors | 12/13 | 29/30 | 10,357 | 5.26 s |
 
 The [interactive chart](evaluations/daily-memory-2026-11-26.html) switches between
@@ -156,7 +156,7 @@ material and measure what is omitted before optimizing a short summary for
 precision. [Anthropic context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents).
 
 OpenAI's memory/compaction example distinguishes working context, reusable memory
-and reviewed artifacts. [Inference] HCB should keep those lifecycles distinct:
+and reviewed artifacts. [Inference] Noids should keep those lifecycles distinct:
 an ephemeral task observation need not become a personal preference, and a saved
 summary should not become evidence that an external action succeeded.
 [OpenAI reliable-agent memory example](https://developers.openai.com/cookbook/examples/agents_sdk/building_reliable_agents_memory_compaction).
@@ -173,10 +173,10 @@ these dimensions without claiming their published scores or coverage.
 
 Existing systems offer useful mechanisms, with different integration costs:
 
-| System | Useful mechanism | HCB fit and unresolved questions |
+| System | Useful mechanism | Noids fit and unresolved questions |
 | --- | --- | --- |
-| Mem0 | Fact extraction, entity/keyword/semantic retrieval and temporal ranking. | Candidate reference implementation for retrieval experiments. Its README distinguishes proprietary managed-platform benchmark optimizations from the open-source SDK; those scores are not evidence that adding the SDK improves HCB. Review its treatment of agent-generated claims against HCB's source/authority distinction. |
-| Graphiti | Temporal facts, provenance to episodes, entity relationships and hybrid graph retrieval. | Useful model for validity windows and cross-project relationships. It adds a Python/graph runtime and surrounding governance; HCB would still need its own permissions, withdrawal, evaluation and operations. |
+| Mem0 | Fact extraction, entity/keyword/semantic retrieval and temporal ranking. | Candidate reference implementation for retrieval experiments. Its README distinguishes proprietary managed-platform benchmark optimizations from the open-source SDK; those scores are not evidence that adding the SDK improves Noids. Review its treatment of agent-generated claims against Noids' source/authority distinction. |
+| Graphiti | Temporal facts, provenance to episodes, entity relationships and hybrid graph retrieval. | Useful model for validity windows and cross-project relationships. It adds a Python/graph runtime and surrounding governance; Noids would still need its own permissions, withdrawal, evaluation and operations. |
 | Letta memory blocks | Bounded persistent context blocks, shared blocks and explicit read-only blocks. | Useful pattern for a small current profile and task scratchpad. Full block replacement and concurrent writers require conflict handling; persistent blocks alone do not choose significant facts or solve recall. |
 
 These descriptions come from the projects' primary documentation, rather than
@@ -187,7 +187,7 @@ an integration or comparative runtime test:
 
 ## Proposed next iteration
 
-Keep HCB's canonical sources, editable memory and derived archive. The first
+Keep Noids' canonical sources, editable memory and derived archive. The first
 follow-up should address summary maintenance latency and recurring evidence
 references before adding more retrieved text. A bounded foreground attempt
 should not repeatedly pay for a summary that times out; evaluate asynchronous,
@@ -234,7 +234,7 @@ With a usable orchestrator `OPENAI_API_KEY` already in `.env`:
 
 ```sh
 fnm exec --using 26.7.0 node --env-file=.env scripts/context-memory-eval.mjs \
-  --report /tmp/hcb-daily-memory.json
+  --report /tmp/noids-daily-memory.json
 fnm exec --using 26.7.0 node --env-file=.env scripts/memory-eval.mjs \
   --suite journey --report /tmp/hcb-memory-journey.json
 ```

@@ -56,10 +56,10 @@ Do not solve this by detecting arbitrary `/commands` in model text and automatic
 
 - Command registry and bundle delivery instructions: `internal/workapp/commands.go` (`commandPaletteEntries`, `prepareBundleSave`, `prepareCodeApply`, `formatBundleSummary`).
 - Actual browser navigation, result rendering and next actions: `web/public/index.html`, `views.mjs`, `client.mjs` (`navigate`, `renderPanel`, `describeResult`, `renderWork`, `paletteCommands`).
-- Follow-up result controls: `internal/workapp/inbox.go`, `bridge_panel.go`; overview controller: `cmd/hot-cross-buns/work_overview.go`.
+- Follow-up result controls: `internal/workapp/inbox.go`, `bridge_panel.go`; overview controller: `cmd/bag-of-noids/work_overview.go`.
 - Schedule gaps: `internal/workapp/followup.go:editFollowup`, jobs section of `bridge_panel.go`, `web/public/scheduled.mjs`.
 - Existing queue capability: `internal/workapp/bridge_queue.go`; browser read-only queue dialog: `client.mjs:renderWork`.
-- Scope-preserving goal data: `internal/workapp/bridge_goals.go`; plan/agenda/notification commands: `commands.go` and `cmd/hot-cross-buns/command_goal.go`.
+- Scope-preserving goal data: `internal/workapp/bridge_goals.go`; plan/agenda/notification commands: `commands.go` and `cmd/bag-of-noids/command_goal.go`.
 - Memory/note/guidance/routine controls: `web/public/memory.mjs`, `internal/personalization/catalog.go`, `internal/workapp/learnings.go`, `bridge_panel.go`.
 - Inspector limitations: `web/public/task-inspector.mjs`; frontend account/model inventory: `models-view.mjs`.
 

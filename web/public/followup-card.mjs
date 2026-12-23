@@ -1,7 +1,7 @@
 import { element } from './text.mjs';
 import { card } from './card.mjs';
 
-// Follow-ups Hot Cross Buns raises itself at the end of the main chat, as
+// Follow-ups Bag of Noids raises itself at the end of the main chat, as
 // one of its own messages: things that need you, are due, are blocked, or
 // are checks running late (web/followups.mjs picks them). "Ask about this"
 // starts a message about one item; "Dismiss" drops one item while it stays
@@ -29,7 +29,7 @@ export function followupView(item, { ask, act, drop, correct, basket } = {}) {
         { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
       ] };
   }
-  // Something from a friend's bun is answered on its page, or in the chat.
+  // Something from a friend's bag is answered on its page, or in the chat.
   if (item.kind === 'basket') {
     return { kind: item.kind, eyebrow: item.section, title: item.title, body: item.body || item.detail, image: item.image,
       actions: [
@@ -68,7 +68,7 @@ export function followupCard(followups, { ask, act, dismiss, drop, correct, bask
   const items = followups?.items || [];
   if (!items.length) return;
   const wrapper = element('article', undefined, 'turn assistant followup-card');
-  wrapper.setAttribute('aria-label', 'Follow-ups from Hot Cross Buns');
+  wrapper.setAttribute('aria-label', 'Follow-ups from Bag of Noids');
   wrapper.dataset.followups = items.map(item => item.id).join(' ');
   wrapper.append(element('p', items.length === 1 ? 'One thing to follow up on while you’re here:' : `${items.length} things to follow up on while you’re here:`, 'followup-lead'));
   const list = element('ul', undefined, 'followup-list');

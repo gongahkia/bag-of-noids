@@ -6,13 +6,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 	"os"
 	"path/filepath"
 	"time"
@@ -132,7 +133,7 @@ func (e Executor) externalCLISpecialist(request Request, work workspace.Work, cf
 				Read  []string
 				Write []string
 			}{invocationConfig.LiveFiles.Read, invocationConfig.LiveFiles.Write})
-			taskText += "\nHost-approved LIVE filesystem paths: " + string(scope) + ". Read/modify these absolute paths directly as assigned. Changes in Write roots affect real files; report actual changes. Private checkout changes remain isolated. Do not access other paths or HCB control records."
+			taskText += "\nHost-approved LIVE filesystem paths: " + string(scope) + ". Read/modify these absolute paths directly as assigned. Changes in Write roots affect real files; report actual changes. Private checkout changes remain isolated. Do not access other paths or Noids control records."
 		}
 		assignment := cliagent.Request{Changes: request.changes.Actor(cfg.Kind+" · "+i.ID, "Staged code"), Config: invocationConfig, Source: work.Source.Path(), Scratch: work.Scratch.Path(), ID: i.ID, Task: taskText, Edit: edit, Scopes: request.Code.Scopes, Baseline: baseline, OnEvent: i.OnEvent}
 		var value cliagent.Result
@@ -149,7 +150,7 @@ func (e Executor) externalCLISpecialist(request Request, work workspace.Work, cf
 			if pathErr != nil {
 				return orchestrator.Result{}, pathErr
 			}
-			value, err = cliagent.RunSession(ctx, cliagent.SessionRequest{Request: assignment, Store: filepath.Join(store, "hot-cross-buns", "cli-sessions"), Owner: owner, Capture: capture, SessionID: i.SessionID, Recover: i.Recover, Steering: i.Steering, Controls: i.Controls, OnState: i.OnState})
+			value, err = cliagent.RunSession(ctx, cliagent.SessionRequest{Request: assignment, Store: filepath.Join(store, names.Data(store), "cli-sessions"), Owner: owner, Capture: capture, SessionID: i.SessionID, Recover: i.Recover, Steering: i.Steering, Controls: i.Controls, OnState: i.OnState})
 		} else {
 			value, err = cliagent.Run(ctx, assignment)
 		}

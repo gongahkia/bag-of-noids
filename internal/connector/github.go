@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 var githubName = regexp.MustCompile(`\A[A-Za-z0-9_.-]{1,100}\z`)

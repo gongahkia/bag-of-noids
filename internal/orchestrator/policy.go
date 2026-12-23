@@ -3,7 +3,7 @@ package orchestrator
 import (
 	"context"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 func WithHostedPolicy(specialist Specialist, rules []agent.PolicyRule) Specialist {

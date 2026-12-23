@@ -1,8 +1,8 @@
 {
-  "name": "hot-cross-buns-browser-runtime",
+  "name": "bag-of-noids-browser-runtime",
   "private": true,
   "version": "1.0.0",
-  "description": "Pinned local Playwright runtime for Hot Cross Buns browser sessions",
+  "description": "Pinned local Playwright runtime for Bag of Noids browser sessions",
   "dependencies": {
     "playwright": "1.56.1"
   }

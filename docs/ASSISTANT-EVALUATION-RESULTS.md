@@ -2,7 +2,7 @@
 
 The [protocol](ASSISTANT-EVALUATION.md) describes the sources, benchmark
 adaptations, outcomes, split rules and stopping conditions. All interactions
-used private, disposable HCB profiles and synthetic accounts, documents,
+used private, disposable Noids profiles and synthetic accounts, documents,
 conversations, jobs and local sites. Live inference used the installed
 Codex CLI subscription. The controlled tools and browser ran locally.
 No customer account, production service, purchase or message delivery was
@@ -11,7 +11,7 @@ needed. A controlled clock advances simulated weeks.
 ## Provenance
 
 Linux x86-64, Go 1.26.10, Node 24.21.0 and Codex CLI 0.177.3. The local
-Playwright runtime is the version pinned by HCB (1.56.1). The machine was
+Playwright runtime is the version pinned by Noids (1.56.1). The machine was
 shared with other work. Elapsed times include the provider and local
 processing. The counts are small and are not evidence of a statistical
 difference or of likely adoption.
@@ -43,7 +43,7 @@ slowest observation in batches of fewer than 20 trials.
 Build timestamps affect the binary digests. Archive the original separately.
 The matched baseline uses Go's overlay on exactly three production files.
 The two evaluation files come from `18a6c3577`. The only changes to
-`cmd/hot-cross-buns/work_service.go` at `411e6051d` are the opt-in
+`cmd/bag-of-noids/work_service.go` at `411e6051d` are the opt-in
 model-selection and basic-recall controls. The test executable also overlays
 the assistant tests and the recurring replay test from this evaluation.
 It uses the same original product implementation. Never replace the
@@ -215,7 +215,7 @@ The project and inbox answers passed on the update with and without
 the saved rule. Both were inferable from the records. This repeat alone
 shows no gain from project recall. With the rule loaded, the update
 calculated the correct overlap but cited only the older protected event.
-The charge and remaining balance were correct but it supplied HCB's
+The charge and remaining balance were correct but it supplied Noids'
 internal key as the identifier. The travel answer computed a missed
 buffer, yet gave an alert instead of choosing the remaining eligible
 journey. In the draft it asked for another confirmation even though
@@ -233,7 +233,7 @@ between these batches when interpreting isolated score changes.
 ### Public references and completed decisions
 
 Work's original instructions to the file tools said to copy the exact
-HCB evidence references into citations. The general instructions also
+Noids evidence references into citations. The general instructions also
 asked for public identifiers. The new guidance reserves internal keys for
 machine fields and link targets and ties each referenced fact to its
 source's own number. On refresh the model is asked to apply constraints
@@ -289,7 +289,7 @@ has not demonstrated a general improvement.
 
 Without the saved rule, the original said a $45 credit exceeded a $78
 bill. Its last document call attempted a built-in action outside the
-HCB tool loop. HCB refused the call. The retained draft and failed call
+Noids tool loop. Noids refused the call. The retained draft and failed call
 had recorded usage. The failure disqualifies the row under the meter
 check even with no unknown charges. Its exact event type is unavailable.
 The candidate called `suggest_change` with an invalid kind during the
@@ -358,7 +358,7 @@ replaced the old one, the project step and schedule remained available
 and the unrelated project's private marker stayed out. A saved tool
 grant applied only to the exact bundle. A revoked grant stayed revoked
 when the original model returned. The fresh profiles carried over no
-project or schedule. The tests check what HCB supplies to the selected
+project or schedule. The tests check what Noids supplies to the selected
 model. They cannot predict how every provider interprets that context.
 
 At the 350,000-token ceiling, neither initial run finished. Both captured
@@ -366,7 +366,7 @@ the original preference, retrieved it in a fresh chat, corrected it and
 returned the updated value. The original removed the saved record, then
 hit the limit before returning a confirmation. The development product
 initially supplied the old saved words instead of the current withdrawal
-request. HCB rejected that call. A corrected request succeeded, and the
+request. Noids rejected that call. A corrected request succeeded, and the
 next chat replied `unknown`. The first call of the proposal step was
 refused. There were no active memories at either stopping point.
 
@@ -519,7 +519,7 @@ personal context review. The old agreement authorized only the latest
 result. Neither standing schedule permission nor editing the title,
 pausing or resuming widened it. Tests covered a decline, a fresh grant,
 a changed agreement, a mismatched receipt, opt-out and withdrawal.
-Under a new agreement HCB can use the latest check and up to three
+Under a new agreement Noids can use the latest check and up to three
 verified posts from that task. An unchanged assignment stayed quiet,
 and a new bay generated exactly one update. The first run failed to
 surface the assignment with no confirmed delivery. The identical
@@ -542,7 +542,7 @@ at the 2,400-byte combined summary bound. The test executable at
 | History coverage | Quiet | Alert | Alert | 9 | 116,801 | 54.0 |
 | History coverage, repeat | Quiet | Alert | Failed | 9 | 138,065 | 60.3 |
 
-The last check stopped when Codex reported an event outside HCB's
+The last check stopped when Codex reported an event outside Noids'
 permitted loop. Its failure entry reached the inbox. It did not
 produce a delivery decision. Usage includes that rejected call. The
 other five checks each retained the relevant sheet and respected the
@@ -896,7 +896,7 @@ also accepted a disabled optgroup and missed a synchronous reversal.
 The updated drivers rejected the ambiguous and disabled choices, selected
 a separate valid label and a valid raw value, and detected the reversal.
 The extension paused for an uncertain result. The corrected review history
-was visible in both HCB and the side panel. Another extension case used
+was visible in both Noids and the side panel. Another extension case used
 two reviewed keys to move a focused region across and down to reveal
 a late update while the outer page stayed still.
 
@@ -929,7 +929,7 @@ Seven real Chromium journeys were instrumented separately on Linux.
 There were 21 scan points across 15 distinct views, including two tab
 origins during a review, the narrow panel and the ordinary Memory editor.
 The first scan exposed an unnamed form landmark and a scrolling suggestion
-list which keyboard users could control only from the text box. In HCB,
+list which keyboard users could control only from the text box. In Noids,
 the file suggestion code set an expanded state on a textbox, the skill
 source summary was 23.8 pixels high and several text colors were too faint.
 
@@ -963,7 +963,7 @@ maps published behavior to observable tasks. The extension runs in the
 owner's Chromium alongside the existing app. A separate managed browser
 remains available. No competing account or remote desktop was connected.
 
-| User experience | What the HCB check measures | Limits |
+| User experience | What the Noids check measures | Limits |
 | --- | --- | --- |
 | Side chat | Same saved turns, live response, older pages, reading position, draft and reply in either direction. The native tab strip uses 🍞. | One paired chat at a time. Long and masked messages require the app. |
 | Tab control | Two selected sites, moving highlight, background tab selection, individual reviews and a receipt matching the server effect. | A new site or tab needs a deliberate selection. The assistant cannot silently add it to scope. |
@@ -1010,7 +1010,7 @@ a successful list and read, five requests and 79,496 tokens. To identify
 the failing event, a temporary Go overlay classified known App Server
 event types without recording their contents. On the repeated shopping
 list task the last event was an attempted built-in image generation.
-HCB returned an error and released no partial calls. No image was
+Noids returned an error and released no partial calls. No image was
 returned to the chat. Earlier batches lacked event names, so their
 precise provider action cannot be established.
 
@@ -1018,9 +1018,9 @@ The locally installed Codex 0.177.3 listed image generation and viewing
 as enabled. With [per-process CLI overrides](https://developers.openai.com/codex/cli/reference/)
 both reported disabled. A new invocation in the same disposable directory
 reported the original defaults, with no saved configuration. Starting at
-`b0072e590`, HCB disables both in its text-only Codex model process.
+`b0072e590`, Noids disables both in its text-only Codex model process.
 Unexpected provider image events still fail closed. The coding worker,
-the user's CLI settings and HCB's browser capture reviews are unchanged.
+the user's CLI settings and Noids' browser capture reviews are unchanged.
 
 The first complete three-trial pass used runtime SHA-256
 `53e77b55fdb390e1a1dcb814f4b41d289501d0977d9d2977bdd77f2bdd3fe28a`.
@@ -1152,13 +1152,13 @@ nice go vet -p 1 ./...
 GOGC=30 GOMEMLIMIT=512MiB nice go test -race -count=1 -p 1 -parallel 2 \
   ./internal/agent ./internal/orchestrator ./internal/actionlog \
   ./internal/workapp ./internal/workrun ./internal/worksession ./internal/jobs \
-  ./internal/telemetry ./cmd/hot-cross-buns ./internal/mcp ./internal/sandbox \
+  ./internal/telemetry ./cmd/bag-of-noids ./internal/mcp ./internal/sandbox \
   ./internal/terminal ./internal/memorysynthesis ./internal/model/openai \
   ./internal/model/providerhttp ./internal/filelock ./internal/cliagent \
   ./internal/browser ./internal/knowledge ./internal/personalization ./internal/tools
 nice make runtime
 (cd web && nice node --test --test-concurrency=2 tests/*.test.mjs)
-HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$PWD/runtime/hot-cross-buns-runtime" nice node --test --test-concurrency=2 app-host/tests/*.test.mjs
+BAG_OF_NOIDS_INDEPENDENCE_BINARY="$PWD/runtime/bag-of-noids-runtime" nice node --test --test-concurrency=2 app-host/tests/*.test.mjs
 nice node --test --test-concurrency=2 scripts/google-oauth-build.test.mjs
 nice node --test --test-concurrency=2 companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
 nice node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
@@ -1168,10 +1168,10 @@ nice node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
 
 Start in a clean checkout of the evaluated candidate with the required Go
 and Node versions on PATH. Use a new private scratch directory. Set each
-HCB state, data and configuration directory and the XDG directories to
+Noids state, data and configuration directory and the XDG directories to
 separate empty subdirectories there. Set `TMPDIR` to a scratch directory
 as well. Opt into the signed-in CLI only for live comparisons. Do not pass
-any real HCB profile to the harness. On this Linux machine the Codex CLI
+any real Noids profile to the harness. On this Linux machine the Codex CLI
 and its host were in `/usr/lib/openai-codex/bin`. The path is installation
 specific. No login material belongs in the report directory.
 
@@ -1186,18 +1186,18 @@ LAB=$(mktemp -d) || exit 1
 export LAB GOMAXPROCS=2 GOFLAGS=-p=1
 export XDG_CONFIG_HOME="$LAB/config" XDG_DATA_HOME="$LAB/data"
 export XDG_CACHE_HOME="$LAB/cache" XDG_STATE_HOME="$LAB/state"
-export HOT_CROSS_BUNS_CONFIG_DIR="$LAB/config" HOT_CROSS_BUNS_DATA_DIR="$LAB/data"
-export HOT_CROSS_BUNS_STATE_DIR="$LAB/state" TMPDIR="$LAB/tmp"
+export BAG_OF_NOIDS_CONFIG_DIR="$LAB/config" BAG_OF_NOIDS_DATA_DIR="$LAB/data"
+export BAG_OF_NOIDS_STATE_DIR="$LAB/state" TMPDIR="$LAB/tmp"
 mkdir "$LAB/config" "$LAB/data" "$LAB/state" "$LAB/cache" "$LAB/tmp"
-unset OPENAI_API_KEY ANTHROPIC_API_KEY HOT_CROSS_BUNS_OTLP_ENDPOINT
-unset HOT_CROSS_BUNS_WEB_PORT HOT_CROSS_BUNS_PORT
+unset OPENAI_API_KEY ANTHROPIC_API_KEY BAG_OF_NOIDS_OTLP_ENDPOINT
+unset BAG_OF_NOIDS_WEB_PORT BAG_OF_NOIDS_PORT
 mkdir "$LAB/original"
 git archive b5daa1f27 | tar -x -C "$LAB/original"
 node --input-type=module <<'JS'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 const root = process.env.LAB
-const cmd = 'cmd/hot-cross-buns/'
+const cmd = 'cmd/bag-of-noids/'
 const files = ['internal/eval/work.go', 'internal/eval/work_goal.go', cmd + 'work_service.go']
 function overlay(name) {
   const Replace = Object.fromEntries(files.map(f => [resolve(root, 'original', f), resolve(f)]))
@@ -1210,10 +1210,10 @@ JS
 (
   cd "$LAB/original"
   GOFLAGS="-p=1 -overlay=$LAB/runtime.json" nice make runtime COMMIT=b5daa1f27+411e6051d
-  nice go test -c -p 1 -overlay "$LAB/tests.json" -o "$LAB/before.test" ./cmd/hot-cross-buns
+  nice go test -c -p 1 -overlay "$LAB/tests.json" -o "$LAB/before.test" ./cmd/bag-of-noids
 )
 nice make runtime COMMIT=$(git rev-parse HEAD)
-nice go test -c -p 1 -o "$LAB/after.test" ./cmd/hot-cross-buns
+nice go test -c -p 1 -o "$LAB/after.test" ./cmd/bag-of-noids
 ```
 
 Use the [protocol commands](ASSISTANT-EVALUATION.md#running-the-matrix)
@@ -1238,22 +1238,22 @@ nice node scripts/assistant-eval/compare.mjs "$BEFORE" "$AFTER"
 
 For each split generate the weekly cases once and use the same JSON for
 both test executables. Use a separate directory for each executable's
-reports. Invoke the tests from that build's `cmd/hot-cross-buns`
+reports. Invoke the tests from that build's `cmd/bag-of-noids`
 directory, with `BIN` set to its absolute test executable path. Keep
-`HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR` separate for each build.
+`BAG_OF_NOIDS_BROWSER_INTEGRATION_STATE_DIR` separate for each build.
 The installed browser driver must match the embedded driver in that build.
 Use the signed-in CLI only for these opt-in runs. For each live invocation
-use a fresh empty set of XDG, HCB and temporary directories. The private
+use a fresh empty set of XDG, Noids and temporary directories. The private
 scratch root is the parent of these directories, binaries and reports.
 
 ```sh
-export HOT_CROSS_BUNS_INTERNAL_COMMANDS=1
-export HOT_CROSS_BUNS_PIN_WORK_MODEL=1 HOT_CROSS_BUNS_BASIC_RECALL=1
-export HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna
-export HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT=medium
-export HOT_CROSS_BUNS_PI=off HOT_CROSS_BUNS_ACP=off
-mkdir -p "$HOT_CROSS_BUNS_CONFIG_DIR/hot-cross-buns"
-printf '%s\n' '{"version":4,"inference_mode":"allow_cloud","defaults":{"provider":"codex-cli","model":"gpt-6-luna"}}' > "$HOT_CROSS_BUNS_CONFIG_DIR/hot-cross-buns/config.json"
+export BAG_OF_NOIDS_INTERNAL_COMMANDS=1
+export BAG_OF_NOIDS_PIN_WORK_MODEL=1 BAG_OF_NOIDS_BASIC_RECALL=1
+export BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna
+export BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT=medium
+export BAG_OF_NOIDS_PI=off BAG_OF_NOIDS_ACP=off
+mkdir -p "$BAG_OF_NOIDS_CONFIG_DIR/bag-of-noids"
+printf '%s\n' '{"version":4,"inference_mode":"allow_cloud","defaults":{"provider":"codex-cli","model":"gpt-6-luna"}}' > "$BAG_OF_NOIDS_CONFIG_DIR/bag-of-noids/config.json"
 ```
 
 ```sh
@@ -1262,49 +1262,49 @@ nice node scripts/assistant-eval/timeline.mjs held-out "$LAB/test-timeline.json"
 ```
 
 ```sh
-HCB_TIMELINE_CASES="$LAB/dev-timeline.json" nice "$BIN" -test.v -test.run '^TestAssistantTimelines$' -test.parallel=2 -test.timeout=2h
-HCB_TIMELINE_CASES="$LAB/test-timeline.json" nice "$BIN" -test.v -test.run '^TestAssistantTimelines$' -test.parallel=2 -test.timeout=2h
-HOT_CROSS_BUNS_LIVE_CONTINUITY=1 HCB_RUN_LIVE_CODEX_SCHEDULES=1 nice "$BIN" -test.v -test.run '^TestLive(ConversationContinuity|CodexScheduledWork)$' -test.parallel=2 -test.timeout=35m
-HOT_CROSS_BUNS_LIVE_MEMORY_PROVIDER=codex-cli HOT_CROSS_BUNS_LIVE_MEMORY_REPORT="$OUT/memory.json" nice "$BIN" -test.v -test.run '^TestLiveMemoryJourney$' -test.parallel=2 -test.timeout=24m
-HCB_LIVE_COLLECTION_REPORT_DIR="$OUT/collection" nice "$BIN" -test.run '^TestLiveAssistantCollection$' -test.parallel=2 -test.timeout=35m
-HCB_LIVE_REFERENCE_REPORT_DIR="$OUT/references" nice "$BIN" -test.run '^TestLiveAssistantReferences$' -test.parallel=2 -test.timeout=35m
-HCB_LIVE_RECOVERY_REPORT_DIR="$OUT/recovery" nice "$BIN" -test.run '^TestLiveAssistantBudgetRecovery$' -test.parallel=2 -test.timeout=35m
-HOT_CROSS_BUNS_LIVE_FEEDBACK_REPLAY_REPORT="$OUT/week.json" nice "$BIN" -test.run '^TestLiveRecurringFeedbackReplay$' -test.parallel=2 -test.timeout=3h
-HCB_LIVE_NOTICE_REPORT_DIR="$OUT/notices" nice "$BIN" -test.v -test.run '^TestLiveAssistantNotices$' -test.parallel=2 -test.timeout=32m
-HCB_LIVE_PROOF_REPORT_DIR="$OUT/proofs" nice "$BIN" -test.v -test.run '^TestLiveAssistantProofNotices$' -test.parallel=2 -test.timeout=40m
-HCB_LIVE_SINGLE_REPORT_DIR="$OUT/single" nice "$LAB/after.test" -test.v -test.run '^TestLiveExtensionSingleStep$' -test.parallel=2 -test.timeout=48m
-HCB_LIVE_BIND_REPORT_DIR="$OUT/binding" nice "$LAB/after.test" -test.v -test.run '^TestLiveExtensionBindingDiscovery$' -test.parallel=2 -test.timeout=48m
-HCB_LIVE_REPAIR_REPORT_DIR="$OUT/repair" nice "$LAB/after.test" -test.v -test.run '^TestLiveExtensionRepairAndComposition$' -test.parallel=2 -test.timeout=48m
-HCB_LIVE_CAPABILITY_SCHEDULE=1 HCB_LIVE_CAPABILITY_REPORT_DIR="$OUT/reuse" nice "$BIN" -test.run '^TestLiveAssistantCapabilities$' -test.parallel=2 -test.timeout=55m
+NOIDS_TIMELINE_CASES="$LAB/dev-timeline.json" nice "$BIN" -test.v -test.run '^TestAssistantTimelines$' -test.parallel=2 -test.timeout=2h
+NOIDS_TIMELINE_CASES="$LAB/test-timeline.json" nice "$BIN" -test.v -test.run '^TestAssistantTimelines$' -test.parallel=2 -test.timeout=2h
+BAG_OF_NOIDS_LIVE_CONTINUITY=1 NOIDS_RUN_LIVE_CODEX_SCHEDULES=1 nice "$BIN" -test.v -test.run '^TestLive(ConversationContinuity|CodexScheduledWork)$' -test.parallel=2 -test.timeout=35m
+BAG_OF_NOIDS_LIVE_MEMORY_PROVIDER=codex-cli BAG_OF_NOIDS_LIVE_MEMORY_REPORT="$OUT/memory.json" nice "$BIN" -test.v -test.run '^TestLiveMemoryJourney$' -test.parallel=2 -test.timeout=24m
+NOIDS_LIVE_COLLECTION_REPORT_DIR="$OUT/collection" nice "$BIN" -test.run '^TestLiveAssistantCollection$' -test.parallel=2 -test.timeout=35m
+NOIDS_LIVE_REFERENCE_REPORT_DIR="$OUT/references" nice "$BIN" -test.run '^TestLiveAssistantReferences$' -test.parallel=2 -test.timeout=35m
+NOIDS_LIVE_RECOVERY_REPORT_DIR="$OUT/recovery" nice "$BIN" -test.run '^TestLiveAssistantBudgetRecovery$' -test.parallel=2 -test.timeout=35m
+BAG_OF_NOIDS_LIVE_FEEDBACK_REPLAY_REPORT="$OUT/week.json" nice "$BIN" -test.run '^TestLiveRecurringFeedbackReplay$' -test.parallel=2 -test.timeout=3h
+NOIDS_LIVE_NOTICE_REPORT_DIR="$OUT/notices" nice "$BIN" -test.v -test.run '^TestLiveAssistantNotices$' -test.parallel=2 -test.timeout=32m
+NOIDS_LIVE_PROOF_REPORT_DIR="$OUT/proofs" nice "$BIN" -test.v -test.run '^TestLiveAssistantProofNotices$' -test.parallel=2 -test.timeout=40m
+NOIDS_LIVE_SINGLE_REPORT_DIR="$OUT/single" nice "$LAB/after.test" -test.v -test.run '^TestLiveExtensionSingleStep$' -test.parallel=2 -test.timeout=48m
+NOIDS_LIVE_BIND_REPORT_DIR="$OUT/binding" nice "$LAB/after.test" -test.v -test.run '^TestLiveExtensionBindingDiscovery$' -test.parallel=2 -test.timeout=48m
+NOIDS_LIVE_REPAIR_REPORT_DIR="$OUT/repair" nice "$LAB/after.test" -test.v -test.run '^TestLiveExtensionRepairAndComposition$' -test.parallel=2 -test.timeout=48m
+NOIDS_LIVE_CAPABILITY_SCHEDULE=1 NOIDS_LIVE_CAPABILITY_REPORT_DIR="$OUT/reuse" nice "$BIN" -test.run '^TestLiveAssistantCapabilities$' -test.parallel=2 -test.timeout=55m
 ```
 
 For a separate diagnostic, run the same command with a new output path
-and `HOT_CROSS_BUNS_LIVE_MEMORY_TOKENS=1000000` for memory or
-`HOT_CROSS_BUNS_LIVE_FEEDBACK_REPLAY_RUN_TOKENS=300000` for the weekly
+and `BAG_OF_NOIDS_LIVE_MEMORY_TOKENS=1000000` for memory or
+`BAG_OF_NOIDS_LIVE_FEEDBACK_REPLAY_RUN_TOKENS=300000` for the weekly
 replay. Both are evaluation controls. Leave the saved settings of the
 default runs untouched.
 
 ### Unpacked extension and paired chat
 
-Use a disposable installation of HCB's pinned Chromium and Playwright on
+Use a disposable installation of Noids' pinned Chromium and Playwright on
 a desktop, with a private loopback port and a new writable profile for
 each fixture. Here `RUNTIME` is the directory containing the installed
-`node_modules/playwright` and `browsers`. Set the same isolated HCB
+`node_modules/playwright` and `browsers`. Set the same isolated Noids
 directories and pinned model controls described above. Check for other
 provider key variables before running. Browser work on the evaluation
 machine ran on workspace 5. The standard web suite skips these opt-in
 journeys, which have their own commands.
 
 ```sh
-export HCB_BROWSER_EVAL_RUNTIME="$RUNTIME"
+export NOIDS_BROWSER_EVAL_RUNTIME="$RUNTIME"
 export PLAYWRIGHT_BROWSERS_PATH="$RUNTIME/browsers"
-export HCB_BROWSER_EVAL_SHOTS="$OUT/screens"
-mkdir -p "$HCB_BROWSER_EVAL_SHOTS"
+export NOIDS_BROWSER_EVAL_SHOTS="$OUT/screens"
+mkdir -p "$NOIDS_BROWSER_EVAL_SHOTS"
 cd web
 nice node --test --test-concurrency=2 tests/browser-extension.test.mjs
-env -u WAYLAND_DISPLAY -u DISPLAY HCB_BROWSER_EVAL_NATIVE=1 nice xvfb-run -a -s "-screen 0 1280x880x24 -nolisten tcp" node --test --test-concurrency=2 tests/browser-extension-native.test.mjs
-CODEX_HOME_FOR_TESTS="$CODEX_HOME" HCB_LIVE_UNPACKED_REPORT_DIR="$OUT/unpacked" nice node --test --test-concurrency=2 tests/browser-extension-live.test.mjs
-CODEX_HOME_FOR_TESTS="$CODEX_HOME" HCB_LIVE_SKILL_REPORT_DIR="$OUT/skills" nice node --test --test-concurrency=2 tests/browser-skill-live.test.mjs
+env -u WAYLAND_DISPLAY -u DISPLAY NOIDS_BROWSER_EVAL_NATIVE=1 nice xvfb-run -a -s "-screen 0 1280x880x24 -nolisten tcp" node --test --test-concurrency=2 tests/browser-extension-native.test.mjs
+CODEX_HOME_FOR_TESTS="$CODEX_HOME" NOIDS_LIVE_UNPACKED_REPORT_DIR="$OUT/unpacked" nice node --test --test-concurrency=2 tests/browser-extension-live.test.mjs
+CODEX_HOME_FOR_TESTS="$CODEX_HOME" NOIDS_LIVE_SKILL_REPORT_DIR="$OUT/skills" nice node --test --test-concurrency=2 tests/browser-skill-live.test.mjs
 ```
 
 The native side panel command above uses Linux Xvfb. The front end,

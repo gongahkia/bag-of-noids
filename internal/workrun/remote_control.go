@@ -15,10 +15,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
 )
 
 var controlToken = regexp.MustCompile(`^[a-f0-9]{32}$`)

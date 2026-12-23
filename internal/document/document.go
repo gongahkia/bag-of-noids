@@ -1,4 +1,4 @@
-// Package document validates and renders Hot Cross Buns's provider-independent document specification.
+// Package document validates and renders Bag of Noids' provider-independent document specification.
 package document
 
 import (

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 func TestEndDateIsExplicitAndRetainedInReview(t *testing.T) {

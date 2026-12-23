@@ -2,14 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleExecutable</key><string>hcb-voice-popup</string>
+  <key>CFBundleExecutable</key><string>noids-voice-popup</string>
   <key>CFBundleIdentifier</key><string>io.hotcrossbuns.voice-popup</string>
-  <key>CFBundleName</key><string>Hot Cross Buns Voice</string>
+  <key>CFBundleName</key><string>Bag of Noids Voice</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSUIElement</key><true/>
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsLocalNetworking</key><true/></dict>
-  <key>NSMicrophoneUsageDescription</key><string>Hot Cross Buns uses the microphone for voice conversations you start with its global shortcut.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Bag of Noids uses the microphone for voice conversations you start with its global shortcut.</string>
 </dict>
 </plist>

@@ -23,7 +23,7 @@ test('a share key is stored only as a hash, replaced by a new one, and stops wit
     for (const header of [key, 'Bearer ' + key + 'x', 'Bearer hcbs_' + 'a'.repeat(43), 'Basic ' + key, '', undefined]) {
       assert.equal(await phone.authorizeShare(header), undefined, String(header));
     }
-    assert.equal(await phone.authorize('hcb_phone=' + key), undefined, 'the share key is not a sign-in');
+    assert.equal(await phone.authorize('noids_phone=' + key), undefined, 'the share key is not a sign-in');
     const status = await phone.status();
     assert.equal(status.devices[0].sharing, true);
     assert.ok(status.devices[0].shared);

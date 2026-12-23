@@ -1,6 +1,6 @@
 // Pages and buttons that plugins add to the app. The app's own program lists
 // them, runs the plugin's sandboxed script and checks what it answers
-// (cmd/hot-cross-buns/work_plugin_screens.go); this only passes one press
+// (cmd/bag-of-noids/work_plugin_screens.go); this only passes one press
 // along and hands the page the checked data.
 import { spawn } from 'node:child_process';
 
@@ -9,7 +9,7 @@ const LONGEST = 130000, MOST = 1024 * 1024, AT_ONCE = 12;
 function runBinary(host, args, input) {
   return new Promise((resolve, reject) => {
     const child = spawn(host.binary, ['plugin-screen', ...args], { cwd: host.workspace,
-      env: { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      env: { ...host.env, BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let output = '', problem = '', stopped = false;
     const timer = setTimeout(() => { stopped = true; child.kill(); }, LONGEST); timer.unref?.();
     child.stdout.on('data', chunk => { output += chunk; if (output.length > MOST) { stopped = true; child.kill(); } });
@@ -18,7 +18,7 @@ function runBinary(host, args, input) {
     child.on('error', error => { clearTimeout(timer); reject(error); });
     child.on('close', code => {
       clearTimeout(timer);
-      if (code !== 0 || stopped) return reject(new Error(problem.trim().split('\n').at(-1)?.replace(/^(hot-cross-buns|error): */i, '').slice(0, 400) || 'The plugin did not answer.'));
+      if (code !== 0 || stopped) return reject(new Error(problem.trim().split('\n').at(-1)?.replace(/^(bag-of-noids|error): */i, '').slice(0, 400) || 'The plugin did not answer.'));
       try { resolve(JSON.parse(output)); } catch { reject(new Error('The plugin did not answer.')); }
     });
     child.stdin.end(input === undefined ? '' : JSON.stringify(input));

@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
 )
 
 // DialogueTurn retains conversational admission separately from executing Work

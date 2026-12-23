@@ -16,7 +16,7 @@ type RecordedStep struct {
 // Tools about the conversation itself are not steps of the task.
 var bookkeepingTools = map[string]bool{
 	"update_todo": true, "suggest_change": true, "skill_list": true, "skill_read": true, "skill_prepare": true,
-	"hot_cross_buns_app_inspect": true, "hot_cross_buns_app_update": true, "hot_cross_buns_request_access": true,
+	"bag_of_noids_app_inspect": true, "bag_of_noids_app_update": true, "bag_of_noids_request_access": true,
 	"memory_remember": true, "memory_forget": true, "memory_propose": true, "memory_enrich_project": true,
 	"knowledge_search": true, "knowledge_read": true, "knowledge_consolidate": true, "check_claims": true,
 }
@@ -42,7 +42,7 @@ func recordedProcedure(steps []RecordedStep) []string {
 var toolNameInText = regexp.MustCompile(`\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\b[a-z][a-z0-9_]*\.[a-z][a-z0-9_]+\b`)
 
 // checkRecordedSkill grounds a "remember how you did that" skill in what the
-// run did: a body may name only tools the run actually called, and HCB adds
+// run did: a body may name only tools the run actually called, and Noids adds
 // the recorded steps itself. known reports whether a word is a tool name in
 // this run's tool list, so ordinary snake_case words are not mistaken for
 // tools.

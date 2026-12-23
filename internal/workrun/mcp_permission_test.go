@@ -3,11 +3,11 @@ package workrun
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +17,8 @@ func TestMCPServicePersistsExplicitAlwaysChoiceAndPollsWithoutAnotherReview(t *t
 	state := t.TempDir()
 	app := &mcpAppFixture{session: &mcpSessionFixture{}}
 	model := &scriptedModel{turns: []agent.Turn{
-		{ToolCalls: []agent.ToolCall{{ID: "first", Name: "hot_cross_buns_mcp", Arguments: mcpArgs("list_bookings")}}},
-		{ToolCalls: []agent.ToolCall{{ID: "poll", Name: "hot_cross_buns_mcp", Arguments: mcpArgs("wait_operation")}}},
+		{ToolCalls: []agent.ToolCall{{ID: "first", Name: "bag_of_noids_mcp", Arguments: mcpArgs("list_bookings")}}},
+		{ToolCalls: []agent.ToolCall{{ID: "poll", Name: "bag_of_noids_mcp", Arguments: mcpArgs("wait_operation")}}},
 		{Text: "Read complete."},
 	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

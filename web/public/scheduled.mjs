@@ -50,7 +50,7 @@ export function scheduledPane({ request, events, background, description = '' })
       if (task.watch_url) row.append(element('p', task.watch_url, 'hint'));
       if (task.catch_up) row.append(element('p', 'One catch-up run is due when background checks resume.', 'hint'));
       else if (task.late) row.append(element('p', 'This run is due. The scheduler has yet to start it.', 'hint'));
-      if (task.state === 'offline' && !task.catch_up && task.missed) row.append(element('p', task.missed === 'run_once' ? 'HCB catches up once if it misses a run.' : 'HCB skips runs missed while offline.', 'hint'));
+      if (task.state === 'offline' && !task.catch_up && task.missed) row.append(element('p', task.missed === 'run_once' ? 'Noids catches up once if it misses a run.' : 'Noids skips runs missed while offline.', 'hint'));
       if (task.outcome) row.append(element('p', task.outcome, 'hint'));
       row.append(element('p', task.timing || 'Recurring task · ' + task.timezone, 'hint'));
       if (task.issue) row.append(element('p', task.issue, 'issue'));

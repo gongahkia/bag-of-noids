@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
+	"github.com/gongahkia/bag-of-noids/internal/retrieval"
 	"path/filepath"
 	"sort"
 	"strings"

@@ -12,7 +12,7 @@ test("each platform's service keeps the user's PATH and never copies unrelated s
     const spec = serviceSpec({ env, platform, home: "/home/u", node: "/usr/bin/node" });
     const file = serviceFile(spec);
     assert.match(file, /opt\/agents\/bin/, platform);
-    assert.match(file, /HOT_CROSS_BUNS_WEB_SERVICE/, platform);
+    assert.match(file, /BAG_OF_NOIDS_WEB_SERVICE/, platform);
     assert.doesNotMatch(file, /never-copied/, platform);
     assert.match(file, /main\.mjs/, platform);
   }
@@ -26,9 +26,9 @@ test("each platform's service keeps the user's PATH and never copies unrelated s
 });
 
 test("install writes a private service file and starts it; remove stops and deletes it", async () => {
-  const home = mkdtempSync(join(tmpdir(), "hcb-service-"));
+  const home = mkdtempSync(join(tmpdir(), "noids-service-"));
   for (const platform of ["darwin", "linux", "win32"]) {
-    const spec = serviceSpec({ env: { PATH: "/usr/bin", HOT_CROSS_BUNS_WEB_USER_DATA: join(home, platform, "data"), APPDATA: join(home, "appdata"), XDG_CONFIG_HOME: join(home, platform, "config"), HOT_CROSS_BUNS_WEB_PORT: "9" }, platform, home: join(home, platform), node: "/usr/bin/node" });
+    const spec = serviceSpec({ env: { PATH: "/usr/bin", BAG_OF_NOIDS_WEB_USER_DATA: join(home, platform, "data"), APPDATA: join(home, "appdata"), XDG_CONFIG_HOME: join(home, platform, "config"), BAG_OF_NOIDS_WEB_PORT: "9" }, platform, home: join(home, platform), node: "/usr/bin/node" });
     const calls = [];
     const runner = (command, args) => { calls.push([command, ...args].join(" ")); return ""; };
     install(spec, { runner });

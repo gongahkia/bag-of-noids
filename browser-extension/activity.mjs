@@ -1,4 +1,4 @@
-// Shared between the unpacked side panel and the local HCB app. Page and
+// Shared between the unpacked side panel and the local Noids app. Page and
 // model strings are always rendered as text, never interpreted as controls.
 export function el(tag, text, style) {
   const node = document.createElement(tag);
@@ -37,31 +37,31 @@ const stamp = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 
 export function activity(send, { compact = false, reviews = true } = {}) {
   let view = {}, previousScope, previousHistory, previousReview;
-  const root = el('section', '', 'hcb-activity');
+  const root = el('section', '', 'noids-activity');
   root.setAttribute('aria-label', 'Browser controls');
-  const live = el('div', '', 'hcb-progress'), heading = el('strong'), next = el('p');
+  const live = el('div', '', 'noids-progress'), heading = el('strong'), next = el('p');
   live.setAttribute('role', 'status');
   live.append(heading, next);
-  const controls = el('div', '', 'hcb-row');
+  const controls = el('div', '', 'noids-row');
   const pause = button('Pause sharing', () => send({ op: 'pause', ...scope(view) }));
-  const resume = button('Resume sharing', () => send({ op: 'resume', ...scope(view) }), 'hcb-main');
-  const stop = button('Stop sharing', () => send({ op: 'stop', ...scope(view) }), 'hcb-stop');
+  const resume = button('Resume sharing', () => send({ op: 'resume', ...scope(view) }), 'noids-main');
+  const stop = button('Stop sharing', () => send({ op: 'stop', ...scope(view) }), 'noids-stop');
   // Chrome 155+ can show two shared tabs side by side in the same window.
-  const pair = button('Side by side', () => send({ op: 'split', ...scope(view) }), 'hcb-quiet');
+  const pair = button('Side by side', () => send({ op: 'split', ...scope(view) }), 'noids-quiet');
   pair.hidden = true;
   controls.append(pause, resume, stop);
   if (compact) controls.append(pair);
-  const problem = el('p', '', 'hcb-problem');
+  const problem = el('p', '', 'noids-problem');
   problem.setAttribute('role', 'alert');
   // Keep a live region mounted between reviews. Announce the action and
   // site without reading form contents aloud or moving keyboard focus.
-  const announcement = el('span', '', 'hcb-review-status');
+  const announcement = el('span', '', 'noids-review-status');
   announcement.setAttribute('role', 'status');
   announcement.setAttribute('aria-atomic', 'true');
-  const review = el('div', '', 'hcb-review');
+  const review = el('div', '', 'noids-review');
   review.setAttribute('role', 'region');
   review.setAttribute('aria-label', 'Review browser action');
-  const sites = el('details', '', 'hcb-sites'), label = el('summary'), scopeText = el('div');
+  const sites = el('details', '', 'noids-sites'), label = el('summary'), scopeText = el('div');
   const transfer = el('input');
   transfer.type = 'file';
   transfer.hidden = true;
@@ -78,12 +78,12 @@ export function activity(send, { compact = false, reviews = true } = {}) {
   });
   const choose = button('Choose file for upload', () => transfer.click());
   sites.append(label, scopeText, transfer, choose);
-  const log = el('details', '', 'hcb-log'), summary = el('summary'), events = el('ol');
+  const log = el('details', '', 'noids-log'), summary = el('summary'), events = el('ol');
   log.append(summary, events);
-  const revoke = button('Disconnect', () => send({ op: 'revoke' }), 'hcb-quiet');
+  const revoke = button('Disconnect', () => send({ op: 'revoke' }), 'noids-quiet');
   revoke.setAttribute('aria-label', 'Disconnect chat and revoke access');
   revoke.title = 'Disconnect chat and revoke access';
-  const shelf = el('div', '', 'hcb-shelf');
+  const shelf = el('div', '', 'noids-shelf');
   shelf.append(sites, log);
   root.append(announcement);
   if (compact) root.append(live, problem, review, controls, shelf);
@@ -108,13 +108,13 @@ export function activity(send, { compact = false, reviews = true } = {}) {
       running ? 'Checking the next step' : 'Ready for a task';
     const after = !session ? 'Choose individual tabs in the side panel.' : changing ?
       'Wait for confirmation before entering private details.' : paused ?
-      'HCB can’t see or act on your tabs now. Sign in or type private details, then resume.' : proposal ?
+      'Noids can’t see or act on your tabs now. Sign in or type private details, then resume.' : proposal ?
       !reviews ? 'Approve or decline it in the chat or the side panel.' :
       proposal.stale ? 'A fresh page check is required.' : proposal.target ? 'Review the highlighted target before allowing this step.' : 'Check the site and action before allowing this step.' : running ?
       'Esc or a click on a shared page pauses control.' : 'Access applies only to messages you send with tabs.';
     if (heading.textContent !== now) heading.textContent = now;
     if (next.textContent !== after) next.textContent = after;
-    problem.textContent = view.issue || (view.otherReview ? 'Finish the current review in Hot Cross Buns.' : '');
+    problem.textContent = view.issue || (view.otherReview ? 'Finish the current review in Bag of Noids.' : '');
 
     const reviewKey = JSON.stringify([proposal, paused, view.policy, view.activeTab, view.offscreen]);
     if (!reviews) review.hidden = true;
@@ -134,31 +134,31 @@ export function activity(send, { compact = false, reviews = true } = {}) {
         const detail = action === 'upload' ? uploads.find(item => item.id === field)?.name || 'Unregistered file' :
           ['select', 'fill', 'navigate', 'press'].includes(action) ? field : '';
         const target = proposal.target || (['click', 'download', 'fill', 'upload', 'select'].includes(action) ? 'unidentified target' : '');
-        const title = el('div', '', 'hcb-row');
-        title.append(el('div', tabName(view, proposal.tab), 'hcb-kicker'));
+        const title = el('div', '', 'noids-row');
+        title.append(el('div', tabName(view, proposal.tab), 'noids-kicker'));
         if (compact && view.activeTab !== proposal.tab) {
           const grant = scope(view);
-          title.append(button('Show tab', () => send({ op: 'show', ...grant, tab: proposal.tab }), 'hcb-quiet'));
+          title.append(button('Show tab', () => send({ op: 'show', ...grant, tab: proposal.tab }), 'noids-quiet'));
         } else if (compact && !stale && view.offscreen === proposal.id) {
-          title.append(button('Show target', () => send({ ...binding, op: 'reveal' }), 'hcb-quiet'));
+          title.append(button('Show target', () => send({ ...binding, op: 'reveal' }), 'noids-quiet'));
         }
         const label = action === 'press' ? 'Press ' + keyName(detail) + (target ? ' on ' + target : '') :
           action === 'fill' && !detail ? 'Clear ' + target : [verbs[action] || action, target].filter(Boolean).join(' ');
         review.append(title, el('strong', stale ? 'Action expired' : label));
         if (detail && !stale && action !== 'press') {
-          const value = el('div', detail, 'hcb-value');
+          const value = el('div', detail, 'noids-value');
           value.tabIndex = 0;
           value.setAttribute('role', 'region');
           value.setAttribute('aria-label', action === 'navigate' ? 'Full destination' : 'Proposed value');
           review.append(value);
         }
-        if (stale) review.append(el('p', 'Decline this request. HCB must inspect the page again.'));
-        const buttons = el('div', '', 'hcb-row');
+        if (stale) review.append(el('p', 'Decline this request. Noids must inspect the page again.'));
+        const buttons = el('div', '', 'noids-row');
         buttons.append(button('Decline', () => send({ ...binding, approved: false })));
         if (!stale && proposal.page) buttons.append(button('Allow for this page', () => send({ ...binding, approved: true, page: true })));
-        if (!stale) buttons.append(button('Allow once', () => send({ ...binding, approved: true }), 'hcb-main'));
+        if (!stale) buttons.append(button('Allow once', () => send({ ...binding, approved: true }), 'noids-main'));
         review.append(buttons);
-        if (!stale && proposal.page) review.append(el('p', 'Allow for this page also fills other fields here until HCB clicks, presses a key or leaves the page. Submitting always asks.', 'hcb-note'));
+        if (!stale && proposal.page) review.append(el('p', 'Allow for this page also fills other fields here until Noids clicks, presses a key or leaves the page. Submitting always asks.', 'noids-note'));
       }
     }
     if (previousScope !== view.policy) {
@@ -168,7 +168,7 @@ export function activity(send, { compact = false, reviews = true } = {}) {
       const grant = scope(view);
       scopeText.replaceChildren(...tabs.map((item, index) => {
         const name = 'Tab ' + (index + 1) + ' · ' + new URL(item.url).origin;
-        return compact ? button('Show ' + name, () => send({ op: 'show', ...grant, tab: item.id }), 'hcb-quiet') : el('p', name);
+        return compact ? button('Show ' + name, () => send({ op: 'show', ...grant, tab: item.id }), 'noids-quiet') : el('p', name);
       }), ...uploads.map(file => el('p', 'Upload · ' + file.name)));
     }
     choose.disabled = !!running;
@@ -223,17 +223,17 @@ export function skillQuestion(answer) {
 export function composer(send, suggestions) {
   let view = {}, inFlight = false;
   let answerTo, optedOut = false, session;
-  const root = el('form', '', 'hcb-compose');
+  const root = el('form', '', 'noids-compose');
   root.setAttribute('aria-label', 'Chat composer');
   const input = el('textarea');
-  input.placeholder = 'Ask Hot Cross Buns…';
+  input.placeholder = 'Ask Bag of Noids…';
   input.setAttribute('aria-label', 'Message this chat');
   input.maxLength = 4000;
   input.rows = 2;
-  const row = el('div', '', 'hcb-row'), label = el('label'), check = el('input');
+  const row = el('div', '', 'noids-row'), label = el('label'), check = el('input');
   check.type = 'checkbox';
   label.append(check, ' Use shared tabs');
-  const submit = el('button', 'Send', 'hcb-main');
+  const submit = el('button', 'Send', 'noids-main');
   submit.type = 'submit';
   row.append(label, submit);
   root.append(input, row);

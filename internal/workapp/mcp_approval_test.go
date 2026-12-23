@@ -1,8 +1,8 @@
 package workapp
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"strings"
 	"testing"
 )

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestWriteJSONStagesFormattedValidatedValue(t *testing.T) {

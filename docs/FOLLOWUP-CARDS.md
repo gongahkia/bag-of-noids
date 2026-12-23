@@ -34,7 +34,7 @@ References come from:
 
 - a scheduled check's result: `FollowupImageGuidance`
   (`internal/workrun/followup_image.go`) asks for an `Image: <reference>`
-  line when a well-known company, product or place is the subject. HCB takes
+  line when a well-known company, product or place is the subject. Noids takes
   the line out of the result (`inbox.TakeImage`) and keeps the reference on
   the update (`inbox.Entry.Image`, `jobs.Attempt.Image`).
 - a chat that proposes a goal or check: `FollowupNamingGuidance` asks it to

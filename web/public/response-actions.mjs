@@ -68,7 +68,7 @@ export function responseInteractions({transcript, reply, quote, react = async ()
     decorate(article,ref){
       article.dataset.responseId=ref.id;references.set(article,ref);
       let tools=article.querySelector('.response-tools');if(!tools){tools=element('div',undefined,'response-tools');article.append(tools);}
-      // Your own messages are messages; HCB's are responses.
+      // Your own messages are messages; Noids' are responses.
       const noun=article.matches('.turn.user')?'message':'response';
       tools.append(actionButton('Reply to this '+noun,'reply',()=>reply(ref)));
       const react=actionButton('React to this '+noun,'smile',()=>openMenu(article,ref,react.getBoundingClientRect(),react));tools.append(react);paint(article,ref);

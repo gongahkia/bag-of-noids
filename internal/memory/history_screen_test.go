@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 type historyModelFunc func(context.Context, agent.TurnRequest) (agent.Turn, error)
@@ -266,7 +266,7 @@ func TestHistoryScreenRemembersVerdictsUntilTheRulesOrTextChange(t *testing.T) {
 	if err != nil || calls != 1 || !again.Allowed["safe"] || again.Allowed["private"] || again.Withheld != 1 {
 		t.Fatal("remembered verdicts were not reused, or a blocked one was released", again, calls, err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "hot-cross-buns", "memory", ".history-verdicts.cache"))
+	data, err := os.ReadFile(filepath.Join(dir, "bag-of-noids", "memory", ".history-verdicts.cache"))
 	if err != nil || strings.Contains(string(data), "Harbor") || strings.Contains(string(data), "Birch") {
 		t.Fatal("the verdict cache holds message text", string(data), err)
 	}

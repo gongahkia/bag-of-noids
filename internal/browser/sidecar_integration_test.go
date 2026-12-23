@@ -12,13 +12,13 @@ import (
 )
 
 // TestSidecarManagedBrowserIntegration is intentionally opt-in because it
-// launches Chromium. Set HOT_CROSS_BUNS_BROWSER_INTEGRATION=1 to install the pinned
+// launches Chromium. Set BAG_OF_NOIDS_BROWSER_INTEGRATION=1 to install the pinned
 // test runtime in a temporary private state directory, or provide
-// HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR for a preinstalled runtime.
+// BAG_OF_NOIDS_BROWSER_INTEGRATION_STATE_DIR for a preinstalled runtime.
 func TestSidecarManagedBrowserIntegration(t *testing.T) {
-	stateDir := os.Getenv("HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR")
-	if stateDir == "" && os.Getenv("HOT_CROSS_BUNS_BROWSER_INTEGRATION") != "1" {
-		t.Skip("set HOT_CROSS_BUNS_BROWSER_INTEGRATION=1 to run Chromium integration")
+	stateDir := os.Getenv("BAG_OF_NOIDS_BROWSER_INTEGRATION_STATE_DIR")
+	if stateDir == "" && os.Getenv("BAG_OF_NOIDS_BROWSER_INTEGRATION") != "1" {
+		t.Skip("set BAG_OF_NOIDS_BROWSER_INTEGRATION=1 to run Chromium integration")
 	}
 	if stateDir == "" {
 		stateDir = t.TempDir()
@@ -30,7 +30,7 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	fixture := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/":
-			_, _ = writer.Write([]byte(`<!doctype html><title>Hot Cross Buns browser fixture</title><button id="change" onclick="document.body.dataset.clicked='yes';this.textContent='clicked'">change</button><script>fetch('/data')</script>`))
+			_, _ = writer.Write([]byte(`<!doctype html><title>Bag of Noids browser fixture</title><button id="change" onclick="document.body.dataset.clicked='yes';this.textContent='clicked'">change</button><script>fetch('/data')</script>`))
 		case "/changing":
 			_, _ = writer.Write([]byte(`<!doctype html><button id="target">Reserve</button><script>
 			fetch('/release').then(() => {
@@ -141,7 +141,7 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 		t.Fatalf("AddOrigin: %v", err)
 	}
 	snapshot, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL)
-	if err != nil || snapshot.Title != "Hot Cross Buns browser fixture" || len(snapshot.Elements) == 0 {
+	if err != nil || snapshot.Title != "Bag of Noids browser fixture" || len(snapshot.Elements) == 0 {
 		t.Fatalf("Navigate = %#v, %v", snapshot, err)
 	}
 	var button string
@@ -209,8 +209,8 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 	if attendee == "" {
 		t.Fatalf("RSVP field missing from snapshot: %#v", form.Elements)
 	}
-	filled, err := client.Fill(context.Background(), session.ID, tabs[0].ID, attendee, "HCB Test")
-	if err != nil || !strings.Contains(filled.Text, "Attendee: HCB Test") || !strings.Contains(filled.Text, "Submit RSVP") {
+	filled, err := client.Fill(context.Background(), session.ID, tabs[0].ID, attendee, "Noids Test")
+	if err != nil || !strings.Contains(filled.Text, "Attendee: Noids Test") || !strings.Contains(filled.Text, "Submit RSVP") {
 		t.Fatalf("reviewable form after filling = %#v, %v", filled, err)
 	}
 	changing, err := client.Navigate(context.Background(), session.ID, tabs[0].ID, server.URL+"/changing")
@@ -285,7 +285,7 @@ func TestSidecarManagedBrowserIntegration(t *testing.T) {
 		}
 		snapshot, err = client.Navigate(context.Background(), session.ID, tabs[0].ID, ipv6Server.URL)
 		ipv6Server.Close()
-		if err != nil || snapshot.Title != "Hot Cross Buns browser fixture" {
+		if err != nil || snapshot.Title != "Bag of Noids browser fixture" {
 			t.Fatalf("Navigate IPv6 = %#v, %v", snapshot, err)
 		}
 	}

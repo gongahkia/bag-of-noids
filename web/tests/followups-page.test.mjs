@@ -1,4 +1,4 @@
-// Follow-ups Hot Cross Buns raises in the main chat, in a real Chromium.
+// Follow-ups Bag of Noids raises in the main chat, in a real Chromium.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -8,8 +8,8 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 const due = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 test('the main chat raises what needs you, asks about it, and puts it off', options, async t => {
@@ -19,13 +19,13 @@ test('the main chat raises what needs you, asks about it, and puts it off', opti
   ] };
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 2, introductionStatus: 'skipped', readOverview: async () => overview });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-followups-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-followups-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(app.url);
-  const card = page.getByRole('article', { name: 'Follow-ups from Hot Cross Buns' });
+  const card = page.getByRole('article', { name: 'Follow-ups from Bag of Noids' });
   await card.waitFor({ timeout: 30000 });
   assert.match(await card.innerText(), /2 things to follow up on[\s\S]*Send the quarterly invoice[\s\S]*Weekly inbox review/);
   await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
@@ -47,7 +47,7 @@ test('a new follow-up appears in an open page, and its notification opens the ma
   let overview = { sections: [] };
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ introductionStatus: 'skipped', startInSide: true, readOverview: async () => overview, followupEvery: 400 });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-followups-live-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-followups-live-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
@@ -56,11 +56,11 @@ test('a new follow-up appears in an open page, and its notification opens the ma
   await page.goto(app.url);
   await page.waitForFunction(() => document.body.dataset.connection === 'connected', null, { timeout: 30000 });
   await page.locator('#back-to-chat').waitFor({ state: 'visible', timeout: 30000 });
-  await page.evaluate(() => { location.hash = 'hcb-followups'; });
+  await page.evaluate(() => { location.hash = 'noids-followups'; });
   await page.waitForFunction(() => location.hash === '', null, { timeout: 30000 });
   await page.locator('#back-to-chat').waitFor({ state: 'hidden', timeout: 30000 });
   // Nothing yet; then the laptop's own check finds one, with no reload.
-  const card = page.getByRole('article', { name: 'Follow-ups from Hot Cross Buns' });
+  const card = page.getByRole('article', { name: 'Follow-ups from Bag of Noids' });
   assert.equal(await card.count(), 0);
   overview = { sections: [{ id: 'needs', items: [{ id: 'decision-n-1', kind: 'decision', title: 'Approve the new hire', detail: 'Waiting for your approval' }] }] };
   await card.waitFor({ timeout: 30000 });
@@ -75,13 +75,13 @@ test('one follow-up can be dismissed and another corrected from the card', optio
   ] };
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 2, introductionStatus: 'skipped', readOverview: async () => overview });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-followups-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-followups-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(app.url);
-  const card = page.getByRole('article', { name: 'Follow-ups from Hot Cross Buns' });
+  const card = page.getByRole('article', { name: 'Follow-ups from Bag of Noids' });
   await card.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
 
@@ -110,20 +110,20 @@ test('every follow-up kind uses the one card: a logo where one fits, Markdown bo
     { id: 'needs', items: [
       { id: 'inbox-nvidia', kind: 'inbox', title: 'Check NVIDIA stock next week', detail: 'Unread · Scheduled Work needs attention: `OPENAI_API_KEY` is required', image: 'brand:nvidia' },
       // detail stays one short line (terminal views); body is the card's longer Markdown.
-      { id: 'inbox-acceptance', kind: 'inbox', title: 'HCB acceptance check', detail: 'Unread · ' + long.slice(0, 200), body: long + '\n\n**Next:**\n- Check the log\n- Close the task' },
+      { id: 'inbox-acceptance', kind: 'inbox', title: 'Noids acceptance check', detail: 'Unread · ' + long.slice(0, 200), body: long + '\n\n**Next:**\n- Check the log\n- Close the task' },
     ] },
     { id: 'delayed', items: [{ id: 'check-late', kind: 'check_delay', title: 'Weekly review', detail: 'The check is overdue.', image: 'https://127.0.0.1/never.png' }] },
   ] };
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 2, introductionStatus: 'skipped', readOverview: async () => overview });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-followups-card-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-followups-card-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [], remote = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (!request.url().startsWith(app.url) && !request.url().startsWith('data:')) remote.push(request.url()); });
   await page.goto(app.url);
-  const card = page.getByRole('article', { name: 'Follow-ups from Hot Cross Buns' });
+  const card = page.getByRole('article', { name: 'Follow-ups from Bag of Noids' });
   await card.waitFor({ timeout: 30000 });
   const cards = card.locator('li.info-card');
   assert.equal(await cards.count(), 3);

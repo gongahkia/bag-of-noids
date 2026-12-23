@@ -1,6 +1,6 @@
-// HCB's bridge to the user's installed Pi. It makes single model requests
+// Noids' bridge to the user's installed Pi. It makes single model requests
 // through Pi's own model runtime (and so Pi's own logins) and returns the
-// assistant message. It never executes a tool: tool calls go back to HCB,
+// assistant message. It never executes a tool: tool calls go back to Noids,
 // which runs them through its own permissions and approvals.
 //
 // Protocol: one JSON object per line on stdin and stdout.

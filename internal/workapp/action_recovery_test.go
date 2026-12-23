@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
 )
 
 func TestRecoveredGmailEnvelopeSupportsRecipientListsWithoutPrivateContent(t *testing.T) {

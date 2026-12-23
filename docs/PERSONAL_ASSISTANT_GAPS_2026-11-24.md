@@ -12,7 +12,7 @@ use a laptop's tools. Local versus cloud hosting is excluded as a competitive
 advantage. The relevant outcomes are useful task completion, continuity,
 appropriate initiative, tool access, understandable reviews and recovery.
 
-**[Inference] HCB has substantial supervised execution infrastructure, but its
+**[Inference] Noids has substantial supervised execution infrastructure, but its
 complete everyday personal-assistant workflows are less proven than its individual
 mechanisms.** Improving UI and adding adapters alone does not establish that it
 can reliably take an ongoing responsibility off the user's hands.
@@ -74,7 +74,7 @@ The register below preserves the original assessment. Subsequent verified change
 
 | ID | Issue and status | Practical consequence | Evidence and proposed direction |
 | --- | --- | --- | --- |
-| G1 | **Local-model browser/desktop access: deliberately restricted.** | The target local-model assistant cannot currently use the same browser/desktop surfaces as the supported OpenAI path. The localhost split preview is user-facing and does not grant the agent browser control. | [Provider gate](../cmd/hot-cross-buns/work_service.go), [execution checks](../internal/workrun/executor.go), [capability boundaries](WORK_CAPABILITIES.md). Start with a bounded, policy-controlled browser capability for one supported local model. Do not simply remove the provider gate or weaken reviews. |
+| G1 | **Local-model browser/desktop access: deliberately restricted.** | The target local-model assistant cannot currently use the same browser/desktop surfaces as the supported OpenAI path. The localhost split preview is user-facing and does not grant the agent browser control. | [Provider gate](../cmd/bag-of-noids/work_service.go), [execution checks](../internal/workrun/executor.go), [capability boundaries](WORK_CAPABILITIES.md). Start with a bounded, policy-controlled browser capability for one supported local model. Do not simply remove the provider gate or weaken reviews. |
 | G2 | **Orchestration correctness: partial live validation with recorded failures.** | A valid patch or completed worker does not mean that the manager preserved context or completed the overall request. | A recorded Copilot combined run put `continue` in assignment prose rather than the tool argument. The recorded personal-assistant lifecycle probe passed 12/14, omitting requested dependency information and consequently its agenda representation. [Recorded results](verification/orchestration-2026-11-23.md). Preserve failures and test the manager's actual tool arguments and final retained state. |
 | G3 | **CLI compatibility and handoff coverage: uneven.** | Adapter support cannot be presented as universal installed-version readiness. | Codex has a live 6/6 native-session pass. Latest retained local Pi execution rejects `--no-approve`; Copilot reports a certificate-format error. Claude native continuation is implemented but not live-verified in this session. Gemini was excluded by user instruction. Earlier OpenCode successes are historical evidence. See the handoff inventory below. |
 | G4 | **Connected-account and schedule activation: currently unconfigured.** | The inspected profile cannot presently perform email-based personal follow-up or recurring checks using connected services. | The inspected profile had no connectors or checks. Use existing Connections and reviewed follow-up flows when the user chooses a real bounded responsibility. Do not silently connect accounts, grant access or enable schedules. |
@@ -92,7 +92,7 @@ The register below preserves the original assessment. Subsequent verified change
 
 | Worker | Implemented continuation | Evidence and remaining issue |
 | --- | --- | --- |
-| Native HCB specialists | Retained result supplied to a new assignment; active guidance where supported. | Manager tool use and overall outcome remain important; worker completion is not sufficient. |
+| Native Noids specialists | Retained result supplied to a new assignment; active guidance where supported. | Manager tool use and overall outcome remain important; worker completion is not sufficient. |
 | Codex | Retained native conversation and private checkout; local CLI login. | Live 6/6 pass: two worker turns, same native conversation after restart, remembered facts without repeating them in the follow-up assignment, original source unchanged. |
 | Pi | Native-session continuation and steering. | Latest retained local execution failed because the installed CLI rejected `--no-approve`; current end-to-end readiness is not established. |
 | Claude Code | Native-session continuation and structured questions; no active-turn steering. | Implemented, but not live-verified in this session. |
@@ -109,18 +109,18 @@ conversation state. Result handoff must not be called native-session resumption.
 Machine-local reports from 24 November are ignored evaluation artifacts and may
 not exist in another checkout:
 
-- [Codex native-session pass](../.hot-cross-buns/local-agent-verification-20261124/codex-local-handoff-wait.json).
-- [Pi installed-CLI failure](../.hot-cross-buns/local-agent-verification-20261124/pi-inspect-runtime.json).
-- [Copilot diagnostic failure](../.hot-cross-buns/local-agent-verification-20261124/copilot-inspect-diagnostic.json).
+- [Codex native-session pass](../.bag-of-noids/local-agent-verification-20261124/codex-local-handoff-wait.json).
+- [Pi installed-CLI failure](../.bag-of-noids/local-agent-verification-20261124/pi-inspect-runtime.json).
+- [Copilot diagnostic failure](../.bag-of-noids/local-agent-verification-20261124/copilot-inspect-diagnostic.json).
 - [Portable 23 November verification](verification/orchestration-2026-11-23.md).
 
 These are retained observations, not tests newly rerun while writing this document.
 
 ## Competitive expectations
 
-| Product | Relevant documented expectation | Implication for HCB |
+| Product | Relevant documented expectation | Implication for Noids |
 | --- | --- | --- |
-| [Muse](https://muse.ai/blog/how-we-designed-muse) | Continuing main/side conversations, goals, selective proactive updates, browser actions and interactive artifacts. | Existing HCB memory, goals and artifacts need to combine into useful follow-through with little coaching and interruption. |
+| [Muse](https://muse.ai/blog/how-we-designed-muse) | Continuing main/side conversations, goals, selective proactive updates, browser actions and interactive artifacts. | Existing Noids memory, goals and artifacts need to combine into useful follow-through with little coaching and interruption. |
 | [ChatGPT dots](https://learn.chatgpt.com/docs/dots/tasks-and-memory) | Multiple ongoing responsibilities, parallel delegation, revisiting tasks and relevant memory. | Validate prioritization and context transfer as responsibilities change; do not infer this from storage and delegation tests alone. |
 | [Claude Duet](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) | Email/calendar briefs, follow-up, shared memory across channels, connected tools and reviewable outputs. | Calendar and a complete daily-assistant loop are material gaps. Duet also documents restrictions on model selection and browser takeover; the comparison is not uniformly one-sided. |
 | [Grok Bot](https://docs.x.ai/grok-bot/overview), [skills and routines](https://docs.x.ai/grok-bot/skills-routines-and-automations) | Cooperating bots, connected apps, reusable skills, scheduled/event-triggered routines and workflow teaching where available. | The closest target: a dependable intent-to-tools-to-result loop, with reusable procedures, relevant follow-up and recovery. |
@@ -131,7 +131,7 @@ Do not combine every documented competitor feature into one imaginary baseline.
 
 ## Existing work that should not be rebuilt
 
-HCB already has scoped Work execution, source snapshots, staged artifacts,
+Noids already has scoped Work execution, source snapshots, staged artifacts,
 reviewed actions, editable evidence-linked memory, indexed chat history,
 source-linked summaries, optional hybrid recall, goal/plan records, recurring
 checks, originating-chat updates, skills, coding delegation and recovery records.
@@ -140,7 +140,7 @@ The UI changes preceding this assessment are also implemented: reactions as mode
 input, Mermaid guidance, inline media, file previews, Canvas, localhost split
 previews, agent activity, task-scoped Plan visibility, the quick composer picker
 and a separate Models dashboard. Provider reasoning-token controls remain
-unavailable; Low/Standard/High currently select HCB work budgets.
+unavailable; Low/Standard/High currently select Noids work budgets.
 
 The completed implementation check passed Go tests/vet, 103 web tests, 142 host
 tests and the OAuth build check. This is engineering verification, not evidence

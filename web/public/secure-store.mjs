@@ -5,7 +5,7 @@
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
 
-const about = 'Kept in this Mac’s Keychain. When a browser task reaches a sign-in page, Hot Cross Buns asks you first, then types the password into the saved site itself. The model never sees it.';
+const about = 'Kept in this Mac’s Keychain. When a browser task reaches a sign-in page, Bag of Noids asks you first, then types the password into the saved site itself. The model never sees it.';
 
 export function secureStoreView({ request }) {
   const root = element('section', undefined, 'secure-store');

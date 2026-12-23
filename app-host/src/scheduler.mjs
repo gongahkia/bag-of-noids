@@ -1,3 +1,4 @@
+import { dataFolder } from './names.mjs';
 import { spawn } from "node:child_process";
 import { closeSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ export class SchedulerKeeper {
   #watcher;
   constructor({ binary, cwd, env, stateRoot, logDir, spawner = spawn, now = Date.now }) {
     Object.assign(this, { binary, cwd, env, logDir, spawner, now });
-    this.jobsRoot = join(stateRoot, "hot-cross-buns", "jobs");
+    this.jobsRoot = join(stateRoot, dataFolder(stateRoot), "jobs");
   }
   get pid() { return this.child?.pid; }
   #lockOwner() {
@@ -89,7 +90,7 @@ export class SchedulerKeeper {
     const starting = owner === "app" && now - this.#startedAt < SchedulerKeeper.stalledAfter;
     const state = this.#stopping ? "off" : owner && (fresh || starting) ? "running" : owner ? "stalled" : "restarting";
     const notice = state === "stalled" ? "Scheduled tasks may be late: the scheduler has stopped responding." :
-      state === "restarting" && this.restarts >= 2 ? "Scheduled tasks are paused: the scheduler stopped and HCB is restarting it." : "";
+      state === "restarting" && this.restarts >= 2 ? "Scheduled tasks are paused: the scheduler stopped and Noids is restarting it." : "";
     return { state, owner, heartbeat: beat ? new Date(beat).toISOString() : "", restarts: this.restarts, lastExit: this.lastExit, notice };
   }
   // A supervisor that exits while the app closes must not be started again: it

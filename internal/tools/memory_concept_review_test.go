@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 func TestUnknownMemoryCategoryCannotSilentlyBypassConflictOrForget(t *testing.T) {

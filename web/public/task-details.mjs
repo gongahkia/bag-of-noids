@@ -79,8 +79,8 @@ export function taskDetailView({ request, id, openChat, reply, decorateFiles, re
     if (!value.connected) nodes.push(element('p', 'The owner is disconnected. This retained snapshot may be out of date.', 'hint'));
     if (!value.current) nodes.push(button('Open task', 'chevron-right', () => openChat(value.id)));
     if (value.summary) { const summary = element('details'); summary.append(element('summary', 'Summary'), element('p', value.summary)); nodes.push(summary); }
-    if(value.canReply && reply)nodes.push(button('Reply in HCB','reply',()=>reply(value.id)));
-    if(value.history?.length){const history=element('details',undefined,'task-history');history.append(element('summary','Work history'));for(const message of value.history){const row=element('section');row.append(element('h3',message.role==='You'?'Your request':'Hot Cross Buns'),prose(message.text));decorateFiles?.(row,message.run);history.append(row)}nodes.push(history)}
+    if(value.canReply && reply)nodes.push(button('Reply in Noids','reply',()=>reply(value.id)));
+    if(value.history?.length){const history=element('details',undefined,'task-history');history.append(element('summary','Work history'));for(const message of value.history){const row=element('section');row.append(element('h3',message.role==='You'?'Your request':'Bag of Noids'),prose(message.text));decorateFiles?.(row,message.run);history.append(row)}nodes.push(history)}
     if(value.artifacts?.length){const files=element('section');files.append(element('h3','Files'));for(const file of value.artifacts){const row=element('p',file.name);decorateFiles?.(row,file.run);files.append(row)}nodes.push(files)}
     if (value.activity?.entries?.length) {
       const view = activityView('task-inspection:' + value.id, { remember: false, autoExpand: false });

@@ -3,7 +3,7 @@ package connector
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 	"net/http"
 	"net/http/httptest"
 	"testing"

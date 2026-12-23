@@ -1,5 +1,5 @@
 // The phone's saved state and page copy, in a real Chromium. Skipped unless
-// HCB_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
+// NOIDS_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 120000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 120000 };
 const pub = new URL('../public/', import.meta.url);
 const types = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
 
@@ -35,7 +35,7 @@ async function laptop(t) {
 
 async function chromium(t) {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-phone-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-phone-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true,
     args: ['--host-resolver-rules=MAP phone.localhost 127.0.0.1', '--no-first-run'] });
   t.after(async () => { await context.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
@@ -65,8 +65,8 @@ test('the page and its files open from the copy while the laptop is down', optio
     const worker = await navigator.serviceWorker.ready;
     worker.active.postMessage({ type: 'keep', urls: ['/', '/offline.mjs', '/api/state'] });
   });
-  await page.waitForFunction(async () => (await (await caches.open('hcb-shell-v1')).keys()).length >= 2);
-  const kept = await page.evaluate(async () => (await (await caches.open('hcb-shell-v1')).keys()).map(r => new URL(r.url).pathname).sort());
+  await page.waitForFunction(async () => (await (await caches.open('noids-shell-v1')).keys()).length >= 2);
+  const kept = await page.evaluate(async () => (await (await caches.open('noids-shell-v1')).keys()).map(r => new URL(r.url).pathname).sort());
   assert.deepEqual(kept, ['/', '/offline.mjs'], 'API data is never kept');
   app.state.up = false;
   await page.reload();
@@ -74,5 +74,5 @@ test('the page and its files open from the copy while the laptop is down', optio
   assert.equal(await page.evaluate(async () => typeof (await import('/offline.mjs')).offlineStore), 'function');
   // Forgetting removes the copy.
   await page.evaluate(() => navigator.serviceWorker.controller.postMessage({ type: 'forget' }));
-  await page.waitForFunction(async () => !(await caches.has('hcb-shell-v1')));
+  await page.waitForFunction(async () => !(await caches.has('noids-shell-v1')));
 });

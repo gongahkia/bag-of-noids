@@ -1,6 +1,6 @@
 // The main page receives patches instead of full state frames and ends up
 // showing exactly what a freshly loaded page shows. Real Chromium; skipped
-// unless HCB_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
+// unless NOIDS_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,14 +9,14 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 
 test('a chat sends patches and the page matches a fresh load', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   // A long chat (30 earlier turns) where every reply is "A continuing conversation."
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped', conversationalReplies: true, dialogueCount: 30 });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-frames-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-frames-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];

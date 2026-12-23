@@ -10,9 +10,9 @@ import { credentialStore, hostMatches, maskUsername, siteName } from '../credent
 const password = 'Synthetic-Pass-7Qx!';
 
 async function store(t) {
-  const root = await mkdtemp(join(tmpdir(), 'hcb-credentials-'));
+  const root = await mkdtemp(join(tmpdir(), 'noids-credentials-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  return { root, store: credentialStore({ HCB_TEST_SECRETS_DIR: root }) };
+  return { root, store: credentialStore({ NOIDS_TEST_SECRETS_DIR: root }) };
 }
 
 test('a site is saved by its name and matches only itself and its subdomains', () => {
@@ -61,7 +61,7 @@ test('sign-ins can be added, listed masked, edited and removed without the passw
   assert.deepEqual(await saved.signInFor('https://accounts.shop.example.test'), { site: 'shop.example.test', username: 'casey2@example.test', password: 'Changed-Pass-2' });
 
   // Fresh store, same folder: the index is read back from the vault.
-  const reopened = credentialStore({ HCB_TEST_SECRETS_DIR: root });
+  const reopened = credentialStore({ NOIDS_TEST_SECRETS_DIR: root });
   assert.equal(reopened.accountFor('https://shop.example.test'), undefined);
   await reopened.load();
   assert.deepEqual(reopened.accountFor('https://shop.example.test'), { site: 'shop.example.test', username: 'c***y2@e***.test' });

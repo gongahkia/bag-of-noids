@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 type meaningEmbedder struct {
@@ -157,7 +157,7 @@ var _ agent.Model = (*testModel)(nil)
 func TestUnavailableArchiveCacheLeavesRecentMessagesUsable(t *testing.T) {
 	root, s, chat := fixture(t, 2)
 	// The private-cache check rejects symlinks without touching their target.
-	cache := filepath.Join(root, "hot-cross-buns", "cache")
+	cache := filepath.Join(root, "bag-of-noids", "cache")
 	if err := os.RemoveAll(cache); err != nil {
 		t.Fatal(err)
 	}

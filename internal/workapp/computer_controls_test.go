@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
 )
 
 func TestComputerGrantRequiresReviewAndIsConsumedByOneTask(t *testing.T) {

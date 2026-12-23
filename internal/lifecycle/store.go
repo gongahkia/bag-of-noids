@@ -1,4 +1,4 @@
-// Package lifecycle owns reviewed maintenance of Hot Cross Buns's private content. It
+// Package lifecycle owns reviewed maintenance of Bag of Noids' private content. It
 // never follows a source path out of the selected private state directory.
 package lifecycle
 
@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"io/fs"
 	"os"
@@ -17,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/state"
+	"github.com/gongahkia/bag-of-noids/internal/state"
 )
 
 // Historical excerpts are intentionally included in history, independently
@@ -78,10 +79,10 @@ func Open(stateDir string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	root := filepath.Join(abs, "hot-cross-buns")
+	root := filepath.Join(abs, names.Data(abs))
 	if info, err := os.Lstat(root); err == nil {
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return Store{}, errors.New("private Hot Cross Buns root must be a regular directory")
+			return Store{}, errors.New("private Bag of Noids root must be a regular directory")
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Store{}, err
@@ -356,7 +357,7 @@ func (s Store) PreviewDelete(ctx context.Context, scope string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{Complete: true, Scope: scope, CreatedAt: time.Now().UTC(), Items: items, Notes: []string{"Only private Hot Cross Buns content is selected. Original project files, provider data, external exports, credentials, settings, and shared usage counters are not deleted.", "Filesystem deletion is not guaranteed secure erasure on SSDs or backups."}}
+	p := Plan{Complete: true, Scope: scope, CreatedAt: time.Now().UTC(), Items: items, Notes: []string{"Only private Bag of Noids content is selected. Original project files, provider data, external exports, credentials, settings, and shared usage counters are not deleted.", "Filesystem deletion is not guaranteed secure erasure on SSDs or backups."}}
 	if scope == "knowledge" {
 		p.Notes = append(p.Notes, "Prior transcripts, Work outputs, suggestions and retained excerpts can still contain this knowledge. Choose all private content to remove those local copies too.")
 	}
@@ -364,7 +365,7 @@ func (s Store) PreviewDelete(ctx context.Context, scope string) (Plan, error) {
 		p.Notes = append(p.Notes, "Saved facts and source snapshots remain. Goal and job conversation links will be cleared so future work starts a fresh conversation. Retained attachment copies, file versions, file edit drafts and connected request receipts are deleted too; original local files and external exports remain. Deleting receipts does not undo external effects; verify any unconfirmed requests before removing them.")
 	}
 	if scope == "chats" {
-		p.Notes = append(p.Notes, "Every chat, its attachments and Work results, and everything Hot Cross Buns has remembered or learned from them are deleted together. Scheduled tasks stay and start a fresh conversation next time they run; connections, settings, saved passwords and source snapshots stay. Deleting receipts does not undo external effects.")
+		p.Notes = append(p.Notes, "Every chat, its attachments and Work results, and everything Bag of Noids has remembered or learned from them are deleted together. Scheduled tasks stay and start a fresh conversation next time they run; connections, settings, saved passwords and source snapshots stay. Deleting receipts does not undo external effects.")
 	}
 	if scope == "snapshots" {
 		p.Notes = append(p.Notes, "Referenced snapshots are protected. Use all private content to delete snapshots and the retained Work that refers to them.")

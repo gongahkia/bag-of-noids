@@ -1,6 +1,6 @@
 # Personal-assistant gap audit — 16 December 2026
 
-How Hot Cross Buns (HCB) compares with the personal assistants people can use
+How Bag of Noids (Noids) compares with the personal assistants people can use
 today, and which gaps matter most. This follows the
 [24 November gaps register](PERSONAL_ASSISTANT_GAPS_2026-11-24.md) and the
 work since then (including the six recommendations finished today, see
@@ -10,7 +10,7 @@ work since then (including the six recommendations finished today, see
 16 December 2026, mostly launch coverage, help pages and third-party reviews,
 not hands-on use. Some details (plan access, regions, exact scope) disagree
 between sources and may change; none of it measures how reliable those
-products are. HCB facts come from this repository and its docs. No accounts,
+products are. Noids facts come from this repository and its docs. No accounts,
 settings or schedules were changed for this audit.
 
 ## What the others offer now
@@ -24,7 +24,7 @@ settings or schedules were changed for this audit.
 | **Grok Bot** (xAI) | Cloud, 24/7 | iOS app for messages and approvals; Slack bots; its own email address | Routines on a schedule or on events (Slack, GitHub, Linear, email, webhooks); pauses and says so when a routine reads nothing | Skills saved from a task you already did; many connected apps; email held as a draft until you send |
 | **OpenClaw** and similar (open source, self-hosted) | Your own machine; can use local models | WhatsApp, Telegram, Signal, iMessage, Slack, Discord from one hub | Depends on setup | Depends on setup |
 
-## What HCB has that matters
+## What Noids has that matters
 
 - Runs on your own laptop with your files, apps and browser, and can use a
   local model. Editable, source-linked memory; indexed history of every chat,
@@ -45,7 +45,7 @@ settings or schedules were changed for this audit.
 ### 1. It stops when the laptop sleeps
 
 Every product above runs on an always-on computer of its own (a cloud PC or
-VM, or a self-hosted server). HCB runs on the laptop: when the lid closes,
+VM, or a self-hosted server). Noids runs on the laptop: when the lid closes,
 schedules, watches, follow-ups and replies stop, and a phone can only queue
 messages for later. The separate `companion/` server is older and
 experimental. This is the gap that most limits "it handles things for me".
@@ -56,7 +56,7 @@ work needs the laptop awake.
 
 #### Can it be always on and stay local?
 
-The owner requires HCB to stay local, so this looks at how self-hosted
+The owner requires Noids to stay local, so this looks at how self-hosted
 agents do it rather than at cloud hosting.
 
 **How the self-hosted agents do it.** Hermes Agent (Nous Research) and
@@ -74,7 +74,7 @@ also sells a hosted option, which would not meet the local requirement.
 
 **What a Mac laptop alone can do.** Not enough to match them.
 - With the lid open and on power, it can be kept awake (the same thing
-  `caffeinate` does). HCB does not do this today, so even a plugged-in laptop
+  `caffeinate` does). Noids does not do this today, so even a plugged-in laptop
   can fall asleep in the middle of a due job.
 - With the lid closed, it sleeps unless sleep is turned off system-wide
   (`pmset disablesleep`, which drains the battery and is easy to forget) or
@@ -83,15 +83,15 @@ also sells a hosted option, which would not meet the local requirement.
   lid closed: reports describe a "dark wake" of about 16 seconds and jobs
   that wait until the lid opens. Apple documents neither case for
   third-party jobs.
-- HCB already catches up on missed schedules when it wakes; it just can't
+- Noids already catches up on missed schedules when it wakes; it just can't
   run them on time while asleep.
 
 **What would match them and stay local.** A computer the person owns
-that stays on (a Mac mini, an old Mac, or a small Linux box) as HCB's home
+that stays on (a Mac mini, an old Mac, or a small Linux box) as Noids' home
 base, holding schedules, watches, memory, the main chat and the phone
 connection. The laptop pairs with it and lends its files, apps and browser
 while awake. Nothing leaves the person's own machines except what the
-connected accounts already send. HCB today can only run a *separate*
+connected accounts already send. Noids today can only run a *separate*
 installation there (BACKGROUND-SERVICE.md). The missing work is:
 - making the two act as one assistant: one main chat, memory and schedule
   list, and one place that owns each task;
@@ -124,7 +124,7 @@ steps below are left off the to-do list.
 
 Duet and Gemini lead with a morning brief from inbox and calendar, then only
 nudge when something needs a decision; both chase quiet threads and catch
-calendar clashes. HCB has the parts (Gmail, Calendar, scheduled checks,
+calendar clashes. Noids has the parts (Gmail, Calendar, scheduled checks,
 quiet/attention decisions, follow-ups) but nothing a person turns on in one
 step, and the November snapshot had no accounts connected and no schedules.
 Calendar support is optional and has not been checked against a real
@@ -136,7 +136,7 @@ newsletters").
 ### 3. Hard to reach away from the desk
 
 Others are in native apps on every platform, or in WhatsApp, Telegram and
-iMessage. HCB's phone access needs Tailscale set up on both devices and a
+iMessage. Noids' phone access needs Tailscale set up on both devices and a
 pairing code; there is no native app and no messaging channel. (The phone
 web app itself works on iPhone, including the camera and photo picker. Only
 sharing *from another app* needs more: iPhone Safari cannot receive shares
@@ -157,7 +157,7 @@ approving every step; this was never tried with a real local model.)
 
 
 Muse, Gemini and dots do forms, bookings and purchases in a browser the
-person can watch and take over, pausing at sensitive steps. HCB has the
+person can watch and take over, pausing at sensitive steps. Noids has the
 browser extension, a controlled browser and macOS app control, but the local
 model's browser and desktop access is deliberately narrow (G1 in November),
 and no booking or purchase flow is proven end to end. **Direction:** prove
@@ -166,7 +166,7 @@ pause before anything is submitted or paid; payment stays with the person.
 
 ### 5. Setup takes an engineer
 
-Competitors connect accounts with one sign-in. HCB can need a Google OAuth
+Competitors connect accounts with one sign-in. Noids can need a Google OAuth
 client, Tailscale commands, environment variables for live voice, and
 choices across Models, Connections and Settings. Many connectors exist in
 code, but few are likely set up in practice. **Direction:** a first-run path
@@ -179,9 +179,9 @@ The owner agreed this gap should be fixed and asked for a solution to each
 pain point, not only the problem.
 
 **Google (Gmail and Calendar): borrow the subscription's own connectors.**
-The hard part is that a shared HCB sign-in for everyone needs Google's
+The hard part is that a shared Noids sign-in for everyone needs Google's
 restricted-scope review for Gmail reading (about six weeks; the extra paid
-security assessment applies only if mail reaches HCB's own servers, which it
+security assessment applies only if mail reaches Noids' own servers, which it
 would not). Until then each person needs their own Cloud project. Better
 routes, in order:
 1. *Use the plugged-in subscription's Google access.* Codex can install
@@ -190,20 +190,20 @@ routes, in order:
    picks up claude.ai's Gmail and Calendar connectors automatically when
    signed in with a claude.ai account. The person signs in to Google once,
    inside a product they already use, and needs no Cloud project. This fits
-   the new direction exactly. HCB would detect these tools in the brain's
+   the new direction exactly. Noids would detect these tools in the brain's
    session, use them for the brief and follow-ups, and keep its own reviews
    for anything that sends or changes something. To check: how each CLI
    exposes these tools in non-interactive runs (scheduled checks), and that
-   HCB still sees and approves their write actions. One May 2026 report says
+   Noids still sees and approves their write actions. One May 2026 report says
    claude.ai connectors sometimes vanished from Claude Code.
 2. *Read the Mac's own Calendar (EventKit).* macOS Calendar already syncs
    Google, iCloud and Exchange calendars. One system permission prompt gives
-   HCB read access to all of them, with no Google setup at all. This also
+   Noids read access to all of them, with no Google setup at all. This also
    works for any subscription. Contacts can follow the same way.
 3. *Keep the current own-client path* as the advanced option, and make it a
-   guided step: links that open the exact Cloud Console pages, then HCB
+   guided step: links that open the exact Cloud Console pages, then Noids
    picks up the downloaded client file by itself.
-4. *Ship a verified shared client* later, if HCB is ever distributed: apply
+4. *Ship a verified shared client* later, if Noids is ever distributed: apply
    for Google's restricted-scope review (no paid assessment needed while
    mail stays on the device).
 
@@ -211,7 +211,7 @@ Gmail app passwords over IMAP still work in 2026, but they are a
 not-recommended exception, can be blocked by Workspace admins and are no
 simpler for the person, so they are not proposed.
 
-*Owner's choice (17 December 2026):* route 1 is the approach. HCB should
+*Owner's choice (17 December 2026):* route 1 is the approach. Noids should
 also test the connectors itself: send the plugged-in agent a small,
 read-only request in plain language and confirm the answer came from a real
 connector call, at setup, on demand and before a scheduled brief.
@@ -221,7 +221,7 @@ private HTTPS address, which the web app needs for its service worker and
 notifications) but do the steps for the person:
 - detect whether Tailscale is installed and signed in, and show the App
   Store and Mac download links if not;
-- one button that runs `tailscale serve` for HCB's phone port (after the
+- one button that runs `tailscale serve` for Noids' phone port (after the
   person agrees), instead of a copied command;
 - show a QR code on the laptop holding the private address and a one-time
   pairing code; scanning it with the phone's camera opens and pairs in one
@@ -256,7 +256,7 @@ completion, corrections and missed items.
 ### 7. Learning from use, and steering by talking
 
 Grok Bot saves a skill from a task you already did; Muse and Gemini change
-how often they speak up when told to. HCB has skills, routines and a **Not
+how often they speak up when told to. Noids has skills, routines and a **Not
 now** on follow-ups, but does not yet suggest routines from repeated
 requests, and nudges cannot be tuned in plain words. (Suggesting routines and
 correcting follow-ups from their cards are already on the to-do list.)
@@ -282,8 +282,8 @@ correcting follow-ups from their cards are already on the to-do list.)
 **Gap 7, learning from use and steering by talking.** Both start from the
 chat, in line with removing the menu shortcut.
 - *Save how it was done.* After a multi-step task succeeds, the person can
-  say "remember how you did that"; HCB drafts a skill from the steps it
-  actually took (not a retelling) for review. HCB may offer this itself
+  say "remember how you did that"; Noids drafts a skill from the steps it
+  actually took (not a retelling) for review. Noids may offer this itself
   once for a new kind of task, and not again if declined.
 - *Steer by saying so.* "Less about newsletters", "always tell me about
   invoices", "stop flagging clashes with my gym block" become saved
@@ -297,18 +297,18 @@ chat, in line with removing the menu shortcut.
 - *One view of what it looks after:* the chat agent answers "what are you
   looking after for me?" with every schedule, watch, follow-up and running
   task, each with a way to pause or stop it.
-- *An address to forward things to:* no server is needed. HCB watches a
-  Gmail alias such as `you+hcb@gmail.com` (or a label) through the
+- *An address to forward things to:* no server is needed. Noids watches a
+  Gmail alias such as `you+noids@gmail.com` (or a label) through the
   connector; anything forwarded there becomes a request in the main chat.
 
 ## Smaller gaps
 
 - **Voice on the go.** Gemini Live runs tasks in the background and notifies
-  when done; HCB voice is laptop-first and live mode needs an ElevenLabs key.
-- **Parallel responsibilities.** dots handles several tasks at once; HCB has
+  when done; Noids voice is laptop-first and live mode needs an ElevenLabs key.
+- **Parallel responsibilities.** dots handles several tasks at once; Noids has
   delegation and task chats, but juggling several ongoing responsibilities is
   not shown as one view.
-- **Its own email address.** Grok Bot can be emailed to start work; HCB has
+- **Its own email address.** Grok Bot can be emailed to start work; Noids has
   signed event endpoints but no simple address to forward things to.
 
 ## Suggested order

@@ -16,13 +16,13 @@ class Child extends EventEmitter {
 }
 
 async function setup(t) {
-  const root = await mkdtemp(join(tmpdir(), "hcb-scheduler-"));
+  const root = await mkdtemp(join(tmpdir(), "noids-scheduler-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const jobs = join(root, "state", "hot-cross-buns", "jobs");
+  const jobs = join(root, "state", "bag-of-noids", "jobs");
   await mkdir(jobs, { recursive: true });
   const children = [];
   let clock = 1_000_000;
-  const keeper = new SchedulerKeeper({ binary: "/bin/hcb", cwd: root, env: {}, stateRoot: join(root, "state"), logDir: join(root, "logs"),
+  const keeper = new SchedulerKeeper({ binary: "/bin/noids", cwd: root, env: {}, stateRoot: join(root, "state"), logDir: join(root, "logs"),
     spawner: (binary, args, options) => { const child = new Child(); child.args = args; child.options = options; children.push(child); return child; },
     now: () => clock });
   t.after(() => keeper.stop());
@@ -88,7 +88,7 @@ test("stopping the app stops its own scheduler and does not restart it", async t
 });
 
 test("logs rotate past their limit and keep one older file", async t => {
-  const root = await mkdtemp(join(tmpdir(), "hcb-logs-"));
+  const root = await mkdtemp(join(tmpdir(), "noids-logs-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const log = appender(root, "chat", 64);
   for (let i = 0; i < 10; i++) log.write("x".repeat(20) + "\n");

@@ -1214,17 +1214,17 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-panel > .view-section p:first-of-type { color: inherit; font-size: .88rem; }
 .settings-intro { padding: .8rem 1rem; }
 .settings-intro .hint { line-height: 1.45; }
-/* A browser panel asking to join: HCB asks in the conversation. */
-.turn.hcb-ask { padding: .2rem 0 .2rem .9rem; border-left: 2px solid var(--accent); }
-.turn.hcb-ask .hint { color: var(--muted); font-size: .82rem; }
-.hcb-ask-actions { display: flex; gap: .4rem; margin-top: .4rem; }
-.hcb-ask-actions .approval-choice { min-height: 2.25rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); font-size: .85rem; font-weight: 600; }
+/* A browser panel asking to join: Noids asks in the conversation. */
+.turn.noids-ask { padding: .2rem 0 .2rem .9rem; border-left: 2px solid var(--accent); }
+.turn.noids-ask .hint { color: var(--muted); font-size: .82rem; }
+.noids-ask-actions { display: flex; gap: .4rem; margin-top: .4rem; }
+.noids-ask-actions .approval-choice { min-height: 2.25rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); font-size: .85rem; font-weight: 600; }
 /* Shared tabs, offered in the chat's own message box while sharing is on. */
 .composer-tabs { display: inline-flex; align-items: center; gap: .35rem; margin-right: auto; padding: 0 .5rem; font-size: .8rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .composer-tabs input { width: auto; margin: 0; accent-color: var(--accent); }
 .composer-tabs[hidden] { display: none; }
-.hcb-linked[data-state="review"]::after, .hcb-linked[data-state="paused"]::after { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-left: .35rem; border-radius: 50%; vertical-align: .1em; background: #c7832f; }
-.hcb-linked[data-state="paused"]::after { background: var(--muted); }
+.noids-linked[data-state="review"]::after, .noids-linked[data-state="paused"]::after { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-left: .35rem; border-radius: 50%; vertical-align: .1em; background: #c7832f; }
+.noids-linked[data-state="paused"]::after { background: var(--muted); }
 #detail-body .settings-more { margin-top: .3rem; }
 #detail-body .settings-more > summary { cursor: pointer; font-size: .78rem; color: var(--accent); list-style: none; width: fit-content; }
 #detail-body .settings-more > summary::-webkit-details-marker { display: none; }
@@ -1233,15 +1233,15 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .browser-menu > .app-icon { color: var(--muted); }
 /* Browser sharing in the app: its setup steps, skill sharing and pairing code
    sit in the same rounded cards as the other settings pages. */
-#detail-body .hcb .hcb-setup > h2 { font-size: .8rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin: .4rem .25rem -.3rem; }
-#detail-body .hcb .hcb-setup > ol, #detail-body .hcb .hcb-skills, #detail-body .hcb .hcb-by-code { background: var(--wash); border: 0; border-radius: .9rem; }
-#detail-body .hcb .hcb-setup > ol { margin: 0; padding: .8rem 1rem .8rem 2.4rem; font-size: .88rem; }
-#detail-body .hcb .hcb-skills { padding: .8rem 1rem; margin: 0; }
-#detail-body .hcb .hcb-skills > p { color: var(--muted); font-size: .78rem; }
-#detail-body .hcb .hcb-skills > label { margin: 0; }
-#detail-body .hcb .hcb-by-code { padding: .2rem 1rem; }
-#detail-body .hcb .hcb-by-code[open] { padding-bottom: .8rem; }
-#detail-body .hcb .hcb-by-code > summary { color: var(--accent); font-size: .88rem; }
+#detail-body .noids .noids-setup > h2 { font-size: .8rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin: .4rem .25rem -.3rem; }
+#detail-body .noids .noids-setup > ol, #detail-body .noids .noids-skills, #detail-body .noids .noids-by-code { background: var(--wash); border: 0; border-radius: .9rem; }
+#detail-body .noids .noids-setup > ol { margin: 0; padding: .8rem 1rem .8rem 2.4rem; font-size: .88rem; }
+#detail-body .noids .noids-skills { padding: .8rem 1rem; margin: 0; }
+#detail-body .noids .noids-skills > p { color: var(--muted); font-size: .78rem; }
+#detail-body .noids .noids-skills > label { margin: 0; }
+#detail-body .noids .noids-by-code { padding: .2rem 1rem; }
+#detail-body .noids .noids-by-code[open] { padding-bottom: .8rem; }
+#detail-body .noids .noids-by-code > summary { color: var(--accent); font-size: .88rem; }
 
 /* Grouped settings rows (settings-list.mjs): Devices, Permissions and Browser. */
 .settings-group .settings-static { cursor: default; }
@@ -1319,7 +1319,7 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .info-card-more { justify-self: start; padding: 0; font-size: .82rem; }
 .info-card-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 
-/* Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs). */
+/* Follow-ups Bag of Noids raises in the main chat (followup-card.mjs). */
 #followups:empty { display: none; }
 .followup-card .followup-lead { margin: 0 0 .4rem; }
 .followup-card .followup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }

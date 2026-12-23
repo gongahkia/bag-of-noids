@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -11,11 +12,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 // ParakeetProvider transcribes on this Mac with NVIDIA Parakeet TDT 0.6B,
-// through the hcb-parakeet helper built from native/parakeet. v3 covers 25
+// through the noids-parakeet helper built from native/parakeet. v3 covers 25
 // European languages; v2 is English only. Each model is pinned to one
 // Hugging Face commit inside the helper.
 const ParakeetProvider = "parakeet"
@@ -40,19 +41,19 @@ type ParakeetStatus struct {
 	Installed bool `json:"installed"`
 }
 
-// ResolveParakeetRuntime finds hcb-parakeet next to the runtime executable,
-// or at HOT_CROSS_BUNS_PARAKEET_BINARY. It runs nothing.
+// ResolveParakeetRuntime finds noids-parakeet next to the runtime executable,
+// or at BAG_OF_NOIDS_PARAKEET_BINARY. It runs nothing.
 func ResolveParakeetRuntime() (string, error) {
 	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
 		return "", errors.New("Parakeet needs a Mac with Apple silicon")
 	}
-	return resolveNativeHelper("HOT_CROSS_BUNS_PARAKEET_BINARY", "hcb-parakeet", "build HCB with make on macOS to use Parakeet")
+	return resolveNativeHelper("BAG_OF_NOIDS_PARAKEET_BINARY", "noids-parakeet", "build Noids with make on macOS to use Parakeet")
 }
 
 // ParakeetModelsDirectory is where downloaded Parakeet models live, beside
 // the Whisper models.
 func ParakeetModelsDirectory(stateDir string) (string, error) {
-	directory := filepath.Join(stateDir, "hot-cross-buns", "speech", "parakeet")
+	directory := filepath.Join(stateDir, names.Data(stateDir), "speech", "parakeet")
 	if err := privatefs.MkdirAll(directory); err != nil {
 		return "", err
 	}

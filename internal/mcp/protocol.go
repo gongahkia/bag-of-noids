@@ -104,7 +104,7 @@ func initializeCapabilities(ctx context.Context, c client) (map[string]json.RawM
 		}
 	}
 	pc.setProtocol(requested)
-	raw, err = c.Call(ctx, "initialize", map[string]any{"protocolVersion": requested, "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "hot-cross-buns", "version": "dev"}})
+	raw, err = c.Call(ctx, "initialize", map[string]any{"protocolVersion": requested, "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "bag-of-noids", "version": "dev"}})
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func listTools(ctx context.Context, c client) ([]toolDescription, error) {
 		}
 		for _, tool := range result.Tools {
 			identity := toolAlias("", tool.Name)
-			if strings.HasPrefix(strings.NewReplacer("-", "_", ".", "_").Replace(tool.Name), "hcb_mcp_") || !toolNamePattern.MatchString(tool.Name) || !objectJSON(tool.InputSchema) || seen[identity] {
+			if strings.HasPrefix(strings.NewReplacer("-", "_", ".", "_").Replace(tool.Name), "noids_mcp_") || !toolNamePattern.MatchString(tool.Name) || !objectJSON(tool.InputSchema) || seen[identity] {
 				return nil, errors.New("MCP server returned an invalid or colliding tool definition")
 			}
 			seen[identity] = true

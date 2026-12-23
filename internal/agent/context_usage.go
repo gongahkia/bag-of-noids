@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"strings"
 	"time"
 )
 
@@ -54,7 +53,7 @@ func reportContext(ctx context.Context, p ContextPolicy, r TurnRequest) {
 	messages := p.RequestTokens(TurnRequest{Messages: r.Messages}) - base
 	value := ContextUsage{Policy: p, InputTokens: system + tools + messages, SystemTokens: system, ToolTokens: tools, InputLimit: limit, OutputReserve: r.MaxOutputTokens, At: time.Now().UTC()}
 	for _, m := range r.Messages {
-		value.Summarized = value.Summarized || strings.HasPrefix(m.Content, compactedContextPrefix)
+		value.Summarized = value.Summarized || isCompacted(m.Content)
 	}
 	report(value)
 }

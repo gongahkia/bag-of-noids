@@ -10,7 +10,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
 )
 
 type BridgeUploadSubmission struct {
@@ -56,7 +56,7 @@ func (m Model) SubmitBridgeUploads(request BridgeUploadSubmission) (tea.Model, t
 	if request.BrowserReview != nil && (request.LocalReply != "" || request.PreferSteering || request.QueueOnly || request.PlanFirst ||
 		request.ReplyToTaskID != "" || request.ReplyToUpdateID != "" || len(request.Files) > 0 || m.running ||
 		m.options.BrowserSession != "" || m.options.DesktopSession != "" || len(m.options.Attachments) > 0 || len(m.options.Uploads) > 0) {
-		return fail("Finish the current task or pending selection in Hot Cross Buns before sending from the side panel.")
+		return fail("Finish the current task or pending selection in Bag of Noids before sending from the side panel.")
 	}
 	if request.LocalReply != "" {
 		if !m.config.ManagedSessions || m.background || !m.retainsRequests() || len(request.LocalReply) > 4096 || len(request.Text) > 8192 ||
@@ -136,7 +136,7 @@ func (m Model) SubmitBridgeUploads(request BridgeUploadSubmission) (tea.Model, t
 			valid = valid || task.ID == request.ReplyToTaskID
 		}
 		if !m.primary || !valid || request.QueueOnly {
-			return fail("This task is no longer available in HCB; inspect its current details before replying.")
+			return fail("This task is no longer available in Noids; inspect its current details before replying.")
 		}
 	}
 	if err := m.validateUpdateReply(request.ReplyToUpdateID); err != nil {

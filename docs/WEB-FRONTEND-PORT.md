@@ -9,7 +9,7 @@ Its dedicated `macos/` directory (application, package, tests, build tools,
 resources, mascot experiments, generated builds, and native acceptance evidence)
 is removed from the working tree after port verification. Historical documents
 that discuss that application describe the retired implementation, not current
-build instructions. Use [Developing Hot Cross Buns](DEVELOPMENT.md).
+build instructions. Use [Developing Bag of Noids](DEVELOPMENT.md).
 
 | Former Swift capability | Current web implementation | Verification |
 | --- | --- | --- |

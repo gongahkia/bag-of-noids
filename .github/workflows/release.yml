@@ -35,19 +35,19 @@ jobs:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
           # Optional. A distributor's Google Desktop app client enables the
           # one-step Google sign-in; without it users add their own client.
-          HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_ID }}
-          HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_SECRET }}
+          BAG_OF_NOIDS_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.BAG_OF_NOIDS_GOOGLE_DESKTOP_CLIENT_ID }}
+          BAG_OF_NOIDS_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.BAG_OF_NOIDS_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           make build
           npm prune --omit=dev --prefix web
           npm prune --omit=dev --prefix app-host
-          test -x runtime/hot-cross-buns-runtime
+          test -x runtime/bag-of-noids-runtime
       - name: Package
         shell: bash
         run: |
           set -euo pipefail
-          name="hot-cross-buns-${GITHUB_REF_NAME//\//-}-${{ matrix.name }}"
+          name="bag-of-noids-${GITHUB_REF_NAME//\//-}-${{ matrix.name }}"
           skip=(--exclude=.git --exclude='*/tests' --exclude='./scripts/*eval*')
           if [ "$RUNNER_OS" = macOS ]; then
             tar "${skip[@]}" -s "#^\.#$name#" -czf "$RUNNER_TEMP/$name.tar.gz" .
@@ -79,6 +79,6 @@ jobs:
           cd dist
           sha256sum *.tar.gz > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "Hot Cross Buns $GITHUB_REF_NAME" \
+            --title "Bag of Noids $GITHUB_REF_NAME" \
             --notes "Unpack, then run: node web/main.mjs (Node 24). To keep it running at sign-in: node web/service.mjs install. Checksums are in SHA256SUMS." \
             *.tar.gz SHA256SUMS

@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,7 +27,7 @@ func (o HTTPFetchOptions) searchConfiguration() (string, string, error) {
 		for name, key := range keys {
 			if key != "" {
 				if p != "" {
-					return "", "", errors.New("multiple web search keys configured; select HOT_CROSS_BUNS_WEB_SEARCH_PROVIDER")
+					return "", "", errors.New("multiple web search keys configured; select BAG_OF_NOIDS_WEB_SEARCH_PROVIDER")
 				}
 				p = name
 			}
@@ -38,7 +38,7 @@ func (o HTTPFetchOptions) searchConfiguration() (string, string, error) {
 	}
 	key, ok := keys[p]
 	if !ok {
-		return "", "", errors.New("unsupported HOT_CROSS_BUNS_WEB_SEARCH_PROVIDER; choose tinyfish, exa, tavily or brave")
+		return "", "", errors.New("unsupported BAG_OF_NOIDS_WEB_SEARCH_PROVIDER; choose tinyfish, exa, tavily or brave")
 	}
 	if key == "" {
 		return "", "", errors.New("selected web search provider has no configured key")

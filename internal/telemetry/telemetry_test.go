@@ -3,7 +3,7 @@ package telemetry
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -124,7 +124,7 @@ func TestLinkedTraceExportsSafeUsageAndLifecycleMetadata(t *testing.T) {
 				t.Error("private metadata exported")
 			}
 		}
-		for _, field := range []string{"gen_ai.usage.input_tokens", "123", "hcb.attempt", "hcb.provider.http_status", "429", "hcb.outcome", "hcb.retry.decision", "hcb.retry.reason", "exhausted"} {
+		for _, field := range []string{"gen_ai.usage.input_tokens", "123", "noids.attempt", "noids.provider.http_status", "429", "noids.outcome", "noids.retry.decision", "noids.retry.reason", "exhausted"} {
 			if !strings.Contains(text, field) {
 				t.Errorf("missing %s", field)
 			}

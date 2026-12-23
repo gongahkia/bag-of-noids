@@ -57,7 +57,7 @@ test("local browser keeps the Go owner and draft across reconnects, with exact f
   try {
     const page = await fetch(app.url);
     const html = await page.text();
-    assert.match(html, /Hot Cross Buns/);
+    assert.match(html, /Bag of Noids/);
     for (const file of ["task-identity.mjs", "task-handoff.mjs", "diff-review.mjs", "unified-diff.mjs"]) { const response = await fetch(app.url + "/" + file); assert.equal(response.status, 200, file); assert.match(response.headers.get("content-type"), /text\/javascript/); }
     assert.doesNotMatch(html, /data-route="\/scheduled"/);
     for (const file of new Set(brands.map(brand => brand.file))) {
@@ -593,7 +593,7 @@ test('main chat executes a small tool action inline without creating a secondary
     await action({op:'save',context,text:'fixture activity: read the note here'});
     const id=randomUUID();
     await action({op:'send',context,id,text:'fixture activity: read the note here',files:[]});
-    const result=await live.until(s=>!s.state.running && s.state.messages?.some(message=>message.role==='Hot Cross Buns'&&message.text?.includes('Fixture answer')),'inline completion');
+    const result=await live.until(s=>!s.state.running && s.state.messages?.some(message=>message.role==='Bag of Noids'&&message.text?.includes('Fixture answer')),'inline completion');
     assert.equal(result.state.conversation_id,initial.state.conversation_id);
     assert.equal(result.state.messages.filter(message=>message.role==='You'&&message.text==='fixture activity: read the note here').length,1);
     assert.equal((result.state.dialogue || []).length,0);

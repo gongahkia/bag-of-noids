@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
-	"github.com/gongahkia/hot-cross-buns/internal/workhome"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/workhome"
 )
 
 func TestChatCheckHealthKeepsOriginAndReportsStaleCoverage(t *testing.T) {

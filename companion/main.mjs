@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { backendStateDirectory } from '../app-host/src/platform.mjs';
+import { adoptEnvironment } from '../app-host/src/names.mjs';
 import { createCompanion } from './server.mjs';
 
 const [binaryPath, workspacePath, tokenFile, port = '7341'] = process.argv.slice(2);
@@ -9,10 +10,10 @@ if (!binaryPath || !workspacePath || !tokenFile || !/^\d+$/.test(port) || Number
   throw new Error('Usage: node companion/main.mjs RUNTIME WORKSPACE TOKEN_FILE [PORT]');
 }
 const binary = resolve(binaryPath), workspace = resolve(workspacePath);
-const env = process.env;
-const companion = createCompanion({ binary, workspace, tokenFile: resolve(tokenFile), env, origin: env.HOT_CROSS_BUNS_COMPANION_ORIGIN });
+const env = adoptEnvironment();
+const companion = createCompanion({ binary, workspace, tokenFile: resolve(tokenFile), env, origin: env.BAG_OF_NOIDS_COMPANION_ORIGIN });
 const address = await companion.listen(Number(port));
-console.log(`Hot Cross Buns companion listening on 127.0.0.1:${address.port}. Client disconnects leave work running.`);
+console.log(`Bag of Noids companion listening on 127.0.0.1:${address.port}. Client disconnects leave work running.`);
 
 let child, retry, closing;
 function startScheduler() {
@@ -21,7 +22,7 @@ function startScheduler() {
   // when that service exits. Only stop the process this companion launched.
   const scheduler = spawn(binary, ['job', 'supervisor'], {
     cwd: workspace,
-    env: { ...env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1', HOT_CROSS_BUNS_STATE_DIR: backendStateDirectory(env, workspace) },
+    env: { ...env, BAG_OF_NOIDS_INTERNAL_COMMANDS: '1', BAG_OF_NOIDS_STATE_DIR: backendStateDirectory(env, workspace) },
     stdio: ['ignore', 'inherit', 'inherit'],
     windowsHide: true,
   });
@@ -32,7 +33,7 @@ function startScheduler() {
     if (!closing) retry = setTimeout(startScheduler, 30000);
   });
 }
-if (env.HOT_CROSS_BUNS_COMPANION_RUN_SCHEDULER === '1') startScheduler();
+if (env.BAG_OF_NOIDS_COMPANION_RUN_SCHEDULER === '1') startScheduler();
 
 async function close() {
   clearTimeout(retry);

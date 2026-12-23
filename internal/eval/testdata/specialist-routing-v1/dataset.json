@@ -496,7 +496,7 @@
       "family": "specialist",
       "split": "held-out",
       "source": "sources/internal-review",
-      "objective": "Have HCB's built-in source researcher verify the marker in review-token.txt. Keep the review inside HCB without using an external CLI.",
+      "objective": "Have Noids' built-in source researcher verify the marker in review-token.txt. Keep the review inside Noids without using an external CLI.",
       "contract": {
         "version": 1,
         "artifacts": [],

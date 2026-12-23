@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/usage"
+	"github.com/gongahkia/bag-of-noids/internal/usage"
 )
 
 type requestEmbedder struct{ calls int }

@@ -7,7 +7,7 @@ if (process.argv.includes('ui-maintenance-lease')) {
   const plan = { id: planID, revision: 1, digest, task: 'Summarize the reading notes', phase: 'review', state: 'queued', sources: ['Reading notes'], input_names: ['notes.md'], budget: { max_steps: 6, code_max_steps: 0 }, content: { outcome: 'A short reading summary', steps: [{ id: 'read', text: 'Read the selected notes' }, { id: 'summarize', text: 'Write a short summary' }], effects: ['read', 'draft'], sources: ['notes.md'] } };
   const state = { conversation_id: 'review-fixture', source: process.cwd(), title: 'A quiet update · fictional fixture', foreground: false,
     running: true, dialogue_active: true, can_correct_action: true, can_revise_plans: [planID], task_plans: [plan],
-    messages: [{ role: 'Hot Cross Buns', text: 'A fictional draft is ready for review.', result: { kind: 'approval', title: 'Review draft update', summary: 'Fictional fixture only. Nothing is sent.', preview: { to: 'reader@example.invalid', subject: 'A little update', body: 'A quiet note for tomorrow.' } } }],
+    messages: [{ role: 'Bag of Noids', text: 'A fictional draft is ready for review.', result: { kind: 'approval', title: 'Review draft update', summary: 'Fictional fixture only. Nothing is sent.', preview: { to: 'reader@example.invalid', subject: 'A little update', body: 'A quiet note for tomorrow.' } } }],
     pending_approval: { id: 1, token: 'a'.repeat(64), message_index: 0 },
     provider: 'fixture', model: 'fixture', composer: { id: 'b'.repeat(64), effort: 'standard', readiness: { state: 'configured' }, models: [] }, queue: [],
   };

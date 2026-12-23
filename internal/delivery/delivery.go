@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,11 +20,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/learning"
-	"github.com/gongahkia/hot-cross-buns/internal/patch"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/learning"
+	"github.com/gongahkia/bag-of-noids/internal/patch"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const Version = 1
@@ -94,7 +95,7 @@ type Record struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
-// Store persists local delivery records under Hot Cross Buns's existing state root.
+// Store persists local delivery records under Bag of Noids' existing state root.
 // Test-only executor fields let deterministic tests prove partial failure
 // persistence without adding an executor abstraction to the product.
 type Store struct {
@@ -114,7 +115,7 @@ func Open(stateDir string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	root := filepath.Join(absolute, "hot-cross-buns", "delivery")
+	root := filepath.Join(absolute, names.Data(absolute), "delivery")
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return Store{}, fmt.Errorf("create delivery store: %w", err)
 	}
@@ -432,7 +433,7 @@ func (s Store) observeDelivery(record Record) {
 	if err != nil {
 		return
 	}
-	reference := filepath.ToSlash(filepath.Join("hot-cross-buns", "delivery", record.WorkID, record.ID+".json"))
+	reference := filepath.ToSlash(filepath.Join("bag-of-noids", "delivery", record.WorkID, record.ID+".json"))
 	if failed {
 		_, _ = store.UpsertObservation(learning.ObservationInput{
 			ID: "observation-delivery-failed-" + record.ID, Signal: learning.DeliveryFailed,

@@ -4,27 +4,27 @@ import { browserCard } from './browser-card.mjs';
 
 export function browserSharing({ context, events, open, dialog }) {
   if (location.hostname !== '127.0.0.1') return;
-  const root = el('div', '', 'hcb');
-  const setup = el('section', '', 'hcb-setup');
+  const root = el('div', '', 'noids');
+  const setup = el('section', '', 'noids-setup');
   const intro = el('h2', 'Use your own Chromium tabs');
   const steps = el('ol');
   const install = el('li');
   install.append('Open ', el('code', 'chrome://extensions'), ', turn on Developer mode and choose Load unpacked. Select the ',
-    el('code', 'browser-extension'), ' folder in your local Hot Cross Buns installation.');
+    el('code', 'browser-extension'), ' folder in your local Bag of Noids installation.');
   steps.append(install,
-    el('li', 'On any site, click the HCB toolbar icon or press Alt + Shift + H (Option + Shift + H on Mac), then choose Connect to Hot Cross Buns. This chat asks you to allow it.'),
-    el('li', 'Add the tabs HCB may use. Sharing starts paused, and each change to a page needs your approval.'));
-  const byCode = el('details', '', 'hcb-by-code');
-  byCode.append(el('summary', 'Use a pairing code instead'), el('p', 'For a panel that cannot reach HCB on its own. Get a one-use code here and paste it in the panel.', 'hint'));
+    el('li', 'On any site, click the Noids toolbar icon or press Alt + Shift + H (Option + Shift + H on Mac), then choose Connect to Bag of Noids. This chat asks you to allow it.'),
+    el('li', 'Add the tabs Noids may use. Sharing starts paused, and each change to a page needs your approval.'));
+  const byCode = el('details', '', 'noids-by-code');
+  byCode.append(el('summary', 'Use a pairing code instead'), el('p', 'For a panel that cannot reach Noids on its own. Get a one-use code here and paste it in the panel.', 'hint'));
   const code = el('input'), expiry = el('output');
   code.type = 'password';
   code.autocomplete = 'off';
   code.readOnly = true;
   code.setAttribute('aria-label', 'One-time pairing code');
-  const problem = el('p', '', 'hcb-problem');
+  const problem = el('p', '', 'noids-problem');
   problem.setAttribute('role', 'alert');
   let until, timer, state = {}, reading, dirty;
-  const library = el('section', '', 'hcb-skills'), choice = el('label'), allow = el('input');
+  const library = el('section', '', 'noids-skills'), choice = el('label'), allow = el('input');
   allow.type = 'checkbox';
   allow.setAttribute('aria-describedby', 'browser-skill-scope');
   choice.append(allow, ' Share saved skills with this panel');
@@ -38,7 +38,7 @@ export function browserSharing({ context, events, open, dialog }) {
     if (!saved) allow.checked = !!state.skillAccess;
     allow.disabled = false;
   });
-  const actions = el('div', '', 'hcb-row');
+  const actions = el('div', '', 'noids-row');
   const get = button('Get pairing code', async () => {
     const selected = context();
     const offer = await send({ op: 'begin', skills: allow.checked });
@@ -51,7 +51,7 @@ export function browserSharing({ context, events, open, dialog }) {
     try { await navigator.clipboard.writeText(code.value); copy.textContent = 'Copied'; }
     catch { code.focus(); code.select(); problem.textContent = 'Copy the selected pairing code with your keyboard.'; }
   });
-  const cancel = button('Cancel pairing', () => send({ op: 'revoke' }), 'hcb-quiet');
+  const cancel = button('Cancel pairing', () => send({ op: 'revoke' }), 'noids-quiet');
   actions.append(get, copy, cancel);
   byCode.append(code, actions, expiry);
   setup.append(intro, steps, library, byCode);
@@ -111,22 +111,22 @@ export function browserSharing({ context, events, open, dialog }) {
   }
   const menu = button('Browser sharing', enter, 'quiet browser-menu');
   menu.prepend(icon('globe'));
-  const trigger = button('Browser', enter, 'quiet hcb-linked');
+  const trigger = button('Browser', enter, 'quiet noids-linked');
   trigger.hidden = true;
   document.querySelector('.history-settings').append(menu);
   document.querySelector('.top-actions').prepend(trigger);
 
-  // A panel that chose Connect waits for this answer. HCB asks in the chat
+  // A panel that chose Connect waits for this answer. Noids asks in the chat
   // itself, at the end of the conversation, so the request reads as a turn.
-  const ask = el('article', '', 'turn hcb-ask');
+  const ask = el('article', '', 'turn noids-ask');
   ask.setAttribute('role', 'alertdialog');
   ask.setAttribute('aria-label', 'Connect browser panel');
-  const askRow = el('div', '', 'hcb-ask-actions');
+  const askRow = el('div', '', 'noids-ask-actions');
   const deny = button('Deny', () => send({ op: 'deny' }), 'approval-choice');
   const allowAsk = button('Allow', () => send({ op: 'allow', skills: false }), 'approval-choice approval-primary');
   askRow.append(deny, allowAsk);
   const askFrom = el('p', '', 'hint');
-  ask.append(el('p', 'A browser panel is asking to join this chat. If you just chose Connect in the Hot Cross Buns extension, allow it here. You still choose which tabs to share.'), askFrom, askRow);
+  ask.append(el('p', 'A browser panel is asking to join this chat. If you just chose Connect in the Bag of Noids extension, allow it here. You still choose which tabs to share.'), askFrom, askRow);
   ask.hidden = true;
   document.getElementById('active-work').after(ask);
   const card = browserCard({ request, anchor: document.getElementById('active-work') });

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/config"
 )
 
 type Peer struct {
@@ -135,7 +135,7 @@ func (s Syncthing) Progress(ctx context.Context, id string) ([]Peer, string, err
 		return peers, "Saved locally; no other device is paired", nil
 	}
 	if complete {
-		return peers, "Syncthing reports paired devices up to date; HCB import is confirmed separately", nil
+		return peers, "Syncthing reports paired devices up to date; Noids import is confirmed separately", nil
 	}
 	return peers, "Saved locally; waiting for paired devices", nil
 }

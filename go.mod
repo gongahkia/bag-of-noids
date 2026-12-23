@@ -1,4 +1,4 @@
-module github.com/gongahkia/hot-cross-buns
+module github.com/gongahkia/bag-of-noids
 
 go 1.25.13
 

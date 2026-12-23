@@ -14,17 +14,17 @@ import { validateRemoteAction } from './control.mjs';
 const execute=promisify(execFile);
 const until=async check=>{for(let i=0;i<300;i++){const value=await check();if(value)return value;await new Promise(r=>setTimeout(r,30));}throw new Error('Fixture timeout');};
 test('real cross-process cancellation uses owner grants, stable admission and offline receipt reads', {timeout:180000},async()=>{
-  const root=await mkdtemp(join(tmpdir(),'hot-cross-buns-remote-control-')),workspace=join(root,'source'),config=join(root,'config'),state=join(root,'state'),binary=join(root,process.platform==='win32'?'runtime.exe':'runtime'),tokenFile=join(root,'owner.token');
+  const root=await mkdtemp(join(tmpdir(),'bag-of-noids-remote-control-')),workspace=join(root,'source'),config=join(root,'config'),state=join(root,'state'),binary=join(root,process.platform==='win32'?'runtime.exe':'runtime'),tokenFile=join(root,'owner.token');
   let companion,host,release,held=false,calls=0;
   const gate=new Promise(r=>release=r);
   const provider=createServer(async(req,res)=>{let body='';for await(const chunk of req)body+=chunk;const payload=JSON.parse(body),classify=payload.messages.some(m=>m.role==='system'&&m.content?.includes("Classify the user's immediate request"));calls++;if(!classify&&body.includes('T2-held')){held=true;await gate;}res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({choices:[{message:{role:'assistant',content:classify?'{"mode":"inspect"}':'Done'},finish_reason:'stop'}],usage:{prompt_tokens:1,completion_tokens:1}}));});
   try{
-    await mkdir(workspace);await mkdir(join(config,'hot-cross-buns'),{recursive:true});await writeFile(tokenFile,'a'.repeat(64)+'\n',{mode:0o600});const exportFile=join(root,'phone.token'),device=await addDevice(tokenFile,'Phone',exportFile),token=(await readFile(exportFile,'utf8')).trim();
-    await new Promise(r=>provider.listen(0,'127.0.0.1',r));await writeFile(join(config,'hot-cross-buns/config.json'),JSON.stringify({version:4,defaults:{provider:'fixture',model:'fixture'},custom_providers:[{id:'fixture',base_url:`http://127.0.0.1:${provider.address().port}/chat`,models:['fixture'],default_model:'fixture'}]}));
-    await execute('go',['build','-o',binary,'./cmd/hot-cross-buns'],{timeout:90000});const env={...process.env,HOT_CROSS_BUNS_STATE_DIR:state,HOT_CROSS_BUNS_CONFIG_DIR:config,HOT_CROSS_BUNS_INTERNAL_COMMANDS:'1',HOT_CROSS_BUNS_UI_SESSION_HOST:'1'};
-    await execute(binary,['work','--source',workspace,'--mode','inspect','Seed conversation'],{env,timeout:30000});const chat=(await readdir(join(state,'hot-cross-buns/conversations'))).find(n=>n.startsWith('work-'));
+    await mkdir(workspace);await mkdir(join(config,'bag-of-noids'),{recursive:true});await writeFile(tokenFile,'a'.repeat(64)+'\n',{mode:0o600});const exportFile=join(root,'phone.token'),device=await addDevice(tokenFile,'Phone',exportFile),token=(await readFile(exportFile,'utf8')).trim();
+    await new Promise(r=>provider.listen(0,'127.0.0.1',r));await writeFile(join(config,'bag-of-noids/config.json'),JSON.stringify({version:4,defaults:{provider:'fixture',model:'fixture'},custom_providers:[{id:'fixture',base_url:`http://127.0.0.1:${provider.address().port}/chat`,models:['fixture'],default_model:'fixture'}]}));
+    await execute('go',['build','-o',binary,'./cmd/bag-of-noids'],{timeout:90000});const env={...process.env,BAG_OF_NOIDS_STATE_DIR:state,BAG_OF_NOIDS_CONFIG_DIR:config,BAG_OF_NOIDS_INTERNAL_COMMANDS:'1',BAG_OF_NOIDS_UI_SESSION_HOST:'1'};
+    await execute(binary,['work','--source',workspace,'--mode','inspect','Seed conversation'],{env,timeout:30000});const chat=(await readdir(join(state,'bag-of-noids/conversations'))).find(n=>n.startsWith('work-'));
     host=new Backend(binary,workspace,env,['ui-backend',chat,'']);await host.ready();await host.submitUpload({type:'upload_submit',upload:{request_id:'mutation-test-message',context:`conversation:${chat}`,text:'T2-held inspect this',files:[]}});await until(()=>held);
-    const controlDir=join(state,'hot-cross-buns/work-control');const owner=await until(async()=>{for(const name of await readdir(controlDir)){if(name.endsWith('.json')){const v=JSON.parse(await readFile(join(controlDir,name),'utf8'));if(v.inspection)return v;}}});
+    const controlDir=join(state,'bag-of-noids/work-control');const owner=await until(async()=>{for(const name of await readdir(controlDir)){if(name.endsWith('.json')){const v=JSON.parse(await readFile(join(controlDir,name),'utf8'));if(v.inspection)return v;}}});
     let spawned=0;companion=createCompanion({binary,workspace,env,tokenFile,spawnBackend(){spawned++;throw new Error('competing worker');}});const addr=await companion.listen(),base=`http://127.0.0.1:${addr.port}`,headers={Authorization:`Bearer ${token}`};
     await execute(process.execPath,[resolve('companion/inspection-access.mjs'),binary,tokenFile,owner.run_id,device.id,'60'],{env});
     const action={id:'a'.repeat(32),run_id:owner.run_id,target:owner.inspection,operation:'cancel'},post=a=>fetch(`${base}/v1/work/${a.target.id}/actions`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(a)});
@@ -44,23 +44,23 @@ test('real cross-process cancellation uses owner grants, stable admission and of
 });
 
 test('revocation while a mutation waits in the gateway queue prevents dispatch',async()=>{
-  const root=await mkdtemp(join(tmpdir(),'hot-cross-buns-control-queued-')),tokenFile=join(root,'owner.token');let companion,release,entered;const gate=new Promise(r=>release=r),started=new Promise(r=>entered=r);let checks=0,dispatches=0;
+  const root=await mkdtemp(join(tmpdir(),'bag-of-noids-control-queued-')),tokenFile=join(root,'owner.token');let companion,release,entered;const gate=new Promise(r=>release=r),started=new Promise(r=>entered=r);let checks=0,dispatches=0;
   try{await writeFile(tokenFile,'a'.repeat(64)+'\n',{mode:0o600});const exported=join(root,'phone.token'),device=await addDevice(tokenFile,'Phone',exported),token=(await readFile(exported,'utf8')).trim();
     companion=createCompanion({binary:'',workspace:root,tokenFile,queryWork:async()=>{entered();await gate;return{targets:[]};},controlWork:async mode=>{if(mode==='dispatch'){dispatches++;return{}}checks++;return{authorized:true};}});const addr=await companion.listen(),base=`http://127.0.0.1:${addr.port}`,headers={Authorization:`Bearer ${token}`};
     const read=fetch(base+'/v1/work',{headers});await started;
-    const action={id:'a'.repeat(32),run_id:'run',target:{id:'target-'+'a'.repeat(32),backend:'hot_cross_buns_work',owner:'owner',generation:'a'.repeat(32),incarnation:'one'},operation:'cancel'};
+    const action={id:'a'.repeat(32),run_id:'run',target:{id:'target-'+'a'.repeat(32),backend:'bag_of_noids_work',owner:'owner',generation:'a'.repeat(32),incarnation:'one'},operation:'cancel'};
     const post=fetch(base+`/v1/work/${action.target.id}/actions`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(action)});await until(async()=>{const r=await fetch(base+'/v1/health',{headers});return(await r.json()).pending_requests>=2;});await revokeDevice(tokenFile,device.id);release();await read;assert.equal((await post).status,401);assert.equal(dispatches,0);
   }finally{release();await companion?.close();await rm(root,{recursive:true,force:true});}
 });
 test('semantic HTTP shapes reject actor, grant, endpoint and terminal input injection',()=>{
-  const target='target-'+'a'.repeat(32),a={id:'a'.repeat(32),run_id:'run',target:{id:target,backend:'hot_cross_buns_work',owner:'owner',generation:'b'.repeat(32),incarnation:'one'},operation:'cancel'};
+  const target='target-'+'a'.repeat(32),a={id:'a'.repeat(32),run_id:'run',target:{id:target,backend:'bag_of_noids_work',owner:'owner',generation:'b'.repeat(32),incarnation:'one'},operation:'cancel'};
   for(const extra of [{actor:'trusted'},{grant:{}},{endpoint:'http://127.0.0.1:1'},{instruction:'raw input'},{operation:'text_input'},{operation:'interrupt'}])assert.throws(()=>validateRemoteAction({...a,...extra},target));
 });
 
 test('losing the gateway response after dispatch reconciles through a receipt read without replay',async()=>{
-  const root=await mkdtemp(join(tmpdir(),'hot-cross-buns-control-lost-response-')),tokenFile=join(root,'owner.token'),token='a'.repeat(64);let companion,release,entered,receipt,dispatches=0;
+  const root=await mkdtemp(join(tmpdir(),'bag-of-noids-control-lost-response-')),tokenFile=join(root,'owner.token'),token='a'.repeat(64);let companion,release,entered,receipt,dispatches=0;
   const gate=new Promise(r=>release=r),started=new Promise(r=>entered=r);
-  const action={id:'a'.repeat(32),run_id:'run',target:{id:'target-'+'a'.repeat(32),backend:'hot_cross_buns_work',owner:'owner',generation:'b'.repeat(32),incarnation:'one'},operation:'cancel'};
+  const action={id:'a'.repeat(32),run_id:'run',target:{id:'target-'+'a'.repeat(32),backend:'bag_of_noids_work',owner:'owner',generation:'b'.repeat(32),incarnation:'one'},operation:'cancel'};
   try{await writeFile(tokenFile,token+'\n',{mode:0o600});companion=createCompanion({binary:'',workspace:root,tokenFile,controlWork:async(mode)=>{
       if(mode==='check')return{authorized:true};if(mode==='receipt')return{receipt};
       dispatches++;receipt={version:1,id:action.id,run_id:action.run_id,target:action.target,operation:'cancel',scope:'',digest:'c'.repeat(64),phase:'settled',delivery:'dispatch_acknowledged',note:'Cancellation requested, not termination.',created_at:new Date().toISOString(),updated_at:new Date().toISOString()};entered();await gate;return{receipt};

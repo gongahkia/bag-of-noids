@@ -26,7 +26,7 @@ if (positionals.length !== 1 || !values.provider || !values.model || !values['re
 }
 const directory = resolve(values['report-dir']);
 await mkdir(directory, { mode: 0o700 });
-const binary = fileURLToPath(new URL('../runtime/hot-cross-buns-runtime' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url));
+const binary = fileURLToPath(new URL('../runtime/bag-of-noids-runtime' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url));
 const options = ['--live', '--split', 'all', '--provider', values.provider, '--model', values.model,
   '--max-model-requests', values['max-model-requests'], '--timeout-seconds', values['timeout-seconds'],
   '--attempts', values.attempts, ...(values.case || []).flatMap(selected => ['--case', selected])];
@@ -35,7 +35,7 @@ function run(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, ['work', 'eval', ...args], {
       stdio: 'inherit',
-      env: { ...process.env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1' },
+      env: { ...process.env, BAG_OF_NOIDS_INTERNAL_COMMANDS: '1' },
     });
     child.once('error', reject);
     child.once('close', (code, signal) => {

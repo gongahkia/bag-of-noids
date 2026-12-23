@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 const GoogleCalendarReadScope = "https://www.googleapis.com/auth/calendar.readonly"

@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
 )
 
 // TaskEmoji is presentation only. Missing sidecars retain the legacy five-bread

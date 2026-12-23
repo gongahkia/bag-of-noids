@@ -2,9 +2,9 @@
 
 Each Memory section has a local Markdown file under:
 
-`<state directory>/hot-cross-buns/memory/categories/`
+`<state directory>/bag-of-noids/memory/categories/`
 
-On a default macOS installation the state directory is `~/.local/state`. An explicit `HOT_CROSS_BUNS_STATE_DIR` changes that location. Memory → the desired section → **Local Markdown file** shows the actual absolute path. The agent's `memory_status` tool also returns the directory, without dumping every category's contents into its context.
+On a default macOS installation the state directory is `~/.local/state`. An explicit `BAG_OF_NOIDS_STATE_DIR` changes that location. Memory → the desired section → **Local Markdown file** shows the actual absolute path. The agent's `memory_status` tool also returns the directory, without dumping every category's contents into its context.
 
 | Memory section | File |
 | --- | --- |
@@ -21,8 +21,8 @@ These are synchronized, editable views over the existing owning stores. Structur
 
 ## Editing
 
-1. Locate the category's file in Memory, or ask HCB to locate its Markdown memory files.
-2. Edit an **editable** entry's text between its `hcb-text` markers. Keep its heading, ID and markers intact. HCB can perform that edit through its existing live filesystem tools when you explicitly request it and grant the required folder access.
+1. Locate the category's file in Memory, or ask Noids to locate its Markdown memory files.
+2. Edit an **editable** entry's text between its `hcb-text` markers. Keep its heading, ID and markers intact. Noids can perform that edit through its existing live filesystem tools when you explicitly request it and grant the required folder access.
 3. Refresh Memory, or send the next request. The host imports the change before assembling conversational or Work recall. Changes use the same revision-checked correction APIs as Memory's editor.
 
 Example:
@@ -49,7 +49,7 @@ Files are created on Memory inspection or request preparation. Successful main-a
 
 Hidden adjacent indexes record which entry/revision was exported. They are managed metadata, not additional memory categories. Do not edit them.
 
-If both HCB and a file editor changed the same entry, synchronization reports a conflict instead of overwriting either version. Memory shows the warning and its saved record. Request preparation reports the problem rather than silently using stale category edits. Preserve your edited text, restore that entry's last exported text/markers in the file, refresh to obtain the current saved version, then apply the desired correction against that version. Do not delete indexes to bypass a conflict.
+If both Noids and a file editor changed the same entry, synchronization reports a conflict instead of overwriting either version. Memory shows the warning and its saved record. Request preparation reports the problem rather than silently using stale category edits. Preserve your edited text, restore that entry's last exported text/markers in the file, refresh to obtain the current saved version, then apply the desired correction against that version. Do not delete indexes to bypass a conflict.
 
 The import is revision-checked per entry, rather than a cross-store transaction. If a later entry fails, earlier valid corrections may already be saved; retry recognizes those exact applied texts. Finish editing before refreshing; a concurrently changed file is preserved when detected.
 

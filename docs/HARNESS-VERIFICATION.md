@@ -70,7 +70,7 @@ Qwen3 1.7B gateway rerun passed a back-to-back slot, a
 correction that introduced an overlap, and a duration-based check against two
 busy blocks. Each took one model request and one full-slot check, with
 end-to-end times of 23.3 s, 18.8 s, and 28.1 s. A fourth case omitted the date
-and timezone after earlier scheduling turns. HCB asked for both in 343 ms
+and timezone after earlier scheduling turns. Noids asked for both in 343 ms
 with zero model requests. Those figures apply to the old shortcut.
 
 Conversation now chooses among a reply, clarification, and scoped Work across
@@ -82,8 +82,8 @@ read files, and do other work. When a plain reply mixes a Work marker with
 prose, the existing repair budget permits a compact JSON decision. Work still
 receives the user's original request. Run the local routing holdout on a
 configured local-only profile with
-`HOT_CROSS_BUNS_LIVE_ROUTING_HOLDOUT=1 go test ./cmd/hot-cross-buns -run '^TestLiveGeneralRoutingHoldout$' -count=1`.
-With `HOT_CROSS_BUNS_HOLDOUT_STRUCTURED=1` the holdout also measures the
+`BAG_OF_NOIDS_LIVE_ROUTING_HOLDOUT=1 go test ./cmd/bag-of-noids -run '^TestLiveGeneralRoutingHoldout$' -count=1`.
+With `BAG_OF_NOIDS_HOLDOUT_STRUCTURED=1` the holdout also measures the
 structured protocol on the same configured model.
 
 OpenVINO Qwen3 1.7B passed seven of eight plain-route cases, including

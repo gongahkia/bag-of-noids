@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
 )
 
 // ConnectorSecrets, when set (the app sets the Keychain at start), holds the

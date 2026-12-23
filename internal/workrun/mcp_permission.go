@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
 )
 
 type mcpPermission struct {

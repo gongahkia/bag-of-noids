@@ -8,7 +8,7 @@ import (
 	"fmt"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 // Native catalog operations never enter the launcher, change an owner, or admit work.

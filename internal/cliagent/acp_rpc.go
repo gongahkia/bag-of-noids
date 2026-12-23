@@ -15,7 +15,7 @@ var errMethodNotFound = errors.New("method not found")
 
 // jsonRPCWire is a newline-delimited JSON-RPC 2.0 peer: it can call the other
 // side and answers the other side's requests with handle. Used for ACP and
-// for HCB's MCP tool server.
+// for Noids' MCP tool server.
 type jsonRPCWire struct {
 	writer  io.Writer
 	writeMu sync.Mutex

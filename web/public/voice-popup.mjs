@@ -27,7 +27,7 @@ function render(phase, message = '') {
   popup.dataset.phase = phase;
   phaseLabel.textContent = ({ connecting: 'Connecting…', starting: 'Opening microphone…', recording: 'Listening',
     transcribing: 'Transcribing…', sending: 'Sending…', waiting: 'Working…', speaking: 'Speaking', idle: 'Voice ended',
-    review: 'Review in Hot Cross Buns', issue: 'Voice paused' })[phase];
+    review: 'Review in Bag of Noids', issue: 'Voice paused' })[phase];
   detail.textContent = message;
   detail.hidden = !message;
   native?.postMessage(message ? 'expand' : 'compact');
@@ -52,7 +52,7 @@ const voice = voiceController({
         meter.forEach((bar, i) => bar.style.setProperty('--level', Math.min(1, level * (1 - Math.abs(i - 3) * 0.17))));
       } });
     } catch (error) {
-      if (error.name === 'NotAllowedError') throw new Error('Allow microphone access for Hot Cross Buns Voice in macOS System Settings.');
+      if (error.name === 'NotAllowedError') throw new Error('Allow microphone access for Bag of Noids Voice in macOS System Settings.');
       throw error;
     }
   },
@@ -102,7 +102,7 @@ function hide() {
 
 async function start(current) {
   try {
-    if (cannotRecord()) throw new Error('This conversation is preparing a step. Open Hot Cross Buns to see its progress.');
+    if (cannotRecord()) throw new Error('This conversation is preparing a step. Open Bag of Noids to see its progress.');
     const status = await request('/api/voice', { action: 'status', context: current.context });
     if (session !== current || current.context !== state.context || !state.connected) return;
     if (status.preferences?.realtime) {
@@ -112,7 +112,7 @@ async function start(current) {
       await realtime.listen(status.route);
       return;
     }
-    if (!status.ready) throw new Error(status.issue || 'Set up transcription in Hot Cross Buns → Settings → Voice.');
+    if (!status.ready) throw new Error(status.issue || 'Set up transcription in Bag of Noids → Settings → Voice.');
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !window.speechSynthesis) {
       throw new Error('Voice capture or playback is unavailable in this window.');
     }
@@ -172,5 +172,5 @@ document.querySelector('#voice-popup-stop').onclick = () => end('close');
 document.querySelector('#voice-popup-open').onclick = () => end('open-chat');
 document.addEventListener('keydown', event => { if (event.key === 'Escape') end('close'); });
 window.addEventListener('pagehide', hide);
-window.hcbVoicePopup = { show, hide };
+window.noidsVoicePopup = { show, hide };
 native?.postMessage('ready');

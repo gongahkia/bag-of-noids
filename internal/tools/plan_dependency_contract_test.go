@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/suggestion"
 )
 
 func TestPlanDependencyIntentRequiresExplicitChoiceAndSurvivesReview(t *testing.T) {

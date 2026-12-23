@@ -2,7 +2,7 @@
 // here, in this browser's own storage, and are sent in order once the laptop
 // answers. Each keeps the ID it was given when written, so a message the
 // laptop already received is never sent twice. An unpaired phone deletes them.
-const NAME = 'hcb-send-later', STORE = 'messages';
+const NAME = 'noids-send-later', STORE = 'messages';
 export const OUTBOX_LIMIT = 20;
 
 function open(idb) {

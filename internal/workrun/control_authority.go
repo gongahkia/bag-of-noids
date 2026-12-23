@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"github.com/gongahkia/hot-cross-buns/internal/companionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/companionaccess"
 )
 
 // Preserve T2 JSON and its private method while sharing registry validation.

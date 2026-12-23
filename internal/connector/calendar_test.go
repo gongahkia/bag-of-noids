@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 func calendarRuntime(t *testing.T, handler http.HandlerFunc) (Runtime, *int) {

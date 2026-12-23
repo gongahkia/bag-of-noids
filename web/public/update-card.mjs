@@ -82,7 +82,7 @@ export function quietCard(check, { review } = {}) {
   if (review) {
     const form = element('div', undefined, 'quiet-missed');
     form.hidden = true;
-    const label = element('label', 'What should Hot Cross Buns have reported?');
+    const label = element('label', 'What should Bag of Noids have reported?');
     const note = element('textarea');
     note.maxLength = 512; note.rows = 2; note.value = check.verdict === 'missed' ? check.note || '' : '';
     label.append(note);

@@ -38,7 +38,7 @@ func axFixture(t *testing.T) (*Controller, *Store, Session, *axRuntime) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := store.Start(StartOptions{Apps: []Application{{BundleID: "dev.hcb.fixture"}}})
+	session, err := store.Start(StartOptions{Apps: []Application{{BundleID: "dev.noids.fixture"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestAccessibilityReviewedTargetAndSingleUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	description, err := c.DescribeAccessibilityAction(ctx, s.ID, snapshot.ID, "e1", "set_value", "")
-	if err != nil || !strings.Contains(description, "Return to approved dev.hcb.fixture") {
+	if err != nil || !strings.Contains(description, "Return to approved dev.noids.fixture") {
 		t.Fatalf("description %q: %v", description, err)
 	}
 	if _, err = c.AccessibilityAction(ctx, s.ID, snapshot.ID, "e1", "set_value", ""); err != nil {

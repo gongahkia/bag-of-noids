@@ -3,8 +3,8 @@ package model
 import (
 	"net/http"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
 )
 
 // Provider identifies a direct model API backend.
@@ -71,7 +71,7 @@ type Config struct {
 }
 
 // Backend contains a direct model adapter. The agent and tool loop remain in
-// Hot Cross Buns for every supported provider.
+// Bag of Noids for every supported provider.
 type Backend struct {
 	Provider Provider
 	Model    agent.Model

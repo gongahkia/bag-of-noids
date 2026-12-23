@@ -135,7 +135,7 @@ async function respondTo(ref,action,text){
   });
   if(focusContext===snapshot.context&&!input.disabled)input.focus();
 }
-function quotedTurn(text,name){const parsed=parseQuotedRequest(text);const oldReaction=parsed?.text.match(/^Reacted with (👍|❤️|😂|😮|😢|🎉)\. Respond naturally to my reaction in this context\./);if(oldReaction)return turn(oldReaction[1],true,name);const article=turn(parsed?.text??text,true,name);if(parsed){const quote=element('blockquote',parsed.quote.text,'message-quote');quote.prepend(element('small',parsed.quote.role === 'user' ? 'In reply to you' : 'In reply to Hot Cross Buns'));article.prepend(quote);}return article;}
+function quotedTurn(text,name){const parsed=parseQuotedRequest(text);const oldReaction=parsed?.text.match(/^Reacted with (👍|❤️|😂|😮|😢|🎉)\. Respond naturally to my reaction in this context\./);if(oldReaction)return turn(oldReaction[1],true,name);const article=turn(parsed?.text??text,true,name);if(parsed){const quote=element('blockquote',parsed.quote.text,'message-quote');quote.prepend(element('small',parsed.quote.role === 'user' ? 'In reply to you' : 'In reply to Bag of Noids'));article.prepend(quote);}return article;}
 const reading = readingPosition({ transcript: $('transcript'), streaming: $('streaming') });
 // On touch screens a tap on a message shows its copy, reply and react tools.
 $('transcript').addEventListener('click', event => {
@@ -967,12 +967,12 @@ async function navigate(route, memoryOptions) {
     await pane.load();
     return;
   }
-  if (route === '/hot-cross-buns' || route === '/new') dialog.close();
+  if (route === '/bag-of-noids' || route === '/new') dialog.close();
   await call({ op: "navigate", route });
 }
 async function backendRoute(route) { await flush(); showHistory(false); await call({ op: 'navigate', route }); }
 for (const node of document.querySelectorAll("[data-route]")) node.addEventListener("click", () => void execute(() => navigate(node.dataset.route)));
-$('back-to-chat').addEventListener('click', () => void execute(() => navigate('/hot-cross-buns')));
+$('back-to-chat').addEventListener('click', () => void execute(() => navigate('/bag-of-noids')));
 
 
 function showDetail(title, ...nodes) {
@@ -991,13 +991,13 @@ function showDetail(title, ...nodes) {
 }
 // A screen opened over the chat owns one browser history entry (`history`
 // here is the prompt history, so this uses window.history), so the browser's or
-// phone's back gesture closes it instead of leaving Hot Cross Buns.
+// phone's back gesture closes it instead of leaving Bag of Noids.
 let detailBackPending = false;
 function pushDetailHistory() {
-  if (!window.history.state?.hcbDetail) window.history.pushState({ ...(window.history.state || {}), hcbDetail: true }, '');
+  if (!window.history.state?.noidsDetail) window.history.pushState({ ...(window.history.state || {}), noidsDetail: true }, '');
 }
 dialog.addEventListener('close', () => {
-  if (window.history.state?.hcbDetail) { detailBackPending = true; window.history.back(); }
+  if (window.history.state?.noidsDetail) { detailBackPending = true; window.history.back(); }
 });
 window.addEventListener('popstate', () => {
   if (detailBackPending) {
@@ -1033,7 +1033,7 @@ function revealNoticeReview() {
 function openNotice() {
   const hash = location.hash;
   const values = new URLSearchParams(hash.slice(1));
-  const kind = values.get('hcb-notice');
+  const kind = values.get('noids-notice');
   if (!['update', 'review', 'chat'].includes(kind) || hash === openedNotice || busy || pending || !online || snapshot.connection !== 'connected' || snapshot.switching) return;
   openedNotice = hash;
   const target = { kind, id: values.get('id'), profile: values.get('profile'), conversation: values.get('chat') };
@@ -1071,7 +1071,7 @@ function openNotice() {
 }
 window.addEventListener('hashchange', openNotice);
 // Back from a factory reset (reset-view.mjs): say so if it stopped partway.
-if (location.hash === '#hcb-reset') {
+if (location.hash === '#noids-reset') {
   window.history.replaceState(window.history.state, '', location.pathname + location.search);
   void call({ op: 'factory-reset-result' }).then(answer => {
     const result = answer?.result;
@@ -1079,10 +1079,10 @@ if (location.hash === '#hcb-reset') {
   }, () => {});
 }
 // A follow-up notification: the main chat, scrolled to its follow-ups.
-let followupsWanted = location.hash === '#hcb-followups';
+let followupsWanted = location.hash === '#noids-followups';
 function openFollowups() {
   followupsWanted = true;
-  if (location.hash === '#hcb-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search);
+  if (location.hash === '#noids-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search);
   showFollowups();
 }
 function showFollowups() {
@@ -1094,7 +1094,7 @@ function showFollowups() {
   slot.scrollIntoView({ block: 'center' });
   slot.querySelector('button')?.focus({ preventScroll: true });
 }
-window.addEventListener('hashchange', () => { if (location.hash === '#hcb-followups') openFollowups(); });
+window.addEventListener('hashchange', () => { if (location.hash === '#noids-followups') openFollowups(); });
 // Something shared from another app on the phone waits in this browser's
 // storage (share-inbox.mjs) until a chat's draft can take it: its text goes
 // at the end of the draft and its files are attached.
@@ -1127,10 +1127,10 @@ async function takeShare() {
 }
 window.addEventListener('hashchange', () => { if (location.hash === SHARE_HASH) { shareWaiting = true; void takeShare(); } });
 // A tapped phone notification while the app is open: the service worker
-// passes its #hcb-notice address, opened as if the page had loaded with it.
+// passes its #noids-notice address, opened as if the page had loaded with it.
 navigator.serviceWorker?.addEventListener('message', ({ data }) => {
-  if (data?.type !== 'open' || typeof data.url !== 'string' || !(data.url.startsWith('/#hcb-notice=') || data.url === '/#hcb-followups')) return;
-  if (data.url === '/#hcb-followups') { location.hash === '#hcb-followups' ? openFollowups() : (location.hash = 'hcb-followups'); return; }
+  if (data?.type !== 'open' || typeof data.url !== 'string' || !(data.url.startsWith('/#noids-notice=') || data.url === '/#noids-followups')) return;
+  if (data.url === '/#noids-followups') { location.hash === '#noids-followups' ? openFollowups() : (location.hash = 'noids-followups'); return; }
   if (location.hash === data.url.slice(1)) { openedNotice = undefined; openNotice(); }
   else location.hash = data.url.slice(1);
 });
@@ -1176,7 +1176,7 @@ async function showTaskDetails(id = snapshot.state?.conversation_id, title = 'Ta
 }
 dialog.addEventListener("cancel", event => { event.preventDefault(); $("close-detail").click(); });
 $("close-detail").addEventListener("click", () => {
-  if (panelMode) void execute(() => navigate("/hot-cross-buns"));
+  if (panelMode) void execute(() => navigate("/bag-of-noids"));
   else dialog.close();
 });
 function frame(value, context = snapshot.context) { return call({ op: "frame", frame: value, context }); }
@@ -1295,7 +1295,7 @@ const avatar = breadAvatar({
   onError: error => { issue = error.message; status(); },
 });
 
-// Follow-ups Hot Cross Buns raises in the main chat (followup-card.mjs).
+// Follow-ups Bag of Noids raises in the main chat (followup-card.mjs).
 let followupsKey, followupsNode;
 // The card sits in the conversation at the moment this set of follow-ups was
 // first shown, so messages sent after it appear below it instead of above.
@@ -1511,7 +1511,7 @@ function renderTranscript(state) {
         request.append(files);
       }
       nodes.push(request);
-      if (value.response && !reaction && !(value.task_chat && value.response === "I’m following up in that task.") && !(value.task_chat && value.response.startsWith("I’ve started that as independent work")) && !(value.task_chat && value.response.startsWith("I've started that as independent work"))) { const answer = turn(value.response, false, "Hot Cross Buns"); answer.dataset.messageId = 'dialogue:' + value.id + ':response'; decorate(answer); nodes.push(answer); }
+      if (value.response && !reaction && !(value.task_chat && value.response === "I’m following up in that task.") && !(value.task_chat && value.response.startsWith("I’ve started that as independent work")) && !(value.task_chat && value.response.startsWith("I've started that as independent work"))) { const answer = turn(value.response, false, "Bag of Noids"); answer.dataset.messageId = 'dialogue:' + value.id + ':response'; decorate(answer); nodes.push(answer); }
       if (value.issue) {
         const issue = element('p', value.issue, 'hint');
         issue.id = 'dialogue-issue-' + value.id; issue.tabIndex = -1;
@@ -1583,7 +1583,7 @@ function renderTranscript(state) {
     } else {
       if (meta.children.length) article.append(meta);
       if (article.childNodes.length) nodes.push(article);
-      response = value.role === "Hot Cross Buns" && value.text ? article : undefined;
+      response = value.role === "Bag of Noids" && value.text ? article : undefined;
     }
   }
   for (const node of nodes) filePreviews.decorate(node, node.dataset.fileRun);
@@ -1665,7 +1665,7 @@ function updateNotice() {
   if (document.querySelector('.update-notice')) return;
   const box = element('div', undefined, 'update-notice'); box.setAttribute('role', 'status');
   const reload = element('button', 'Reload'); reload.type = 'button'; reload.addEventListener('click', () => location.reload());
-  box.append(element('span', 'Hot Cross Buns was updated. Reload to use the new version.'), reload);
+  box.append(element('span', 'Bag of Noids was updated. Reload to use the new version.'), reload);
   document.body.append(box);
 }
 const sharing = browserSharing({ context: () => snapshot.context, events, dialog,
@@ -1726,7 +1726,7 @@ function applyFrame(next, fromSaved = false) {
   // For styles and tests: whether the page has the laptop's live state.
   document.body.dataset.connection = fromSaved ? 'saved' : snapshot.connection || '';
   if (!fromSaved) { offlineAt = undefined; saved?.remember(snapshot); }
-  queueMicrotask(() => { renderWaiting(); void deliverWaiting(); if (followupsWanted) { if (location.hash === '#hcb-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search); showFollowups(); } });
+  queueMicrotask(() => { renderWaiting(); void deliverWaiting(); if (followupsWanted) { if (location.hash === '#noids-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search); showFollowups(); } });
   if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
   if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.context);
@@ -1735,11 +1735,11 @@ function applyFrame(next, fromSaved = false) {
     if (!receipt.error) acceptMessage(receipt.request_id);
     else { pending = undefined; remember(":pending", null); issue = receipt.error; }
   }
-  $("title").textContent = state.primary ? "Hot Cross Buns" : state.title && !["Hot Cross Buns","New chat"].includes(state.title) ? state.title : "Task details";
+  $("title").textContent = state.primary ? "Bag of Noids" : state.title && !["Bag of Noids","New chat"].includes(state.title) ? state.title : "Task details";
   if (!state.primary && state.task_thread && state.conversation_id) { const bread = element('span', taskBread(state.conversation_id, state.task_emoji), 'task-bread'); bread.setAttribute('aria-hidden', 'true'); $('title').prepend(bread, document.createTextNode(' ')); }
-  input.placeholder = state.primary ? "Message Hot Cross Buns…" : "Reply about this task…";
+  input.placeholder = state.primary ? "Message Bag of Noids…" : "Reply about this task…";
   $('title').classList.toggle('sr-only',!!state.primary);
-  document.title = !state.primary && state.conversation_id ? $("title").textContent + " · Hot Cross Buns" : "Hot Cross Buns";
+  document.title = !state.primary && state.conversation_id ? $("title").textContent + " · Bag of Noids" : "Bag of Noids";
   reviews.observe(snapshot.connection === 'connected' && !snapshot.switching ? snapshot.context : undefined,
     JSON.stringify([state.running, state.working, state.dialogue?.length, state.messages?.length, (snapshot.tasks || []).map(task => [task.id, task.state])]));
   renderProgress();

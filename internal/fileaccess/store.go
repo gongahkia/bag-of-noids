@@ -6,15 +6,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 var ErrChanged = errors.New("filesystem permissions changed; review access in a new task")
@@ -49,9 +50,9 @@ func Open(stateDir string, protected ...string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{directory: filepath.Join(stateDir, "hot-cross-buns", "file-permissions"), protected: append([]string{filepath.Join(stateDir, "hot-cross-buns")}, protected...)}
+	s := &Store{directory: filepath.Join(stateDir, names.Data(stateDir), "file-permissions"), protected: append([]string{filepath.Join(stateDir, names.Data(stateDir))}, protected...)}
 	if home, err := os.UserHomeDir(); err == nil {
-		s.protected = append(s.protected, filepath.Join(home, ".config", "hot-cross-buns"))
+		s.protected = append(s.protected, filepath.Join(home, ".config", "bag-of-noids"), filepath.Join(home, ".config", "hot-cross-buns"))
 	}
 	protectedPaths := s.protected
 	s.protected = nil
@@ -102,7 +103,7 @@ func (s *Store) lock() (func(), error) {
 	return func() { _ = filelock.Unlock(f); _ = f.Close(); _ = root.Close(); s.mu.Unlock() }, nil
 }
 
-// mutationLock serializes HCB's version check and replacement across tasks
+// mutationLock serializes Noids' version check and replacement across tasks
 // and Work processes. The earlier human approval does not hold this lock.
 func (s *Store) mutationLock() (func(), error) {
 	root, err := os.OpenRoot(s.directory)
@@ -233,7 +234,7 @@ func (s *Store) add(revision uint64, folder, access, identity, jobID, jobPolicy 
 		return Policy{}, errors.New("use the explicit full filesystem setting for root access")
 	}
 	if s.blocked(root) {
-		return Policy{}, errors.New("HCB permission and execution records cannot be granted")
+		return Policy{}, errors.New("Noids permission and execution records cannot be granted")
 	}
 	actual, err := folderIdentity(root)
 	if err != nil || actual != identity {

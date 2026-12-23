@@ -2,16 +2,16 @@
 
 ## Keep a skill in Memory
 
-Describe a procedure in chat and ask HCB to remember it as a skill. For
+Describe a procedure in chat and ask Noids to remember it as a skill. For
 example, “Save a handover skill that lists pending decisions first and
-then completed work.” HCB can also suggest a useful repeated procedure.
+then completed work.” Noids can also suggest a useful repeated procedure.
 Read the proposed name and complete instructions in the chat. Choose
 **Yes, save it** or **No thanks**, or type a clear reply such as “yes
 please” or “no thanks”. A qualified answer such as “yes, but change the
 order” cannot authorize saving. Decline first and ask for the change.
 The question applies only to that offer. There is no “always allow”.
 
-An accepted skill lives in this HCB profile across restarts, chats and
+An accepted skill lives in this Noids profile across restarts, chats and
 model changes. Ask for it by name in another chat, or open **Memory →
 Skills and routines** to search, **Edit**, **Forget** or **Add to draft**.
 The last option appends the instructions to your draft without sending
@@ -24,13 +24,13 @@ to saved skills from a paired browser.
 ## When to use a routine
 
 Routines extend the existing skills library with named parameters, source
-prerequisites, allowed future effects and HCB-managed model-request/token limits.
+prerequisites, allowed future effects and Noids-managed model-request/token limits.
 They are text procedures executed through ordinary Work tools and permissions.
 
 ## Save and reuse a routine
 
-1. After a useful workflow, ask HCB to save it as a reusable routine. Specify
-   what varies, such as the project or topic. HCB proposes a skill containing
+1. After a useful workflow, ask Noids to save it as a reusable routine. Specify
+   what varies, such as the project or topic. Noids proposes a skill containing
    the procedure, its verification steps and routine metadata. Review and accept
    the proposal before it enters the enabled library. Saving does not schedule
    or execute it. The capture ID identifies the proposal's originating run; it
@@ -40,7 +40,7 @@ They are text procedures executed through ordinary Work tools and permissions.
    reviewed enabling/disabling of that exact revision for future tasks. Existing
    skill list/show/enable/disable controls still apply. Skills with source
    dependencies and parameterized routines keep their specialized reviews.
-3. Ask HCB to use a named routine with the required values. The agent reads its
+3. Ask Noids to use a named routine with the required values. The agent reads its
    metadata, then uses `skill_prepare`. The review shows the actual expanded
    procedure, exact parameters, source prerequisites, effects and limits.
 4. Approval releases that revision's procedure for the current task. Declining,

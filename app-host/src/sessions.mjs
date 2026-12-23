@@ -274,7 +274,7 @@ export class Sessions extends EventEmitter {
   }
   open(request = {}) {
     const operation = this.#transition.then(async () => {
-      if (this.#stopping) throw new Error("Hot Cross Buns is closing.");
+      if (this.#stopping) throw new Error("Bag of Noids is closing.");
       this.switching = true; this.issue = ""; this.emit("change");
       const previous = this.current;
       let next, created = false;

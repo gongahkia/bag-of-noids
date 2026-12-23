@@ -1,7 +1,9 @@
+.bag-of-noids/
 .hot-cross-buns/
 bin/
+/bag-of-noids
 /hot-cross-buns
-/hot-cross-buns.exe
+/bag-of-noids.exe
 coverage.out
 AGENTS.md
 node_modules

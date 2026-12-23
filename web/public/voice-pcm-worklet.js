@@ -20,4 +20,4 @@ class VoicePCM extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('hcb-voice-pcm', VoicePCM);
+registerProcessor('noids-voice-pcm', VoicePCM);

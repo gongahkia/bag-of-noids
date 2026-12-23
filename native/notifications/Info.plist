@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleExecutable</key><string>hcb-notifications</string>
+  <key>CFBundleExecutable</key><string>noids-notifications</string>
   <key>CFBundleIdentifier</key><string>io.hotcrossbuns.notifications</string>
-  <key>CFBundleName</key><string>Hot Cross Buns</string>
-  <key>CFBundleDisplayName</key><string>Hot Cross Buns</string>
+  <key>CFBundleName</key><string>Bag of Noids</string>
+  <key>CFBundleDisplayName</key><string>Bag of Noids</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSUIElement</key><true/>

@@ -129,7 +129,7 @@ func TestClaudeProcessResumesRetainedPrivateSession(t *testing.T) {
 			t.Fatal(value, err)
 		}
 		if request.SessionID != "" && value.SessionID != request.SessionID {
-			t.Fatal("changed Hot Cross Buns session")
+			t.Fatal("changed Bag of Noids session")
 		}
 		request.SessionID = value.SessionID
 	}

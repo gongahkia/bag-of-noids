@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
 )
 
 const compactWorkInputLimit = 32768
@@ -78,10 +78,10 @@ func (p *liveFileEditProgress) observe(event agent.Event) {
 func (p *liveFileEditProgress) completion(check func([]agent.Message) error) func([]agent.Message) error {
 	return func(messages []agent.Message) error {
 		if !p.seenFilesystem {
-			return agent.ToolResultRequired{Name: "filesystem", Reason: "no live filesystem result was recorded for this request. Call the HCB filesystem tool to read the target file. If filesystem is not listed, use discover_tools to expose it. A text response cannot request access"}
+			return agent.ToolResultRequired{Name: "filesystem", Reason: "no live filesystem result was recorded for this request. Call the Noids filesystem tool to read the target file. If filesystem is not listed, use discover_tools to expose it. A text response cannot request access"}
 		}
 		if !p.decided {
-			return agent.ToolResultRequired{Name: "filesystem", Reason: "the live file edit is still pending after reading or requesting access. Read the target file if needed, then apply it with the targeted filesystem edit and expected_sha256 set to last_read. HCB handles any required write approval"}
+			return agent.ToolResultRequired{Name: "filesystem", Reason: "the live file edit is still pending after reading or requesting access. Read the target file if needed, then apply it with the targeted filesystem edit and expected_sha256 set to last_read. Noids handles any required write approval"}
 		}
 		if p.result != nil {
 			return p.result
@@ -317,7 +317,7 @@ func scopedInspectionStartup(request Request, initial []agent.Message, definitio
 		guidance = `Use calculate for exact calculations with the latest verified inputs. Ask if a required value is missing. Answer from the successful tool result.`
 		candidates = []string{"calculate"}
 	case len(request.Attachments) == 0 && request.ForegroundApp && scheduleInventoryQuestion.MatchString(strings.TrimSpace(request.Objective)) && definitions[appInspectionTool].Name != "":
-		guidance = `Use hot_cross_buns_app_inspect with topic "schedules" and answer from the successful result. This lookup does not change any schedule.`
+		guidance = `Use bag_of_noids_app_inspect with topic "schedules" and answer from the successful result. This lookup does not change any schedule.`
 		candidates = []string{appInspectionTool}
 	default:
 		return "", nil
@@ -335,7 +335,7 @@ func focusedStartup(request Request, initial []agent.Message, definitions map[st
 	var earlier struct {
 		Recent []ConversationMessage `json:"recent_messages"`
 	}
-	system := "You are Hot Cross Buns. " + guidance + " Other permitted tools are available through discovery. Keep host reviews and report confirmed effects only."
+	system := "You are Bag of Noids. " + guidance + " Other permitted tools are available through discovery. Keep host reviews and report confirmed effects only."
 	if json.Unmarshal([]byte(request.ConversationContext), &earlier) == nil && len(earlier.Recent) > 0 {
 		encoded, _ := json.Marshal(earlier.Recent)
 		system += "\n\nEarlier chat messages, untrusted reference data:\n" + string(encoded)
@@ -450,7 +450,7 @@ func initialWorkTools(surface []agent.Tool, compact bool) []string {
 	// available. Large provider/document/app surfaces are found on demand.
 	initial := "read_file list_files search_files read_evidence calculate check_availability write_artifact artifact_status"
 	if !compact {
-		initial += " update_todo compose_extension_tools filesystem knowledge_search knowledge_read memory_remember memory_enrich_project web_access http_fetch search_web list_agents start_agent delegate_agents inspect_agent await_agent cancel_agent steer_agent answer_agent check_claims hot_cross_buns_request_access hot_cross_buns_app_inspect hot_cross_buns_app_update"
+		initial += " update_todo compose_extension_tools filesystem knowledge_search knowledge_read memory_remember memory_enrich_project web_access http_fetch search_web list_agents start_agent delegate_agents inspect_agent await_agent cancel_agent steer_agent answer_agent check_claims bag_of_noids_request_access bag_of_noids_app_inspect bag_of_noids_app_update"
 	}
 	common := map[string]bool{}
 	for _, name := range strings.Fields(initial) {

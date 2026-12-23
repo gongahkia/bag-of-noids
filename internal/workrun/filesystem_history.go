@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
 )
 
 const minFilesystemHistorySaving = 256
@@ -159,7 +159,7 @@ func projectFilesystemHistory(messages []agent.Message) ([]agent.Message, int) {
 			if !readBack || len(owner.ProviderData) != 0 || len(args["content"]) < 512 {
 				continue
 			}
-			args["content"], _ = json.Marshal("[HCB retained the original write payload. The matching readback contains its full text.]")
+			args["content"], _ = json.Marshal("[Noids retained the original write payload. The matching readback contains its full text.]")
 			if shortened, err := json.Marshal(args); err == nil && len(shortened)+minFilesystemHistorySaving < len(call.Arguments) {
 				if projected == nil {
 					projected = slices.Clone(messages)

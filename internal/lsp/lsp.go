@@ -1,5 +1,5 @@
 // Package lsp exposes explicitly trusted local Language Server Protocol
-// code-intelligence servers as bounded Hot Cross Buns tools.
+// code-intelligence servers as bounded Bag of Noids tools.
 package lsp
 
 import (
@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,12 +18,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
-	manifestPath                    = ".hot-cross-buns/lsp.json"
 	manifestVersion                 = 1
 	maxManifest                     = 64 * 1024
 	maxExecutable                   = 128 * 1024 * 1024
@@ -429,6 +429,7 @@ func (m *Manager) Close() error {
 }
 
 func loadManifest(root workspace.Root) (manifest, string, error) {
+	manifestPath := names.ProjectFile(root.Path(), "lsp.json")
 	contents, err := root.ReadRegularFile(manifestPath, maxManifest)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

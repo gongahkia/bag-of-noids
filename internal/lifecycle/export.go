@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/state"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/state"
 )
 
 type BackupManifest struct {
@@ -59,7 +59,7 @@ func (s Store) Export(ctx context.Context, destination string) (BackupManifest, 
 	}
 	rel, err := filepath.Rel(rootPath, absolute)
 	if err != nil || rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..") {
-		return manifest, errors.New("place the backup outside the private Hot Cross Buns data directory")
+		return manifest, errors.New("place the backup outside the private Bag of Noids data directory")
 	}
 	if _, err = os.Lstat(absolute); err == nil {
 		return manifest, errors.New("backup destination already exists; choose a new path")
@@ -84,7 +84,7 @@ func (s Store) Export(ctx context.Context, destination string) (BackupManifest, 
 		return manifest, err
 	}
 	defer root.Close()
-	f, err := os.CreateTemp(parent, ".hot-cross-buns-backup-*")
+	f, err := os.CreateTemp(parent, ".bag-of-noids-backup-*")
 	if err != nil {
 		return manifest, err
 	}
@@ -283,7 +283,7 @@ func backupContent(name string) bool {
 	if (strings.HasPrefix(rel, "agent-profiles/") || strings.HasPrefix(rel, "tasks/")) && (strings.HasSuffix(rel, ".lock") || strings.HasSuffix(rel, ".tmp")) {
 		return false
 	}
-	if strings.HasPrefix(rel, "external-actions/") && (strings.HasSuffix(rel, ".lock") || strings.HasPrefix(path.Base(rel), ".hot-cross-buns-write-")) {
+	if strings.HasPrefix(rel, "external-actions/") && (strings.HasSuffix(rel, ".lock") || strings.HasPrefix(path.Base(rel), ".bag-of-noids-write-")) {
 		return false
 	}
 	if strings.HasPrefix(rel, "files/") && (strings.HasSuffix(rel, ".lock") || strings.HasSuffix(rel, ".tmp")) {

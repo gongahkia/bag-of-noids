@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,7 +29,7 @@ func systemRootsFile() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	directory := filepath.Join(cache, "hot-cross-buns", "extension-tls")
+	directory := filepath.Join(cache, names.Data(cache), "extension-tls")
 	path := filepath.Join(directory, "roots.pem")
 	if info, err := os.Stat(path); err == nil && info.Size() > 0 && time.Since(info.ModTime()) < 24*time.Hour {
 		return filepath.EvalSymlinks(path)

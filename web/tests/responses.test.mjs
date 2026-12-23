@@ -4,7 +4,7 @@ import { responseRecords,responseReferences,selectedResponse,quoteResponse,check
 import { quotedRequest,validResponseQuote } from '../../app-host/src/response-reference.mjs';
 
 const reply={id:'a'.repeat(64),revision:3,state:'answered',response:'**Reverse** the order of this list.\n\n```js\nreturn 42;\n```'};
-const state={dialogue:[reply],messages:[{role:'Hot Cross Buns',revision_id:'rev-one',run_id:'run-one',text:'A retained answer.'}]};
+const state={dialogue:[reply],messages:[{role:'Bag of Noids',revision_id:'rev-one',run_id:'run-one',text:'A retained answer.'}]};
 test('response references bind exact loaded owners and rendered excerpts without accepting invented context',()=>{
  const refs=responseReferences(state);assert.equal(refs.length,2);assert.ok(refs.every(ref=>ref.can_fork));assert.ok(!JSON.stringify(refs).includes('retained answer'));
  const response=selectedResponse(state,refs[1].id,refs[1].digest),quote=quoteResponse(response,'Reverse the order of this list.');

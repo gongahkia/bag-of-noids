@@ -1,8 +1,8 @@
 package workrun
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 // recordedSteps returns the tool calls of the most recent earlier turn in

@@ -1,6 +1,6 @@
 # Rich Work artifacts
 
-Hot Cross Buns renders binary office artifacts from provider-independent semantic
+Bag of Noids renders binary office artifacts from provider-independent semantic
 specifications. Models never write raw ZIP or PDF bytes.
 
 ## Documents
@@ -13,7 +13,7 @@ DOCX or PDF. Built-in themes are `professional`, `minimal`, and `report`.
 An optional DOCX template may contain `{{hot-cross-buns:title}}` and `{{hot-cross-buns:body}}`
 placeholders or content controls tagged `hot-cross-buns:title` and `hot-cross-buns:body`.
 Templates with macros, binary parts, or external relationships are rejected.
-PDF uses Hot Cross Buns's deterministic layout and embedded fonts rather than claiming
+PDF uses Bag of Noids' deterministic layout and embedded fonts rather than claiming
 pixel-identical Word conversion.
 
 ## Workbooks

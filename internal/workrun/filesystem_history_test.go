@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
 )
 
 func fileHistoryPair(t *testing.T, id, path, op, version, expected string) []agent.Message {

@@ -13,7 +13,7 @@ test('mention trigger follows the caret without matching emails or quoted paths'
  assert.deepEqual(mentionQuery('Read @no suffix',8),{from:5,to:8,query:'no'});
 });
 test('workspace search returns bounded safe file selections and imports current bytes only',async()=>{
- const source=await mkdtemp(join(tmpdir(),'hcb-mentions-')),outside=await mkdtemp(join(tmpdir(),'hcb-outside-'));
+ const source=await mkdtemp(join(tmpdir(),'noids-mentions-')),outside=await mkdtemp(join(tmpdir(),'noids-outside-'));
  try{
   await mkdir(join(source,'src'));await mkdir(join(source,'node_modules'));await writeFile(join(source,'src','app.js'),'first');await writeFile(join(source,'.env'),'secret');await writeFile(join(source,'node_modules','generated.js'),'generated');await writeFile(join(outside,'private.txt'),'outside');await symlink(join(outside,'private.txt'),join(source,'linked.txt'));await symlink(outside,join(source,'linked-dir'));
   const host={context:'conversation:one',backend:{state:{source}},sessions:{switching:false},mutable(){}};const api=workspaceMentions(host);
@@ -33,7 +33,7 @@ test('workspace search returns bounded safe file selections and imports current 
  });
 
 test('working folder confines matches, recency and cached selection tokens',async()=>{
- const root=await mkdtemp(join(tmpdir(),'hcb-scoped-'));try{
+ const root=await mkdtemp(join(tmpdir(),'noids-scoped-'));try{
   const project=join(root,'sagasu'),other=join(root,'Downloads');await mkdir(project);await mkdir(other);await writeFile(join(project,'code.py'),'local');await writeFile(join(other,'outside.txt'),'outside');
   let working=root;const host={context:'conversation:scope',backend:{state:{source:root},async workspace(){return {navigation:{root,working,recent_folders:[{path:other}],recent_files:[{path:join(other,'outside.txt')}]}}}},sessions:{switching:false},mutable(){}};const api=workspaceMentions(host);
   const all=await api.search(host.context,'outside');assert.equal(all.files.length,1);const old=all.files[0].id;working=project;

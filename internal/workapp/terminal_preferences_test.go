@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/config"
 )
 
 func TestTerminalPreferencesBindChangesToCurrentReviewAndPreserveLiveTaskState(t *testing.T) {

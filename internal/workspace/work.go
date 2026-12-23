@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -67,10 +68,10 @@ func CreateWork(sourcePath, stateDir, id string, now time.Time) (Work, error) {
 		return Work{}, err
 	}
 	fingerprint := sha256.Sum256([]byte(source.Path()))
-	hotCrossBunsPath := filepath.Join(stateRoot, "hot-cross-buns")
-	workspacePath := filepath.Join(hotCrossBunsPath, "workspaces")
+	noidsPath := filepath.Join(stateRoot, names.Data(stateRoot))
+	workspacePath := filepath.Join(noidsPath, "workspaces")
 	parent := filepath.Join(workspacePath, hex.EncodeToString(fingerprint[:16]))
-	for _, directory := range []string{hotCrossBunsPath, workspacePath, parent} {
+	for _, directory := range []string{noidsPath, workspacePath, parent} {
 		if err := ensurePrivateDirectory(directory); err != nil {
 			return Work{}, err
 		}

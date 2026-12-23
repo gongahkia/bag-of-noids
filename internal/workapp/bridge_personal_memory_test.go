@@ -1,8 +1,8 @@
 package workapp
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/personalization"
+	"github.com/gongahkia/bag-of-noids/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/personalization"
 	"strings"
 	"testing"
 	"time"
@@ -15,9 +15,9 @@ func TestIntroductionAppearsAsAssistantMessageInItsOwnChatAndKeepsApprovalIndexe
 	m.primary = false
 	m.desktop.Introduction = "started"
 	m.desktop.IntroductionChat = &config.IntroductionChat{ConversationID: m.conversation, StartedAt: time.Now(), Greeting: "Hey! What should I call you?", Revision: strings.Repeat("a", 64), Proposal: map[string]string{"profile.name": "Alice"}}
-	m.messages = []message{{role: "Hot Cross Buns", text: "Existing answer"}}
+	m.messages = []message{{role: "Bag of Noids", text: "Existing answer"}}
 	state := m.BridgeState()
-	if len(state.Messages) != 2 || state.Messages[0].Text != "Existing answer" || state.Messages[1].Role != "Hot Cross Buns" || !strings.Contains(state.Messages[1].Text, "What should") {
+	if len(state.Messages) != 2 || state.Messages[0].Text != "Existing answer" || state.Messages[1].Role != "Bag of Noids" || !strings.Contains(state.Messages[1].Text, "What should") {
 		t.Fatal("welcome did not enter chat", state.Messages)
 	}
 	if state.Desktop.IntroductionChat != nil {

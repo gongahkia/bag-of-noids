@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 // A dependency pins source content and scope, not a filename or a similarity.

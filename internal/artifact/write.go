@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
-// WriteBinary stages one bounded binary artifact produced by trusted Hot Cross Buns renderers.
+// WriteBinary stages one bounded binary artifact produced by trusted Bag of Noids renderers.
 func WriteBinary(root workspace.Root, contract Contract, path string, content []byte, baseline ...[]byte) error {
 	contract = contract.Normalize()
 	if err := contract.Validate(); err != nil {

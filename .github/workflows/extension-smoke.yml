@@ -61,15 +61,15 @@ jobs:
       - name: Install pinned Playwright Chromium
         run: |
           set -euo pipefail
-          runtime="$RUNNER_TEMP/hcb-browser-eval-runtime"
+          runtime="$RUNNER_TEMP/noids-browser-eval-runtime"
           mkdir -p "$runtime"
           npm install --prefix "$runtime" --no-save --no-audit --no-fund playwright@1.56.1
           PLAYWRIGHT_BROWSERS_PATH="$runtime/browsers" "$runtime/node_modules/.bin/playwright" install --with-deps chromium
       - name: Run core extension tests
         working-directory: web
         run: |
-          runtime="$RUNNER_TEMP/hcb-browser-eval-runtime"
-          HCB_BROWSER_EVAL_RUNTIME="$runtime" PLAYWRIGHT_BROWSERS_PATH="$runtime/browsers" \
+          runtime="$RUNNER_TEMP/noids-browser-eval-runtime"
+          NOIDS_BROWSER_EVAL_RUNTIME="$runtime" PLAYWRIGHT_BROWSERS_PATH="$runtime/browsers" \
             node --test --test-concurrency=1 \
-            --test-name-pattern="shares only selected tabs|two changing sites, the side panel and HCB agree|disconnect after a real site effect" \
+            --test-name-pattern="shares only selected tabs|two changing sites, the side panel and Noids agree|disconnect after a real site effect" \
             tests/browser-extension.test.mjs

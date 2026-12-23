@@ -32,7 +32,7 @@ function browserSubscription(endpoint = 'https://fcm.googleapis.com/fcm/send/abc
 test('push payloads decrypt on the phone and carry a valid VAPID signature', async () => {
   const { ua, auth, subscription } = browserSubscription();
   assert.equal(decrypt(encrypt(subscription, '{"title":"Hi"}'), ua, auth), '{"title":"Hi"}');
-  const keys = await vapidKeys(await mkdtemp(join(tmpdir(), 'hcb-push-')));
+  const keys = await vapidKeys(await mkdtemp(join(tmpdir(), 'noids-push-')));
   const header = vapidHeader(subscription.endpoint, keys, 0);
   const [, token, k] = /^vapid t=([^,]+), k=(.+)$/.exec(header);
   assert.equal(k, keys.publicKey);
@@ -46,7 +46,7 @@ test('push payloads decrypt on the phone and carry a valid VAPID signature', asy
   assert.equal(sent.init.headers['Content-Encoding'], 'aes128gcm');
   assert.equal(JSON.parse(decrypt(sent.init.body, ua, auth)).title, 'Task finished');
   // Only the app's own notice addresses pass; anything else opens the app.
-  for (const [url, expected] of [['/#hcb-followups', '/#hcb-followups'], ['/#hcb-notice=chat&profile=p', '/#hcb-notice=chat&profile=p'], ['https://evil.example/', '/'], ['/#hcb-followups-x', '/']]) {
+  for (const [url, expected] of [['/#noids-followups', '/#noids-followups'], ['/#noids-notice=chat&profile=p', '/#noids-notice=chat&profile=p'], ['https://evil.example/', '/'], ['/#noids-followups-x', '/']]) {
     await sendPush(subscription, { title: 't', body: 'b', url }, keys, { fetcher: async (_, init) => { sent = { init }; return { ok: true, status: 201 }; } });
     assert.equal(JSON.parse(decrypt(sent.init.body, ua, auth)).url, expected, url);
   }

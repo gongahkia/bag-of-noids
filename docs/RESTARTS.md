@@ -1,6 +1,6 @@
 # Restarts
 
-What happens to a running task when Hot Cross Buns closes, crashes or restarts.
+What happens to a running task when Bag of Noids closes, crashes or restarts.
 
 1. Before each model request and each tool call, the runner saves a checkpoint (`internal/agent/checkpoint.go`): the conversation so far, the budget used, the deadline, and the call about to run.
 2. Closing the app cancels tasks with the cause `agent.ErrSuspended`. The task's record stays open. Pressing Stop is a different cause and ends the task for good.

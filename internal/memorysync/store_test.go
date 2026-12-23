@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 func temporary(t *testing.T) string {
@@ -145,7 +145,7 @@ func TestImmutablePacketsRejectTamperingAndNeverSyncCredentials(t *testing.T) {
 	a := Store{StateDir: temporary(t), Folder: temporary(t)}
 	m, _ := memory.Open(a.StateDir)
 	m.Add("fact", "A safe fact.", "", "", time.Time{})
-	os.WriteFile(filepath.Join(a.StateDir, "hot-cross-buns", "auth.json"), []byte(`{"secret":"never-share"}`), 0600)
+	os.WriteFile(filepath.Join(a.StateDir, "bag-of-noids", "auth.json"), []byte(`{"secret":"never-share"}`), 0600)
 	run(t, a)
 	files, _ := os.ReadDir(filepath.Join(a.sharedDirectory(), "changes"))
 	if len(files) == 0 {
@@ -182,7 +182,7 @@ func TestOfflineAliasCannotReviveAnAlreadyForgottenConcept(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Give that independently created record the same verified canonical subject.
-	data, err := os.ReadFile(filepath.Join(b.StateDir, "hot-cross-buns", "memory", extra.ID+".json"))
+	data, err := os.ReadFile(filepath.Join(b.StateDir, "bag-of-noids", "memory", extra.ID+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestOfflineAliasCannotReviveAnAlreadyForgottenConcept(t *testing.T) {
 	}
 	record.Subject = "preference.tone"
 	data, _ = json.Marshal(record)
-	if err = os.WriteFile(filepath.Join(b.StateDir, "hot-cross-buns", "memory", extra.ID+".json"), data, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(b.StateDir, "bag-of-noids", "memory", extra.ID+".json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err = ma.Forget(original.ID); err != nil {

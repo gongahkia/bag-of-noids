@@ -2,7 +2,7 @@ package memorysynthesis
 
 import (
 	"context"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 // The shared usage ledger remains authoritative. This additional per-pass

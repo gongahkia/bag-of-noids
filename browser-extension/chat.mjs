@@ -27,7 +27,7 @@ function messageText(node, text) {
 
 function bubble(message) {
   const row = el('article', '', message.role === 'You' ? 'mine' : '');
-  const name = message.role === 'HCB' ? 'Hot Cross Buns' : message.role;
+  const name = message.role === 'Noids' ? 'Bag of Noids' : message.role;
   row.setAttribute('aria-label', name);
   if (Date.parse(message.at)) {
     row.title = name + ' · ' + new Date(message.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
@@ -81,7 +81,7 @@ export function conversation(send) {
       }
       for (const [key, row] of rows) if (!next.has(key)) row.remove();
       if (view.paired && !next.size) {
-        next.set('welcome', el('p', 'This chat is connected to Hot Cross Buns. Ask a question here or share a tab to work on a page.', 'welcome'));
+        next.set('welcome', el('p', 'This chat is connected to Bag of Noids. Ask a question here or share a tab to work on a page.', 'welcome'));
       }
       let cursor = messages.firstChild;
       for (const row of next.values()) {
@@ -91,7 +91,7 @@ export function conversation(send) {
       rows = next;
     }
     offer.update(view.skillQuestion);
-    // Like the main chat: a breathing mark and a running time while HCB works,
+    // Like the main chat: a breathing mark and a running time while Noids works,
     // then the reply streams in behind a breathing caret.
     const working = !view.skillQuestion && !view.stream && view.chatBusy && !view.review && !view.otherReview;
     if (working && !since) since = Date.now();

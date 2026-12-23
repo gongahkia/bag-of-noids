@@ -7,14 +7,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
 )
 
 type Review struct {
@@ -49,7 +50,7 @@ type Report struct {
 }
 
 func Open(stateDir string) (Store, error) {
-	root := filepath.Join(stateDir, "hot-cross-buns", "pilot")
+	root := filepath.Join(stateDir, names.Data(stateDir), "pilot")
 	if strings.TrimSpace(stateDir) == "" {
 		return Store{}, errors.New("pilot state directory required")
 	}

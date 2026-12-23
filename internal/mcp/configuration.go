@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"strings"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // ServerConfig contains public configuration only, never credentials.
@@ -71,7 +72,7 @@ func SaveConfiguration(repository, expected string, servers []ServerConfig) (Con
 		return Configuration{}, e
 	}
 	contents, _ := json.MarshalIndent(manifest{Version: manifestVersion, Servers: servers}, "", "  ")
-	if e = root.WriteRegularFileAtomic(manifestPath, contents, maxManifest); e != nil {
+	if e = root.WriteRegularFileAtomic(names.ProjectFile(root.Path(), "mcp.json"), contents, maxManifest); e != nil {
 		return Configuration{}, e
 	}
 	return InspectConfiguration(repository)

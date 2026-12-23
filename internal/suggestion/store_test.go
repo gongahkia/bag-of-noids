@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 func TestSuggestionRemainsPendingUntilOneReviewDecision(t *testing.T) {

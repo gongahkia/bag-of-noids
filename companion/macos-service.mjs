@@ -19,8 +19,8 @@ export function launchAgent(config) {
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) throw new Error('Choose a fixed port from 1 to 65535.');
   if (config.origin && (new URL(config.origin).origin !== config.origin || new URL(config.origin).protocol !== 'https:')) throw new Error('Use an exact HTTPS origin, with no trailing slash.');
   const args = [config.node, config.entry, config.runtime, config.workspace, config.tokenFile, String(config.port)];
-  const environment = { ...hostOptions(config), HOT_CROSS_BUNS_CONFIG_DIR: config.configDir, HOT_CROSS_BUNS_STATE_DIR: config.stateDir,
-    PATH: `${dirname(config.node)}:/usr/bin:/bin:/usr/sbin:/sbin`, ...(config.origin ? { HOT_CROSS_BUNS_COMPANION_ORIGIN: config.origin } : {}) };
+  const environment = { ...hostOptions(config), BAG_OF_NOIDS_CONFIG_DIR: config.configDir, BAG_OF_NOIDS_STATE_DIR: config.stateDir,
+    PATH: `${dirname(config.node)}:/usr/bin:/bin:/usr/sbin:/sbin`, ...(config.origin ? { BAG_OF_NOIDS_COMPANION_ORIGIN: config.origin } : {}) };
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>

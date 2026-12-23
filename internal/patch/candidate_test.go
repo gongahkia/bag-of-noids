@@ -2,7 +2,7 @@ package patch
 
 import (
 	"context"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 	"os"
 	"path/filepath"
 	"testing"

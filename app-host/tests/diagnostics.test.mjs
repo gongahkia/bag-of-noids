@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { diagnostics, redact } from "../src/diagnostics.mjs";
 
 test("diagnostics collect recent logs and mask common token formats", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "hcb-diag-"));
+  const dir = await mkdtemp(join(tmpdir(), "noids-diag-"));
   try {
     const key = "sk-" + "fixture0123456789abcdef";
     await writeFile(join(dir, "chat.log"), "x".repeat(70 * 1024) + "\nlast line failed with " + key + "\napi_key=fixturesecretvalue\n");
     await writeFile(join(dir, "notes.txt"), "not a log");
-    const text = await diagnostics({ logDir: dir, snapshot: { connection: "closed", error: "Hot Cross Buns exited (2).", scheduler: { state: "stalled", owner: "app", heartbeat: "2026-12-15T00:00:00Z", restarts: 2 } }, now: new Date("2026-12-15T01:00:00Z") });
-    assert.match(text, /Chat: closed · Hot Cross Buns exited/);
+    const text = await diagnostics({ logDir: dir, snapshot: { connection: "closed", error: "Bag of Noids exited (2).", scheduler: { state: "stalled", owner: "app", heartbeat: "2026-12-15T00:00:00Z", restarts: 2 } }, now: new Date("2026-12-15T01:00:00Z") });
+    assert.match(text, /Chat: closed · Bag of Noids exited/);
     assert.match(text, /Scheduler: stalled \(app\).*restarts 2/);
     assert.match(text, /== chat\.log/);
     assert.match(text, /last line failed with \[redacted\]/);

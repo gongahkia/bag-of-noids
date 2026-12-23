@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 )
 
 type PrepareSkill struct {
@@ -52,7 +52,7 @@ func (t PrepareSkill) Execute(ctx context.Context, raw json.RawMessage) (agent.T
 		return agent.ToolResult{}, err
 	}
 	revision := skill.Revision()
-	preview := map[string]any{"setting": "routine", "action": "use", "name": skill.ID, "description": skill.Description, "parameters": args.Parameters, "procedure": procedure, "sources": skill.Routine.Sources, "effects": skill.Routine.Effects, "max_additional_model_requests": skill.Routine.MaxRequests, "max_additional_reported_tokens": skill.Routine.MaxTokens, "effect": "Use this procedure for the current task only, within its existing limits and permissions. Sources are prerequisites, not access grants. Completed work and uncertain external actions must be inspected before recovery. These limits cover HCB-managed model calls; CLI workers retain their separate execution limits."}
+	preview := map[string]any{"setting": "routine", "action": "use", "name": skill.ID, "description": skill.Description, "parameters": args.Parameters, "procedure": procedure, "sources": skill.Routine.Sources, "effects": skill.Routine.Effects, "max_additional_model_requests": skill.Routine.MaxRequests, "max_additional_reported_tokens": skill.Routine.MaxTokens, "effect": "Use this procedure for the current task only, within its existing limits and permissions. Sources are prerequisites, not access grants. Completed work and uncertain external actions must be inspected before recovery. These limits cover Noids-managed model calls; CLI workers retain their separate execution limits."}
 	approved, err := t.Review(ctx, preview)
 	if err != nil {
 		return agent.ToolResult{}, err

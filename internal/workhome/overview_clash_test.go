@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/plugins"
-	"github.com/gongahkia/hot-cross-buns/internal/steering"
+	"github.com/gongahkia/bag-of-noids/internal/plugins"
+	"github.com/gongahkia/bag-of-noids/internal/steering"
 )
 
 func TestOverviewShowsRaisedClashesAndAppliesPreferences(t *testing.T) {

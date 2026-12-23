@@ -1,3 +1,4 @@
+import { dataFolder } from '../app-host/src/names.mjs';
 import { responseReferences, selectedResponse, quoteResponse, checkQuote } from "./responses.mjs";
 import { chatControl } from './public/chat-controls.mjs';
 import { validResponseQuote, quotedRequest } from "../app-host/src/response-reference.mjs";
@@ -153,7 +154,7 @@ const headers = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
-const routes = new Set(["/routines", "/extensions", "/basket", "/hot-cross-buns", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
+const routes = new Set(["/routines", "/extensions", "/basket", "/bag-of-noids", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
 const frames = new Set(["conversation", "composer", "panel", "task_plan", "sources", "dialogue_page", "queue", "update", "check"]);
 // Inline update and quiet-check feedback only; other check controls stay in their panels.
 const browserCheckActions = new Set(["quiet_review"]);
@@ -207,12 +208,12 @@ function build() {
 }
 
 // One phone notification for the new follow-ups a check found. Tapping it
-// opens the main chat at the follow-ups card (client.mjs, #hcb-followups).
+// opens the main chat at the follow-ups card (client.mjs, #noids-followups).
 export function followupNotice(items) {
   const [first] = items;
   return items.length === 1
-    ? { title: first.section, body: first.title, tag: 'followups', url: '/#hcb-followups' }
-    : { title: `${items.length} new follow-ups`, body: items.slice(0, 3).map(item => item.title).join(' · ') + (items.length > 3 ? ' …' : ''), tag: 'followups', url: '/#hcb-followups' };
+    ? { title: first.section, body: first.title, tag: 'followups', url: '/#noids-followups' }
+    : { title: `${items.length} new follow-ups`, body: items.slice(0, 3).map(item => item.title).join(' · ') + (items.length > 3 ? ' …' : ''), tag: 'followups', url: '/#noids-followups' };
 }
 
 function projection(host, corrections, raised, avatar) {
@@ -236,7 +237,7 @@ function projection(host, corrections, raised, avatar) {
     responses: responseReferences(state),
     avatar: avatar?.current(),
     avatarIcon: avatar?.icon(),
-    // Follow-ups Hot Cross Buns raises itself, shown in the main chat only.
+    // Follow-ups Bag of Noids raises itself, shown in the main chat only.
     followups: state?.primary ? raised?.current() : undefined,
     state: state && {
       conversation_id: state.conversation_id, title: state.title, recent: state.recent_conversations,
@@ -267,7 +268,7 @@ function backgroundServiceManager(options) {
 
 export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const service = backgroundServiceManager(options);
-  const runningAsService = (options.env ?? process.env).HOT_CROSS_BUNS_WEB_SERVICE === "1";
+  const runningAsService = (options.env ?? process.env).BAG_OF_NOIDS_WEB_SERVICE === "1";
   async function manageBackgroundService(body) {
     if (!["status", "install", "remove"].includes(body.action)) throw new RequestError(400, "Choose whether to run in the background.");
     const spec = service.spec();
@@ -299,7 +300,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // The setup checklist raises the next missing setup step as a follow-up.
   // Tests that supply their own overview get it only by passing `setup`.
   const desktopNotifications = async action => JSON.parse((await helper(host.binary, ["desktop-notifications", action], { maxBytes: 4096,
-    env: { ...host.env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1", HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot } })).toString("utf8"));
+    env: { ...host.env, BAG_OF_NOIDS_INTERNAL_COMMANDS: "1", BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot } })).toString("utf8"));
   const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args),
     notifications: async () => ({ desktop: !!(await desktopNotifications('status')).enabled, phones: (await phone.pushTargets()).length }) }));
   // Follow-up outcomes go to the state folder's scorecard.jsonl, which the
@@ -370,10 +371,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
   }
   await Promise.all([buildBrowserDependencies(), avatar.ready()]);
-  const host = new Application({ ...options, env: { ...(options.env ?? process.env), HOT_CROSS_BUNS_UI_FRONTEND: 'web',
+  const host = new Application({ ...options, env: { ...(options.env ?? process.env), BAG_OF_NOIDS_UI_FRONTEND: 'web',
     // The model changes the bread through the in-chat settings tool, which
     // writes this file (work_app_bread.go); the watcher below redraws it.
-    ...(avatar.file ? { HOT_CROSS_BUNS_BREAD_FILE: resolve(avatar.file) } : {}) } });
+    ...(avatar.file ? { BAG_OF_NOIDS_BREAD_FILE: resolve(avatar.file) } : {}) } });
   const screens = options.pluginScreens ?? pluginScreens(host);
   let profile, notificationRegistration;
   const announcedReviews = new WeakMap();
@@ -419,7 +420,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const basketTimer = setInterval(async () => {
     if (closing || !host.backendStateRoot) return;
     const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json', 'jobs/definitions'].map(name =>
-      stat(join(host.backendStateRoot, 'hot-cross-buns', name)).then(file => file.mtimeMs, () => 0)));
+      stat(join(host.backendStateRoot, dataFolder(host.backendStateRoot), name)).then(file => file.mtimeMs, () => 0)));
     const news = times.join();
     if (basketNews !== undefined && news !== basketNews) void raised.refresh(true);
     basketNews = news;
@@ -671,7 +672,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (typeof options.factoryReset !== "function") throw new RequestError(409, "Factory reset isn’t available here.");
       if (body.confirm !== "RESET") throw new RequestError(400, "Type RESET to confirm.");
       const now = host.snapshot();
-      if (now.allChatsBusy || now.terminalBusy || resetting) throw new RequestError(409, "Hot Cross Buns is still working on something. Stop it, then reset.");
+      if (now.allChatsBusy || now.terminalBusy || resetting) throw new RequestError(409, "Bag of Noids is still working on something. Stop it, then reset.");
       resetting = true;
       setTimeout(() => void options.factoryReset(), 200);
       return { resetting: true };
@@ -767,7 +768,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         const saved = await draft();
         requireContext(context);
         if (host.backend.state !== state && (host.backend.state.running || host.backend.state.dialogue_busy || host.backend.state.pending_operation || host.backend.state.pending_approval || host.backend.state.panel || host.backend.state.external || activeVoiceControl(host))) {
-          throw new RequestError(409, 'Finish the current step in Hot Cross Buns before sending another voice turn.');
+          throw new RequestError(409, 'Finish the current step in Bag of Noids before sending another voice turn.');
         }
         // A popup turn keeps the typed draft and its attachments intact.
         // An explicitly selected notification update gives the spoken reply its subject.
@@ -1152,15 +1153,15 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         if (running) runningOwners.add(owner); else runningOwners.delete(owner);
         // A task that ends while no window is open would otherwise go unnoticed.
         if (wasRunning && !running) {
-          if (!streams.size && options.desktopNotify) options.desktopNotify(owner.state.title || 'Task finished', 'Your task finished. Open Hot Cross Buns to see the result.');
-          notifyPhones({ title: owner.state.title || 'Task finished', body: 'Your task finished. Open Hot Cross Buns to see the result.', tag: 'finished:' + conversation, notice: { kind: 'chat', chat: conversation }, action: 'open' });
+          if (!streams.size && options.desktopNotify) options.desktopNotify(owner.state.title || 'Task finished', 'Your task finished. Open Bag of Noids to see the result.');
+          notifyPhones({ title: owner.state.title || 'Task finished', body: 'Your task finished. Open Bag of Noids to see the result.', tag: 'finished:' + conversation, notice: { kind: 'chat', chat: conversation }, action: 'open' });
         }
         const review = reviewFor(owner.state, 'conversation:' + conversation);
         if (!review || announcedReviews.get(owner) === review.id) continue;
         announcedReviews.set(owner, review.id);
         notifyPhones({ title: 'Action needs review', body: (review.result?.title || 'Review the proposed action') + '.', tag: 'review:' + conversation, notice: { kind: 'review', id: review.id, chat: conversation }, action: 'review' });
         if (notificationRegistration) announceReview(options.notifications.executable, notificationRegistration, conversation, review.id);
-        else if (options.desktopNotify) options.desktopNotify('Action needs review', 'Open Hot Cross Buns to review the proposed action.');
+        else if (options.desktopNotify) options.desktopNotify('Action needs review', 'Open Bag of Noids to review the proposed action.');
       }
     }
     if (!streams.size) { lastFrame = Date.now(); return; }
@@ -1231,7 +1232,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     if (req.method === 'POST' && path === '/api/pair') {
       const from = req.headers.origin;
       if (req.headers['content-type'] !== 'application/json' || req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin' || !pairableOrigin(from)) {
-        throw new RequestError(403, 'Open Hot Cross Buns through your private HTTPS address to pair.');
+        throw new RequestError(403, 'Open Bag of Noids through your private HTTPS address to pair.');
       }
       let body;
       try { body = JSON.parse(await readBody(req, 2048)); } catch { throw new RequestError(400, 'Enter the code shown on your laptop.'); }
@@ -1352,7 +1353,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       // Local only: the phone never receives this computer's logs.
       if (!remote && req.method === "GET" && url.pathname === "/api/diagnostics") {
         const text = await host.diagnostics();
-        const name = "hcb-diagnostics-" + new Date().toISOString().slice(0, 19).replaceAll(":", "-") + ".txt";
+        const name = "noids-diagnostics-" + new Date().toISOString().slice(0, 19).replaceAll(":", "-") + ".txt";
         res.writeHead(200, { ...headers, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": "attachment; filename=" + name });
         return res.end(text);
       }

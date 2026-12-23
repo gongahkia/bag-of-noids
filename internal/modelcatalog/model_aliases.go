@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/config"
 )
 
 func (m Model) beginModelRename() (tea.Model, tea.Cmd) {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/approvalgrant"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/approvalgrant"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
 )
 
 func TestAlwaysAllowSkipsTheNextIdenticalCommandReview(t *testing.T) {

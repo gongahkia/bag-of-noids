@@ -1,4 +1,4 @@
-// The bread that stands for Hot Cross Buns: a small 3D character drawn with
+// The bread that stands for Bag of Noids: a small 3D character drawn with
 // three.js, in the app's top bar, on the phone and in the browser
 // extension's side panel. It looks like the 🍞 emoji come to life: a bread
 // with a face of dots and a smile, and plain stick arms and legs.

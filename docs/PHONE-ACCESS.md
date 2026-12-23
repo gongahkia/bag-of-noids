@@ -41,13 +41,13 @@ needed.
    This gives the laptop a private HTTPS address such as
    `https://laptop.tailnet-name.ts.net` that only your tailnet can reach. Do
    not use `tailscale funnel`, which is public.
-3. In Hot Cross Buns on the laptop, turn on **Allow phone access** and choose
+3. In Bag of Noids on the laptop, turn on **Allow phone access** and choose
    **Pair a phone**.
 4. On the phone, open the `https://….ts.net` address, enter the code and a name.
 5. Optional: on iOS use Share → Add to Home Screen, and on Android use Install
    app.
 
-For the phone to reach Hot Cross Buns while the app window is closed, also turn
+For the phone to reach Bag of Noids while the app window is closed, also turn
 on **Run in the background** (see [BACKGROUND-SERVICE.md](BACKGROUND-SERVICE.md)).
 
 Any other HTTPS reverse proxy that only your devices can reach works the same
@@ -73,7 +73,7 @@ later).
 - **Settings it follows:** the laptop's own Notifications setting. Turning
   phone access off stops all pushes.
 - **Scheduled jobs:** when the background supervisor delivers a job update,
-  it also writes it to `<state>/hot-cross-buns/phone-outbox.json` (the latest
+  it also writes it to `<state>/bag-of-noids/phone-outbox.json` (the latest
   50 updates). Only the web host listening for phones checks that file.
   It skips existing entries on first use and when phone access is turned
   back on. After each push attempt, it saves the sequence and update ID
@@ -93,7 +93,7 @@ Screen and opens without browser chrome.
 **Tapping a notification** opens what it is about: a finished task opens
 its chat (even one that has left the open-chat list), a review opens its
 chat with the review in view, and a scheduled update opens that update.
-Each push carries the same `#hcb-notice=` address that laptop notifications
+Each push carries the same `#noids-notice=` address that laptop notifications
 use, with the laptop's profile ID. The page refuses an address from another
 profile. When the app is already open, the service worker brings it forward
 and passes the address on. Android also shows **Review** or **Open chat**
@@ -101,7 +101,7 @@ buttons on the notification.
 
 ## Sharing into the app and photos
 
-**From another app (Android).** Once Hot Cross Buns is on the Home Screen,
+**From another app (Android).** Once Bag of Noids is on the Home Screen,
 it appears in the Share sheet. The manifest's `share_target` posts the
 shared title, text, link and files (up to 12 files and 24 MB) to `/share`.
 The service worker answers that post itself: it keeps the share in the
@@ -152,8 +152,8 @@ and WebP images are sent unchanged.
 ## Follow-ups in the main chat
 
 When a page connects, the host reads the local overview
-(`hot-cross-buns overview --json`, at most every ten minutes) and raises up to
-four items as a Hot Cross Buns message at the end of the main chat: what
+(`bag-of-noids overview --json`, at most every ten minutes) and raises up to
+four items as a Bag of Noids message at the end of the main chat: what
 needs you, steps that are due, blocked work and late checks
 (`web/followups.mjs`, `web/public/followup-card.mjs`). No model is called.
 **Ask about this** starts a message about the item in the composer.
@@ -165,7 +165,7 @@ an open page without a reload. A paired phone with notifications on gets
 **one** notification per check that finds new items (for one item: its
 section and title; for several: "N new follow-ups" and their titles).
 Tapping it opens the main chat (returning from a task chat if needed) and
-scrolls to the card (`/#hcb-followups`). It stays quiet otherwise:
+scrolls to the card (`/#noids-followups`). It stays quiet otherwise:
 
 - the first check after setting up only learns what is already pending;
 - an item is announced once, and that is remembered across restarts (the IDs
@@ -231,13 +231,13 @@ neither.
 The message box stays open on a phone while the laptop is unreachable (or the
 saved copy is showing); the send button reads **Send when your laptop
 wakes**. Messages written then wait in the phone's own browser storage
-(IndexedDB `hcb-send-later`, at most 20, text only) and appear above the box
+(IndexedDB `noids-send-later`, at most 20, text only) and appear above the box
 as **Waiting to send**. Nothing reaches the laptop until it answers.
 
 - **When they go out.** Once the page is connected again, waiting messages
   for the chat on screen are sent one by one, in the order written, through
   the ordinary send path. This needs the page to be open: iPhone browsers
-  have no background sending, so opening (or reopening) Hot Cross Buns after
+  have no background sending, so opening (or reopening) Bag of Noids after
   the laptop wakes is what sends them.
 - **Never twice.** Each message keeps the ID it was given when written. While
   it runs, the laptop takes a repeat of a recent ID (the last 64) as the same
@@ -263,7 +263,7 @@ as **Waiting to send**. Nothing reaches the laptop until it answers.
 Unpairing deletes waiting messages along with the saved state.
 
 `web/tests/phone-offline.test.mjs` checks the saved state and page copy in
-Chromium when `HCB_BROWSER_EVAL_RUNTIME` is set.
+Chromium when `NOIDS_BROWSER_EVAL_RUNTIME` is set.
 `web/tests/send-later-page.test.mjs` pairs Chromium as a phone (at
 `phone.localhost`, which browsers resolve to loopback; pairing accepts
 `http://*.localhost` for that reason) and checks that two messages written
@@ -292,7 +292,7 @@ delivery; "a paired phone hears scheduled-job updates the supervisor
 delivered" covers the outbox. `web/tests/phone-access.test.mjs` covers code expiry, lockout and single use,
 cookie checks, cross-site rejection, the laptop-only actions, removal and
 switching off. It runs against the fixture profile with `phonePort: 0`.
-In Chromium, with `HCB_BROWSER_EVAL_RUNTIME` set, `notification-open.test.mjs`
+In Chromium, with `NOIDS_BROWSER_EVAL_RUNTIME` set, `notification-open.test.mjs`
 covers opening from a notification, `phone-capture-page.test.mjs` covers a
 share and a 14 MB camera photo, and `followups-page.test.mjs` covers the
 follow-up card. `phone-share.test.mjs` covers share keys (hash-only storage,

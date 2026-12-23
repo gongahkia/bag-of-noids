@@ -84,7 +84,7 @@ export function voiceController({ authorize, transcribe, preview, previewText, c
       if (value.approval || value.plans?.some(plan => plan.state === 'queued' && plan.phase === 'review')) { cancel('Your reply needs review in the chat.'); return; }
       if (!submission?.controlReply && (value.running || value.working)) return;
       const reply = selectReply ? selectReply(value, submission) : (value.messages ?? []).slice(baseline)
-        .filter(message => message.role === 'Hot Cross Buns' && message.text && message.result?.kind !== 'approval').map(message => message.text).join('\n');
+        .filter(message => message.role === 'Bag of Noids' && message.text && message.result?.kind !== 'approval').map(message => message.text).join('\n');
       if (reply?.issue) { cancel(reply.issue); return; }
       const text = typeof reply === 'string' ? reply : reply?.text;
       if (!text) return;

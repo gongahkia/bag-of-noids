@@ -2,18 +2,19 @@ package memory
 
 import (
 	"context"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 // Cache notification is best effort. Writes stay canonical; preparation also
 // reconciles exact dependency versions and privacy rules before using a cache.
 func (s Store) notifyHistoryCache(id, goal string, origins map[string]bool) {
 	stateDir := filepath.Dir(filepath.Dir(s.root))
-	info, err := os.Lstat(filepath.Join(stateDir, "hot-cross-buns", "cache", "conversations-v1.sqlite"))
+	info, err := os.Lstat(filepath.Join(stateDir, names.Data(stateDir), "cache", "conversations-v1.sqlite"))
 	if err != nil || !info.Mode().IsRegular() {
 		return
 	}

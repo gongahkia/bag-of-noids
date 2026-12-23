@@ -1,24 +1,24 @@
-# Cheaper live voice, and talking to HCB continuously (research, 17 Dec 2026)
+# Cheaper live voice, and talking to Noids continuously (research, 17 Dec 2026)
 
 This replaces the Caramel-2 proposal (HANDOFF §4), which is set aside for
 now. The question: what is the cheapest web text-to-speech and speech-to-text
-that still feels like a conversation, and can HCB listen continuously, the
+that still feels like a conversation, and can Noids listen continuously, the
 way a phone call with Claude feels, instead of turn by turn?
 
 Nothing here is built. Prices are list prices read from vendor pages in
 December 2026. Re-check them before choosing, and treat the items under
 "Not verified" as guesses.
 
-## What HCB does today
+## What Noids does today
 
 [Browser voice](../BROWSER-VOICE.md) has a live mode built on ElevenLabs.
 Scribe v2 Realtime transcribes the microphone, ElevenLabs decides when a turn
-has ended, HCB runs the orchestrator, and then it reads the **finished**
+has ended, Noids runs the orchestrator, and then it reads the **finished**
 answer aloud with Flash v2.5. You can interrupt during playback.
 
 - **Cost:** about $1.30 for an hour of active talk, depending on plan and on
   how much the assistant says.
-- **Feel:** the main delay is not the voice. HCB waits for the whole answer
+- **Feel:** the main delay is not the voice. Noids waits for the whole answer
   before it starts speaking.
 
 ## Options, cheapest first
@@ -33,9 +33,9 @@ answer aloud with Flash v2.5. You can interrupt during playback.
 | Today | ElevenLabs Scribe v2 Realtime | ElevenLabs Flash v2.5 | ≈ $1.30 | Good, but costs more than the Flux plus Inworld setup. |
 
 Not a good fit: realtime speech-to-speech APIs (OpenAI Realtime, Gemini
-Live) used only as ears and mouth. HCB's own orchestrator writes the answer,
+Live) used only as ears and mouth. Noids' own orchestrator writes the answer,
 and those APIs don't reliably read out injected text word for word. They
-would also bypass HCB's tools and approvals.
+would also bypass Noids' tools and approvals.
 
 **Recommendation:** Deepgram Flux for ears and Inworld TTS-2 Flash for the
 mouth, with the on-laptop setup as a free fallback. Make the TTS vendor a
@@ -54,7 +54,7 @@ Most of the improvement comes from the design below, not from the vendor.
    speculatively. If speech resumes (`TurnResumed`), cancel that turn and
    drop its output. On `EndOfTurn`, commit. This saves a few hundred
    milliseconds per turn. Speculative turns must not run tools that change
-   anything: hold them until commit, which HCB's approval gate already does
+   anything: hold them until commit, which Noids' approval gate already does
    for writes.
 3. **Speak while the answer is still being written.** Pass the orchestrator's
    streamed text through a sentence splitter: cut on `. ! ?` or a newline

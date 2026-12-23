@@ -1,3 +1,4 @@
+import { dataFolder } from './names.mjs';
 import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -37,23 +38,23 @@ export class Application extends EventEmitter {
     this.userData = resolve(userData);
     this.stateRoot = stateDirectory(env);
     this.backendStateRoot = backendStateDirectory(env, this.workspace);
-    this.uploads = new UploadStore(join(this.stateRoot, "hot-cross-buns", "uploads"));
-    this.files = new FileStore(join(this.stateRoot, "hot-cross-buns", "files"));
-    this.exports = new ExportStore([join(this.stateRoot, "hot-cross-buns"), this.userData]);
+    this.uploads = new UploadStore(join(this.stateRoot, dataFolder(this.stateRoot), "uploads"));
+    this.files = new FileStore(join(this.stateRoot, dataFolder(this.stateRoot), "files"));
+    this.exports = new ExportStore([join(this.stateRoot, dataFolder(this.stateRoot)), this.userData]);
     this.preferences = new TerminalPreferences(this);
     const draftRoot = join(this.userData, "drafts");
     this.drafts = new DraftStore(join(draftRoot, `${createHash("sha256").update(this.stateRoot).digest("hex")}.json`));
     this.reading = new ReadingStore(join(this.userData, "reading", createHash("sha256").update(this.stateRoot).digest("hex")));
-    this.env = { ...env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1", HOT_CROSS_BUNS_DESKTOP_DRAFT_DIR: draftRoot, HOT_CROSS_BUNS_DESKTOP_UPLOAD_DIR: this.uploads.root };
+    this.env = { ...env, BAG_OF_NOIDS_INTERNAL_COMMANDS: "1", BAG_OF_NOIDS_DESKTOP_DRAFT_DIR: draftRoot, BAG_OF_NOIDS_DESKTOP_UPLOAD_DIR: this.uploads.root };
     if (process.platform === "win32") {
-      this.env.HOT_CROSS_BUNS_STATE_DIR = this.stateRoot;
-      for (const key of ["HOT_CROSS_BUNS_CONFIG_DIR", "XDG_CONFIG_HOME"]) if (env[key]?.trim()) this.env[key] = resolve(env[key]);
+      this.env.BAG_OF_NOIDS_STATE_DIR = this.stateRoot;
+      for (const key of ["BAG_OF_NOIDS_CONFIG_DIR", "XDG_CONFIG_HOME"]) if (env[key]?.trim()) this.env[key] = resolve(env[key]);
     }
     this.sessions = new Sessions(request => new Backend(this.binary, this.workspace, {
-      ...this.env, HOT_CROSS_BUNS_UI_SESSION_HOST: "1",
-      HOT_CROSS_BUNS_UI_VIEW_ORIGIN: request.view ? request.origin_conversation_id || "" : "",
-      HOT_CROSS_BUNS_UI_BOOT_MODE: request.new ? "new" : request.view ? "view" : "",
-      HOT_CROSS_BUNS_UI_START_SOURCE: request.source || (request.new || request.view ? this.sessions.current?.state?.source || "" : ""),
+      ...this.env, BAG_OF_NOIDS_UI_SESSION_HOST: "1",
+      BAG_OF_NOIDS_UI_VIEW_ORIGIN: request.view ? request.origin_conversation_id || "" : "",
+      BAG_OF_NOIDS_UI_BOOT_MODE: request.new ? "new" : request.view ? "view" : "",
+      BAG_OF_NOIDS_UI_START_SOURCE: request.source || (request.new || request.view ? this.sessions.current?.state?.source || "" : ""),
     }, ["ui-backend", request.goal ? "" : request.conversation_id || "", request.goal ? request.conversation_id : ""], { logDir: join(this.userData, "logs") }));
     this.sessions.on("change", () => this.emit("change", this.snapshot()));
   }
@@ -72,8 +73,8 @@ export class Application extends EventEmitter {
     const running = new Set();
     // Malformed journals defer cleanup rather than deleting potentially admitted inputs.
     try {
-		await withProfileMaintenance(this.binary, { ...this.env, HOT_CROSS_BUNS_STATE_DIR: this.backendStateRoot }, async assertOwned => {
-      const retained = await retainedRequestUploads(join(this.backendStateRoot, "hot-cross-buns", "conversations"), id => running.add(id));
+		await withProfileMaintenance(this.binary, { ...this.env, BAG_OF_NOIDS_STATE_DIR: this.backendStateRoot }, async assertOwned => {
+      const retained = await retainedRequestUploads(join(this.backendStateRoot, dataFolder(this.backendStateRoot), "conversations"), id => running.add(id));
       const saved = await this.drafts.request({ action: "list" });
       for (const draft of saved.drafts) for (const file of draft.uploads ?? []) retained.add(file.id);
       assertOwned(); await this.uploads.prune(Date.now(), retained, assertOwned);
@@ -84,7 +85,7 @@ export class Application extends EventEmitter {
     if (this.startScheduler && !this.scheduler) {
       // The Go supervisor owns its profile lock and claims; an existing login
       // service wins ownership. Only this child is stopped with this browser host.
-      this.scheduler = new SchedulerKeeper({ binary: this.binary, cwd: this.workspace, env: { ...this.env, HOT_CROSS_BUNS_STATE_DIR: this.backendStateRoot },
+      this.scheduler = new SchedulerKeeper({ binary: this.binary, cwd: this.workspace, env: { ...this.env, BAG_OF_NOIDS_STATE_DIR: this.backendStateRoot },
         stateRoot: this.backendStateRoot, logDir: join(this.userData, "logs") });
       this.scheduler.start();
       this.scheduler.watch(() => this.emit("change", this.snapshot()));
@@ -203,13 +204,13 @@ export class Application extends EventEmitter {
     if (!this.sessions.canOpen(id)) throw new Error("This chat is no longer in the open-chat list.");
     await this.sessions.open({ conversation_id: id });
   }
-  async version() { return (await helper(this.binary, ["--version"], { maxBytes: 4096 })).toString("utf8").trim().replace("hot-cross-buns ", "Hot Cross Buns "); }
+  async version() { return (await helper(this.binary, ["--version"], { maxBytes: 4096 })).toString("utf8").trim().replace("bag-of-noids ", "Bag of Noids "); }
   async prepareComposerEditor(context, text) {
     this.mutable();
     if (context !== this.context || this.backend.state?.panel || this.backend.state?.running || this.backend.state?.pending_approval) throw new Error("Return to the idle conversation before editing its draft externally.");
     const owner = this.backend;
     await owner.prepareComposerEditor(text);
-    if (owner !== this.backend || owner.state?.external?.kind !== "editor") throw new Error(owner.state?.notice || "Hot Cross Buns could not prepare the composer editor. Your draft is kept.");
+    if (owner !== this.backend || owner.state?.external?.kind !== "editor") throw new Error(owner.state?.notice || "Bag of Noids could not prepare the composer editor. Your draft is kept.");
   }
   async runExternal() {
     const owner = this.backend, context = this.context, job = owner?.state?.external;
@@ -217,8 +218,8 @@ export class Application extends EventEmitter {
     this.terminalBusy = true; this.emit("change", this.snapshot());
     let failure = "";
     try {
-      const environment = { ...this.env, HOT_CROSS_BUNS_INTERNAL_COMMANDS: "1" };
-      for (const entry of job.env ?? []) if (/^(HOT_CROSS_BUNS_STATE_DIR|HOT_CROSS_BUNS_CONFIG_DIR)=/.test(entry)) { const split = entry.indexOf("="); environment[entry.slice(0, split)] = entry.slice(split + 1); }
+      const environment = { ...this.env, BAG_OF_NOIDS_INTERNAL_COMMANDS: "1" };
+      for (const entry of job.env ?? []) if (/^(BAG_OF_NOIDS_STATE_DIR|BAG_OF_NOIDS_CONFIG_DIR)=/.test(entry)) { const split = entry.indexOf("="); environment[entry.slice(0, split)] = entry.slice(split + 1); }
       await new Promise((resolve, reject) => {
         const child = spawn(job.program, job.args ?? [], { cwd: job.dir || this.workspace, env: environment, stdio: "inherit", windowsHide: false });
         child.once("error", reject);
@@ -234,7 +235,7 @@ export class Application extends EventEmitter {
   // Closing takes seconds. From the first moment, nothing is started again.
   closing() { this.sessions.closing(); this.scheduler?.closing(); }
   async close() {
-    if (this.terminalBusy) throw new Error("Finish or cancel the external step before closing Hot Cross Buns.");
+    if (this.terminalBusy) throw new Error("Finish or cancel the external step before closing Bag of Noids.");
     this.closing();
     for (const owner of this.sessions.workers) if (!owner.closed && owner.state?.external?.kind === "editor") await owner.completeExternal("The editor was canceled before launch.");
     await this.scheduler?.stop();

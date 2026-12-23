@@ -1,6 +1,6 @@
 # Running in the background
 
-Hot Cross Buns can keep running after its window closes, so chat, scheduled
+Bag of Noids can keep running after its window closes, so chat, scheduled
 work, connector triggers and notifications stay available. Turn it on in
 **Settings → This device → Run in the background**, or from a checkout:
 
@@ -13,13 +13,13 @@ per-user service:
 
 | System | Service | Log |
 | --- | --- | --- |
-| macOS | LaunchAgent `com.hot-cross-buns.web` in `~/Library/LaunchAgents` | `~/Library/Application Support/Hot Cross Buns/logs/service.log` |
+| macOS | LaunchAgent `com.hot-cross-buns.web` in `~/Library/LaunchAgents` | `~/Library/Application Support/Bag of Noids/logs/service.log` |
 | Linux | systemd user unit `hot-cross-buns-web.service` | `journalctl --user -u hot-cross-buns-web.service` |
-| Windows | Task Scheduler task "Hot Cross Buns" at logon, running a wrapper script that restarts after a crash | `%APPDATA%\Hot Cross Buns\logs\service.log` |
+| Windows | Task Scheduler task "Bag of Noids" at logon, running a wrapper script that restarts after a crash | `%APPDATA%\Bag of Noids\logs\service.log` |
 
 It runs only while the computer is on and the user is signed in. It listens on
 `127.0.0.1` only, like `make run`. The service file carries `PATH` and the
-Hot Cross Buns configuration variables so installed agent CLIs (Codex, Pi, …)
+Bag of Noids configuration variables so installed agent CLIs (Codex, Pi, …)
 are found; it copies no other environment. A second start on the same port
 prints the running address instead of failing.
 
@@ -66,7 +66,7 @@ text file, with common token formats masked, for the person to read first.
 helpers, installs production Node packages, and packages a folder that needs
 only Node 24 to run (`node web/main.mjs`). A tag run attaches the bundles and
 `SHA256SUMS` to a **draft** release for a maintainer to review and publish. If
-the repository has the `HOT_CROSS_BUNS_GOOGLE_DESKTOP_CLIENT_ID` and `_SECRET`
+the repository has the `BAG_OF_NOIDS_GOOGLE_DESKTOP_CLIENT_ID` and `_SECRET`
 secrets (a Google Desktop app client), the bundles offer one-step Google
 sign-in; otherwise people add their own client as before.
 
@@ -75,7 +75,7 @@ certificate, and Windows and Intel Mac bundles need their own runners and
 native packages. Without a verified Google app, Google shows an "unverified
 app" warning and limits the number of users.
 
-## Where to host HCB
+## Where to host Noids
 
 Keep the personal assistant on the computer where you use your files, model
 logins and browser. The Node app manages local processes and a persistent
@@ -86,7 +86,7 @@ machine. Those boundaries are part of the design.
 For access from your phone, keep the desktop port private. Use the separate
 [paired phone listener](PHONE-ACCESS.md) over
 [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve).
-Restrict access in the tailnet, retain HCB's device pairing and leave
+Restrict access in the tailnet, retain Noids' device pairing and leave
 public Funnel off. With a sleeping or disconnected host, phone requests
 and background work must wait for the host to return.
 
@@ -110,13 +110,13 @@ provisioned or tested.
 **Settings → This device → Notifications** (on by default) controls native
 system notifications:
 
-- scheduled results (supervisor, `cmd/hot-cross-buns/desktop_notification.go`);
+- scheduled results (supervisor, `cmd/bag-of-noids/desktop_notification.go`);
 - an action waiting for review;
-- a task that finishes while no Hot Cross Buns window is open.
+- a task that finishes while no Bag of Noids window is open.
 
 | System | Mechanism |
 | --- | --- |
-| macOS | the bundled `HCBNotifications.app` (opens the exact review or update when clicked); `osascript` when the helper is absent |
+| macOS | the bundled `NoidsNotifications.app` (opens the exact review or update when clicked); `osascript` when the helper is absent |
 | Linux | `notify-send` |
 | Windows | a PowerShell toast; title and body travel as base64 literals so untrusted text never becomes script |
 

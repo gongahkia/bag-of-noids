@@ -3,7 +3,7 @@ package eval
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/telemetry"
+	"github.com/gongahkia/bag-of-noids/internal/telemetry"
 	"io"
 	"net/http"
 	"net/http/httptest"

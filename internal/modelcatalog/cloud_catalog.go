@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	modelprovider "github.com/gongahkia/hot-cross-buns/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	modelprovider "github.com/gongahkia/bag-of-noids/internal/model"
 )
 
 func (m Model) cloudModels() []cloudModelEntry {
@@ -70,16 +70,16 @@ func prependModelIfMissing(models []string, model string) []string {
 }
 
 func cloudProviderStatus(provider modelprovider.Provider, store auth.Store, storeErr error, cached map[string]StoredCredentialStatus) string {
-	if status, ok := cached[hotCrossBunsCredentialCacheKey(string(provider))]; ok && status.Present && status.Kind == "API key" {
+	if status, ok := cached[noidsCredentialCacheKey(string(provider))]; ok && status.Present && status.Kind == "API key" {
 		if status.Expired {
 			return "stored credential expired"
 		}
-		return "Hot Cross Buns credential stored"
+		return "Bag of Noids credential stored"
 	}
 	if storeErr == nil {
-		credential, found, err := store.Read(hotCrossBunsCredentialCacheKey(string(provider)))
+		credential, found, err := store.Read(noidsCredentialCacheKey(string(provider)))
 		if err == nil && found && credential.IsAPIKey() {
-			return "Hot Cross Buns credential stored"
+			return "Bag of Noids credential stored"
 		}
 	}
 	if environment := modelprovider.APIKeyEnvironment(provider); environment != "" && strings.TrimSpace(os.Getenv(environment)) != "" {

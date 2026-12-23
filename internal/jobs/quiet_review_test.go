@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
 )
 
 func TestQuietReviewGuardsConcurrentAssessmentsAndRetainsAttempt(t *testing.T) {

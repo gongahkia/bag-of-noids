@@ -1,23 +1,23 @@
 # Full Work evaluation
 
-**Interface status:** Hot Cross Buns runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
+**Interface status:** Bag of Noids runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
 
-`hot-cross-buns work eval` evaluates target `work.v1` through the actual Work service,
+`bag-of-noids work eval` evaluates target `work.v1` through the actual Work service,
 manager, supervisor, Code adapter, tools, contracts, history, and delivery
-store. It is Hot Cross Buns's only product evaluation runtime.
+store. It is Bag of Noids' only product evaluation runtime.
 
 ## Local experiments
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval validate internal/eval/testdata/work-v1/dataset.json
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval run internal/eval/testdata/work-v1/dataset.json \
-  --id enabled --attempts 2 --report-dir /tmp/hot-cross-buns-enabled
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval run internal/eval/testdata/work-v1/dataset.json \
-  --id holdout --split held-out --attempts 2 --report-dir /tmp/hot-cross-buns-holdout
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval run internal/eval/testdata/work-v1/dataset.json \
-  --id disabled --attempts 2 --delegation=false --report-dir /tmp/hot-cross-buns-disabled
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval compare /tmp/hot-cross-buns-disabled/experiment.json /tmp/hot-cross-buns-enabled/experiment.json
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval show /tmp/hot-cross-buns-enabled/experiment.json
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval validate internal/eval/testdata/work-v1/dataset.json
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval run internal/eval/testdata/work-v1/dataset.json \
+  --id enabled --attempts 2 --report-dir /tmp/bag-of-noids-enabled
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval run internal/eval/testdata/work-v1/dataset.json \
+  --id holdout --split held-out --attempts 2 --report-dir /tmp/bag-of-noids-holdout
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval run internal/eval/testdata/work-v1/dataset.json \
+  --id disabled --attempts 2 --delegation=false --report-dir /tmp/bag-of-noids-disabled
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval compare /tmp/bag-of-noids-disabled/experiment.json /tmp/bag-of-noids-enabled/experiment.json
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval show /tmp/bag-of-noids-enabled/experiment.json
 ```
 
 
@@ -31,7 +31,7 @@ local comparisons.
 make runtime
 node scripts/work-eval-pair.mjs internal/eval/testdata/user-work-v4/dataset.json \
   --provider PROVIDER --model MODEL --case payout-reconciliation \
-  --max-model-requests 12 --timeout-seconds 150 --report-dir /tmp/hcb-paired
+  --max-model-requests 12 --timeout-seconds 150 --report-dir /tmp/noids-paired
 ```
 
 Use a new report directory for each experiment. For example,
@@ -75,7 +75,7 @@ follow-ups with frozen project configuration, live approvals/control, scheduling
 crash boundaries, and apply-time conflicts.
 
 The separate [User Work benchmark](USER_WORK_BENCHMARK.md) contains eight
-non-coding tasks with small realistic source folders. It probes whether Hot Cross Buns
+non-coding tasks with small realistic source folders. It probes whether Bag of Noids
 can finish source comparison, action extraction, exact arithmetic, table
 reconciliation, uncertainty handling, untrusted-source handling, continuation,
 and CSV cleanup. Its scripted turns calibrate the harness and graders; live
@@ -132,14 +132,14 @@ blocked before Work separately.
 
 ```sh
 make runtime
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 runtime/hot-cross-buns-runtime work eval run \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 runtime/bag-of-noids-runtime work eval run \
   internal/eval/testdata/specialist-routing-v1/dataset.json \
-  --cli-fixtures --split all --id routing-control --report-dir /tmp/hcb-routing-control
+  --cli-fixtures --split all --id routing-control --report-dir /tmp/noids-routing-control
 
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 runtime/hot-cross-buns-runtime work eval run \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 runtime/bag-of-noids-runtime work eval run \
   internal/eval/testdata/specialist-routing-v1/dataset.json \
   --live --provider PROVIDER --model MODEL --cli-fixtures --agent-loop --split held-out \
-  --max-model-requests 70 --timeout-seconds 450 --id routing-live --report-dir /tmp/hcb-routing-live
+  --max-model-requests 70 --timeout-seconds 450 --id routing-live --report-dir /tmp/noids-routing-live
 ```
 
 `--cli-fixtures` launches controlled read-only programs through the real Codex
@@ -165,8 +165,8 @@ Run the release gate against the model saved as the profile default.
 
 ```sh
 make runtime
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 runtime/hot-cross-buns-runtime work eval manager-gate \
-  --report-dir /tmp/hcb-manager-qualification
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 runtime/bag-of-noids-runtime work eval manager-gate \
+  --report-dir /tmp/noids-manager-qualification
 ```
 
 To compare a second configured local model, add `--provider PROVIDER --model MODEL`
@@ -241,10 +241,10 @@ entailment and cost are not inferred from those counters.
 ## Budgeted live execution
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval run internal/eval/testdata/work-v1/dataset.json \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval run internal/eval/testdata/work-v1/dataset.json \
   --id live-baseline --live --provider PROVIDER --model MODEL \
   --max-model-requests 256 --timeout-seconds 1800 --attempts 2 \
-  --report-dir /tmp/hot-cross-buns-live-baseline
+  --report-dir /tmp/bag-of-noids-live-baseline
 ```
 
 Provider, model, request budget, and wall budget are mandatory with `--live`.
@@ -274,11 +274,11 @@ and evidence, not the producing agent's private transcript. Nonzero scores must
 cite text actually present in the judging input.
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval judge-rubric /tmp/hot-cross-buns-live-baseline/experiment.json \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval judge-rubric /tmp/bag-of-noids-live-baseline/experiment.json \
   --live --rubric internal/eval/testdata/work-v1/synthesis-rubric.json \
   --provider JUDGE_PROVIDER --model JUDGE_MODEL \
   --max-model-requests 32 --timeout-seconds 300 --output /tmp/judgements.json
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval calibrate-rubric /tmp/judgements.json /tmp/human-scores.json
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval calibrate-rubric /tmp/judgements.json /tmp/human-scores.json
 ```
 
 `judge-rubric --live` explicitly sends retained textual artifact/evidence content
@@ -291,7 +291,7 @@ calibration or live synthesis-quality result is claimed by the local corpus.
 
 ## Optional export
 
-`HOT_CROSS_BUNS_OTLP_ENDPOINT` enables bounded metadata-only OTLP HTTP/JSON export at the
+`BAG_OF_NOIDS_OTLP_ENDPOINT` enables bounded metadata-only OTLP HTTP/JSON export at the
 end of Work. Parent/child, model attempts, tools, and sealing are represented in
 local trace v1. Prompts, arguments, source contents, and private replay are
 excluded. The trace retains exporter errors; exporter failure does not replace
@@ -300,7 +300,7 @@ explicit. The OTLP endpoint can target a compatible collector, including a
 Langfuse pipeline, without another custom runtime.
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work eval export-langsmith /tmp/hot-cross-buns-enabled/experiment.json
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work eval export-langsmith /tmp/bag-of-noids-enabled/experiment.json
 ```
 
 This command requires `LANGSMITH_API_KEY`; `LANGSMITH_ENDPOINT` can override the

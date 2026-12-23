@@ -1,11 +1,11 @@
-# Engineering review: what limits HCB as a product
+# Engineering review: what limits Noids as a product
 
 15 December 2026. A read-only review of the Go runtime, the Node host, the
 web app and the browser extension. Nothing was run for it. Each finding
 below was checked against the cited code; items marked *inferred* were not.
 
 The question was which engineering gaps or decisions most limit how useful
-Hot Cross Buns is as a daily personal assistant.
+Bag of Noids is as a daily personal assistant.
 
 ## Who can use it at all
 
@@ -128,7 +128,7 @@ Hot Cross Buns is as a daily personal assistant.
 
 **13. Extension tests never run in CI, and the long ones are fragile.** Small to medium.
 - Evidence:
-  - All 33 Playwright tests skip unless `HCB_BROWSER_EVAL_RUNTIME` is set, and CI does not set it.
+  - All 33 Playwright tests skip unless `NOIDS_BROWSER_EVAL_RUNTIME` is set, and CI does not set it.
   - The "Memory skills" journey fits two app starts, two browser profiles and visual checks into one 80 s budget, with fixed 15 s waits. On this Mac it timed out while the draft was in fact correct.
 - Direction: a CI job with the runtime at concurrency 1, split long journeys, and scale timeouts by a machine factor.
 
@@ -223,7 +223,7 @@ The 13 items the owner signed off (see
 All are local commits; nothing was pushed; no README changed.
 
 **Testing is not finished.** The owner asked to keep memory free for other
-work, so the full web suite and the full `cmd/hot-cross-buns` Go package
+work, so the full web suite and the full `cmd/bag-of-noids` Go package
 were not run after the last items. The memory guard stopped the full `cmd`
 package twice before that. What was run is below; everything else is
 written but unrun.

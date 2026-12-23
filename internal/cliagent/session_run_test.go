@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/patch"
+	"github.com/gongahkia/bag-of-noids/internal/patch"
 )
 
 func TestSessionRetainsNativeHomeCheckoutAndTrustedPatches(t *testing.T) {

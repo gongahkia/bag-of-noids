@@ -63,7 +63,7 @@ final class VoicePopup: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
         view.navigationDelegate = self
         view.uiDelegate = self
         view.configuration.userContentController.add(self, name: "voicePopup")
-        panel.title = "Hot Cross Buns Voice"
+        panel.title = "Bag of Noids Voice"
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -117,7 +117,7 @@ final class VoicePopup: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
         }
         panel.ignoresMouseEvents = false
         panel.orderFrontRegardless()
-        if ready { view.evaluateJavaScript("window.hcbVoicePopup.show()", completionHandler: nil) }
+        if ready { view.evaluateJavaScript("window.noidsVoicePopup.show()", completionHandler: nil) }
     }
 
     private func dismiss() {
@@ -125,7 +125,7 @@ final class VoicePopup: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
         presented = false
         let closing = presentation
         panel.ignoresMouseEvents = true
-        if ready { view.evaluateJavaScript("window.hcbVoicePopup.hide()", completionHandler: nil) }
+        if ready { view.evaluateJavaScript("window.noidsVoicePopup.hide()", completionHandler: nil) }
         let delay: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.17
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.presentation == closing, !self.presented else { return }
@@ -139,7 +139,7 @@ final class VoicePopup: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
         switch command {
         case "ready":
             ready = true
-            if presented { view.evaluateJavaScript("window.hcbVoicePopup.show()", completionHandler: nil) }
+            if presented { view.evaluateJavaScript("window.noidsVoicePopup.show()", completionHandler: nil) }
         case "close": dismiss()
         case "open-chat":
             dismiss()

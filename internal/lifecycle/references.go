@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
 )
 
 func (s Store) ensureIdle() error {

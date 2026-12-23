@@ -183,14 +183,14 @@ test('automatic file edits follow the active chat and respect dismissal for the 
 });
 
 test('a chat can follow a linked task journal without reading unrelated edits', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'hcb-edit-journal-'));
+  const root = await mkdtemp(join(tmpdir(), 'noids-edit-journal-'));
   const digest = text => createHash('sha256').update(text).digest('hex');
   const id = '01700000000000000000-aaaaaaaaaaaaaaaa';
   const backend = { state: { conversation_id: 'main', dialogue: [{ task_chat: 'child' }] } };
   const host = { backend, backendStateRoot: root, sessions: { workers: new Set() } };
   try {
     for (const source of ['child', 'unrelated']) {
-      const folder = join(root, 'hot-cross-buns', 'agent-changes', digest(source));
+      const folder = join(root, 'bag-of-noids', 'agent-changes', digest(source));
       await mkdir(folder, { recursive: true });
       const revision = text => ({ sha256: digest(text), data: Buffer.from(text).toString('base64') });
       const before = revision('before'), after = revision('after');
@@ -211,7 +211,7 @@ test('bulk edits open ordinary file tabs with marked targets and dismiss the his
   const sidebar = localBrowser();
   document.body.append(sidebar.element);
   const resources = ['src/a.ts', 'src/b.ts', 'tests/a.test.ts'].map(path => ({ path, before: 'a', after: 'b' }));
-  const operation = { id: 'edit', agent: 'HCB', scope: 'Staged code', state: 'committed', resources };
+  const operation = { id: 'edit', agent: 'Noids', scope: 'Staged code', state: 'committed', resources };
   try {
     sidebar.openActivity({ context: 'conversation', request: async body => body.id
       ? { before: 'a', after: 'b', original: textView('let oldName = 1;', 'ts'), result: textView('let newName = 1;', 'ts') }
@@ -235,7 +235,7 @@ test('bulk edits open ordinary file tabs with marked targets and dismiss the his
 test('the existing sidebar opens the recorded command in its terminal output tab',async()=>{
   const sidebar=localBrowser();
   document.body.append(sidebar.element);
-  const operation={id:'command-1',agent:'Hot Cross Buns',scope:'Staged code',state:'failed',command:{argv:['formatter'],exit_code:7}};
+  const operation={id:'command-1',agent:'Bag of Noids',scope:'Staged code',state:'failed',command:{argv:['formatter'],exit_code:7}};
   sidebar.openActivity({context:'conversation',request:async body=>body.id?{...operation,error:'Command failed',command:{...operation.command,output:'real output',truncated:true}}:{operations:[operation]}});
   await turn();
   const output=[...sidebar.element.querySelectorAll('button')].find(node=>node.textContent==='Open output');

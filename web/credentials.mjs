@@ -4,7 +4,7 @@
 // and one item per sign-in holds its password. Nothing is written to the
 // profile's files. Writes go to `security -i` on stdin, so a password never
 // appears in a process list or a log. Tests pass a directory instead
-// (HCB_TEST_SECRETS_DIR) and never touch the real Keychain.
+// (NOIDS_TEST_SECRETS_DIR) and never touch the real Keychain.
 //
 // The page only ever sees sites and masked usernames (`list`), or one full
 // username while its details are open (`details`). The password leaves this
@@ -85,7 +85,7 @@ function keychain() {
     get: account => new Promise(resolve => execFile('/usr/bin/security', ['find-generic-password', '-s', service, '-a', account, '-w'],
       { timeout: 10000, maxBuffer: 256 * 1024 }, (error, stdout) => resolve(error ? null : decode(stdout.trim())))),
     set: (account, value) => security('add-generic-password -U -s ' + quote(service) + ' -a ' + quote(account) +
-      ' -l ' + quote('Hot Cross Buns sign-in') + ' -w ' + quote(Buffer.from(value, 'utf8').toString('base64')) + '\n'),
+      ' -l ' + quote('Bag of Noids sign-in') + ' -w ' + quote(Buffer.from(value, 'utf8').toString('base64')) + '\n'),
     remove: account => new Promise(resolve => execFile('/usr/bin/security', ['delete-generic-password', '-s', service, '-a', account], { timeout: 10000 }, () => resolve())),
   };
 }
@@ -100,7 +100,7 @@ function directory(root) {
 }
 
 function backendFor(env) {
-  if (env.HCB_TEST_SECRETS_DIR) return directory(join(env.HCB_TEST_SECRETS_DIR, 'passwords'));
+  if (env.NOIDS_TEST_SECRETS_DIR) return directory(join(env.NOIDS_TEST_SECRETS_DIR, 'passwords'));
   if (process.platform !== 'darwin') {
     const unavailable = async () => fail('Saving passwords needs the macOS Keychain.', 409);
     return { get: async () => null, set: unavailable, remove: async () => {} };

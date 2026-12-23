@@ -230,7 +230,7 @@ func (t *Task) ExecuteFile(ctx context.Context, operation, path, content, expect
 		if _, err := rand.Read(token); err != nil {
 			return out, err
 		}
-		temporary := filepath.Join(filepath.Dir(rel), ".hcb-"+hex.EncodeToString(token))
+		temporary := filepath.Join(filepath.Dir(rel), ".noids-"+hex.EncodeToString(token))
 		file, err := root.OpenFile(temporary, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 		if err != nil {
 			return out, err
@@ -295,7 +295,7 @@ func (t *Task) ExecuteFile(ctx context.Context, operation, path, content, expect
 		}
 		for _, protected := range t.store.protected {
 			if contains(target, protected) {
-				return out, errors.New("cannot delete a folder containing HCB control records")
+				return out, errors.New("cannot delete a folder containing Noids control records")
 			}
 		}
 		info, err := root.Lstat(rel)

@@ -4,14 +4,14 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
 )
 
 // MaxAgentModels bounds each of the approved and rejected agent model lists.
 const MaxAgentModels = 256
 
 // IsAgentModelProvider reports whether provider names a route whose models
-// HCB finds on this computer (Pi logins and installed ACP agents). Those
+// Noids finds on this computer (Pi logins and installed ACP agents). Those
 // models reach the model picker only once the user adds them in Models.
 func IsAgentModelProvider(provider string) bool {
 	return provider == cliagent.PiModelProvider || provider == cliagent.ACPModelProvider

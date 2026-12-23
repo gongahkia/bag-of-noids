@@ -25,7 +25,7 @@ function date(value) {
 }
 export function memoryPane({ request, manage, useSkill, initialCategory = 'Preferences' }) {
   const root = element('section', undefined, 'memory-pane-content');
-  root.append(element('p', 'Manage what Hot Cross Buns remembers across chats.', 'hint'));
+  root.append(element('p', 'Manage what Bag of Noids remembers across chats.', 'hint'));
   const form = element('form', undefined, 'memory-search');
   const search = element('input');
   search.type = 'search'; search.placeholder = 'Search this section…'; search.setAttribute('aria-label', 'Search memory');
@@ -98,7 +98,7 @@ export function memoryPane({ request, manage, useSkill, initialCategory = 'Prefe
     const visibleEntries = catalog.entries.filter(topic => topic.kind !== 'note');
     if (!visibleEntries.length) list.append(element('p', search.value ? 'No matching items in this section.' :
       category === 'Routines' ? 'Nothing here yet. Ask in chat to save a skill, such as “Save this as a skill”.' :
-      'Nothing here yet. Tell HCB in chat, such as “Remember that I prefer mornings”, or choose Add memory.', 'memory-empty hint'));
+      'Nothing here yet. Tell Noids in chat, such as “Remember that I prefer mornings”, or choose Add memory.', 'memory-empty hint'));
     for (const name of categories) {
       const entries = visibleEntries.filter(topic => topic.category === name);
       if (!entries.length) continue;

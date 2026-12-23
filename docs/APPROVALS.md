@@ -25,7 +25,7 @@ choices.
 | App settings changes | this setting and action | `approvalgrant` |
 
 `approvalgrant` keeps its rules in
-`<state>/hot-cross-buns/approval-grants/grants.json`
+`<state>/bag-of-noids/approval-grants/grants.json`
 (`internal/approvalgrant`, scope rules in `internal/workrun/approval_rules.go`).
 
 ## Always asks

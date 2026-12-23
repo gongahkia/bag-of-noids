@@ -1,6 +1,6 @@
 // A paired phone writes while the laptop is unreachable and the messages go
 // out, once each and in order, when it answers. Real Chromium posing as a
-// phone at phone.localhost; skipped unless HCB_BROWSER_EVAL_RUNTIME names the
+// phone at phone.localhost; skipped unless NOIDS_BROWSER_EVAL_RUNTIME names the
 // pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -10,8 +10,8 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 180000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 180000 };
 
 async function pairedPhone(t) {
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
@@ -24,7 +24,7 @@ async function pairedPhone(t) {
   assert.equal(paired.status, 200);
   const [name, value] = paired.headers.get('set-cookie').split(';')[0].split('=');
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-send-later-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-send-later-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, hasTouch: true, viewport: { width: 390, height: 844 },
     args: ['--host-resolver-rules=MAP phone.localhost 127.0.0.1', '--no-first-run'] });
   t.after(async () => { await context.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });

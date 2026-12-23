@@ -25,12 +25,12 @@ func (m Model) modelCatalogConfirmationContent() (string, string, string) {
 	case localModelConfirmRemoveCredential:
 		if cloud, found := m.selectedCloudModel(); found {
 			status := m.storedCredential(cloud.provider)
-			detail := cloud.provider + " · stored " + status.Kind + "\nOnly Hot Cross Buns's private credential file is changed. Environment variables and one-run keys are unchanged."
-			return "Remove stored Hot Cross Buns credential?", "This does not revoke the upstream key and does not log you out of vendor CLIs.", detail
+			detail := cloud.provider + " · stored " + status.Kind + "\nOnly Bag of Noids' private credential file is changed. Environment variables and one-run keys are unchanged."
+			return "Remove stored Bag of Noids credential?", "This does not revoke the upstream key and does not log you out of vendor CLIs.", detail
 		}
 	case localModelConfirmRemoveCustom:
 		if cloud, found := m.selectedCloudModel(); found {
-			return "Remove custom provider?", "This deletes endpoint metadata from Hot Cross Buns config.json. The named API key environment variable is not changed or unset.", cloud.provider
+			return "Remove custom provider?", "This deletes endpoint metadata from Bag of Noids config.json. The named API key environment variable is not changed or unset.", cloud.provider
 		}
 	case localModelConfirmSaveCustom:
 		if m.localModels.pendingCustom != nil {

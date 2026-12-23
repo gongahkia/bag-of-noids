@@ -1,7 +1,7 @@
 // Runs in the extension's isolated world, in one approved top-level document.
 // No page-to-extension message bridge, selectors from the model or bearer token.
 (() => {
-  if (globalThis.hcbPage) return;
+  if (globalThis.noidsPage) return;
   const selector = 'button,a[href],input,textarea,select,summary,[contenteditable]:not([contenteditable=false]),[role="button"],[role="link"],[role="checkbox"],[role="tab"],[role="option"],[role="menuitem"]';
   const privateControl = /username|user[-_ ]?id|password|passwd|passphrase|passcode|passkey|webauthn|(?:access|refresh|auth|id|session)[-_ ]?token|one[-_ ]?time|otp|verification[-_ ]?code|secret|auth[-_ ]?code|api[-_ ]?key|card[-_ ]?(number|expiry)|cc-|cvv|cvc|current-password|new-password|security[-_ ]?code/i;
   const refs = new Map();
@@ -142,15 +142,15 @@
     cleanup = null;
     marker?.remove();
     marker = null;
-    // The pointer's own HCB tag returns once no target label is showing.
+    // The pointer's own Noids tag returns once no target label is showing.
     if (pointer?.tag) pointer.tag.style.display = '';
   }
   // A drawn pointer glides to each reviewed target and presses on actions,
-  // so the person can follow HCB around the page. It never takes events.
+  // so the person can follow Noids around the page. It never takes events.
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function cursor() {
     if (pointer?.isConnected) return pointer;
-    pointer = document.createElement('hcb-cursor');
+    pointer = document.createElement('noids-cursor');
     pointer.setAttribute('aria-hidden', 'true');
     pointer.style.cssText = 'all:initial!important;display:block!important;pointer-events:none!important;position:fixed!important;left:0!important;top:0!important;z-index:2147483647!important';
     const shadow = pointer.attachShadow({ mode: 'closed' });
@@ -169,7 +169,7 @@
     const ring = document.createElement('span'), tag = document.createElement('span');
     ring.className = 'ring';
     tag.className = 'tag';
-    tag.textContent = '🍞 HCB';
+    tag.textContent = '🍞 Noids';
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 22 26');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -266,7 +266,7 @@
     return inView;
   }
 
-  // A glow around the page and a status pill show while HCB works here.
+  // A glow around the page and a status pill show while Noids works here.
   // Neither takes pointer events or appears in snapshots, so a click or key
   // on the page still reaches the page and still hands control back.
   function present(text) {
@@ -277,7 +277,7 @@
       return;
     }
     if (!presence) {
-      presence = document.createElement('hcb-presence');
+      presence = document.createElement('noids-presence');
       presence.setAttribute('aria-hidden', 'true');
       presence.style.cssText = 'all:initial!important;display:block!important;pointer-events:none!important;position:fixed!important;inset:0!important;z-index:2147483646!important';
       const shadow = presence.attachShadow({ mode: 'closed' });
@@ -521,7 +521,7 @@
     return { acted: true };
   }
 
-  globalThis.hcbPage = async ({ op, key, site, params = {}, expires }) => {
+  globalThis.noidsPage = async ({ op, key, site, params = {}, expires }) => {
     if (op === 'off') { disable(); return { ok: true }; }
     if (!Number.isFinite(expires) || Date.now() >= expires) return { error: 'timeout' };
     if (site !== location.origin || location.username || location.password) return { error: 'scope' };
@@ -549,7 +549,7 @@
     if (!observed || observed !== location.href) return { error: 'stale' };
     if (op === 'capture') {
       if (document.visibilityState !== 'visible') return { error: 'private' };
-      // Keep HCB's own glow out of the picture it sends to the model until the
+      // Keep Noids' own glow out of the picture it sends to the model until the
       // worker says the capture is taken; a timer covers a lost message.
       const layers = [presence, pointer].filter(Boolean);
       for (const layer of layers) layer.style.setProperty('display', 'none', 'important');

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 func TestCustomWithdrawalRetainsOnlyApprovedTopicAndStillForgetsWhenDeclined(t *testing.T) {

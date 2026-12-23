@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/model/anthropic"
-	"github.com/gongahkia/hot-cross-buns/internal/model/chatcompletions"
-	"github.com/gongahkia/hot-cross-buns/internal/model/gemini"
-	"github.com/gongahkia/hot-cross-buns/internal/model/openai"
-	"github.com/gongahkia/hot-cross-buns/internal/model/radius"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/model/anthropic"
+	"github.com/gongahkia/bag-of-noids/internal/model/chatcompletions"
+	"github.com/gongahkia/bag-of-noids/internal/model/gemini"
+	"github.com/gongahkia/bag-of-noids/internal/model/openai"
+	"github.com/gongahkia/bag-of-noids/internal/model/radius"
 )
 
 type harnessAdapter struct {

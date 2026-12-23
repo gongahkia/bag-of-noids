@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
 )
 
 var settingsUpdateMu sync.Mutex

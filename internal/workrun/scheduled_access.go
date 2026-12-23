@@ -1,7 +1,7 @@
 package workrun
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
 	"slices"
 )
 

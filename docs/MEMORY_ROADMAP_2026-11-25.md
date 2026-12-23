@@ -7,7 +7,7 @@ below preserves the original recommendations; it is not a claim that significanc
 quality or every longer-term research gap is solved.
 
 **Recommendation:** measure significance and downstream usefulness before adding
-more automatic storage. HCB has meaningful integrity controls; its larger gap is
+more automatic storage. Noids has meaningful integrity controls; its larger gap is
 deciding which evidence deserves durable memory, when to retrieve it, and whether
 using it improves the assistant's behavior. This document is an audit and proposed
 implementation plan. It does not enable additional learning or background model
@@ -29,7 +29,7 @@ calls.
 - Normal Work requests combine lexical and optional embedding retrieval, a small
   foreground profile, saved notes and active procedural learnings. Semantic search
   already exists; adding embeddings alone would not address significance. See
-  [context assembly](../cmd/hot-cross-buns/work_service.go) and
+  [context assembly](../cmd/bag-of-noids/work_service.go) and
   [retrieval index](../internal/retrieval/index.go).
 - Saved notes, skills/routines, chat history and retained task evidence remain
   distinct stores. Continuations refresh previously used knowledge references.
@@ -42,7 +42,7 @@ calls.
   not proof of reliable long-term personalization. See
   [maintenance](../internal/learning/maintenance.go),
   [learning evaluations](../internal/eval/learning.go) and
-  [memory live evaluation](../cmd/hot-cross-buns/memory_live_eval_test.go).
+  [memory live evaluation](../cmd/bag-of-noids/memory_live_eval_test.go).
 
 ## Biggest gaps and additions
 
@@ -54,7 +54,7 @@ enduring facts/preferences, while deterministic wording rules and recognized
 categories constrain capture. Those controls do not establish that a saved item
 was important, that an omitted item was unimportant, or that the user wanted it
 applied in this situation. [Inference] This is the largest quality risk for the
-kind of personal assistant HCB is intended to become.
+kind of personal assistant Noids is intended to become.
 
 Add a separate **memory candidate** stage: source quote/locator, owner, scope,
 proposed type, reason for future usefulness, expected duration, uncertainty and
@@ -166,24 +166,24 @@ salience as anticipating future need, reports source-checking during offline
 consolidation, and explores navigable wikis. Its experiments also show that more
 notes can waste context and that restricting stronger models to recording only
 failures can reduce memory's benefit. These are reported evaluations, not proof
-that the same policy works for HCB or every model. [The components of agent
+that the same policy works for Noids or every model. [The components of agent
 memory](https://www.anthropic.com/research/components-of-agent-memory).
 
 **OpenAI — 4 June 2026:** its Dreaming report describes background synthesis
 across conversations to address stale, incorrect and growing memory. It evaluates
 carrying forward context, applying preferences and staying current as time passes.
 The publication describes product objectives and examples; it does not provide a
-complete reproducible implementation for HCB. [Dreaming: Better memory for a more
+complete reproducible implementation for Noids. [Dreaming: Better memory for a more
 helpful ChatGPT](https://openai.com/index/chatgpt-memory-dreaming/).
 
 Anthropic's earlier context-engineering guidance also separates compaction from
-persistent notes and recommends loading high-signal context incrementally. HCB
+persistent notes and recommends loading high-signal context incrementally. Noids
 should evaluate durable recall separately from whether one long task survives
 compaction. [Effective context engineering for AI
 agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents).
 
-**HCB recommendation [Inference]:** adopt evidence-backed consolidation and
-evaluate downstream usefulness, while retaining HCB's review and permission
+**Noids recommendation [Inference]:** adopt evidence-backed consolidation and
+evaluate downstream usefulness, while retaining Noids' review and permission
 boundaries. Do not copy a vendor's memory-directory layout or claim vendor
 performance transfers to smaller local models.
 

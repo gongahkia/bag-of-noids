@@ -1,8 +1,8 @@
-# Hot Cross Buns as a personal agent you message
+# Bag of Noids as a personal agent you message
 
 ## Proactive assistant direction · 2 December 2026
 
-Hot Cross Buns is a proactive personal assistant. Give it one-off work or an
+Bag of Noids is a proactive personal assistant. Give it one-off work or an
 ongoing responsibility in ordinary language. It keeps the relevant context,
 continues authorized work in the background, and brings you results, reminders,
 and decisions that need your attention. The local browser app is the main home.
@@ -11,7 +11,7 @@ assistant. Model selection follows the [orchestration roadmap](ORCHESTRATION.md#
 
 The selected orchestrator handles reasoning-only chat and chooses a worker
 model for Work based on complexity and configured availability. The worker
-handles filesystem operations, web search, connected tools, and MCP. HCB itself
+handles filesystem operations, web search, connected tools, and MCP. Noids itself
 owns scheduling, permissions, reviews, execution state, and verification.
 
 ### Product capabilities
@@ -19,13 +19,13 @@ owns scheduling, permissions, reviews, execution state, and verification.
 | Capability | What the user should be able to do |
 | --- | --- |
 | Talk to one assistant | Ask by voice or text, interrupt or redirect work, and continue a task from the main conversation with its existing context. |
-| Hand off ongoing responsibilities | Describe an outcome, sources, when to check again, and what deserves a notification. See what HCB saved, pick it up later, or change or end it. |
+| Hand off ongoing responsibilities | Describe an outcome, sources, when to check again, and what deserves a notification. See what Noids saved, pick it up later, or change or end it. |
 | Search and synthesize | Search the public web, read source pages, and combine findings with selected files or app data. See where material claims came from and which sources were unavailable. |
 | Use a browser | Navigate and inspect approved sites, complete scoped multi-step flows, and hand control back for private sign-in or exact action review. |
 | Work across files and connected apps | Read approved sources, reconcile information across them, and produce reviewable drafts, documents, or data outputs. |
 | Set reminders and automate routines | Create one-time or recurring reminders and scheduled workflows conversationally. Reuse a reviewed procedure and trigger it by time, a scoped change check, or a supported event. Inspect timing, sources, effects, and the next run. |
 | Get useful proactive updates | Receive a reminder when due and an update when there is a material change, a useful result, a blocker, or a decision. Set notification preferences and return from an update to the originating work. |
-| Build and correct shared context | Keep decisions, preferences, and unfinished work across sessions. Inspect, correct, or forget what HCB remembers. |
+| Build and correct shared context | Keep decisions, preferences, and unfinished work across sessions. Inspect, correct, or forget what Noids remembers. |
 | Stay in control | See what is running, what was done, and why it stopped. Steer or stop a run, pause future checks, revoke access, and review a proposed action before it changes an external system. |
 
 Dots is a reference for ongoing responsibilities, event and time triggers, and
@@ -34,13 +34,13 @@ proactive briefs, and asking for important decisions. Muse is a reference for
 goal follow-through and a permission boundary outside the working agent.
 [Dots tasks and memory](https://learn.chatgpt.com/docs/dots/tasks-and-memory) · [Claude Duet](https://claude.com/resources/articles/claude-duet) · [Muse](https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/)
 
-HCB's background work requires an online local host and a running supervisor.
+Noids' background work requires an online local host and a running supervisor.
 Show when a check is due, delayed, or blocked, and apply the saved missed-run
 policy when the service returns. [Scheduling and downtime](SCHEDULING_AND_INTRODUCTION.md#returning-after-downtime)
 
 ### Permissions for proactive work
 
-For the initial release, HCB can run scoped checks, prepare staged drafts, and
+For the initial release, Noids can run scoped checks, prepare staged drafts, and
 deliver the user's configured reminders and private updates while unattended.
 Sending or publishing, submitting a form, uploading information, deleting, or
 changing external state requires a fresh foreground review. A review shows the
@@ -89,7 +89,7 @@ exercises a part of the same assistant.
   that the same external action remains subject to review through every enabled
   execution route.
 - From another app, use the global shortcut, speak a follow-up about existing
-  work, receive a spoken response, and see the same turn in HCB. Verify stop and
+  work, receive a spoken response, and see the same turn in Noids. Verify stop and
   microphone release and an action that pauses for review.
 
 ## Work routing and inspection · 27 November 2026
@@ -114,8 +114,8 @@ older threads retain the original five-bread assignment. Emojis can repeat.
 The terminal icon opens captured worker output and live local app servers.
 These are headless CLI logs, not interactive terminal sessions or private model
 reasoning. Listener discovery reads bounded process names, PIDs, parent PIDs and
-start times for the current OS user. Only descendants of HCB's runtimes or
-scheduled workers qualify; unrelated development servers and HCB's own control
+start times for the current OS user. Only descendants of Noids' runtimes or
+scheduled workers qualify; unrelated development servers and Noids' own control
 surfaces are omitted. Observed process start times retain attribution after a
 child is reparented and discard it when its PID is reused. Ownership that was
 never observed is not guessed, including daemons detached before discovery.
@@ -123,7 +123,7 @@ The frontend checks bounded, credential-free HTTP HEAD requests to loopback
 addresses before showing app servers; redirects remain constrained to loopback
 by browser policy. Failed or disconnected observations are cleared. App previews
 use the existing loopback-only split view. Opening or reloading an app checks
-its current HCB ownership and embedding headers with a bounded, credential-free
+its current Noids ownership and embedding headers with a bounded, credential-free
 HEAD request. Redirects and embedding restrictions offer an external-browser
 fallback; stopped apps show an actionable message. Security headers are preserved.
 
@@ -165,7 +165,7 @@ The [current competitive gap audit](COMPETITIVE_GAP_AUDIT_2026-10-22.md) checks
 this direction against the implemented desktop application and seven competitor
 references, with priorities and acceptance scenarios for the remaining work.
 
-Hot Cross Buns's intended audience wants an ongoing relationship with a useful personal
+Bag of Noids' intended audience wants an ongoing relationship with a useful personal
 agent. Messaging is the main product surface. Goals, files, connections and
 activity explain or support that conversation. This refines the
 [personal agent direction](PERSONAL_AGENT_DIRECTION.md) and retains the
@@ -177,10 +177,10 @@ These are observations from first-party documentation, not a hands-on review of
 every installed app. Desktop availability, cloud execution and messaging-channel
 support are separate claims. Product recommendations below are our synthesis.
 
-| Reference | Documented behavior | Application to Hot Cross Buns |
+| Reference | Documented behavior | Application to Bag of Noids |
 | --- | --- | --- |
 | [Dots](https://learn.chatgpt.com/docs/dots) | A continuing personal agent; users can keep talking while tasks run and receive results or requests for decisions. Activity is inspectable separately. | Keep a familiar conversation easy to return to; show background results and requests with enough context to respond. |
-| [Muse](https://ai.meta.com/muse/), [announcement](https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/) and [design essay](https://introducing.muse.ai/) | A continuing main chat, optional side chats, bounded message bubbles and inspectable activity/goals. Hosted work can continue separately from the conversation. | Favor a familiar messaging contact, readable thought boundaries and secondary details. Hot Cross Buns must explain its local availability accurately. |
+| [Muse](https://ai.meta.com/muse/), [announcement](https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/) and [design essay](https://introducing.muse.ai/) | A continuing main chat, optional side chats, bounded message bubbles and inspectable activity/goals. Hosted work can continue separately from the conversation. | Favor a familiar messaging contact, readable thought boundaries and secondary details. Bag of Noids must explain its local availability accurately. |
 | [Poke](https://poke.com/docs) | Email, calendar, reminders and search requested through existing messaging apps. | Minimize setup before the first useful exchange; introduce connections when a request needs them. |
 | [Lindy](https://www.lindy.ai/product) | Conversational requests, editable memory, routines, drafts and follow-up nudges across communication channels. | Let users correct preferences and revisit commitments; make approval and follow-through legible in conversation. |
 | [T3 Code threads](https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md) | Separate threads, reversible archive/snooze actions, retained drafts and stable sidebar scroll positions. | Borrow predictable conversation navigation and reversible organization. Repository/worktree controls are relevant to coding tasks only. |
@@ -209,7 +209,7 @@ though their messaging surfaces are not equivalent to a standalone Electron app.
 6. **Respect attention.** Return for useful results, genuine blockers and
    decisions. Read/unread, dismiss and notification controls need durable state
    before the UI promises them. Avoid decorative dashboard counters.
-7. **Keep the local promise honest.** Foreground work stops when Hot Cross Buns closes;
+7. **Keep the local promise honest.** Foreground work stops when Bag of Noids closes;
    configured background checks require an online host and running supervisor.
    Do not imply cloud availability, phone access or device synchronization.
 
@@ -222,9 +222,9 @@ those underlying capabilities are missing.
 
 | Priority | Experience | Existing foundation | Work needed before promising it |
 | --- | --- | --- | --- |
-| 1 | Return to my conversation with Hot Cross Buns | Durable conversations, recent list, drafts | Decide and test resume-on-launch behavior and privacy expectations; do not silently send recovered text. |
-| 1 | See what Hot Cross Buns needs from me, reply in place | Inbox, approval records, goal-linked work | Link each result/request to its originating conversation; retain read and resolved state, avoid duplicate delivery. |
-| 1 | Give Hot Cross Buns a continuing responsibility in plain language | Goals, plan suggestions, bounded follow-up checks | Review scope, timing and source access conversationally; confirm what was actually saved and when checks can run. |
+| 1 | Return to my conversation with Bag of Noids | Durable conversations, recent list, drafts | Decide and test resume-on-launch behavior and privacy expectations; do not silently send recovered text. |
+| 1 | See what Bag of Noids needs from me, reply in place | Inbox, approval records, goal-linked work | Link each result/request to its originating conversation; retain read and resolved state, avoid duplicate delivery. |
+| 1 | Give Bag of Noids a continuing responsibility in plain language | Goals, plan suggestions, bounded follow-up checks | Review scope, timing and source access conversationally; confirm what was actually saved and when checks can run. |
 | 2 | “What do you remember about this?” and “Forget that” | Saved knowledge and retrieval provenance | A clear review/correction flow with explicit scope and truthful deletion semantics. |
 | 2 | Share a file or screenshot as naturally as a message | Selected sources and verified output metadata | Attachment intake, permissions, previews and supported-format feedback; clipboard/drag-and-drop must use host-owned file access. |
 | 2 | Preview a draft and ask for a revision in the same exchange | Retained artifacts and verified delivery states | Connect artifact preview/revision to the right conversation and preserve the draft-versus-delivered distinction. |

@@ -1,10 +1,10 @@
 # Review surfaces
 
-**Interface status:** Hot Cross Buns runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
+**Interface status:** Bag of Noids runs as a local browser app (`make run`). Shell examples below are source-checkout developer operations with an explicit internal opt-in; see [development instructions](DEVELOPMENT.md). They do not install or enable a public CLI.
 
 Current Work candidate review and explicit code application: [WORK_DEPTH.md](WORK_DEPTH.md).
 
-Hot Cross Buns reviews only a retained run worktree. Staging, feedback, and browser
+Bag of Noids reviews only a retained run worktree. Staging, feedback, and browser
 review never write to the checkout from which the run was started. Export and
 apply remain the explicit handoff to that checkout.
 
@@ -13,7 +13,7 @@ apply remain the explicit handoff to that checkout.
 The shortcuts and layout in this section describe the retired terminal frontend.
 For current Work review and application, use [Work depth](WORK_DEPTH.md).
 
-After a run, open `/review`. Hot Cross Buns loads one bounded review snapshot split into
+After a run, open `/review`. Bag of Noids loads one bounded review snapshot split into
 three scopes:
 
 - `1` — all changes relative to the run's recorded base commit
@@ -38,14 +38,14 @@ whole-file command.
 
 To request a precise revision, move to focused lines, press `v` to set the
 range start, move to its end, and press `r`. Enter an instruction and press
-`Ctrl+R`. Hot Cross Buns saves a private structured record containing the selected
+`Ctrl+R`. Bag of Noids saves a private structured record containing the selected
 file, current hunk identity, line numbers, before/after excerpts, and request,
 then sends it as a constrained continuation of the retained thread. The code
 excerpt is labeled untrusted context in that follow-up; the agent is told to
 inspect the current worktree before editing.
 
-`e` shows the unchanged explicit `hot-cross-buns work export`, `hot-cross-buns work apply --check`, and
-`hot-cross-buns work apply` handoff commands. Hot Cross Buns's `git_diff` tool also includes staged
+`e` shows the unchanged explicit `bag-of-noids work export`, `bag-of-noids work apply --check`, and
+`bag-of-noids work apply` handoff commands. Bag of Noids' `git_diff` tool also includes staged
 changes, so a later continuation does not silently lose an index-only change.
 
 `/review TARGET` loads a retained thread ID, unique prefix, or run-record
@@ -61,8 +61,8 @@ protocol.
 Use a separate foreground local server for a retained run:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work review RUN_RECORD_PATH --listen 127.0.0.1:0
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work review RUN_RECORD_PATH --open
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work review RUN_RECORD_PATH --listen 127.0.0.1:0
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work review RUN_RECORD_PATH --open
 ```
 
 The command prints a one-use URL. Opening it exchanges the URL credential for a
@@ -71,8 +71,8 @@ without the credential. The browser page provides the same all/unstaged/staged
 file and hunk navigation, raw file patches, explicit stage/unstage
 confirmations, and range-scoped feedback. Browser feedback is saved beside the
 retained Work evidence and returns the exact constrained continuation text for
-review and copying. Continued work uses `hot-cross-buns work resume CONVERSATION` and
-Hot Cross Buns revision history.
+review and copying. Continued work uses `bag-of-noids work resume CONVERSATION` and
+Bag of Noids revision history.
 
 This is intentionally not a general agent API or an RPC client. The review
 listener accepts literal loopback peers only, binds only literal loopback
@@ -88,13 +88,13 @@ the retained patch to the active checkout.
 
 ## Work code application
 
-`hot-cross-buns work review RUN_ID --preview` verifies the Work bundle and displays selected
+`bag-of-noids work review RUN_ID --preview` verifies the Work bundle and displays selected
 Code candidates, their baseline tree and patches, changed paths, and aggregate
 verification results. Failed integration evidence remains visible.
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work apply RUN_ID --code-patch code/SELECTED.patch --to ./target --check
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns work apply RUN_ID --code-patch code/SELECTED.patch --to ./target
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work apply RUN_ID --code-patch code/SELECTED.patch --to ./target --check
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids work apply RUN_ID --code-patch code/SELECTED.patch --to ./target
 ```
 
 Only the explicitly selected verified candidate is applied. Preflight checks the

@@ -8,8 +8,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,7 +60,7 @@ func main() {
 		check(err)
 		roots = append(roots, filepath.Dir(filepath.Dir(node)))
 	}
-	root, err := os.MkdirTemp("", "hot-cross-buns-cli-eval-")
+	root, err := os.MkdirTemp("", "bag-of-noids-cli-eval-")
 	check(err)
 	defer os.RemoveAll(root)
 	root, err = filepath.EvalSymlinks(root)

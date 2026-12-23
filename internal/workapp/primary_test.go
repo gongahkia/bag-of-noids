@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 func TestPersistentMainStartupIgnoresLastTopicAndHonorsExplicitNavigation(t *testing.T) {
@@ -46,13 +46,13 @@ func TestPersistentMainStartupIgnoresLastTopicAndHonorsExplicitNavigation(t *tes
 	selected.config.ManagedSessions = true
 	selected.running = true
 	selected.messages = []message{{role: "You", text: "Keep this task here"}}
-	next, _ := selected.NavigateBridge("/hot-cross-buns")
+	next, _ := selected.NavigateBridge("/bag-of-noids")
 	navigated := next.(Model)
 	if navigated.conversation != other.conversation || !navigated.running || len(navigated.messages) != 1 || navigated.sessionRequest == nil || navigated.sessionRequest.ConversationID != main.conversation {
 		t.Fatal("main navigation moved or interrupted the current task")
 	}
 	main.config.ManagedSessions, main.running = true, true
-	next, _ = main.NavigateBridge("/hot-cross-buns")
+	next, _ = main.NavigateBridge("/bag-of-noids")
 	if next.(Model).sessionRequest != nil || !next.(Model).running {
 		t.Fatal("returning to visible main spawned another owner or stopped work")
 	}
@@ -93,7 +93,7 @@ func TestMainConversationResumesWithItsOwnScopeAndOptions(t *testing.T) {
 	if model.primary || model.conversation != "" {
 		t.Fatal("new topic reused main conversation")
 	}
-	next, _ = model.NavigateBridge("/hot-cross-buns")
+	next, _ = model.NavigateBridge("/bag-of-noids")
 	model = next.(Model)
 	if !model.primary || model.conversation != mainID || model.source != "/main-scope" || len(model.messages) != 1 {
 		t.Fatal("returning to main lost its independent state")
@@ -131,7 +131,7 @@ func TestMainConversationDoesNotBypassActiveWorkOrAdoptExistingTopics(t *testing
 		t.Fatal("adopted an unrelated topic")
 	}
 	model.running = true
-	next, _ := model.NavigateBridge("/hot-cross-buns")
+	next, _ := model.NavigateBridge("/bag-of-noids")
 	if !next.(Model).running || next.(Model).bridgeNotice == "" {
 		t.Fatal("main navigation bypassed current work")
 	}
@@ -143,7 +143,7 @@ func TestMainConversationUsesResetPrivateFolderAfterDataRemoval(t *testing.T) {
 		EnsureMainConversation: func(source string) (string, error) { mainSource = source; return "", nil },
 		ResetPrivateState:      func() (GoalState, error) { return GoalState{SourcePath: "/fresh-private", Title: "Fresh"}, nil }})
 	m.clearRemovedData(ControlScreen{ResetConversation: true, ClearGoal: true})
-	next, _ := m.NavigateBridge("/hot-cross-buns")
+	next, _ := m.NavigateBridge("/bag-of-noids")
 	m = next.(Model)
 	if !m.primary || m.source != "/fresh-private" || m.conversation != "" || mainSource != "/fresh-private" {
 		t.Fatal("main conversation returned to a removed source")

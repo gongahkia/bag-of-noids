@@ -31,7 +31,7 @@ async function tail(path, bytes) {
 // A plain-text report of this computer and the app's recent logs.
 export async function diagnostics({ logDir, snapshot = {}, now = new Date() }) {
   const lines = [
-    "Hot Cross Buns diagnostics", `Saved: ${now.toISOString()}`,
+    "Bag of Noids diagnostics", `Saved: ${now.toISOString()}`,
     "This file stays on your computer. Read it before sharing; common token formats are masked, but logs can mention file names and errors.", "",
     `System: ${platform()} ${release()} ${arch()}, Node ${process.version}`,
     `Memory: ${Math.round(totalmem() / 2 ** 30)} GB in this computer; the app window uses ${Math.round(process.memoryUsage.rss() / 2 ** 20)} MiB`,

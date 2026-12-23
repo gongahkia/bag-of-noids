@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/extension"
-	"github.com/gongahkia/hot-cross-buns/internal/extensionaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/extension"
+	"github.com/gongahkia/bag-of-noids/internal/extensionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 type compositionTool struct {

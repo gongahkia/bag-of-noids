@@ -35,7 +35,7 @@ func TestProviderAuthenticationFailureSuggestsModelSetup(t *testing.T) {
 }
 
 func TestRemovedProviderFailureSuggestsModelSetup(t *testing.T) {
-	for _, detail := range []string{`unknown provider "codex"; choose one of: openai`, `provider "codex" has no direct Hot Cross Buns cloud configuration`} {
+	for _, detail := range []string{`unknown provider "codex"; choose one of: openai`, `provider "codex" has no direct Bag of Noids cloud configuration`} {
 		message := explainRunFailure(detail, ModelStatus{Provider: "codex", Model: "gpt-5.6"})
 		for _, expected := range []string{"no longer available", "open /model", "coding subscription", "cloud API key"} {
 			if !strings.Contains(message, expected) {

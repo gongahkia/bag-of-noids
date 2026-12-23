@@ -4,9 +4,9 @@ Add GitHub in Connections with an exact repository API URL, for example
 `https://api.github.com/repos/owner/repo`, then enter a fine-grained token privately.
 Choose only that repository. PR reads need Pull requests read; PR changes need
 write. Check runs need Checks read; commit/status reads need Contents and Commit
-statuses read as required by GitHub. HCB does not reuse Codex or Copilot credentials.
+statuses read as required by GitHub. Noids does not reuse Codex or Copilot credentials.
 
-Select the connection in chat. HCB can list PRs, read a PR, changed files, reviews,
+Select the connection in chat. Noids can list PRs, read a PR, changed files, reviews,
 conversation comments, commit check runs and combined statuses. Reads are bounded
 and paginated; absent patches and unread pages are not complete review evidence.
 
@@ -20,7 +20,7 @@ execution and requires a new read and review. Merge also sends GitHub's atomic
 A preflight head check for comments/metadata is not a server-side atomic lock.
 
 The agent must read relevant checks, statuses and reviews before proposing a merge;
-it must report pending, failed or incomplete checks. HCB does not bypass branch
+it must report pending, failed or incomplete checks. Noids does not bypass branch
 rules. Unknown network outcomes or missing confirmation stay uncertain rather than
 being reported as success or retried automatically. Consult GitHub before repeating.
 

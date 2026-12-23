@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"io/fs"
 	"os"
@@ -16,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 type SourceMap struct {
@@ -219,7 +220,7 @@ func (s Store) Restore(ctx context.Context, id string) (RestoreReceipt, error) {
 		return receipt, err
 	}
 	receipt = RestoreReceipt{Plan: p, RestoredAt: time.Now().UTC()}
-	control := filepath.Join(profile, "hot-cross-buns", "data-control")
+	control := filepath.Join(profile, names.Data(profile), "data-control")
 	if err = os.MkdirAll(control, 0700); err != nil {
 		return RestoreReceipt{}, err
 	}
@@ -227,7 +228,7 @@ func (s Store) Restore(ctx context.Context, id string) (RestoreReceipt, error) {
 		return RestoreReceipt{}, err
 	}
 	// A migrated profile never inherits runnable background behavior or retention.
-	usage := filepath.Join(profile, "hot-cross-buns", "usage")
+	usage := filepath.Join(profile, names.Data(profile), "usage")
 	if err = os.MkdirAll(usage, 0700); err != nil {
 		return RestoreReceipt{}, err
 	}
@@ -252,7 +253,7 @@ func (s Store) Restore(ctx context.Context, id string) (RestoreReceipt, error) {
 }
 
 func stageBackup(ctx context.Context, archive, parent string) (stage string, manifest BackupManifest, digest string, err error) {
-	stage, err = os.MkdirTemp(parent, ".hot-cross-buns-restore-")
+	stage, err = os.MkdirTemp(parent, ".bag-of-noids-restore-")
 	if err != nil {
 		return
 	}

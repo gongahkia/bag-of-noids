@@ -2,7 +2,7 @@ package workapp
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/personalization"
+	"github.com/gongahkia/bag-of-noids/internal/personalization"
 )
 
 type personalMemoryFinished struct{ Result personalization.CatalogResult }

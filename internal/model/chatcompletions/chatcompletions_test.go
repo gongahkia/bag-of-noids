@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 func TestEmptyModelOutputKeepsUsageWithoutReasoning(t *testing.T) {

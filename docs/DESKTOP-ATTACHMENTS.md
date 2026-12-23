@@ -1,7 +1,7 @@
 # Capturing into chat
 
 Use the local browser app's existing draft to collect material from another app.
-Open the intended HCB chat, enable unsent draft retention, and call the capture
+Open the intended Noids chat, enable unsent draft retention, and call the capture
 script from a terminal or a macOS Shortcut that receives shared input.
 
 ```sh
@@ -13,8 +13,8 @@ node scripts/capture.mjs file '/path/to/screenshot.png'
 Run the script with an absolute path from Shortcuts. Its Run Shell Script action
 can pass a shared URL or file as an argument, or feed selected text over stdin.
 The optional text argument records the selection's source URL. Files retain
-their names. HCB adds the capture to the existing draft for review before Send.
-Set `HOT_CROSS_BUNS_CAPTURE_ORIGIN` if the browser app uses a different loopback
+their names. Noids adds the capture to the existing draft for review before Send.
+Set `BAG_OF_NOIDS_CAPTURE_ORIGIN` if the browser app uses a different loopback
 port. Existing attachment size and format limits apply.
 
 ## Historical desktop message attachments
@@ -42,7 +42,7 @@ Keep the existing React/CSS presentation, command palette and agent services.
   injected through the text-only Guide now path.
 - Sent messages retain filename labels, including after reopening. Actual
   outputs keep their separate Files surface. Uploading an input does not
-  imply that Hot Cross Buns has produced, verified or delivered an output.
+  imply that Bag of Noids has produced, verified or delivered an output.
 - Picker cancellation leaves the draft unchanged. Invalid selections and
   loader errors preserve the unsent message and file chips for correction.
 
@@ -58,7 +58,7 @@ path and is not included here.
 ## Delivery boundary
 
 The Electron host copies selected files under the active state directory's
-`hot-cross-buns/uploads/<random identity>/<filename>`, with private directory/file
+`bag-of-noids/uploads/<random identity>/<filename>`, with private directory/file
 permissions. Project folders and originals are untouched. Temporary copies
 older than seven days are pruned on startup. Disabling draft retention removes
 saved draft records; staged copies retain their temporary expiry. Sent input
@@ -122,11 +122,11 @@ Considered and rejected:
   check skipped. Covers private immutable copies, duplicate filenames with
   independent identities, rollback of partial imports, byte/count/type/path
   limits, attachment-only draft recovery and conversation-bound request shapes.
-- `go test ./internal/attachment ./internal/workapp ./internal/worksession ./cmd/hot-cross-buns -run 'Test(DesktopUploads|BridgeUploads|Uploads|ActivitySidecar)' -count=1`
+- `go test ./internal/attachment ./internal/workapp ./internal/worksession ./cmd/bag-of-noids -run 'Test(DesktopUploads|BridgeUploads|Uploads|ActivitySidecar)' -count=1`
   passed, as did the earlier attachment/composer/UI-bridge checks. These cover
   rooted loading, invalid image bytes, combined workspace/upload limits,
   queue capture, stale conversation rejection and optional filename sidecars.
-- `go test ./internal/workrun ./cmd/hot-cross-buns -run 'Test(ExecutorPassesPromptAttachments|ExecutorExtractsPDFAttachment|WorkCommandSendsExplicitAttachments|DesktopUploads)' -count=1`
+- `go test ./internal/workrun ./cmd/bag-of-noids -run 'Test(ExecutorPassesPromptAttachments|ExecutorExtractsPDFAttachment|WorkCommandSendsExplicitAttachments|DesktopUploads)' -count=1`
   passed, exercising the existing manager-input and PDF handling paths.
 - From `desktop`, `./node_modules/.bin/electron-builder --dir --publish never`
   rebuilt the macOS application.
@@ -135,7 +135,7 @@ Considered and rejected:
   recovery, recent-conversation isolation, queued edits/reordering and the
   full Go-state/restart smoke check. These used
   `npm run test:e2e --prefix desktop -- attachments.spec.ts desktop.spec.ts --grep 'attachments stay|attachment cancellation|unsent drafts survive|recent topics default|queued messages can|desktop uses real Go state' --reporter=line --output=node_modules/.cache/attachment-results`
-  with `HOT_CROSS_BUNS_DESKTOP_TEST_EXECUTABLE` set to the rebuilt app.
+  with `BAG_OF_NOIDS_DESKTOP_TEST_EXECUTABLE` set to the rebuilt app.
 
 The expanded packaged checks added actual dropped disk-backed files, files-only
 messages, separate conversation drafts, filename restoration and pending-file

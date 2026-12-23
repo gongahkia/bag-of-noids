@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,14 +19,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/presentation"
-	"github.com/gongahkia/hot-cross-buns/internal/telemetry"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/presentation"
+	"github.com/gongahkia/bag-of-noids/internal/telemetry"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -503,7 +504,7 @@ func RunWorkExperiment(ctx context.Context, datasetPath string, dataset WorkData
 			if traceRun == "" {
 				traceRun = request.RunID
 			}
-			item.TracePath = filepath.Join(state, "hot-cross-buns", "traces", traceRun, "trace.json")
+			item.TracePath = filepath.Join(state, names.Data(state), "traces", traceRun, "trace.json")
 			if data, err := os.ReadFile(item.TracePath); err == nil {
 				var trace telemetry.Trace
 				if err := json.Unmarshal(data, &trace); err != nil {

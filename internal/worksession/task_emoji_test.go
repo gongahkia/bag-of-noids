@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
 )
 
 func TestTaskBakeryIdentityPersistsWithoutAssigningLegacyConversations(t *testing.T) {

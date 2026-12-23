@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/model/anthropic"
-	"github.com/gongahkia/hot-cross-buns/internal/model/chatcompletions"
-	"github.com/gongahkia/hot-cross-buns/internal/model/gemini"
-	"github.com/gongahkia/hot-cross-buns/internal/model/openai"
+	"github.com/gongahkia/bag-of-noids/internal/model/anthropic"
+	"github.com/gongahkia/bag-of-noids/internal/model/chatcompletions"
+	"github.com/gongahkia/bag-of-noids/internal/model/gemini"
+	"github.com/gongahkia/bag-of-noids/internal/model/openai"
 )
 
 func openCodeBackend(provider Provider, config Config) (Backend, error) {
@@ -27,7 +27,7 @@ func openCodeBackend(provider Provider, config Config) (Backend, error) {
 	}
 	protocol, found := openCodeModelProtocol(provider, config.Model)
 	if !found {
-		return Backend{}, fmt.Errorf("model %q is not in the embedded %s catalog version %s; choose a documented OpenCode model or update Hot Cross Buns's catalog", config.Model, openCodeProviderName(provider), openCodeCatalogVersion)
+		return Backend{}, fmt.Errorf("model %q is not in the embedded %s catalog version %s; choose a documented OpenCode model or update Bag of Noids' catalog", config.Model, openCodeProviderName(provider), openCodeCatalogVersion)
 	}
 	switch protocol {
 	case openCodeResponses:

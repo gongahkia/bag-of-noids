@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
+	"github.com/gongahkia/bag-of-noids/internal/retrieval"
 	_ "modernc.org/sqlite"
 )
 

@@ -7,7 +7,7 @@ import (
 
 func TestRememberedSkillUsesTheStepsTheTaskTook(t *testing.T) {
 	steps := []RecordedStep{
-		{Tool: "hot_cross_buns_app_inspect"}, {Tool: "search_web"}, {Tool: "search_web"},
+		{Tool: "bag_of_noids_app_inspect"}, {Tool: "search_web"}, {Tool: "search_web"},
 		{Tool: "http_fetch", Failed: true}, {Tool: "http_fetch"}, {Tool: "filesystem"}, {Tool: "suggest_change"},
 	}
 	known := func(name string) bool {

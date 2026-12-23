@@ -4,7 +4,7 @@ import { join } from 'node:path';
 // Read all days in one disposable profile, even when a trial crosses midnight.
 // Reports contain counts, never request IDs, account data or the prompt.
 export async function meter(state, model, expected = {}) {
-  const root = join(state, 'hot-cross-buns', 'usage', 'days');
+  const root = join(state, 'bag-of-noids', 'usage', 'days');
   const charges = [];
   try {
     for (const file of await readdir(root, { withFileTypes: true })) {

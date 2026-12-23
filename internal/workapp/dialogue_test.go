@@ -12,11 +12,11 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 func dialogueConfig(t *testing.T) (Config, worksession.Store) {
@@ -159,7 +159,7 @@ func TestDialogueTaskLaunchHasIndependentDurableAdmissionAndNoRetryReplay(t *tes
 	if state := child.dialogueTaskState(); state == nil || state.State != "completed" || state.Summary != "A retained result" {
 		t.Fatalf("result not attached to original task: %+v", state)
 	}
-	child.messages = append(child.messages, message{role: "Hot Cross Buns", text: "Unrelated settings changed."})
+	child.messages = append(child.messages, message{role: "Bag of Noids", text: "Unrelated settings changed."})
 	if state := child.dialogueTaskState(); state == nil || state.Summary != "A retained result" {
 		t.Fatal("a later local message replaced the original task result", state)
 	}
@@ -277,7 +277,7 @@ func TestDialogueRevalidatesTargetsAndRetainsUnconfirmedMessagesWithoutReplay(t 
 	}
 	// A damaged retained identity is an error, not permission for another Work admission.
 	turn := m.dialogueTurns[len(m.dialogueTurns)-1]
-	path := filepath.Join(stateDir, "hot-cross-buns", "conversations", m.conversation, "dialogue", fmt.Sprintf("%020d-%s.json", turn.Sequence, turn.ID))
+	path := filepath.Join(stateDir, "bag-of-noids", "conversations", m.conversation, "dialogue", fmt.Sprintf("%020d-%s.json", turn.Sequence, turn.ID))
 	if err := os.WriteFile(path, []byte("broken"), 0600); err != nil {
 		t.Fatal(err)
 	}

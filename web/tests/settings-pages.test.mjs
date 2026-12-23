@@ -66,7 +66,7 @@ test('Browser lists browsers on this device, then what an open window may do', a
   const root = browserPage(panel, row => ran.push(row.label), { enter: () => entered.push(true), status: async () => ({ paired: true }) });
   await new Promise(resolve => setTimeout(resolve));
   assert.deepEqual(headings(root), ['Browsers on this device', 'Shared tabs and screenshots', 'Allowed sites', 'Next task in this chat']);
-  assert.match(root.textContent, /Hot Cross Buns extensionConnected/);
+  assert.match(root.textContent, /Bag of Noids extensionConnected/);
   assert.match(root.textContent, /Fixture pagehttps:\/\/fixture.invalid\/a/);
   root.querySelector('[data-label="Share tabs with the browser extension"]').click();
   for (const label of ['Pause for private takeover', 'Choose shared tab', 'Remove https://fixture.invalid', 'Add allowed site',

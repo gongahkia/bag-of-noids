@@ -1,5 +1,5 @@
 // Backend panels drawn by the full page in a real Chromium. Skipped unless
-// HCB_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
+// NOIDS_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,13 +8,13 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 180000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 180000 };
 
 test('settings panels and provider setup open in the full page', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1 });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-panels-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-panels-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];

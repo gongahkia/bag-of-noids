@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
+	"github.com/gongahkia/bag-of-noids/internal/retrieval"
 )
 
 // ReviewChat changes exactly the saved revision the user inspected. The origin

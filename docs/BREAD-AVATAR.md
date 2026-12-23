@@ -1,6 +1,6 @@
 # The bread
 
-Hot Cross Buns is shown as a small 3D bread in a circle floating at the top
+Bag of Noids is shown as a small 3D bread in a circle floating at the top
 centre of the conversation, its name in a pill under it, as Muse shows its
 character; the chat scrolls under it and fades out at the top. The menu is
 the ☰ button at the top left. The bread is on the desktop page, on a paired
@@ -40,14 +40,14 @@ croissant in a beret", "I want my guy to be a loaf with sunglasses", "dress
 yourself like a pirate". The page matches no wording itself. The model
 decides whether a message is about the bread and what it should look like:
 it reads the current look and every option it can be drawn with through the
-`bread` topic of `hot_cross_buns_app_inspect`, picks the kind, colour,
+`bread` topic of `bag_of_noids_app_inspect`, picks the kind, colour,
 texture, extras and name that fit, and saves them with setting `bread` of
-`hot_cross_buns_app_update` (`cmd/hot-cross-buns/work_app_bread.go`), with
+`bag_of_noids_app_update` (`cmd/bag-of-noids/work_app_bread.go`), with
 no review. It then answers in its own words, and says so when it used the
 closest option.
 
 The web server names the look file to the runtime in
-`HOT_CROSS_BUNS_BREAD_FILE` and writes `bread-options.json` beside it at
+`BAG_OF_NOIDS_BREAD_FILE` and writes `bread-options.json` beside it at
 start, from the lists in `web/public/bread-look.mjs`. The runtime accepts only
 ids from those lists, `#rrggbb` colours and a plain name of at most 24
 characters, and keeps the icon record in the file. The server watches the
@@ -105,7 +105,7 @@ notification icon and the extension's toolbar icon.
 
 `moodFor()` in `web/public/bread-look.mjs` decides the mood for both the page
 and the side panel. The avatar's label reads the mood out, for example
-"Hot Cross Buns: Thinking. Change your bread".
+"Bag of Noids: Thinking. Change your bread".
 
 ## How it is drawn
 
@@ -177,13 +177,13 @@ change of look or mood instead of animating.
   choice and preset, describing in words, no chat wording matched by the
   page, the options file for the model and picking up its saved look, the
   name, mood rules, and saving across a restart.
-- `cmd/hot-cross-buns/work_app_bread_test.go`: the bread topic, saving a look
+- `cmd/bag-of-noids/work_app_bread_test.go`: the bread topic, saving a look
   the model chose while keeping the icon record, and refusing anything that
   can't be drawn or a change from outside the app.
 - `web/tests/browser-link.test.mjs` ("the side panel shows the saved bread…"):
   the look in the extension's view, saving only once paired, and changes
   from the app reaching the panel.
-- With `HCB_BROWSER_EVAL_RUNTIME` set: `bread-avatar-page.test.mjs` (draws,
+- With `NOIDS_BROWSER_EVAL_RUNTIME` set: `bread-avatar-page.test.mjs` (draws,
   the name and Surprise me, cancels, saves, a change asked for in the chat,
   reloads; the bread's place for every kind; the floating circle and its
   name at three widths; turns toward the pointer and back; faces

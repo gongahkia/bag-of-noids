@@ -6,10 +6,10 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/rattles"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/rattles"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func waitWorkEvent(events <-chan tea.Msg) tea.Cmd {

@@ -1,7 +1,7 @@
 //go:build darwin || linux
 
 // measure_cli records process cost for one CLI invocation without retaining its output.
-// Run with: go run ./scripts/measure_cli --label hot-cross-buns-help -- hot-cross-buns --help
+// Run with: go run ./scripts/measure_cli --label bag-of-noids-help -- bag-of-noids --help
 package main
 
 import (

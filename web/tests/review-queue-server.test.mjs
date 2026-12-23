@@ -7,7 +7,7 @@ import { fixture } from './fixture.mjs';
 test('review queue uses the managed owner, rejects stale decisions and preserves the draft', {timeout:30000}, async()=>{
   const app=await fixture(), abort=new AbortController();
   try {
-    const directory=join(dirname(dirname(dirname(app.draftFile))),'state','hot-cross-buns','suggestions');
+    const directory=join(dirname(dirname(dirname(app.draftFile))),'state','bag-of-noids','suggestions');
     await mkdir(directory,{recursive:true,mode:0o700});
     const id='suggestion-0123456789abcdef01234567';
     const record={version:1,id,kind:'note',status:'pending',title:'Keep the summary',body:'Reviewed content',work_id:'work-fixture',created_at:new Date().toISOString()};

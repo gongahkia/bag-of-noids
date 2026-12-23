@@ -34,7 +34,7 @@ const maximumSecrets = 8
 
 var secretNamePattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,63}$`)
 
-// reservedSecretNames are variables the sandbox or HCB sets itself.
+// reservedSecretNames are variables the sandbox or Noids sets itself.
 func reservedSecretName(name string) bool {
 	switch name {
 	case "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "USER", "SHELL", "LANG", "TERM", "PWD",
@@ -42,7 +42,7 @@ func reservedSecretName(name string) bool {
 		"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "PYTHONPATH", "PYTHONHOME", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES":
 		return true
 	}
-	return strings.HasPrefix(name, "HCB_") || strings.HasPrefix(name, "HOT_CROSS_BUNS_") || strings.HasPrefix(name, "DYLD_") || strings.HasPrefix(name, "LD_")
+	return strings.HasPrefix(name, "NOIDS_") || strings.HasPrefix(name, "BAG_OF_NOIDS_") || strings.HasPrefix(name, "DYLD_") || strings.HasPrefix(name, "LD_")
 }
 
 // MaximumStorageBytes caps an extension's data folder. A call that leaves the
@@ -126,7 +126,7 @@ func NetworkHostAllowed(declared []string, host string, port int) bool {
 }
 
 // DataDir is an installed extension's private storage folder. Project
-// extensions have none: their bundle lives in a repository HCB does not own.
+// extensions have none: their bundle lives in a repository Noids does not own.
 func (i Installed) DataDir() (string, bool) {
 	if !i.Manifest.Permissions.Storage || i.Project {
 		return "", false

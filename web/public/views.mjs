@@ -20,17 +20,17 @@ function action(label, glyph, description, run) {
   const text = element('span'); text.append(element('strong', label), element('small', description));
   node.append(icon(glyph), text, icon('chevron-right')); node.addEventListener('click', run); return node;
 }
-// "Run in the background": keeps Hot Cross Buns available after this window
+// "Run in the background": keeps Bag of Noids available after this window
 // closes, so scheduled work, triggers and notifications continue.
 function backgroundToggle(request) {
   const { box, input, hint } = toggleRow('background-service', 'Run in the background');
   const show = value => {
     input.checked = !!value.installed; input.disabled = value.supported === false;
-    hint.textContent = value.stopping ? 'Stopping the background service. Start Hot Cross Buns again from the app when you need it.'
+    hint.textContent = value.stopping ? 'Stopping the background service. Start Bag of Noids again from the app when you need it.'
       : value.supported === false ? 'Not available on this system.'
       : value.installed ? (value.service ? 'Running in the background while you are signed in. Closing this window keeps it available.'
         : 'Starts at sign-in. It takes over after you close the window you started now.')
-      : 'Off. Hot Cross Buns stops when you close the window you started it from, and scheduled work waits.';
+      : 'Off. Bag of Noids stops when you close the window you started it from, and scheduled work waits.';
   };
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
   input.addEventListener('change', () => {
@@ -73,14 +73,14 @@ export function devicesView(request, { browser, navigator } = {}) {
   const platform = platformName(navigator);
   const here = settingsRow({ glyph: 'laptop', title: 'This computer', detail: statusDot(['Active', platform].filter(Boolean).join(' · ')) });
   settingsSection(box, 'This device', [here, toggle, steps, pairing],
-    'Phones reach Hot Cross Buns privately through Tailscale. Only devices you pair here can use it.');
+    'Phones reach Bag of Noids privately through Tailscale. Only devices you pair here can use it.');
   const devices = settingsSection(box, 'Phones and computers');
   devices.classList.add('phone-devices');
   const empty = element('p', 'No phones or browsers are paired yet.', 'settings-note');
   devices.after(empty);
   let browserRow;
   if (browser) {
-    browserRow = settingsRow({ glyph: 'puzzle', title: 'Hot Cross Buns extension', detail: 'Checking…', run: browser.open, label: 'Browser extension' });
+    browserRow = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Checking…', run: browser.open, label: 'Browser extension' });
     browser.status().then(state => {
       browserRow.querySelector('small').replaceWith(state.paired ? statusDot(state.paused ? 'Connected · sharing paused' : 'Connected · Chromium', state.paused ? 'paused' : 'on') : element('small', 'Not connected. Get it and pair it in Browser sharing.'));
     }, () => { browserRow.querySelector('small').textContent = 'Browser sharing is not available here.'; });
@@ -90,7 +90,7 @@ export function devicesView(request, { browser, navigator } = {}) {
     input.checked = !!value.enabled; input.disabled = false;
     hint.textContent = value.enabled
       ? (value.listening ? `Listening privately on this laptop (port ${value.listening}). Only paired devices can use it.` : 'On, but not listening yet.')
-      : 'Off. Hot Cross Buns is only reachable from this laptop.';
+      : 'Off. Bag of Noids is only reachable from this laptop.';
     steps.replaceChildren();
     pairing.replaceChildren();
     devices.replaceChildren();
@@ -142,7 +142,7 @@ export function devicesView(request, { browser, navigator } = {}) {
         const shown = element('div', undefined, 'phone-share');
         const line = element('p');
         line.append(key, ' ', copyTextButton('Copy the share key', () => key));
-        shown.append(line, element('p', `Paste it into the Hot Cross Buns Shortcut on ${device.name}. It is shown only now. It can add to your draft and nothing else; Stop sharing turns it off.`, 'hint'));
+        shown.append(line, element('p', `Paste it into the Bag of Noids Shortcut on ${device.name}. It is shown only now. It can add to your draft and nothing else; Stop sharing turns it off.`, 'hint'));
         body.append(shown);
         item.open = true;
       }
@@ -171,9 +171,9 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   const save = subscription => fetcher('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription }) })
     .then(async response => { if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not save notifications.'); });
   const show = (on, text) => { input.checked = on; input.disabled = !supported; hint.textContent = text; };
-  if (!supported) { show(false, 'This browser cannot show notifications. On iPhone, add Hot Cross Buns to the Home Screen (Share → Add to Home Screen) and open it from there.'); return box; }
+  if (!supported) { show(false, 'This browser cannot show notifications. On iPhone, add Bag of Noids to the Home Screen (Share → Add to Home Screen) and open it from there.'); return box; }
   // A failed registration has only the browser's own wording; say what to do.
-  const ready = serviceWorker.register('/sw.js').then(() => serviceWorker.ready, () => { throw new Error('This browser could not set up notifications. Open Hot Cross Buns in Safari or Chrome on your phone (on iPhone, from its Home Screen icon) and try again.'); });
+  const ready = serviceWorker.register('/sw.js').then(() => serviceWorker.ready, () => { throw new Error('This browser could not set up notifications. Open Bag of Noids in Safari or Chrome on your phone (on iPhone, from its Home Screen icon) and try again.'); });
   const offText = 'Off. Turn on to hear about finished tasks and reviews while the app is closed.';
   ready.then(registration => registration.pushManager.getSubscription())
     .then(existing => show(!!existing, existing ? 'On. Tasks that finish and actions that need review appear on this phone.' : offText),
@@ -216,7 +216,7 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
     ['Assistant', [
       ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
       ['Your details & time zone', 'message-circle', 'Review your introduction answers and the time zone used for schedules.', () => navigate('/introduction')],
-      ['Voice', 'mic', 'Speak to Hot Cross Buns and hear replies: transcription and voice models.', () => navigate('/voice')],
+      ['Voice', 'mic', 'Speak to Bag of Noids and hear replies: transcription and voice models.', () => navigate('/voice')],
       ['Memory & privacy', 'brain', 'Chat learning, earlier-chat retrieval, and recall settings.', () => backend('/memory')],
       ['Skills and routines', 'book-open', 'Inspect saved procedures and manage future availability.', () => backend('/routines')],
       ['Scheduled tasks', 'calendar-days', 'Recurring checks and ongoing responsibilities.', () => navigate('/scheduled')],
@@ -224,7 +224,7 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
     ['Connectors', [
       ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
       ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
-      ['Basket of buns', 'message-circle', 'Let your bun talk to the buns of people you know.', () => backend('/basket')],
+      ['Friends’ bags', 'message-circle', 'Let your bag talk to the bags of people you know.', () => backend('/basket')],
       ['Plugins', 'puzzle', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
     ]],
     ['Access on this device', [
@@ -240,8 +240,8 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
       ['Data & backups', 'folder-search', 'Retained data, exports, and restore reviews.', () => backend('/data')],
       ['Recovery', 'rotate-ccw', 'Review interrupted work and setup that needs attention.', () => backend('/recovery')],
       // Permanent: each opens a review before anything is deleted.
-      ['Delete chats and memory', 'trash-2', 'Every chat and what Hot Cross Buns remembered from them. Scheduled tasks and settings stay.', () => backend('/data plan chats'), 'danger'],
-      ...(factoryReset ? [['Factory reset', 'rotate-ccw', 'Delete everything Hot Cross Buns keeps on this computer and start fresh.', factoryReset, 'danger']] : []),
+      ['Delete chats and memory', 'trash-2', 'Every chat and what Bag of Noids remembered from them. Scheduled tasks and settings stay.', () => backend('/data plan chats'), 'danger'],
+      ...(factoryReset ? [['Factory reset', 'rotate-ccw', 'Delete everything Bag of Noids keeps on this computer and start fresh.', factoryReset, 'danger']] : []),
     ]],
   ];
   for (const [name, links] of groups) {

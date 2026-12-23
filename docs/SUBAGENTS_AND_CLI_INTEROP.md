@@ -1,6 +1,6 @@
 # Subagents and external CLI adapters
 
-Hot Cross Buns can discover, start, inspect, await, steer, answer and cancel bounded specialists.
+Bag of Noids can discover, start, inspect, await, steer, answer and cancel bounded specialists.
 It retains task status, inputs, summaries, provenance and patch evidence. Three
 specialists can run concurrently; the default delegation budget is eight tasks.
 Dependencies and explicit continuation from a retained result are supported.
@@ -18,12 +18,12 @@ Codex CLI as the main assistant, see the
 
 ## Create a specialist in conversation
 
-Ask Hot Cross Buns in ordinary chat, for example:
+Ask Bag of Noids in ordinary chat, for example:
 
 > Create a research agent to compare these venue proposals. Have it check dates,
 > prices and missing evidence, then report back with sources.
 
-Hot Cross Buns can choose an available native template, define a named specialist with
+Bag of Noids can choose an available native template, define a named specialist with
 focused instructions, and launch it immediately through `create_agent`. It can
 run several independent specialists within each owning task's existing
 three-worker concurrency and eight-assignment default limit. Each worker has its own execution context;
@@ -93,7 +93,7 @@ instructions or execution configuration requires a fresh assignment instead of
 continuing an older task under a different identity. Deletion does not cancel a
 worker or erase retained evidence; use the task cancellation control to stop it.
 
-Reusable profiles live under private state `hot-cross-buns/agent-profiles/profiles.json`;
+Reusable profiles live under private state `bag-of-noids/agent-profiles/profiles.json`;
 task-only definitions live under their task's `roles/` directory. Task records
 capture the definition and digest used for execution. Treat instructions as
 private content: they are sent to the configured model when used and included in
@@ -133,16 +133,16 @@ they do not restore the retired terminal frontend.
 ## Configure an installed CLI
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli list
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli enable codex
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli enable pi --provider openai
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli enable claude --api-key-env ANTHROPIC_API_KEY
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli doctor codex
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli disable codex
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli list
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli enable codex
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli enable pi --provider openai
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli enable claude --api-key-env ANTHROPIC_API_KEY
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli doctor codex
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli disable codex
 ```
 
 Adapters are off until enabled. Install the CLI separately. Export the selected
-API key variable in the environment that launches Hot Cross Buns, or use the
+API key variable in the environment that launches Bag of Noids, or use the
 provider key saved through Models in the browser. For the standard names
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`, foreground workers can
 resolve the matching app credential when the environment variable is absent.
@@ -152,7 +152,7 @@ login. Only that credential is copied into the isolated CLI home and removed
 after the owned process stops; user configuration and other CLI logins are not imported. `doctor` checks executable, sandbox and
 launch-environment credentials only; an app-stored key is checked at invocation.
 It does not verify provider authentication or protocol compatibility.
-Restart an existing Hot Cross Buns session after changing adapter settings.
+Restart an existing Bag of Noids session after changing adapter settings.
 
 For Codex BYOK, explicitly select `--auth api_key`. For a regional OpenAI project, add `--base-url https://us.api.openai.com/v1` to
 Codex/Pi setup. Copilot also accepts an explicit HTTPS API base URL.
@@ -166,7 +166,7 @@ read-only runtime dependency; avoid broad grants such as your entire home.
 By default, agents only inspect their private source copy. Add `--allow-edits`
 when enabling an adapter to permit patch creation in draft/act runs. Inspect
 mode remains read-only. Changes are returned as retained patch artifacts;
-Hot Cross Buns's `integrate_code` checks selected patches together before subsequent
+Bag of Noids' `integrate_code` checks selected patches together before subsequent
 assignments can use the verified candidate. Nothing applies to live source
 merely because an external CLI reports success.
 
@@ -178,8 +178,8 @@ shim; JavaScript installations also need their Node runtime and package roots.
 For example:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli enable opencode --executable /absolute/path/to/opencode --model gpt-5-mini
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime agent cli enable copilot --executable /absolute/path/to/copilot --model gpt-5-mini
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli enable opencode --executable /absolute/path/to/opencode --model gpt-5-mini
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime agent cli enable copilot --executable /absolute/path/to/copilot --model gpt-5-mini
 ```
 
 These three headless adapters disable plugins, hooks, MCP discovery and shell
@@ -198,7 +198,7 @@ An installed executable alone does not enable that adapter. After a failure,
 the manager should inspect actual findings, avoid retrying an unchanged blocked
 adapter, and use a configured alternative when the user authorized fallback.
 
-## Use from Hot Cross Buns
+## Use from Bag of Noids
 
 Enabled adapters appear as `cli_codex`, `cli_claude`, `cli_pi`, `cli_opencode`,
 `cli_gemini` and `cli_copilot` in foreground chat, according to local configuration. For example:
@@ -209,14 +209,14 @@ Enabled adapters appear as `cli_codex`, `cli_claude`, `cli_pi`, `cli_opencode`,
 Noninteractive Work requires a separate opt-in:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work --source ./project --mode inspect --external-agents \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work --source ./project --mode inspect --external-agents \
   'Use cli_pi to inspect project.md and report the owner and deadline.'
 ```
 
 For patch creation, enable `--allow-edits` and use a draft/act Work run:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work --source ./project --external-agents \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work --source ./project --external-agents \
   'Ask cli_codex to fix the parser. Integrate its patch and write report.md with verification evidence.'
 ```
 
@@ -226,10 +226,10 @@ budgets cannot account for an external CLI's internal provider calls.
 Inspect or control running tasks using the existing task commands:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work tasks RUN_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work tasks RUN_ID TASK_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work cancel-task RUN_ID TASK_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work steer-task RUN_ID TASK_ID 'Focus on the parsing failure.'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work tasks RUN_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work tasks RUN_ID TASK_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work cancel-task RUN_ID TASK_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work steer-task RUN_ID TASK_ID 'Focus on the parsing failure.'
 ```
 
 Live steering works for internal LLM specialists and Codex/Pi. Codex/Pi/Claude
@@ -245,13 +245,13 @@ Codex/Claude clarification requests appear in task details as `native.questions`
 from another terminal (replace QUESTION_ID with that exact current token):
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work answer-task RUN_ID TASK_ID QUESTION_ID '{"format":["Markdown"]}'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work answer-task RUN_ID TASK_ID QUESTION_ID '{"format":["Markdown"]}'
 # Use - instead of the JSON argument to read answers from stdin.
 ```
 
 Answers are bound to the current question and queued once. Approval requests
 are never converted into clarification questions or automatically approved.
-Codex gets a host-defined `hot_cross_buns_ask_user` tool that works in ordinary coding
+Codex gets a host-defined `bag_of_noids_ask_user` tool that works in ordinary coding
 turns; its built-in `request_user_input` path is also handled. For the host tool,
 the answer key is `answer`. Neither path adds filesystem or execution authority.
 Claude answers map host question keys back to the original question text; the
@@ -271,16 +271,16 @@ enabled editable native CLI worker, explicit host verification commands, and an
 enabled `artifact_reviewer`. Workers and reviews share the normal supervisor
 delegation budget. Each loop allows 1–3 attempts and at most 15 minutes; one
 Work operation can create at most three loops. CLI provider billing remains
-separate from Hot Cross Buns's model-request budget.
+separate from Bag of Noids' model-request budget.
 
 For example, after enabling an adapter with `--allow-edits`:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work --source ./project --external-agents --mode draft \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work --source ./project --external-agents --mode draft \
   --scope src --acceptance-check 'python3 -B verify.py' \
   'Use complete_code with cli_codex to fix the parser; require all verifier cases to pass and review the result.'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work completions RUN_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 ./runtime/hot-cross-buns-runtime work completions RUN_ID COMPLETION_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work completions RUN_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 ./runtime/bag-of-noids-runtime work completions RUN_ID COMPLETION_ID
 ```
 
 `--acceptance-check` and `--scope` are repeatable host grants. Check arguments are
@@ -300,7 +300,7 @@ loop; exhausted budgets, invalid review verdicts, cancelled workers and uncertai
 outcomes cannot become successful completions. A success claim without a patch
 is rejected; no-change outcomes currently require separate review.
 
-Records under `hot-cross-buns/completions/RUN_ID` retain objectives, acceptance commands,
+Records under `bag-of-noids/completions/RUN_ID` retain objectives, acceptance commands,
 worker/reviewer task IDs, patch hashes, candidate checks, findings and stop
 reasons. Failed/conflicting patches remain available as evidence. Original files
 are never changed by the loop. Completed loops are idempotent; an interrupted
@@ -329,23 +329,23 @@ go run ./scripts/cli-agent-eval --completion-loop --kind codex --model gpt-5.6 -
 
 ## Execution boundary and limits
 
-- Each CLI runs in a private source copy under Hot Cross Buns's strict OS sandbox.
+- Each CLI runs in a private source copy under Bag of Noids' strict OS sandbox.
   macOS uses Seatbelt; Linux requires usable bubblewrap. Windows currently
-  refuses external CLI execution because Hot Cross Buns has no strict Windows sandbox.
+  refuses external CLI execution because Bag of Noids has no strict Windows sandbox.
 - Credentials, private HOME/cache, process cancellation, source write scopes,
-  deadlines and bounded output are handled by Hot Cross Buns. One-shot private copies are
+  deadlines and bounded output are handled by Bag of Noids. One-shot private copies are
   removed after execution. Native sessions retain their private checkout and
-  CLI history under `hot-cross-buns/cli-sessions` in the profile state directory, in
+  CLI history under `bag-of-noids/cli-sessions` in the profile state directory, in
   addition to summaries and reviewed patches. Task cancellation kills
   the owned Unix process group. A hostile executable that deliberately escapes
   its process group is outside this process-management guarantee.
 - Codex runs with its internal sandbox set to `danger-full-access` **inside
-  Hot Cross Buns's already-enforced strict sandbox**. Nested Seatbelt cannot initialize
-  reliably on macOS. Hot Cross Buns never starts it unsandboxed. Its native multi-agent
+  Bag of Noids' already-enforced strict sandbox**. Nested Seatbelt cannot initialize
+  reliably on macOS. Bag of Noids never starts it unsandboxed. Its native multi-agent
   feature is disabled, and unattended approval requests are denied.
 - Claude uses bare mode with a read/edit tool allowlist; Pi disables project
   trust, extensions, skills, context loading and prompt templates. Neither is
-  granted a shell tool. Codex may run commands inside Hot Cross Buns's OS boundary.
+  granted a shell tool. Codex may run commands inside Bag of Noids' OS boundary.
 - Network access is enabled for model calls. It is not a domain-filtered
   network sandbox. Instructions prohibit unrelated external actions, but that
   instruction is not a technical egress restriction.
@@ -357,7 +357,7 @@ go run ./scripts/cli-agent-eval --completion-loop --kind codex --model gpt-5.6 -
   admission budget of 256 commands. Both limit JSON lines to 1 MiB and summaries
   to 32 KiB. Claude also gets its native max-turn limit. These are **not** hard
   counts of provider requests.
-- CLI provider costs and request counts are separate from Hot Cross Buns's model budget.
+- CLI provider costs and request counts are separate from Bag of Noids' model budget.
   One-shot reported token usage is retained per task; native-session token usage
   is not yet collected. `model_requests: 0` in CLI
   evidence means unavailable, not zero billed requests. Wall/output limits
@@ -380,7 +380,7 @@ Live synthetic checks on 2026-10-30 with OpenAI `gpt-5.6`:
 
 | Check | Result |
 | --- | --- |
-| Hot Cross Buns manager starts two internal researchers and combines their findings | Pass |
+| Bag of Noids manager starts two internal researchers and combines their findings | Pass |
 | Codex reads source, returns correct owner/deadline, leaves original unchanged | Pass |
 | Codex produces a reviewable status-change patch | Pass |
 | Pi reads source, returns correct owner/deadline, leaves original unchanged | Pass |
@@ -393,7 +393,7 @@ credential was supplied. Claude native sessions, resumption, questions,
 permission denial and interruption have deterministic protocol/process coverage;
 they still require verification against a real authenticated Claude CLI.
 
-The separate `session-manager-*` reports exercise a **live Hot Cross Buns manager and
+The separate `session-manager-*` reports exercise a **live Bag of Noids manager and
 live Codex/Pi worker** through the normal Work service. Each run makes two
 assignments with a native process restart between them. Both providers retained
 the same native conversation and recalled the codeword, owner and deadline
@@ -427,8 +427,8 @@ go run ./scripts/cli-agent-eval --controls --kind codex --model gpt-5.6 --base-u
 
 These commands use `OPENAI_API_KEY` from the current environment. They do not
 change user configuration or personal memory. The internal-manager smoke test
-uses `HOT_CROSS_BUNS_LIVE_SUBAGENT_REPORT` (a new report filename), `HOT_CROSS_BUNS_LIVE_MODEL`,
-`HOT_CROSS_BUNS_LIVE_ENDPOINT` and `OPENAI_API_KEY`:
+uses `BAG_OF_NOIDS_LIVE_SUBAGENT_REPORT` (a new report filename), `BAG_OF_NOIDS_LIVE_MODEL`,
+`BAG_OF_NOIDS_LIVE_ENDPOINT` and `OPENAI_API_KEY`:
 `go test ./internal/workrun -run '^TestLiveSubagentManager$' -count=1`.
 
 Protocol references checked against installed CLI help and official docs:

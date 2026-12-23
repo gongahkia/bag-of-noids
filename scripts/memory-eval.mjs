@@ -19,9 +19,9 @@ try {
   const report = resolve(options.report);
   mkdirSync(dirname(report), { recursive: true, mode: 0o700 });
   const name = options.suite === 'recurring' ? 'TestLiveRecurringEvidence' : options.suite === 'maintenance' ? 'TestLiveSummaryMaintenance' : options.suite === 'journey' ? 'TestLiveMemoryJourney' : 'TestLiveMemoryEvaluation';
-  const child = spawn('go', ['test', '-count=1', '-v', './cmd/hot-cross-buns', '-run', '^' + name + '$'], {
-    cwd: root, stdio: 'inherit', env: { ...process.env, TMPDIR: realpathSync(tmpdir()), HOT_CROSS_BUNS_LIVE_RECURRING_EVIDENCE_REPORT: options.suite === 'recurring' ? report : '', HOT_CROSS_BUNS_LIVE_MEMORY_REPORT: report, HOT_CROSS_BUNS_LIVE_MAINTENANCE_REPORT: options.suite === 'maintenance' ? report : '',
-      HOT_CROSS_BUNS_LIVE_MEMORY_PROVIDER: 'openai', HOT_CROSS_BUNS_LIVE_MEMORY_MODEL: options.model },
+  const child = spawn('go', ['test', '-count=1', '-v', './cmd/bag-of-noids', '-run', '^' + name + '$'], {
+    cwd: root, stdio: 'inherit', env: { ...process.env, TMPDIR: realpathSync(tmpdir()), BAG_OF_NOIDS_LIVE_RECURRING_EVIDENCE_REPORT: options.suite === 'recurring' ? report : '', BAG_OF_NOIDS_LIVE_MEMORY_REPORT: report, BAG_OF_NOIDS_LIVE_MAINTENANCE_REPORT: options.suite === 'maintenance' ? report : '',
+      BAG_OF_NOIDS_LIVE_MEMORY_PROVIDER: 'openai', BAG_OF_NOIDS_LIVE_MEMORY_MODEL: options.model },
   });
   child.on('error', error => { console.error(error.message); process.exitCode = 1; });
   child.on('exit', code => { process.exitCode = code ?? 1; });

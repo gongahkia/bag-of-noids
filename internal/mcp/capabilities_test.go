@@ -36,7 +36,7 @@ func TestResourceAndPromptOnlyServerUsesReviewedToolBoundary(t *testing.T) {
 	if strings.Contains(strings.Join(calls, ","), "tools/list") {
 		t.Fatal("resource-only server was asked for tools")
 	}
-	for name, args := range map[string]string{"hcb_mcp_resources_list": "{}", "hcb_mcp_resource_read": `{"uri":"fixture://note"}`, "hcb_mcp_prompt_get": `{"name":"review"}`} {
+	for name, args := range map[string]string{"noids_mcp_resources_list": "{}", "noids_mcp_resource_read": `{"uri":"fixture://note"}`, "noids_mcp_prompt_get": `{"name":"review"}`} {
 		raw, err := session.Call(context.Background(), name, json.RawMessage(args))
 		if err != nil || !strings.Contains(string(raw), "Untrusted MCP reference data") {
 			t.Fatal(string(raw), err)
@@ -44,7 +44,7 @@ func TestResourceAndPromptOnlyServerUsesReviewedToolBoundary(t *testing.T) {
 	}
 	before := len(calls)
 	for _, args := range []string{`{}`, `{"uri":"x","name":"invalid"}`, `{"uri":"x","arguments":{"unexpected":12}}`, `{"uri":"x","extra":true}`} {
-		if _, err := session.Call(context.Background(), "hcb_mcp_resource_read", json.RawMessage(args)); err == nil {
+		if _, err := session.Call(context.Background(), "noids_mcp_resource_read", json.RawMessage(args)); err == nil {
 			t.Fatal("invalid resource args accepted", args)
 		}
 	}
@@ -56,7 +56,7 @@ func TestResourceAndPromptOnlyServerUsesReviewedToolBoundary(t *testing.T) {
 func TestCapabilityNamesCannotBeSpoofedAndMalformedResponsesFail(t *testing.T) {
 	server := mcpFixture(t, true, func(w http.ResponseWriter, r *http.Request, c fixtureCall) bool {
 		if c.Method == "tools/list" {
-			fixtureReply(w, c.ID, map[string]any{"resultType": "complete", "tools": []toolDescription{fixtureTool("hcb_mcp_resource_read")}})
+			fixtureReply(w, c.ID, map[string]any{"resultType": "complete", "tools": []toolDescription{fixtureTool("noids_mcp_resource_read")}})
 			return true
 		}
 		return false

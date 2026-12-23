@@ -48,7 +48,7 @@ jobs:
           npm ci --prefix web
           node scripts/build-runtime.mjs
           node --test web/tests/*.test.mjs
-          HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$PWD/runtime/hot-cross-buns-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
+          BAG_OF_NOIDS_INDEPENDENCE_BINARY="$PWD/runtime/bag-of-noids-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
           node --test scripts/google-oauth-build.test.mjs scripts/update.test.mjs
           node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
           node --test companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
@@ -59,23 +59,23 @@ jobs:
           set -euo pipefail
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           sudo systemctl start "user@$(id -u).service"
-          export HOT_CROSS_BUNS_TEST_BINARY="$RUNNER_TEMP/hot-cross-buns-companion-runtime"
-          go build -o "$HOT_CROSS_BUNS_TEST_BINARY" ./cmd/hot-cross-buns
-          HOT_CROSS_BUNS_COMPANION_SYSTEMD_TEST=1 node --test companion/linux-service.test.mjs companion/linux-monitoring.test.mjs
+          export BAG_OF_NOIDS_TEST_BINARY="$RUNNER_TEMP/bag-of-noids-companion-runtime"
+          go build -o "$BAG_OF_NOIDS_TEST_BINARY" ./cmd/bag-of-noids
+          BAG_OF_NOIDS_COMPANION_SYSTEMD_TEST=1 node --test companion/linux-service.test.mjs companion/linux-monitoring.test.mjs
       - name: Check unattended companion and supervisor startup
         if: runner.os == 'Linux'
         timeout-minutes: 15
-        run: python3 scripts/companion-boot/run.py "$RUNNER_TEMP/hot-cross-buns-companion-runtime" "$RUNNER_TEMP/hot-cross-buns-companion-boot"
+        run: python3 scripts/companion-boot/run.py "$RUNNER_TEMP/bag-of-noids-companion-runtime" "$RUNNER_TEMP/bag-of-noids-companion-boot"
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Linux'
         with:
           name: companion-boot-evidence
-          path: ${{ runner.temp }}/hot-cross-buns-companion-boot/
+          path: ${{ runner.temp }}/bag-of-noids-companion-boot/
           if-no-files-found: ignore
       - name: Check companion browser journeys
         if: runner.os == 'Linux'
         env:
-          HOT_CROSS_BUNS_COMPANION_BROWSERS: chromium,webkit
+          BAG_OF_NOIDS_COMPANION_BROWSERS: chromium,webkit
         run: |
           npm ci --prefix companion
           npm exec --prefix companion -- playwright install --with-deps chromium webkit
@@ -89,7 +89,7 @@ jobs:
         run: go test ./...
       - name: Race-check Work lifecycle
         if: runner.os == 'Linux'
-        run: go test -race ./internal/agent ./internal/orchestrator ./internal/workrun ./internal/worksession ./internal/jobs ./internal/workapp ./internal/telemetry ./cmd/hot-cross-buns
+        run: go test -race ./internal/agent ./internal/orchestrator ./internal/workrun ./internal/worksession ./internal/jobs ./internal/workapp ./internal/telemetry ./cmd/bag-of-noids
       - name: Vet
         run: go vet ./...
   office:
@@ -109,34 +109,34 @@ jobs:
         with:
           node-version: "24"
       - name: Generate representative new and edited Office files
-        run: go run ./scripts/office-fixtures .hot-cross-buns/office-fixtures
+        run: go run ./scripts/office-fixtures .bag-of-noids/office-fixtures
       - name: Roundtrip all three formats through the shared file editor
         run: |
           npm ci --prefix app-host
-          node scripts/office-validation/roundtrip.mjs .hot-cross-buns/office-fixtures
+          node scripts/office-validation/roundtrip.mjs .bag-of-noids/office-fixtures
       - name: Validate with the independent Open XML SDK
         run: |
           dotnet restore scripts/office-validation/OfficeValidation.csproj --locked-mode
-          dotnet run --no-restore --project scripts/office-validation -- .hot-cross-buns/office-fixtures/*.pptx .hot-cross-buns/office-fixtures/*.docx .hot-cross-buns/office-fixtures/*.xlsx
+          dotnet run --no-restore --project scripts/office-validation -- .bag-of-noids/office-fixtures/*.pptx .bag-of-noids/office-fixtures/*.docx .bag-of-noids/office-fixtures/*.xlsx
       - name: Install independent Office renderers
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress poppler-utils fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-crosextra-carlito
       - name: Recalculate spreadsheets with LibreOffice Calc
-        run: python3 scripts/office-validation/recalculate.py .hot-cross-buns/office-fixtures .hot-cross-buns/office-calculated
+        run: python3 scripts/office-validation/recalculate.py .bag-of-noids/office-fixtures .bag-of-noids/office-calculated
       - uses: actions/upload-artifact@v4
         with:
           name: office-calculation-evidence
           path: |
-            .hot-cross-buns/office-calculated/calculation-report.json
-            .hot-cross-buns/office-calculated/*.xlsx
+            .bag-of-noids/office-calculated/calculation-report.json
+            .bag-of-noids/office-calculated/*.xlsx
       - name: Render Word and PowerPoint layouts independently
-        run: python3 scripts/office-validation/render.py .hot-cross-buns/office-fixtures .hot-cross-buns/office-rendered
+        run: python3 scripts/office-validation/render.py .bag-of-noids/office-fixtures .bag-of-noids/office-rendered
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: office-layout-evidence
-          path: .hot-cross-buns/office-rendered/
+          path: .bag-of-noids/office-rendered/
           if-no-files-found: ignore
 
   browser:
@@ -156,13 +156,13 @@ jobs:
           node-version: "20"
       - name: Test pinned Chromium browser controller
         env:
-          HOT_CROSS_BUNS_BROWSER_INTEGRATION: "1"
+          BAG_OF_NOIDS_BROWSER_INTEGRATION: "1"
           # runner.temp is only available to steps, not job-level env.
-          HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR: ${{ runner.temp }}/hot-cross-buns-browser-integration
+          BAG_OF_NOIDS_BROWSER_INTEGRATION_STATE_DIR: ${{ runner.temp }}/bag-of-noids-browser-integration
         run: go test -count=1 -run TestSidecarManagedBrowserIntegration ./internal/browser
       - name: Test browser interruption, revocation and native cleanup
         env:
-          HOT_CROSS_BUNS_BROWSER_INTEGRATION_STATE_DIR: ${{ runner.temp }}/hot-cross-buns-browser-integration
+          BAG_OF_NOIDS_BROWSER_INTEGRATION_STATE_DIR: ${{ runner.temp }}/bag-of-noids-browser-integration
         run: go test -count=1 -timeout=3m -run 'TestSidecar(Cancellation|Close|Frozen|Stalled|DaemonCrash)|TestControllerLease|TestDuplicateController|TestService|TestWindows' ./internal/browser
 
   windows:
@@ -186,7 +186,7 @@ jobs:
         run: |
           # Keep the root short: Git for Windows refuses a worktree GIT_DIR
           # longer than 220 characters, and fixtures nest several folders deep.
-          $directory = Join-Path (Split-Path $env:RUNNER_TEMP -Qualifier) 'hcbt'
+          $directory = Join-Path (Split-Path $env:RUNNER_TEMP -Qualifier) 'noidst'
           git config --global core.longpaths true
           New-Item -ItemType Directory -Force -Path $directory | Out-Null
           $canonical = node -e "process.stdout.write(require('node:fs').realpathSync.native(process.argv[1]))" $directory
@@ -199,7 +199,7 @@ jobs:
         run: |
           go test ./internal/filelock ./internal/privatefs ./internal/usage ./internal/hostproc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test ./cmd/hot-cross-buns -run 'TestWindows|TestRuntime|TestDesktopUpdate|TestUIBridgeUpdate|TestSupportedPlatforms'
+          go test ./cmd/bag-of-noids -run 'TestWindows|TestRuntime|TestDesktopUpdate|TestUIBridgeUpdate|TestSupportedPlatforms'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./internal/workapp -run 'TestRestartReadiness'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -220,7 +220,7 @@ jobs:
           npm ci --prefix web
           node scripts/build-runtime.mjs
           node --test web/tests/*.test.mjs
-          HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$PWD/runtime/hot-cross-buns-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
+          BAG_OF_NOIDS_INDEPENDENCE_BINARY="$PWD/runtime/bag-of-noids-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
           node --test scripts/google-oauth-build.test.mjs scripts/update.test.mjs
           node --test --test-concurrency=2 scripts/assistant-eval/*.test.mjs
           node --test companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
@@ -230,4 +230,4 @@ jobs:
           GOOS: windows
           GOARCH: arm64
           CGO_ENABLED: "0"
-        run: go build -o "$RUNNER_TEMP/hot-cross-buns-runtime-arm64.exe" ./cmd/hot-cross-buns
+        run: go build -o "$RUNNER_TEMP/bag-of-noids-runtime-arm64.exe" ./cmd/bag-of-noids

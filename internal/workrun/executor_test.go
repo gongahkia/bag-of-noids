@@ -14,17 +14,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/learning"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/learning"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 type textOnlyScriptedModel struct{ *scriptedModel }
@@ -267,10 +267,10 @@ func TestExecutorSkipsIgnoredExternalInstructionSymlink(t *testing.T) {
 
 func TestExecutorDelegatesCodeAgainstFrozenSourceAndSealsPatchEvidence(t *testing.T) {
 	source := t.TempDir()
-	if err := os.Mkdir(filepath.Join(source, ".hot-cross-buns"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(source, ".bag-of-noids"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, ".hot-cross-buns", "agents.json"), []byte(`{"version":1,"profiles":[{"name":"implementer","instructions":"Implement bounded tasks"}]}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, ".bag-of-noids", "agents.json"), []byte(`{"version":1,"profiles":[{"name":"implementer","instructions":"Implement bounded tasks"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(source, "main.go"), []byte("package main\n"), 0o600); err != nil {

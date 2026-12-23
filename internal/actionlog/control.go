@@ -9,10 +9,10 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 var ControlID = regexp.MustCompile(`^[a-f0-9]{32}$`)

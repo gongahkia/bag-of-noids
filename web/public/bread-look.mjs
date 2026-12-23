@@ -1,4 +1,4 @@
-// What the Hot Cross Buns bread looks like and how it feels, without any 3D
+// What the Bag of Noids bread looks like and how it feels, without any 3D
 // code: the server, the page and the browser extension share these rules.
 // The 3D drawing itself is in web/bread/bread-3d.mjs (and the extras it can
 // wear in web/bread/extras.mjs).
@@ -139,7 +139,7 @@ export const DEFAULT_LOOK = Object.freeze({
   kind: 'loaf', color: '#e39a48', texture: 'soft',
   hat: 'none', eyewear: 'none', neck: 'none', held: 'none', feet: 'none',
   eyes: 'dots', mouth: 'smile', cheeks: 'none', marks: 'none', limbs: '#3b2a1e',
-  name: 'Hot Cross Buns',
+  name: 'Bag of Noids',
 });
 // What the bread is called, shown under it: plain text, at most 24 characters.
 export const NAME_LENGTH = 24;
@@ -321,4 +321,4 @@ export function moodFor({ connected = true, running = false, working = false, wa
 
 // A change to the bread asked for in the chat is the model's to make: it reads
 // these options through the bread topic of the in-chat settings tool and saves
-// the look it chooses (cmd/hot-cross-buns/work_app_bread.go).
+// the look it chooses (cmd/bag-of-noids/work_app_bread.go).

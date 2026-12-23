@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/hostproc"
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/hostproc"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const maxPatchBytes = 512 * 1024

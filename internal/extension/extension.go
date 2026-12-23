@@ -1,6 +1,6 @@
-// Package extension loads Hot Cross Buns extensions from an explicit user install or a
+// Package extension loads Bag of Noids extensions from an explicit user install or a
 // trusted repository. Extensions use manifests and a JSON sidecar protocol so
-// they are independent of Hot Cross Buns's implementation language.
+// they are independent of Bag of Noids' implementation language.
 package extension
 
 import (
@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"io/fs"
 	"os"
@@ -21,10 +22,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
@@ -115,7 +116,7 @@ type Set struct {
 }
 
 // ToolPolicy fixes the authority of every executable extension sidecar for a
-// single run. Extension tools remain separate from Hot Cross Buns's native tools, but
+// single run. Extension tools remain separate from Bag of Noids' native tools, but
 // they never get a broader host boundary or a silent model-initiated launch.
 type ToolPolicy struct {
 	Sandbox sandbox.Policy
@@ -131,7 +132,7 @@ type Command struct {
 	Prompt      string
 }
 
-// UIContribution is a verified, static extension card prepared for Hot Cross Buns's
+// UIContribution is a verified, static extension card prepared for Bag of Noids'
 // native UI. Prompt remains data until the developer explicitly selects it.
 type UIContribution struct {
 	ID          string
@@ -752,7 +753,7 @@ func loadProjectExtensions(repository string) ([]Installed, error) {
 }
 
 func projectExtensionDirectory(repository string) (string, bool, error) {
-	metadata := filepath.Join(repository, ".hot-cross-buns")
+	metadata := filepath.Join(repository, names.Project(repository))
 	info, err := os.Lstat(metadata)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", false, nil

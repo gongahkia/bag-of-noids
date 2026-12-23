@@ -51,7 +51,7 @@ test('only public https addresses on the usual port are fetched', () => {
 });
 
 test('a catalog logo is served from this app; a fetched picture is kept and served from here', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-followup-images-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-followup-images-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const seen = [];
   const images = followupImages({ dir, brands: brandCatalog, lookup: publicLookup, request: fakeRequest({ seen }) });
@@ -73,7 +73,7 @@ test('a catalog logo is served from this app; a fetched picture is kept and serv
 });
 
 test('private addresses, wrong types, SVG, large or failing pictures leave the card without one', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-followup-images-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-followup-images-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const privateLookup = (host, options, callback) => callback(null, [{ address: '93.184.216.34', family: 4 }, { address: '127.0.0.1', family: 4 }]);
   const cases = [

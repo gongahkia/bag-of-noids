@@ -11,7 +11,7 @@ const item = (id, title) => ({ id, kind: 'decision', title, detail: 'Waiting for
 
 test('a follow-up notification names the item, or counts several', () => {
   assert.deepEqual(followupNotice([{ section: 'Needs you', title: 'Send the invoice' }]),
-    { title: 'Needs you', body: 'Send the invoice', tag: 'followups', url: '/#hcb-followups' });
+    { title: 'Needs you', body: 'Send the invoice', tag: 'followups', url: '/#noids-followups' });
   const many = followupNotice(['A', 'B', 'C', 'D'].map(title => ({ section: 'Needs you', title })));
   assert.equal(many.title, '4 new follow-ups');
   assert.equal(many.body, 'A · B · C …');
@@ -43,6 +43,6 @@ test('new follow-ups reach a paired phone once, without a page open', { timeout:
     assert.equal(pushed.length, 1, 'one notification for the batch, not one per check');
     assert.equal(pushed[0].title, '2 new follow-ups');
     assert.equal(pushed[0].body, 'Book the venue · Pay the plumber');
-    assert.equal(pushed[0].url, '/#hcb-followups');
+    assert.equal(pushed[0].url, '/#noids-followups');
   } finally { await app.close(); }
 });

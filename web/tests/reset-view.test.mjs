@@ -22,7 +22,7 @@ const settle = () => new Promise(done => setTimeout(done, 0));
 
 test('the reset button stays off until RESET is typed, and a refusal is shown', async () => {
   const calls = [];
-  const view = resetView({ request: async body => { calls.push(body); throw new Error('Hot Cross Buns is still working on something.'); }, wait: async () => {}, reachable: async () => true, forget() {}, open() {} });
+  const view = resetView({ request: async body => { calls.push(body); throw new Error('Bag of Noids is still working on something.'); }, wait: async () => {}, reachable: async () => true, forget() {}, open() {} });
   assert.equal(view.button.disabled, true);
   type(view.field, 'reset');
   assert.equal(view.button.disabled, true);

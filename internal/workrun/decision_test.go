@@ -3,9 +3,9 @@ package workrun
 import (
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
 )
 
 func TestDecisionReflectsEffectiveAuthority(t *testing.T) {

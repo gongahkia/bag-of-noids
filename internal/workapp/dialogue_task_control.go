@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 func (m Model) bridgeCanCorrectAction() bool {

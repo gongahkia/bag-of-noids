@@ -7,7 +7,7 @@ import { createHmac } from 'node:crypto';
 import { eventHooks } from '../event-hooks.mjs';
 
 test('event keys require exact review, authenticate raw inputs, rotate and stay out of public metadata', async () => {
-  const root=await mkdtemp(join(tmpdir(),'hcb-event-'));
+  const root=await mkdtemp(join(tmpdir(),'noids-event-'));
   const current={id:'job-event',kind:'event',digest:'a'.repeat(64),title:'Issue triage',enabled:true};
   const host={backendStateRoot:root,context:'conversation:fixture',backend:{state:{checks:[current]}},mutable(){}};
   const received=[], now=Date.now();
@@ -32,7 +32,7 @@ test('event keys require exact review, authenticate raw inputs, rotate and stay 
     await assert.rejects(hooks.manage({id:current.id,action:'enable',review:rotate.review}),/review changed/);
     await hooks.manage({id:current.id,action:'disable'});
     await assert.rejects(hooks.deliver(current.id,headers,raw),/disabled/);
-    const saved=JSON.parse(await readFile(join(root,'hot-cross-buns','event-hooks.json'),'utf8'));
+    const saved=JSON.parse(await readFile(join(root,'bag-of-noids','event-hooks.json'),'utf8'));
     assert.deepEqual(saved.hooks,[]);
   } finally {await rm(root,{recursive:true,force:true})}
 });

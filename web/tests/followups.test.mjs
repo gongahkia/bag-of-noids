@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { followupItems, followups, readOverview } from '../followups.mjs';
 
-const runtime = fileURLToPath(new URL('../../runtime/hot-cross-buns-runtime', import.meta.url));
+const runtime = fileURLToPath(new URL('../../runtime/bag-of-noids-runtime', import.meta.url));
 
 const now = Date.parse('2026-12-16T09:00:00Z');
 const overview = (extra = []) => ({ sections: [
@@ -47,7 +47,7 @@ test('saved preferences mute or lift follow-ups, and raised clashes are follow-u
 });
 
 test('Not now hides shown items until the next day, a new one is raised at once, and it is remembered', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-followups-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   let clock = now, view = overview(), changes = 0, reads = 0;
   const make = () => followups({ read: async () => { reads++; return view; }, file: join(dir, 'followups.json'), now: () => clock, changed: () => changes++ });
@@ -83,16 +83,16 @@ test('an overview that cannot be read raises nothing and is not retried on every
 });
 
 test('the overview is read through the app’s own command line', { skip: !existsSync(runtime) && 'build the runtime first' }, async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-cli-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-followups-cli-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const env = { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_CACHE_HOME: join(dir, 'cache'), HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1' };
+  const env = { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_CACHE_HOME: join(dir, 'cache'), BAG_OF_NOIDS_INTERNAL_COMMANDS: '1' };
   const overview = await readOverview({ binary: runtime, workspace: dir, env, backendStateRoot: join(dir, 'state') });
   assert.deepEqual(overview.sections.map(section => section.id), ['changed', 'needs', 'next', 'blocked', 'delayed']);
   assert.ok(Array.isArray(followupItems(overview)));
 });
 
 test('new follow-ups are announced once per check; the first check and restarts stay quiet', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-announce-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-followups-announce-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   let clock = now, view = overview();
   const calls = [];
@@ -135,7 +135,7 @@ test('a failing announcement does not stop follow-ups', async () => {
 });
 
 test('Dismiss drops one item while it stays the same, and it returns if it changes', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-followups-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-followups-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   let clock = now, view = overview();
   const make = () => followups({ read: async () => view, file: join(dir, 'followups.json'), now: () => clock });

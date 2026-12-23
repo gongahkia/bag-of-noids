@@ -38,7 +38,7 @@ async function main() {
     // windows offer a reload once they reconnect.
     run(process.execPath, ["web/service.mjs", "install"]);
   }
-  console.log("Hot Cross Buns is up to date.");
+  console.log("Bag of Noids is up to date.");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch(error => { console.error(error.message); process.exitCode = 1; });

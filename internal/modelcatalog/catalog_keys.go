@@ -106,7 +106,7 @@ func (m Model) updateCatalogConfirmation(message tea.KeyMsg) (tea.Model, tea.Cmd
 		m.localModels.discovery = nil
 		switch confirmation {
 		case localModelConfirmRemoveCredential:
-			m.notice = notice{text: "Credential removal cancelled. The stored Hot Cross Buns credential was not changed.", kind: noticeInfo}
+			m.notice = notice{text: "Credential removal cancelled. The stored Bag of Noids credential was not changed.", kind: noticeInfo}
 		case localModelConfirmRemoveCustom:
 			m.notice = notice{text: "Custom provider removal cancelled. Configuration was not changed.", kind: noticeInfo}
 		case localModelConfirmSaveCustom:

@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 // TestPiBridgeHelperProcess is the fake bridge. It answers like
 // pi_bridge.mjs and records every request it receives on stderr-free stdout.
 func TestPiBridgeHelperProcess(t *testing.T) {
-	if os.Getenv("HCB_PI_FAKE_BRIDGE") != "1" {
+	if os.Getenv("NOIDS_PI_FAKE_BRIDGE") != "1" {
 		return
 	}
 	out := json.NewEncoder(os.Stdout)
@@ -66,7 +66,7 @@ func TestPiBridgeHelperProcess(t *testing.T) {
 func fakePiBridge(t *testing.T) *PiBridge {
 	bridge := &PiBridge{Command: func() *exec.Cmd {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestPiBridgeHelperProcess$")
-		cmd.Env = append(os.Environ(), "HCB_PI_FAKE_BRIDGE=1")
+		cmd.Env = append(os.Environ(), "NOIDS_PI_FAKE_BRIDGE=1")
 		return cmd
 	}}
 	t.Cleanup(bridge.Close)
@@ -75,11 +75,11 @@ func fakePiBridge(t *testing.T) *PiBridge {
 
 var piWordCount = agent.ToolDefinition{Name: "word_count", Description: "Count words.", Parameters: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`)}
 
-func TestPiModelReturnsOfferedToolCallsToHCB(t *testing.T) {
+func TestPiModelReturnsOfferedToolCallsToNoids(t *testing.T) {
 	bridge := fakePiBridge(t)
 	ctx := context.Background()
 	models, err := bridge.Models(ctx)
-	if err != nil || len(models) != 1 || models[0].HCBName() != "openai-codex/gpt-5.6-luna" || models[0].ContextWindow != 272000 {
+	if err != nil || len(models) != 1 || models[0].NoidsName() != "openai-codex/gpt-5.6-luna" || models[0].ContextWindow != 272000 {
 		t.Fatal("invalid model names must be dropped", models, err)
 	}
 	model := PiModel{Bridge: bridge, Name: "openai-codex/gpt-5.6-luna"}
@@ -91,7 +91,7 @@ func TestPiModelReturnsOfferedToolCallsToHCB(t *testing.T) {
 		t.Fatal("usage or replay data missing", turn.Usage)
 	}
 	if _, err := model.Complete(ctx, agent.TurnRequest{Messages: []agent.Message{{Role: agent.RoleUser, Content: "rogue"}}, Tools: []agent.ToolDefinition{piWordCount}}); err == nil || !strings.Contains(err.Error(), "did not offer") {
-		t.Fatal("accepted a tool HCB did not offer", err)
+		t.Fatal("accepted a tool Noids did not offer", err)
 	}
 	if _, err := model.Complete(ctx, agent.TurnRequest{Messages: []agent.Message{{Role: agent.RoleUser, Content: "fail"}}}); err == nil || strings.Contains(err.Error(), "\n") || !strings.Contains(err.Error(), "rejected the request") {
 		t.Fatal("bridge error not reported on one line", err)
@@ -149,7 +149,7 @@ func TestPiMessagesReplayPiStateAndTranslateOtherHistory(t *testing.T) {
 	}
 	data, _ := json.Marshal(messages)
 	text := string(data)
-	for _, want := range []string{`{"data":"AQI=","mimeType":"image/png","type":"image"}`, `"api":"hcb-history"`, `"stopReason":"toolUse"`, `{"arguments":{"text":"a"},"id":"call_a","name":"word_count","type":"toolCall"}`, `"role":"toolResult"`, `"toolCallId":"call_a"`, `{"role":"assistant","api":"openai-codex-responses","content":[{"type":"text","text":"mine"}]}`} {
+	for _, want := range []string{`{"data":"AQI=","mimeType":"image/png","type":"image"}`, `"api":"noids-history"`, `"stopReason":"toolUse"`, `{"arguments":{"text":"a"},"id":"call_a","name":"word_count","type":"toolCall"}`, `"role":"toolResult"`, `"toolCallId":"call_a"`, `{"role":"assistant","api":"openai-codex-responses","content":[{"type":"text","text":"mine"}]}`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %s in %s", want, text)
 		}

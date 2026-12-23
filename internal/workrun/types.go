@@ -6,31 +6,31 @@ package workrun
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/browser"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/codeexec"
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
-	"github.com/gongahkia/hot-cross-buns/internal/desktop"
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/projectcapture"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/browser"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/codeexec"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/desktop"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/projectcapture"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/scheduleaccess"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
@@ -43,7 +43,7 @@ const (
 	CodeCapabilityHooks     = "hooks"
 )
 
-// CodePolicy is the user-owned capability envelope for Hot Cross Buns's internal Code
+// CodePolicy is the user-owned capability envelope for Bag of Noids' internal Code
 // tools and specialists. The Work manager can code or delegate, but it cannot
 // widen this policy. Empty policies deliberately resolve to strict, offline
 // execution with only the built-in patch tools and verifier commands.
@@ -272,7 +272,7 @@ type Outcome struct {
 	SourceSnapshot   snapshot.Manifest
 }
 
-// CodeRequest asks Hot Cross Buns's Code specialist to work against the exact
+// CodeRequest asks Bag of Noids' Code specialist to work against the exact
 // frozen source selected by a Work run. The implementation must isolate all
 // writes and return a reviewable patch rather than mutate SourcePath.
 type CodeRequest struct {
@@ -295,7 +295,7 @@ type CodeRequest struct {
 	Approve     func(context.Context, []string) (tools.CommandDecision, error)
 }
 
-// CodeResult is the bounded handoff from Hot Cross Buns Code back to Hot Cross Buns Work.
+// CodeResult is the bounded handoff from Bag of Noids Code back to Bag of Noids Work.
 type CodeResult struct {
 	BaselineSHA256 string
 	Usage          agent.Usage
@@ -314,7 +314,7 @@ type CodeSession struct {
 }
 type CodeSessionFactory func(context.Context, CodeRequest) (*CodeSession, error)
 
-// CodeDelegate adapts Hot Cross Buns's isolated coding workflow into a Work specialist.
+// CodeDelegate adapts Bag of Noids' isolated coding workflow into a Work specialist.
 type CodeDelegate func(context.Context, CodeRequest) (CodeResult, error)
 
 // Executor combines a provider-independent model with private workspace

@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {localFilePreview} from '../local-file-preview.mjs';
 import {pdfFixture} from '../../app-host/tests/pdf-fixture.mjs';
 test('file previews stay within the selected workspace and verify retained task outputs',async()=>{
- const root=await mkdtemp(join(tmpdir(),'hcb-file-preview-'));
+ const root=await mkdtemp(join(tmpdir(),'noids-file-preview-'));
  try {
   const source=join(root,'source'),bundle=join(root,'bundle');await mkdir(source);await mkdir(join(bundle,'output'),{recursive:true});
   await writeFile(join(source,'PROJECT.md'),'workspace version');await writeFile(join(bundle,'output','PROJECT.md'),'retained version');
@@ -39,9 +39,9 @@ test('file previews stay within the selected workspace and verify retained task 
 
 
 test('a main chat can preview its retired task output without granting unrelated task access',async()=>{
- const root=await mkdtemp(join(tmpdir(),'hcb-retired-file-'));
+ const root=await mkdtemp(join(tmpdir(),'noids-retired-file-'));
  try{
-  const state=join(root,'state'),bundle=join(state,'hot-cross-buns','workspaces','workspace','run-one'),directory=join(state,'hot-cross-buns','conversations','child');
+  const state=join(root,'state'),bundle=join(state,'bag-of-noids','workspaces','workspace','run-one'),directory=join(state,'bag-of-noids','conversations','child');
   await mkdir(join(bundle,'output'),{recursive:true});await mkdir(join(directory,'revisions'),{recursive:true});
   const text='retained child output';await writeFile(join(bundle,'output','PROJECT.md'),text);
   await writeFile(join(bundle,'manifest.json'),JSON.stringify({run_id:'run-one',artifacts:[{path:'PROJECT.md',sha256:createHash('sha256').update(text).digest('hex')}]}));

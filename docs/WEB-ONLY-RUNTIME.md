@@ -27,6 +27,6 @@ their observations; `docs/TERMINAL.md` and `docs/CLI-TUI-PORT.md` are archived.
 
 ## Local runtime controls
 
-Removed on 17 December 2026 with local chat models. HCB no longer starts,
+Removed on 17 December 2026 with local chat models. Noids no longer starts,
 stops, proxies or downloads an Ollama process; chat runs on the coding
 subscription or API key you already have.

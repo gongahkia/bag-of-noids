@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
+	"github.com/gongahkia/bag-of-noids/internal/retrieval"
 )
 
 // SyncRevision covers selection policy as well as evidence; sync must not lose

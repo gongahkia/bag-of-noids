@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
 )
 
 func TestExtensionKeysAreDeclaredInjectedAndRemovedFromOutput(t *testing.T) {
-	for _, bad := range [][]string{{"lowercase"}, {"PATH"}, {"HCB_TOKEN"}, {"DYLD_X"}, {"A_KEY", "A_KEY"}, {"K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"}} {
+	for _, bad := range [][]string{{"lowercase"}, {"PATH"}, {"NOIDS_TOKEN"}, {"DYLD_X"}, {"A_KEY", "A_KEY"}, {"K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"}} {
 		if validatePermissions(Permissions{Secrets: bad}) == nil {
 			t.Fatalf("%v should be refused", bad)
 		}

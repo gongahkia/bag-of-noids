@@ -1,4 +1,4 @@
-// Package gemini implements Hot Cross Buns's stateless adapter for Gemini's
+// Package gemini implements Bag of Noids' stateless adapter for Gemini's
 // GenerateContent API.
 package gemini
 
@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/model/providerhttp"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/model/providerhttp"
 )
 
 const (

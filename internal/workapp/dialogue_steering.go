@@ -1,6 +1,6 @@
 package workapp
 
-import "github.com/gongahkia/hot-cross-buns/internal/workrun"
+import "github.com/gongahkia/bag-of-noids/internal/workrun"
 
 // The shortcut selects intent only. finishConversationRoute and the execution
 // owner still recheck the exact live operation before accepting guidance.

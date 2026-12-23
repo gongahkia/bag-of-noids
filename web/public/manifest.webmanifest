@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Hot Cross Buns",
-  "short_name": "Buns",
+  "name": "Bag of Noids",
+  "short_name": "Noids",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

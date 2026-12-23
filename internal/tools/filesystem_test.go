@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
 )
 
 func TestFilesystemLastReadIsWorkerScopedAndRejectsConcurrentChanges(t *testing.T) {

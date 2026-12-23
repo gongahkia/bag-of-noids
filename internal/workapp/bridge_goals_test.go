@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
-	"github.com/gongahkia/hot-cross-buns/internal/workhome"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/workhome"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func goalControlModel(t *testing.T) (Model, goal.Store, goal.Record) {

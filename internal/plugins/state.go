@@ -3,10 +3,11 @@ package plugins
 import (
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"path/filepath"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 // FailuresBeforeOff is how many times in a row a check may fail before the
@@ -35,7 +36,7 @@ func OpenState(stateDir string) (State, error) {
 	if stateDir == "" {
 		return State{}, errors.New("plugin state needs a state directory")
 	}
-	state := State{filepath.Join(stateDir, "hot-cross-buns", "plugins")}
+	state := State{filepath.Join(stateDir, names.Data(stateDir), "plugins")}
 	return state, privatefs.MkdirAll(state.directory)
 }
 

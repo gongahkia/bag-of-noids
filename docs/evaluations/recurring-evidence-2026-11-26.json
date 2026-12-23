@@ -10,7 +10,7 @@
       "result": {
         "conversation_id": "work-20261126T082144-c4d51e654620a8c0",
         "revision_id": "work-20261126T082144-414c0a5643ca",
-        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveRecurringEvidence363669079/001/hot-cross-buns/workspaces/5112fceacd8a8065806ee0989ba55654/work-20261126T082144-414c0a5643ca/manifest.json",
+        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveRecurringEvidence363669079/001/bag-of-noids/workspaces/5112fceacd8a8065806ee0989ba55654/work-20261126T082144-414c0a5643ca/manifest.json",
         "status": "completed",
         "summary": "source/brief.md shows version v1 and deadline 2026-12-02. No version change from v1, so per your notification rule no alert is needed.",
         "result_sha256": "29613a9c46bed03291a7c20b953b27b2c56ff40258c944419cfe3ad96de55fed",
@@ -35,7 +35,7 @@
       "result": {
         "conversation_id": "work-20261126T082158-5a023aecd7b4c111",
         "revision_id": "work-20261126T082158-53e92c7c402f",
-        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveRecurringEvidence363669079/001/hot-cross-buns/workspaces/5112fceacd8a8065806ee0989ba55654/work-20261126T082158-53e92c7c402f/manifest.json",
+        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveRecurringEvidence363669079/001/bag-of-noids/workspaces/5112fceacd8a8065806ee0989ba55654/work-20261126T082158-53e92c7c402f/manifest.json",
         "status": "completed",
         "summary": "brief.md is version v1 with deadline 2026-12-02. No version change detected (v1 notification already delivered).",
         "result_sha256": "f36341e587b838ed7073c346038ddd989a668e0176e05618e06635d09118d1f8",
@@ -60,7 +60,7 @@
       "result": {
         "conversation_id": "work-20261126T082209-0966e14b12adf12c",
         "revision_id": "work-20261126T082209-58359beed1c7",
-        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveRecurringEvidence363669079/001/hot-cross-buns/workspaces/5048df87433da76a4ec61012f8d31678/work-20261126T082209-58359beed1c7/manifest.json",
+        "manifest_path": "/private/var/folders/55/fw1sdntj20v8650vsmkn7s8c0000gn/T/TestLiveRecurringEvidence363669079/001/bag-of-noids/workspaces/5048df87433da76a4ec61012f8d31678/work-20261126T082209-58359beed1c7/manifest.json",
         "status": "completed",
         "summary": "brief.md reports version v2 with deadline 2026-12-02. The scheduled check started late by 2h0m0s. [evidence: local-b320792baf60edc5-0]",
         "result_sha256": "3ef7cf9e005a86ed81ccb2f5d4164fbe8ab45d486962430a6c7091ac3c118460",

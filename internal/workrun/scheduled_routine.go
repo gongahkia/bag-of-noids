@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 )
 
 // RoutineReference binds unattended use to an explicitly reviewed skill revision.

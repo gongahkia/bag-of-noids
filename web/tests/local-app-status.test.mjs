@@ -30,10 +30,10 @@ test('preview admission rejects unrelated, remote, internal and stopped servers 
   let calls=0;
   const fetcher=()=>{calls++;throw Error('must not contact');};
   for(const value of ['https://example.com','http://127.0.0.1:4317/','http://localhost:4317/','http://user:secret@localhost:3000/'])await assert.rejects(localAppStatus(value,parent,discover,fetcher));
-  for(const servers of [[],[{port:3000,internal:true}],[{port:3000,application:'HCB'}],
-    ...['hot-cross-buns-runtime','hot-cross-buns-','ollama','llama-server'].map(process => [{port:3000,process}])]) {
+  for(const servers of [[],[{port:3000,internal:true}],[{port:3000,application:'Noids'}],
+    ...['bag-of-noids-runtime','bag-of-noids-','ollama','llama-server'].map(process => [{port:3000,process}])]) {
     const result=await localAppStatus(target,parent,async()=>({servers}),fetcher);
-    assert.equal(result.state,'unavailable');assert.match(result.message,/under HCB/);
+    assert.equal(result.state,'unavailable');assert.match(result.message,/under Noids/);
   }
   assert.equal(calls,0);
 });
@@ -61,7 +61,7 @@ test('the popup offers only owned, embeddable HTML and never probes runtime serv
     [3007, 'node', 200, {'content-type':'text/html','content-disposition':'attachment; filename=download.html'}],
     [3008, 'node', 405, {'content-type':'text/html'}],
     [3009, 'node', 200, {}],
-    [38075, 'llama-server'], [41617, 'ollama'], [45383, 'hot-cross-buns-'],
+    [38075, 'llama-server'], [41617, 'ollama'], [45383, 'bag-of-noids-'],
   ];
   const servers = pages.map(([port,process]) => ({port,process,url:'http://127.0.0.1:'+port+'/'}));
   servers.push({port:4317,process:'node',url:parent});

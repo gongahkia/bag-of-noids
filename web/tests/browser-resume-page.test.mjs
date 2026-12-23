@@ -6,7 +6,7 @@ import { companion, runtime, scenario, site, until, wait, click } from './browse
 // from where it was, and never repeat a step that already happened.
 for (const saved of [false, true]) {
   test('a browser task cut off ' + (saved ? 'just after' : 'before') + ' saving resumes with tabs shared again and saves once', {
-    skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 180000,
+    skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 180000,
   }, async t => {
     const submitted = [];
     let hold = saved, tab_id;

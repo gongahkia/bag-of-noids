@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"path/filepath"
 	"slices"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
 )
 
 // WorkerModel is a host-configured candidate. The router only sees its name.
@@ -57,7 +58,7 @@ func chooseWorkWorker(ctx context.Context, router agent.Model, candidates []Work
 	routeCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	decision, err := agent.CompleteStructured(routeCtx, router, agent.TurnRequest{
-		System:   fmt.Sprintf("Classify complexity and select a configured worker. HCB has checked the candidates for the required inputs. Prefer a lightweight model for routine work and stronger reasoning or more context for complex work. The host handles permissions and execution. Eligible models and input limits: %s", inventory),
+		System:   fmt.Sprintf("Classify complexity and select a configured worker. Noids has checked the candidates for the required inputs. Prefer a lightweight model for routine work and stronger reasoning or more context for complex work. The host handles permissions and execution. Eligible models and input limits: %s", inventory),
 		Messages: []agent.Message{{Role: agent.RoleUser, Content: request.Objective}},
 	}, agent.OutputContract{Name: "work_worker_route", Schema: schema, MaxAttempts: 1, MaxBytes: 2048}, func(value route) error {
 		if !slices.Contains(names, value.Model) || !slices.Contains([]string{"simple", "standard", "complex"}, value.Complexity) {
@@ -103,7 +104,7 @@ func runWorkWorker(ctx context.Context, request Request, policy string, now func
 		})
 	worker.Configuration = orchestrator.RoleConfiguration{Version: 1, Provider: request.workerProvider, MaxSteps: request.MaxSteps}
 	supervisor, err := orchestrator.NewSupervisor(ctx, []orchestrator.Specialist{worker}, orchestrator.Options{
-		StatePath: filepath.Join(request.StateDir, "hot-cross-buns", "tasks", request.RunID, "worker"),
+		StatePath: filepath.Join(request.StateDir, names.Data(request.StateDir), "tasks", request.RunID, "worker"),
 		ParentRun: request.RunID + "-worker", Source: request.SourcePath, PolicySHA256: policy, Limits: request.Limits,
 		Now: now, OnEvent: onEvent, MaxParallel: 1,
 		OnRecord: func(record orchestrator.Record) {

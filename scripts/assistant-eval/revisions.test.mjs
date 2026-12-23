@@ -18,7 +18,7 @@ test('decision diagnostics change only the later reply for calibration', async t
 });
 
 async function verifyControls(t, generator) {
-  const root = await mkdtemp(join(tmpdir(), 'hcb-refresh-'));
+  const root = await mkdtemp(join(tmpdir(), 'noids-refresh-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await assert.rejects(generator(root, 'held-out', 'valid'), /development only/);
   const generate = name => generator(join(root, name), 'development', name);

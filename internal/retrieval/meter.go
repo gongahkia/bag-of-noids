@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/usage"
+	"github.com/gongahkia/bag-of-noids/internal/usage"
 )
 
 type metered struct {

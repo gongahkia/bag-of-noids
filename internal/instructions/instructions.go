@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"io/fs"
 	"path"
@@ -14,13 +15,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
 	maxFileBytes     = 64 * 1024
 	maxCombinedBytes = 256 * 1024
-	rulesPath        = ".hot-cross-buns/rules.json"
 )
 
 // Set is the resolved, ordered guidance supplied to one run.
@@ -32,7 +32,7 @@ type Set struct {
 
 // Options controls the project guidance included in one run.
 // IgnoredPaths are repository-relative paths omitted from prompt context before
-// Hot Cross Buns opens them.
+// Bag of Noids opens them.
 type Options struct {
 	IgnoredPaths []string
 }
@@ -90,7 +90,7 @@ const (
 )
 
 // Load collects root guidance, directory-scoped AGENTS files for the requested
-// paths, and matching declarative .hot-cross-buns/rules.json rules. Earlier layers are
+// paths, and matching declarative .bag-of-noids/rules.json rules. Earlier layers are
 // shown first; more-specific layers therefore appear later and can refine them.
 func Load(repository string, scopes []string) (Set, error) {
 	return LoadWithOptions(repository, scopes, Options{})
@@ -165,7 +165,7 @@ func LoadWithOptions(repository string, scopes []string, options Options) (Set, 
 	if err := appendPreferredFile("AGENTS.override.md", "AGENTS.md"); err != nil {
 		return Set{}, err
 	}
-	if err := appendFile(".hot-cross-buns/AGENTS.md"); err != nil {
+	if err := appendFile(names.ProjectFile(root.Path(), "AGENTS.md")); err != nil {
 		return Set{}, err
 	}
 	for _, scope := range normalized {
@@ -232,7 +232,7 @@ func LoadWithProfileOptions(repository string, scopes []string, name string, opt
 			return Set{}, err
 		}
 		files := append([]string(nil), set.Files...)
-		files = append(files, ".hot-cross-buns/agents.json")
+		files = append(files, names.ProjectFile(root.Path(), "agents.json"))
 		if profileFile != "" {
 			files = append(files, profileFile)
 		}
@@ -310,7 +310,7 @@ func LoadRoles(repository string) ([]Role, error) {
 }
 
 func loadProfilesDocument(root workspace.Root) (profilesDocument, error) {
-	contents, err := root.ReadRegularFile(".hot-cross-buns/agents.json", maxFileBytes)
+	contents, err := root.ReadRegularFile(names.ProjectFile(root.Path(), "agents.json"), maxFileBytes)
 	if err != nil {
 		if isMissingFileError(err) {
 			return profilesDocument{}, fs.ErrNotExist
@@ -389,8 +389,8 @@ func loadAgentInstructions(root workspace.Root, name, inline, file, kind string)
 	}
 	path := filepath.ToSlash(strings.TrimSpace(file))
 	path = pathpkgClean(path)
-	if !strings.HasPrefix(path, ".hot-cross-buns/") {
-		return "", "", fmt.Errorf("agent %s %q file must stay below .hot-cross-buns", kind, name)
+	if !names.InProject(path) {
+		return "", "", fmt.Errorf("agent %s %q file must stay below .bag-of-noids", kind, name)
 	}
 	contents, err := root.ReadRegularFile(filepath.FromSlash(path), maxFileBytes)
 	if err != nil {
@@ -450,7 +450,7 @@ func normalizeIgnoredPaths(values []string) (map[string]struct{}, error) {
 }
 
 func externalInstructionSymlinkError(relative string) error {
-	return fmt.Errorf("project instruction %q resolves outside the selected workspace through a symlink; Hot Cross Buns will not capture external files as agent context. In the Work TUI, run /source ignore %s to skip it for this conversation, or replace it with a regular file inside the workspace or remove the symlink", relative, relative)
+	return fmt.Errorf("project instruction %q resolves outside the selected workspace through a symlink; Bag of Noids will not capture external files as agent context. In the Work TUI, run /source ignore %s to skip it for this conversation, or replace it with a regular file inside the workspace or remove the symlink", relative, relative)
 }
 
 func normalizeScopes(scopes []string) ([]string, error) {
@@ -498,6 +498,7 @@ func loadRules(root workspace.Root, scopes []string, ignored map[string]struct{}
 	if len(scopes) == 0 {
 		return nil, nil, nil
 	}
+	rulesPath := names.ProjectFile(root.Path(), "rules.json")
 	if _, skip := ignored[rulesPath]; skip {
 		return nil, nil, nil
 	}
@@ -561,8 +562,8 @@ func loadRules(root workspace.Root, scopes []string, ignored map[string]struct{}
 		if rule.File != "" {
 			file := filepath.ToSlash(strings.TrimSpace(rule.File))
 			cleanFile := path.Clean(file)
-			if !strings.HasPrefix(cleanFile, ".hot-cross-buns/") {
-				return nil, nil, fmt.Errorf("project rule %d file must stay below .hot-cross-buns", index+1)
+			if !names.InProject(cleanFile) {
+				return nil, nil, fmt.Errorf("project rule %d file must stay below .bag-of-noids", index+1)
 			}
 			file = cleanFile
 			if _, skip := ignored[file]; skip {

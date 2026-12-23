@@ -6,12 +6,13 @@ package extensionaccess
 import (
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // Scope is one tool of one exact extension bundle.
@@ -47,7 +48,7 @@ func Open(state string) (Store, error) {
 	if !filepath.IsAbs(state) {
 		return Store{}, errors.New("extension permission storage must be absolute")
 	}
-	store := Store{filepath.Join(state, "hot-cross-buns", "extension-permissions")}
+	store := Store{filepath.Join(state, names.Data(state), "extension-permissions")}
 	return store, privatefs.MkdirAll(store.directory)
 }
 

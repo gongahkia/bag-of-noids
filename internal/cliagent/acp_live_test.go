@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
-// HOT_CROSS_BUNS_LIVE_ACP=opencode,copilot runs a real tool round trip through
+// BAG_OF_NOIDS_LIVE_ACP=opencode,copilot runs a real tool round trip through
 // each named, signed-in agent. It uses the agent's own login and allowance.
-func TestLiveACPAgentsUseHCBToolsAndShowReasoning(t *testing.T) {
-	ids := strings.Split(os.Getenv("HOT_CROSS_BUNS_LIVE_ACP"), ",")
+func TestLiveACPAgentsUseNoidsToolsAndShowReasoning(t *testing.T) {
+	ids := strings.Split(os.Getenv("BAG_OF_NOIDS_LIVE_ACP"), ",")
 	if ids[0] == "" {
-		t.Skip("set HOT_CROSS_BUNS_LIVE_ACP to agent IDs")
+		t.Skip("set BAG_OF_NOIDS_LIVE_ACP to agent IDs")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -28,7 +28,7 @@ func TestLiveACPAgentsUseHCBToolsAndShowReasoning(t *testing.T) {
 			if !ok || !a.Installed() {
 				t.Skip(id + " is not installed")
 			}
-			model := ACPModel{Agent: a, Model: os.Getenv("HOT_CROSS_BUNS_LIVE_ACP_MODEL_" + strings.ToUpper(id)), Relay: []string{exe, "acp-mcp-relay"}}
+			model := ACPModel{Agent: a, Model: os.Getenv("BAG_OF_NOIDS_LIVE_ACP_MODEL_" + strings.ToUpper(id)), Relay: []string{exe, "acp-mcp-relay"}}
 			var thoughts strings.Builder
 			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 			defer cancel()
@@ -52,7 +52,7 @@ func TestLiveACPAgentsUseHCBToolsAndShowReasoning(t *testing.T) {
 			}
 			t.Logf("%s answered %q; reasoning %d bytes: %.300q", a.Name, answer, thoughts.Len(), thoughts.String())
 			if !strings.Contains(answer, "4719") {
-				t.Fatalf("%s did not use the HCB tool result: %q", a.Name, answer)
+				t.Fatalf("%s did not use the Noids tool result: %q", a.Name, answer)
 			}
 			if thoughts.Len() == 0 {
 				t.Logf("REASONING HIDDEN: %s streamed no thought chunks", a.Name)

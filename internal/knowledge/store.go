@@ -8,8 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/retrieval"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/retrieval"
 	"io"
 	"os"
 	"path/filepath"
@@ -79,9 +80,9 @@ func Open(stateDir string) (Store, error) {
 	if err := os.MkdirAll(abs, 0700); err != nil {
 		return Store{}, err
 	}
-	hotCrossBunsDir := filepath.Join(abs, "hot-cross-buns")
-	root := filepath.Join(hotCrossBunsDir, "knowledge")
-	for _, dir := range []string{hotCrossBunsDir, root, filepath.Join(root, "notes"), filepath.Join(root, "skills")} {
+	noidsDir := filepath.Join(abs, names.Data(abs))
+	root := filepath.Join(noidsDir, "knowledge")
+	for _, dir := range []string{noidsDir, root, filepath.Join(root, "notes"), filepath.Join(root, "skills")} {
 		if err := privateDirectory(dir); err != nil {
 			return Store{}, err
 		}

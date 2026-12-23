@@ -3,7 +3,7 @@ package workrun
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
+	"github.com/gongahkia/bag-of-noids/internal/scheduleaccess"
 	"strings"
 	"testing"
 )

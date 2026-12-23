@@ -3,8 +3,8 @@ package workapp
 import (
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func TestFilesystemApprovalUsesExactBridgeTokenAndNeverBroadensOtherReviews(t *testing.T) {

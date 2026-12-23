@@ -1,9 +1,9 @@
 # GitHub, GitLab, Slack and Notion
 
-Configure these in **Hot Cross Buns → Connections**. Each connection has its own
+Configure these in **Bag of Noids → Connections**. Each connection has its own
 identity, private token entry, access check and operation permissions. Multiple
 repositories, projects or accounts use separate connections. Saving the connection
-does not sign in; add its token and check access. Ask HCB to use the connection in
+does not sign in; add its token and check access. Ask Noids to use the connection in
 the main conversation. Task access and background access remain separately scoped.
 
 ## Supported workflows

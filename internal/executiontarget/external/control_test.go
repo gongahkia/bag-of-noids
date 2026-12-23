@@ -2,9 +2,9 @@ package external
 
 import (
 	"context"
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget/tmux"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget/tmux"
 	"os"
 	"path/filepath"
 	"strings"
@@ -166,7 +166,7 @@ func TestControlDenialsAndHistoryLoss(t *testing.T) {
 			case "scope":
 				a.Input = tmux.Input{Kind: "key", Key: "Enter"}
 			case "history":
-				os.RemoveAll(filepath.Join(s.stateDir, "hot-cross-buns", "external-actions"))
+				os.RemoveAll(filepath.Join(s.stateDir, "bag-of-noids", "external-actions"))
 			case "identity":
 				n.n.PaneStart = "replaced"
 			}

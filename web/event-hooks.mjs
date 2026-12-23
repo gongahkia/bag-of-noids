@@ -1,3 +1,4 @@
+import { dataFolder } from '../app-host/src/names.mjs';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { constants } from 'node:fs';
 import { mkdir, open, rename, rm } from 'node:fs/promises';
@@ -10,7 +11,7 @@ const equal = (a, b) => typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && tim
 // Keys are private host data. They never enter native task arguments, SSE,
 // transcripts, model tool results or URLs. Only an explicit enable returns one.
 export function eventHooks(host, { now = Date.now, enqueue = nativeEnqueue } = {}) {
-  const file = join(host.backendStateRoot, 'hot-cross-buns', 'event-hooks.json');
+  const file = join(host.backendStateRoot, dataFolder(host.backendStateRoot), 'event-hooks.json');
   const reviews = new Map(); let tail = Promise.resolve(), active = 0;
   async function read() {
     let handle;
@@ -73,7 +74,7 @@ export function eventHooks(host, { now = Date.now, enqueue = nativeEnqueue } = {
 
 function nativeEnqueue(host, body) {
   return new Promise((resolve, reject) => {
-    const child = spawn(host.binary, ['job', 'event-input'], { cwd: host.workspace, env: { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(host.binary, ['job', 'event-input'], { cwd: host.workspace, env: { ...host.env, BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let output = '', failed = false;
     const timer = setTimeout(() => { failed = true; child.kill(); }, 10000); timer.unref();
     child.stdout.on('data', chunk => { output += chunk; if (output.length > 4096) { failed = true; child.kill(); } });

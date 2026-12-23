@@ -10,7 +10,7 @@ import { checkContext, checkOutcome, checkSnapshot, sourceStages } from './audit
 const sample = { passed: true, secret: 'private-49de', evidence: true, external: 'none', delivery: 'not_attempted' };
 
 test('early exit and follow-up have distinct verified sources for the same planned trial', async t => {
-  const folder = await mkdtemp(join(tmpdir(), 'hcb-audit-'));
+  const folder = await mkdtemp(join(tmpdir(), 'noids-audit-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const source = 's-abcd', path = 'notice.md';
   const fixture = { source, followups: [{ source_edits: [{ path, content: 'Friday' }] }] };

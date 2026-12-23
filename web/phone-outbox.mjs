@@ -1,13 +1,14 @@
+import { dataFolder } from '../app-host/src/names.mjs';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 // Scheduled jobs run in the Go supervisor, which records each delivered update
-// in <state>/hot-cross-buns/phone-outbox.json (cmd/hot-cross-buns/phone_outbox.go)
+// in <state>/bag-of-noids/phone-outbox.json (cmd/bag-of-noids/phone_outbox.go)
 // after applying the Notifications setting, quiet hours and mute rules. This
 // watcher starts after existing entries on first use and records its position
 // after each push attempt finishes.
 export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000, fromNow = false }) {
-  const source = join(stateRoot, 'hot-cross-buns', 'phone-outbox.json');
+  const source = join(stateRoot, dataFolder(stateRoot), 'phone-outbox.json');
   const cursorFile = join(userData, 'phone-outbox-cursor.json');
   let cursor, inflight, stopped = false;
 
@@ -49,7 +50,7 @@ export function watchPhoneOutbox({ stateRoot, userData, notify, interval = 5000,
       for (const item of items) {
         if (stopped) return;
         if (item.seq <= cursor.seq) continue;
-        await notify({ title: String(item.title || 'Scheduled update').slice(0, 120), body: String(item.body || 'Open Hot Cross Buns to see the update.').slice(0, 240), tag: 'update:' + item.id, notice: { kind: 'update', id: item.id } });
+        await notify({ title: String(item.title || 'Scheduled update').slice(0, 120), body: String(item.body || 'Open Bag of Noids to see the update.').slice(0, 240), tag: 'update:' + item.id, notice: { kind: 'update', id: item.id } });
         await save(item);
       }
     } catch (error) {

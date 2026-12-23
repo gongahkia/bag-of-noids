@@ -1,6 +1,6 @@
 package model
 
-import "github.com/gongahkia/hot-cross-buns/internal/agent"
+import "github.com/gongahkia/bag-of-noids/internal/agent"
 
 // Published limits are exact model identities, never inferred from a family
 // prefix or an Azure deployment name. See docs/MODEL_CONTEXT_BUDGETS.md.

@@ -48,7 +48,7 @@ func TestDiscoveryKeepsNamedFilesystemToolWithoutEchoingSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := catalog.Execute(context.Background(), json.RawMessage(`{"query":"live filesystem exact path request_access read file write file edit in place; tools to inspect and edit ~/Desktop/hcb-test.md"}`))
+	result, err := catalog.Execute(context.Background(), json.RawMessage(`{"query":"live filesystem exact path request_access read file write file edit in place; tools to inspect and edit ~/Desktop/noids-test.md"}`))
 	if err != nil || result.Content != `{"tools":[{"name":"filesystem"}]}` {
 		t.Fatalf("unexpected discovery result: %q, %v", result.Content, err)
 	}

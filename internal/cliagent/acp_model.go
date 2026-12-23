@@ -1,9 +1,9 @@
 package cliagent
 
-// ACP (Agent Client Protocol) adapter. HCB is the ACP client: it starts an
-// installed agent CLI, offers HCB's tools to it as an MCP server, and keeps
-// its own loop in charge. When the agent calls an HCB tool the turn is
-// suspended and returned to HCB's runner as a tool call; the next Complete
+// ACP (Agent Client Protocol) adapter. Noids is the ACP client: it starts an
+// installed agent CLI, offers Noids' tools to it as an MCP server, and keeps
+// its own loop in charge. When the agent calls a Noids tool the turn is
+// suspended and returned to Noids' runner as a tool call; the next Complete
 // delivers the result and resumes the same ACP turn. The agent's own tools
 // are refused through ACP permission requests, and it runs in an empty
 // scratch folder. Thought chunks, plans and the agent's tool activity are
@@ -26,19 +26,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
-// ACPModelProvider is the HCB provider ID for ACP agents. Model names are
+// ACPModelProvider is the Noids provider ID for ACP agents. Model names are
 // "<agent id>" or "<agent id>/<agent model id>".
 const ACPModelProvider = "acp"
 
-const acpServerName = "hot-cross-buns"
+const acpServerName = "bag-of-noids"
 
-// acpToolPrefix marks HCB tools in the agent's tool list, so a permission
+// acpToolPrefix marks Noids tools in the agent's tool list, so a permission
 // request can be matched to them even when the agent omits the server name,
 // and no built-in tool can share a name with one.
-const acpToolPrefix = "hcb_"
+const acpToolPrefix = "noids_"
 
 // ACPAgent describes how to start one ACP-speaking CLI.
 type ACPAgent struct {
@@ -50,7 +50,7 @@ type ACPAgent struct {
 	Reasoning string
 }
 
-// ACPAgents lists the agents HCB knows how to start. Commands and flags were
+// ACPAgents lists the agents Noids knows how to start. Commands and flags were
 // checked against the installed CLIs; see docs/ACP-AGENTS.md.
 var ACPAgents = []ACPAgent{
 	{ID: "gemini", Name: "Gemini CLI", Command: "gemini", Args: []string{"--experimental-acp"}, Reasoning: "unverified"},
@@ -85,9 +85,9 @@ type ACPModel struct {
 	Agent ACPAgent
 	// Model is the agent's own model ID; empty keeps the agent's default.
 	Model string
-	// Relay is the argv that bridges the agent's stdio MCP client to HCB.
+	// Relay is the argv that bridges the agent's stdio MCP client to Noids.
 	Relay []string
-	// Env is the environment for the agent; nil inherits HCB's.
+	// Env is the environment for the agent; nil inherits Noids'.
 	Env []string
 }
 
@@ -122,7 +122,7 @@ type acpRegistry struct {
 var acpSessions = &acpRegistry{}
 
 // fingerprint covers the messages the agent already holds: everything except
-// assistant messages, whose exact stored form belongs to HCB's runner.
+// assistant messages, whose exact stored form belongs to Noids' runner.
 func acpFingerprint(messages []agent.Message) (string, int) {
 	h := sha256.New()
 	n := 0
@@ -291,9 +291,9 @@ func randomHex(n int) string {
 func startACPSession(ctx context.Context, m ACPModel, tools []agent.ToolDefinition) (*acpSession, error) {
 	command, err := exec.LookPath(m.Agent.Command)
 	if err != nil {
-		return nil, fmt.Errorf("install %s and put %q on Hot Cross Buns's PATH", m.Agent.Name, m.Agent.Command)
+		return nil, fmt.Errorf("install %s and put %q on Bag of Noids' PATH", m.Agent.Name, m.Agent.Command)
 	}
-	scratch, err := os.MkdirTemp("", "hcb-acp-")
+	scratch, err := os.MkdirTemp("", "noids-acp-")
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +323,7 @@ func startACPSession(ctx context.Context, m ACPModel, tools []agent.ToolDefiniti
 		return nil, err
 	}
 	cmd.Stderr = io.Discard
-	if os.Getenv("HCB_ACP_DEBUG") != "" {
+	if os.Getenv("NOIDS_ACP_DEBUG") != "" {
 		cmd.Stderr = os.Stderr
 	}
 	if err := cmd.Start(); err != nil {
@@ -339,14 +339,14 @@ func startACPSession(ctx context.Context, m ACPModel, tools []agent.ToolDefiniti
 	}
 	if err := s.wire.call(setup, "initialize", map[string]any{"protocolVersion": 1,
 		"clientCapabilities": map[string]any{"fs": map[string]any{"readTextFile": false, "writeTextFile": false}, "terminal": false},
-		"clientInfo":         map[string]any{"name": "hot-cross-buns", "version": "1"}}, &initialized); err != nil {
+		"clientInfo":         map[string]any{"name": "bag-of-noids", "version": "1"}}, &initialized); err != nil {
 		s.close()
 		return nil, fmt.Errorf("%s did not start an ACP session: %w", m.Agent.Name, err)
 	}
 	relay := map[string]any{"name": acpServerName, "command": m.Relay[0], "args": m.Relay[1:], "env": []map[string]string{
-		{"name": "HOT_CROSS_BUNS_INTERNAL_COMMANDS", "value": "1"},
-		{"name": "HOT_CROSS_BUNS_ACP_RELAY", "value": listener.Addr().String()},
-		{"name": "HOT_CROSS_BUNS_ACP_TOKEN", "value": s.token}}}
+		{"name": "BAG_OF_NOIDS_INTERNAL_COMMANDS", "value": "1"},
+		{"name": "BAG_OF_NOIDS_ACP_RELAY", "value": listener.Addr().String()},
+		{"name": "BAG_OF_NOIDS_ACP_TOKEN", "value": s.token}}}
 	var created struct {
 		SessionID     string `json:"sessionId"`
 		ConfigOptions []struct {
@@ -414,7 +414,7 @@ func (s *acpSession) close() {
 }
 
 // drain sends prompt (when non-empty) and reads the turn until it finishes or
-// suspends on an HCB tool call.
+// suspends on a Noids tool call.
 func (s *acpSession) drain(ctx context.Context, request agent.TurnRequest, prompt string, onText func(string)) (agent.Turn, error) {
 	if prompt != "" {
 		go func() {
@@ -523,7 +523,7 @@ func (s *acpSession) handleAgentRequest(method string, params json.RawMessage) (
 		}
 		return nil, nil
 	case "session/request_permission":
-		if os.Getenv("HCB_ACP_DEBUG") != "" {
+		if os.Getenv("NOIDS_ACP_DEBUG") != "" {
 			fmt.Fprintf(os.Stderr, "ACP permission request: %s\n", params)
 		}
 		var value struct {
@@ -539,7 +539,7 @@ func (s *acpSession) handleAgentRequest(method string, params json.RawMessage) (
 		if json.Unmarshal(params, &value) != nil {
 			return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}, nil
 		}
-		// HCB's own tools are reviewed by HCB when they run; the agent's
+		// Noids' own tools are reviewed by Noids when they run; the agent's
 		// built-in tools are refused.
 		want := "reject_once"
 		if s.ownsTool(value.ToolCall.Title + " " + string(value.ToolCall.RawInput)) {
@@ -557,7 +557,7 @@ func (s *acpSession) handleAgentRequest(method string, params json.RawMessage) (
 	return nil, errMethodNotFound
 }
 
-// ownsTool reports whether a permission request is for an HCB MCP tool.
+// ownsTool reports whether a permission request is for a Noids MCP tool.
 func (s *acpSession) ownsTool(description string) bool {
 	s.toolsMu.Lock()
 	defer s.toolsMu.Unlock()
@@ -579,7 +579,7 @@ func contentText(raw json.RawMessage) string {
 	return ""
 }
 
-// ---- MCP server for HCB tools, reached through the relay ----
+// ---- MCP server for Noids tools, reached through the relay ----
 
 func (s *acpSession) serveMCP() {
 	for {
@@ -657,9 +657,9 @@ func (s *acpSession) handleMCP(method string, params json.RawMessage) (any, erro
 // acpTranscript renders a new session's first prompt.
 func acpTranscript(request agent.TurnRequest) string {
 	var b strings.Builder
-	b.WriteString("You are working inside Hot Cross Buns, the user's local assistant. Follow these instructions:\n<instructions>\n")
+	b.WriteString("You are working inside Bag of Noids, the user's local assistant. Follow these instructions:\n<instructions>\n")
 	b.WriteString(request.System)
-	b.WriteString("\n</instructions>\n\nUse only the tools from the \"" + acpServerName + "\" MCP server (their names start with " + acpToolPrefix + ") for files, commands, accounts, memory and the web. Do not use your own built-in tools; they are refused. Hot Cross Buns asks the user before any tool takes effect.\n")
+	b.WriteString("\n</instructions>\n\nUse only the tools from the \"" + acpServerName + "\" MCP server (their names start with " + acpToolPrefix + ") for files, commands, accounts, memory and the web. Do not use your own built-in tools; they are refused. Bag of Noids asks the user before any tool takes effect.\n")
 	if request.Output != nil && len(request.Output.Schema) > 0 {
 		b.WriteString("\nReturn your final answer as one JSON object matching this schema, with no Markdown:\n" + string(request.Output.Schema) + "\n")
 	}
@@ -687,11 +687,11 @@ func acpTranscript(request agent.TurnRequest) string {
 }
 
 // ACPRelay connects the agent's stdio MCP client to the session listener.
-// HCB runs it as an internal command.
+// Noids runs it as an internal command.
 func ACPRelay(stdin io.Reader, stdout io.Writer) error {
-	address, token := os.Getenv("HOT_CROSS_BUNS_ACP_RELAY"), os.Getenv("HOT_CROSS_BUNS_ACP_TOKEN")
+	address, token := os.Getenv("BAG_OF_NOIDS_ACP_RELAY"), os.Getenv("BAG_OF_NOIDS_ACP_TOKEN")
 	if host, _, err := net.SplitHostPort(address); err != nil || host != "127.0.0.1" || token == "" {
-		return errors.New("this relay is started by Hot Cross Buns")
+		return errors.New("this relay is started by Bag of Noids")
 	}
 	conn, err := net.Dial("tcp", address)
 	if err != nil {
@@ -715,7 +715,7 @@ func ACPModels(ctx context.Context, a ACPAgent) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	scratch, err := os.MkdirTemp("", "hcb-acp-models-")
+	scratch, err := os.MkdirTemp("", "noids-acp-models-")
 	if err != nil {
 		return nil, err
 	}

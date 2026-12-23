@@ -2,7 +2,7 @@
 // One scripted day for every subscription (item 10 of NEXT-WORK-2026-12-16).
 // Runs each job in scripts/scripted-day/jobs.json against the synthetic
 // inbox and calendar in scripts/scripted-day/day through each brain, with an
-// isolated Hot Cross Buns profile (a temporary state, config and data
+// isolated Bag of Noids profile (a temporary state, config and data
 // folder) and the subscription's existing login. Prints a Markdown table of
 // what each brain got right and missed, and writes it with the answers to
 // --out. Nothing is sent: runs use --mode inspect --actions forbid.
@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const option = (name, fallback) => { const at = process.argv.indexOf('--' + name); return at > 0 ? process.argv[at + 1] : fallback; };
 const brains = option('brains', 'codex-cli,pi,acp').split(',').filter(Boolean);
-const binary = resolve(option('binary', join(here, '..', 'hot-cross-buns')));
-const out = resolve(option('out', join(tmpdir(), 'hcb-scripted-day-' + Date.now())));
+const binary = resolve(option('binary', join(here, '..', 'bag-of-noids')));
+const out = resolve(option('out', join(tmpdir(), 'noids-scripted-day-' + Date.now())));
 const day = join(here, 'scripted-day', 'day');
 const { jobs } = JSON.parse(await readFile(join(here, 'scripted-day', 'jobs.json'), 'utf8'));
 
@@ -34,7 +34,7 @@ export function grade(job, answer) {
 }
 
 function run(brain, job, profile) {
-  const env = { ...process.env, HOT_CROSS_BUNS_STATE_DIR: join(profile, 'state'), HOT_CROSS_BUNS_CONFIG_DIR: join(profile, 'config'), HOT_CROSS_BUNS_DATA_DIR: join(profile, 'data'), HCB_TEST_SECRETS_DIR: join(profile, 'secrets') };
+  const env = { ...process.env, BAG_OF_NOIDS_STATE_DIR: join(profile, 'state'), BAG_OF_NOIDS_CONFIG_DIR: join(profile, 'config'), BAG_OF_NOIDS_DATA_DIR: join(profile, 'data'), NOIDS_TEST_SECRETS_DIR: join(profile, 'secrets') };
   const args = ['work', '--provider', brain, '--source', day, '--mode', 'inspect', '--actions', 'forbid', '--json', job.objective];
   return new Promise(done => execFile(binary, args, { env, timeout: 15 * 60 * 1000, maxBuffer: 8 << 20 }, (error, stdout, stderr) => {
     let answer = '';
@@ -48,7 +48,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rows = [], detail = {};
   for (const brain of brains) {
     for (const job of jobs) {
-      const profile = await mkdtemp(join(tmpdir(), 'hcb-day-'));
+      const profile = await mkdtemp(join(tmpdir(), 'noids-day-'));
       try {
         const result = await run(brain, job, profile);
         const checks = result.error ? [] : grade(job, result.answer);

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/model"
 )
 
 // NativeProviderAction is finite host input. APIKey is save-only transient data,

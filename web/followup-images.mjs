@@ -57,7 +57,7 @@ function safeLookup(lookup) {
   return (hostname, options, callback) => {
     lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
       if (error) return callback(error);
-      if (!addresses.length || addresses.some(entry => !publicAddress(entry.address))) return callback(Object.assign(new Error('That picture is not on a public address.'), { code: 'EHCBADDRESS' }));
+      if (!addresses.length || addresses.some(entry => !publicAddress(entry.address))) return callback(Object.assign(new Error('That picture is not on a public address.'), { code: 'ENoidsADDRESS' }));
       if (options?.all) return callback(null, addresses);
       callback(null, addresses[0].address, addresses[0].family);
     });
@@ -67,7 +67,7 @@ function safeLookup(lookup) {
 function download(url, { lookup, request }) {
   return new Promise((resolve, reject) => {
     const outgoing = request(url, { method: 'GET', lookup: safeLookup(lookup), timeout: TIMEOUT, maxHeaderSize: 16384,
-      headers: { accept: 'image/png,image/jpeg,image/gif,image/webp', 'user-agent': 'HotCrossBuns-image/1', 'accept-encoding': 'identity' } }, response => {
+      headers: { accept: 'image/png,image/jpeg,image/gif,image/webp', 'user-agent': 'BagOfNoids-image/1', 'accept-encoding': 'identity' } }, response => {
       const length = Number(response.headers['content-length']);
       const type = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
       if (response.statusCode !== 200 || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(type) || length > MAX_IMAGE_BYTES) {

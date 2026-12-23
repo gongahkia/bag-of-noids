@@ -274,7 +274,7 @@ test('late Memory reads cannot return after the sharing permission changes', asy
 test('an answer can resolve only the current safe skill question from the paired chat', async t => {
   const seen = [];
   const state = {
-    messages: [{ role: 'Hot Cross Buns', text: 'Would you like me to save a skill?' }],
+    messages: [{ role: 'Bag of Noids', text: 'Would you like me to save a skill?' }],
     pending_approval: { id: 9, token: 'private-review-token' },
   };
   const host = Object.assign(new EventEmitter(), {
@@ -428,7 +428,7 @@ test('paired chat surfaces a failed admission and retained child response withou
   const backend = { state: { dialogue: [
     { text: 'Try one', state: 'failed', issue: 'internal path should stay here', created_at: '2030-02-02T02:00:00Z' },
     { text: 'Try two', state: 'completed', task_result: 'The pickup was confirmed.', created_at: '2030-02-03T03:00:00Z' },
-  ], messages: [{ role: 'Hot Cross Buns', text: 'internal approval payload', result: { kind: 'approval' } }] } };
+  ], messages: [{ role: 'Bag of Noids', text: 'internal approval payload', result: { kind: 'approval' } }] } };
   const host = Object.assign(new EventEmitter(), { context: 'chat', backend, sessions: { workers: new Set([backend]) } });
   const link = browserLink({ host });
   t.after(() => link.close());

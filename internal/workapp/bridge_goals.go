@@ -7,7 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
 )
 
 type BridgeGoalAction struct {

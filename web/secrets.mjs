@@ -1,8 +1,8 @@
-// Secrets HCB keeps for itself (an optional ElevenLabs key, keys for
+// Secrets Noids keeps for itself (an optional ElevenLabs key, keys for
 // connectors made in the chat) live in the macOS Keychain under the service
 // "hot-cross-buns". Writes go to `security -i` on stdin, so a secret never
 // appears in a process list, a log or a file. Tests pass a directory instead
-// (HCB_TEST_SECRETS_DIR) and never touch the real Keychain.
+// (NOIDS_TEST_SECRETS_DIR) and never touch the real Keychain.
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ function keychain() {
     },
     async set(name, value) {
       checkName(name); value = checkValue(value);
-      await security('add-generic-password -U -s ' + quote(service) + ' -a ' + quote(name) + ' -l ' + quote('Hot Cross Buns: ' + name) + ' -w ' + quote(value) + '\n');
+      await security('add-generic-password -U -s ' + quote(service) + ' -a ' + quote(name) + ' -l ' + quote('Bag of Noids: ' + name) + ' -w ' + quote(value) + '\n');
     },
     async remove(name) {
       checkName(name);
@@ -54,7 +54,7 @@ function directory(root) {
 }
 
 export function secretStore(env = process.env) {
-  if (env.HCB_TEST_SECRETS_DIR) return directory(env.HCB_TEST_SECRETS_DIR);
+  if (env.NOIDS_TEST_SECRETS_DIR) return directory(env.NOIDS_TEST_SECRETS_DIR);
   if (process.platform !== 'darwin') {
     const unavailable = async () => { throw new Error('Saving keys needs the macOS Keychain.'); };
     return { get: async () => null, set: unavailable, remove: async () => {} };

@@ -31,7 +31,7 @@ export function shortcuts(input, draft, send, redraw) {
     const result = await send({ op: 'skills', grant, action: 'list' });
     if (id !== listID) return;
     loading = false;
-    if (!result?.skills) error = 'Check skill access in HCB.';
+    if (!result?.skills) error = 'Check skill access in Noids.';
     rows = [...(result?.skills || []), ...legacy(scope)];
     redraw();
   }

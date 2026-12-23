@@ -3,7 +3,7 @@ package tmux
 import (
 	"context"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget"
 	"strings"
 	"testing"
 )

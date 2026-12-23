@@ -1,7 +1,8 @@
 // Which coding subscriptions this computer is signed in to: Codex (ChatGPT
 // plan), Claude Code (Claude plan) and Pi. Detection reads only status, never
 // tokens. "Sign in" starts the tool's own sign-in, which opens the browser
-// (Codex) or a Terminal window (Claude Code, Pi); HCB never sees a password.
+// (Codex) or a Terminal window (Claude Code, Pi); Noids never sees a password.
+import { dataFolder } from '../app-host/src/names.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { access, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -79,7 +80,7 @@ export function codingClis({ env = process.env, system, scratch } = {}) {
       if (!path) throw new Error(tool.name + ' is not installed on this computer.');
       starting.set(kind, Date.now());
       if (kind === 'codex') system.start(path, ['login']);
-      else await system.terminal(kind === 'claude' ? `"${path}" auth login` : `"${path}"`, scratch || join(system.home, '.local/share/hot-cross-buns/sign-in'));
+      else await system.terminal(kind === 'claude' ? `"${path}" auth login` : `"${path}"`, scratch || join(system.home, '.local/share', dataFolder(join(system.home, '.local/share')), 'sign-in'));
       return { started: true, how: kind === 'codex' ? 'Finish signing in in the browser window that opened.' : 'Finish signing in in the Terminal window that opened' + (kind === 'pi' ? ' (type /login).' : '.') };
     },
   };

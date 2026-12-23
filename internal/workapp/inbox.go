@@ -6,8 +6,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/inbox"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/inbox"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
 )
 
 func (m Model) selectedInboxEntry() *inbox.Entry {

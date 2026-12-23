@@ -2,7 +2,7 @@
 // tapped. On a paired phone it also keeps a copy of the page's own files
 // (never /api/ data), fetched fresh when the laptop answers, so the app can
 // open and show its last saved state while the laptop sleeps.
-const SHELL = 'hcb-shell-v1';
+const SHELL = 'noids-shell-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -85,7 +85,7 @@ self.addEventListener('message', event => {
 });
 
 // Only this app's own addresses are opened from a notification.
-const ownPath = value => typeof value === 'string' && /^\/(#hcb-notice=[\w.:%&=+-]{1,600}|#hcb-followups)?$/.test(value) ? value : '/';
+const ownPath = value => typeof value === 'string' && /^\/(#noids-notice=[\w.:%&=+-]{1,600}|#noids-followups)?$/.test(value) ? value : '/';
 const buttons = { review: [{ action: 'review', title: 'Review' }], open: [{ action: 'open', title: 'Open chat' }] };
 
 self.addEventListener('push', event => {
@@ -94,8 +94,8 @@ self.addEventListener('push', event => {
   event.waitUntil((async () => {
     const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (windows.some(client => client.visibilityState === 'visible' && client.focused)) return;
-    await self.registration.showNotification(message.title || 'Hot Cross Buns', {
-      body: message.body || 'Open Hot Cross Buns to see what changed.', tag: message.tag, icon: '/icon-192.png', badge: '/icon-192.png',
+    await self.registration.showNotification(message.title || 'Bag of Noids', {
+      body: message.body || 'Open Bag of Noids to see what changed.', tag: message.tag, icon: '/icon-192.png', badge: '/icon-192.png',
       data: { url: ownPath(message.url) },
       // Shown where the phone supports notification buttons (Android Chrome).
       ...(buttons[message.action] ? { actions: buttons[message.action] } : {}),
@@ -112,7 +112,7 @@ self.addEventListener('notificationclick', event => {
     const open = windows.find(client => new URL(client.url).origin === self.location.origin);
     if (open) {
       await open.focus();
-      // The page opens #hcb-notice addresses itself (see openNotice).
+      // The page opens #noids-notice addresses itself (see openNotice).
       open.postMessage({ type: 'open', url });
       return;
     }

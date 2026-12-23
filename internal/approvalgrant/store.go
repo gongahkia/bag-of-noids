@@ -11,6 +11,7 @@ package approvalgrant
 import (
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"slices"
@@ -50,7 +51,7 @@ func Open(stateDir string) (Store, error) {
 	if stateDir == "" {
 		return Store{}, errors.New("state directory is required")
 	}
-	dir := filepath.Join(stateDir, "hot-cross-buns", "approval-grants")
+	dir := filepath.Join(stateDir, names.Data(stateDir), "approval-grants")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Store{}, err
 	}

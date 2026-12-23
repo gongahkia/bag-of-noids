@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io/fs"
 	"path/filepath"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
@@ -285,7 +286,7 @@ func walkFiles(roots workspace.RootSet, directory string, maxResults int, keep f
 }
 
 func ignoredDirectory(name string) bool {
-	return name == ".git" || name == ".hot-cross-buns"
+	return name == ".git" || names.InProject(name)
 }
 
 func boundedResultLimit(requested, configured int) int {

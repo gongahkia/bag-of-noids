@@ -11,11 +11,11 @@ import { spawn } from 'node:child_process';
 
 const GOOGLE_EVERY = 6 * 60 * 60 * 1000;
 
-// Runs `hot-cross-buns setup …` and parses its JSON.
+// Runs `bag-of-noids setup …` and parses its JSON.
 export function runSetup(host, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(host.binary, ['setup', ...args], { cwd: host.workspace,
-      env: { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      env: { ...host.env, BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let output = '', errors = '', failed = false;
     const timer = setTimeout(() => { failed = true; child.kill(); }, 240000); timer.unref?.();
     child.stdout.on('data', chunk => { output += chunk; if (output.length > 256 * 1024) { failed = true; child.kill(); } });
@@ -42,7 +42,7 @@ export function setupChecklist({ clis, read, notifications, now = () => Date.now
       if (!tools.some(tool => tool.signed_in)) {
         const installed = tools.filter(tool => tool.installed).map(tool => tool.name);
         return [{ id: 'setup:coding', section: 'Setup', kind: 'setup', title: 'Sign in to your coding subscription',
-          detail: installed.length ? `Hot Cross Buns works through your plan. ${installed.join(' or ')} is installed but not signed in.` : 'Hot Cross Buns works through your Codex or Claude plan. Install Codex or Claude Code, then sign in.',
+          detail: installed.length ? `Bag of Noids works through your plan. ${installed.join(' or ')} is installed but not signed in.` : 'Bag of Noids works through your Codex or Claude plan. Install Codex or Claude Code, then sign in.',
           action: { kind: 'models-cli', label: 'Sign in…' } }];
       }
       const fresh = now() - googleAt >= GOOGLE_EVERY;

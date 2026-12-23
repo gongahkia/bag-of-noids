@@ -76,7 +76,7 @@ test('the bread’s mood follows what the app is doing', () => {
 });
 
 test('the look is saved on the laptop and survives a restart', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-avatar-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-avatar-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'app', 'avatar.json');
   const first = avatarSettings(file);
@@ -94,7 +94,7 @@ test('the look is saved on the laptop and survives a restart', async t => {
 // (work_app_bread.go): it reads bread-options.json and writes avatar.json,
 // and the server reloads the file to redraw the bread.
 test('the model gets every option and its saved look is picked up', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-avatar-model-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-avatar-model-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'avatar.json');
   const settings = avatarSettings(file);
@@ -111,7 +111,7 @@ test('the model gets every option and its saved look is picked up', async t => {
 });
 
 test('a look saved before the redesign is kept, unless it was the old default', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-avatar-old-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-avatar-old-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const saved = async look => {
     await mkdir(dir, { recursive: true });
@@ -136,7 +136,7 @@ test('only square PNGs of the expected size are kept as icons', () => {
 });
 
 test('icons are kept for the current look and versioned for browsers', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'hcb-avatar-icons-'));
+  const dir = await mkdtemp(join(tmpdir(), 'noids-avatar-icons-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const settings = avatarSettings(join(dir, 'avatar.json'));
   await settings.ready();
@@ -160,11 +160,11 @@ test('icons are kept for the current look and versioned for browsers', async t =
 });
 
 test('the bread has a name: plain, short, given in words, not part of its icons', () => {
-  assert.equal(normalLook({}).name, 'Hot Cross Buns');
+  assert.equal(normalLook({}).name, 'Bag of Noids');
   assert.equal(normalLook({ name: '  <b>Pip</b>\n the   bun ' }).name, 'bPip/b the bun');
   assert.equal(normalLook({ name: 'x'.repeat(40) }).name.length, 24);
-  assert.equal(normalLook({ name: '   ' }).name, 'Hot Cross Buns');
-  assert.equal(normalLook({ name: 7 }).name, 'Hot Cross Buns');
+  assert.equal(normalLook({ name: '   ' }).name, 'Bag of Noids');
+  assert.equal(normalLook({ name: 7 }).name, 'Bag of Noids');
   const { look, understood } = lookFromWords('a croissant called Sir Crumbs, holding coffee');
   assert.equal(look.name, 'Sir Crumbs');
   assert.equal(look.kind, 'croissant');

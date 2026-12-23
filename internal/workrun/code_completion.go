@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,13 +18,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/patch"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/patch"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 type completionAttempt struct {
@@ -73,7 +74,7 @@ func ReadCompletions(stateDir, runID string) ([]CompletionRecord, error) {
 	if !validInteractionRunID(runID) {
 		return nil, errors.New("invalid completion run ID")
 	}
-	directory := filepath.Join(stateDir, "hot-cross-buns", "completions", runID)
+	directory := filepath.Join(stateDir, names.Data(stateDir), "completions", runID)
 	entries, err := os.ReadDir(directory)
 	if errors.Is(err, os.ErrNotExist) {
 		return []CompletionRecord{}, nil
@@ -183,7 +184,7 @@ func (c *codeCompletion) Execute(ctx context.Context, raw json.RawMessage) (agen
 		c.created++
 		c.mu.Unlock()
 	}
-	directory := filepath.Join(c.request.StateDir, "hot-cross-buns", "completions", c.request.RunID)
+	directory := filepath.Join(c.request.StateDir, names.Data(c.request.StateDir), "completions", c.request.RunID)
 	if err := privatefs.MkdirAll(directory); err != nil {
 		return agent.ToolResult{}, err
 	}

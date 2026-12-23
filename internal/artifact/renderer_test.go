@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestSealBindsSemanticRendererEvidenceToArtifactBytes(t *testing.T) {

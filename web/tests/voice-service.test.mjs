@@ -104,7 +104,7 @@ test('a model download can be cancelled without blocking normal voice controls',
   assert.ok(await voice.action({ context: 'chat-a', action: 'status' })); voice.close();
 });
 
-test('live speech is scoped to the completed HCB reply and aborted when review starts', async () => {
+test('live speech is scoped to the completed Noids reply and aborted when review starts', async () => {
   const spoken = [];
   const { host, voice, grant } = setup(undefined, {
     status: () => ({ route: 'local-route', preferences: { enabled: true, realtime: true } }),

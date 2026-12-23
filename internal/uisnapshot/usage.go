@@ -1,6 +1,6 @@
 package uisnapshot
 
-import "github.com/gongahkia/hot-cross-buns/internal/usage"
+import "github.com/gongahkia/bag-of-noids/internal/usage"
 
 // Usage supplies display data without making a renderer parse terminal prose.
 // Limits of zero are uncapped. Policy changes still use reviewed Go actions.

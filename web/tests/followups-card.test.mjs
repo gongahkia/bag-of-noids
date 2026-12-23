@@ -25,7 +25,7 @@ const items = [
     image: '/brands/google-color.png', action: { kind: 'use-subscription-google', label: 'Connect' } },
   { id: 'needs:inbox-1', section: 'Needs you', kind: 'inbox', title: 'Check NVIDIA stock next week', image: '/brands/nvidia-color.png',
     detail: 'Unread · Delayed by 18h55m0s. Scheduled Work needs attention: `OPENAI_API_KEY` is required' },
-  { id: 'needs:inbox-2', section: 'Needs you', kind: 'inbox', title: 'HCB acceptance check',
+  { id: 'needs:inbox-2', section: 'Needs you', kind: 'inbox', title: 'Noids acceptance check',
     detail: 'Unread · Confirmed: the one-time catch-up reminder arrived once at **1:20:35 PM Singapore time**, ' + 'and nothing else was delivered twice. '.repeat(6) },
   { id: 'delayed:check-1', section: 'Delayed check', kind: 'check_delay', title: 'Weekly review', detail: 'The check is overdue.' },
 ];

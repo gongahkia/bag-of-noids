@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	hotcrossbunsbrowser "github.com/gongahkia/hot-cross-buns/internal/browser"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	noidsbrowser "github.com/gongahkia/bag-of-noids/internal/browser"
 )
 
 func TestBrowserSessionToolsExposeOnlyExplicitSession(t *testing.T) {
@@ -23,7 +23,7 @@ func TestBrowserSessionToolsExposeOnlyExplicitSession(t *testing.T) {
 }
 
 func TestBrowserSessionToolsRequireFreshApprovalForMutations(t *testing.T) {
-	controller := &fakeBrowserController{session: selectedBrowserSession(), snapshot: hotcrossbunsbrowser.Snapshot{TabID: "tab-1", URL: "https://example.test/start", Title: "start"}}
+	controller := &fakeBrowserController{session: selectedBrowserSession(), snapshot: noidsbrowser.Snapshot{TabID: "tab-1", URL: "https://example.test/start", Title: "start"}}
 	var approvals [][]string
 	surface := BrowserSessionTools(BrowserSessionOptions{
 		SessionID:  controller.session.ID,
@@ -63,7 +63,7 @@ func TestBrowserSessionToolsFailClosedForOriginAndVisualConsent(t *testing.T) {
 }
 
 func TestBrowserScreenshotCreatesBoundedUntrustedObservation(t *testing.T) {
-	controller := &fakeBrowserController{session: selectedBrowserSession(), capture: hotcrossbunsbrowser.Capture{Artifact: hotcrossbunsbrowser.Artifact{ID: "artifact-1", SessionID: "browser-1234567890", Kind: "screenshot", Name: "screen.png", Bytes: 3}, PNG: []byte("png")}}
+	controller := &fakeBrowserController{session: selectedBrowserSession(), capture: noidsbrowser.Capture{Artifact: noidsbrowser.Artifact{ID: "artifact-1", SessionID: "browser-1234567890", Kind: "screenshot", Name: "screen.png", Bytes: 3}, PNG: []byte("png")}}
 	tool := toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller}), "browser_screenshot")
 	result, err := tool.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`))
 	if err != nil {
@@ -85,8 +85,8 @@ func TestBrowserUploadAndSensitiveFillRemainControllerBounded(t *testing.T) {
 	}
 }
 
-func selectedBrowserSession() hotcrossbunsbrowser.Session {
-	return hotcrossbunsbrowser.Session{ID: "browser-1234567890", State: hotcrossbunsbrowser.StateRunning, Mode: hotcrossbunsbrowser.ModeManaged, VisualCapture: true, SelectedTabs: []hotcrossbunsbrowser.Tab{{ID: "tab-1", URL: "https://example.test/start"}}, Origins: []hotcrossbunsbrowser.Origin{{URL: "https://example.test:443"}}}
+func selectedBrowserSession() noidsbrowser.Session {
+	return noidsbrowser.Session{ID: "browser-1234567890", State: noidsbrowser.StateRunning, Mode: noidsbrowser.ModeManaged, VisualCapture: true, SelectedTabs: []noidsbrowser.Tab{{ID: "tab-1", URL: "https://example.test/start"}}, Origins: []noidsbrowser.Origin{{URL: "https://example.test:443"}}}
 }
 
 func toolNamed(t *testing.T, surface []agent.Tool, name string) agent.Tool {
@@ -101,47 +101,47 @@ func toolNamed(t *testing.T, surface []agent.Tool, name string) agent.Tool {
 }
 
 type fakeBrowserController struct {
-	session     hotcrossbunsbrowser.Session
-	snapshot    hotcrossbunsbrowser.Snapshot
-	capture     hotcrossbunsbrowser.Capture
+	session     noidsbrowser.Session
+	snapshot    noidsbrowser.Snapshot
+	capture     noidsbrowser.Capture
 	navigateURL string
 	clickRef    string
 	fillErr     error
 }
 
-func (f *fakeBrowserController) Session(context.Context, string) (hotcrossbunsbrowser.Session, error) {
+func (f *fakeBrowserController) Session(context.Context, string) (noidsbrowser.Session, error) {
 	return f.session, nil
 }
-func (f *fakeBrowserController) Tabs(context.Context, string) ([]hotcrossbunsbrowser.Tab, error) {
-	return append([]hotcrossbunsbrowser.Tab(nil), f.session.SelectedTabs...), nil
+func (f *fakeBrowserController) Tabs(context.Context, string) ([]noidsbrowser.Tab, error) {
+	return append([]noidsbrowser.Tab(nil), f.session.SelectedTabs...), nil
 }
-func (f *fakeBrowserController) Snapshot(context.Context, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Snapshot(context.Context, string, string) (noidsbrowser.Snapshot, error) {
 	return f.snapshot, nil
 }
-func (f *fakeBrowserController) Screenshot(context.Context, string, string) (hotcrossbunsbrowser.Capture, error) {
+func (f *fakeBrowserController) Screenshot(context.Context, string, string) (noidsbrowser.Capture, error) {
 	return f.capture, nil
 }
-func (f *fakeBrowserController) Navigate(_ context.Context, _ string, _ string, value string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Navigate(_ context.Context, _ string, _ string, value string) (noidsbrowser.Snapshot, error) {
 	f.navigateURL = value
 	return f.snapshot, nil
 }
-func (f *fakeBrowserController) Click(_ context.Context, _ string, _ string, ref string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Click(_ context.Context, _ string, _ string, ref string) (noidsbrowser.Snapshot, error) {
 	f.clickRef = ref
 	return f.snapshot, nil
 }
-func (f *fakeBrowserController) Fill(context.Context, string, string, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Fill(context.Context, string, string, string, string) (noidsbrowser.Snapshot, error) {
 	return f.snapshot, f.fillErr
 }
-func (f *fakeBrowserController) Select(context.Context, string, string, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Select(context.Context, string, string, string, string) (noidsbrowser.Snapshot, error) {
 	return f.snapshot, nil
 }
-func (f *fakeBrowserController) Press(context.Context, string, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Press(context.Context, string, string, string) (noidsbrowser.Snapshot, error) {
 	return f.snapshot, nil
 }
-func (f *fakeBrowserController) Download(context.Context, string, string, string) (hotcrossbunsbrowser.Artifact, error) {
-	return hotcrossbunsbrowser.Artifact{}, nil
+func (f *fakeBrowserController) Download(context.Context, string, string, string) (noidsbrowser.Artifact, error) {
+	return noidsbrowser.Artifact{}, nil
 }
-func (f *fakeBrowserController) Upload(context.Context, string, string, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *fakeBrowserController) Upload(context.Context, string, string, string, string) (noidsbrowser.Snapshot, error) {
 	return f.snapshot, nil
 }
 
@@ -171,11 +171,11 @@ type changingBrowser struct {
 	reads int
 }
 
-func (b *changingBrowser) Snapshot(context.Context, string, string) (hotcrossbunsbrowser.Snapshot, error) {
+func (b *changingBrowser) Snapshot(context.Context, string, string) (noidsbrowser.Snapshot, error) {
 	b.reads++
-	snapshot := hotcrossbunsbrowser.Snapshot{TabID: "tab-1", Text: "Fetching details"}
+	snapshot := noidsbrowser.Snapshot{TabID: "tab-1", Text: "Fetching details"}
 	if b.reads == 2 {
-		snapshot.Elements = []hotcrossbunsbrowser.Element{{Name: "Pickup ready", Ref: "fresh-2"}}
+		snapshot.Elements = []noidsbrowser.Element{{Name: "Pickup ready", Ref: "fresh-2"}}
 	}
 	return snapshot, nil
 }
@@ -200,7 +200,7 @@ func TestBrowserWaitReadsFreshEvidenceAndCancels(t *testing.T) {
 
 func TestBrowserExtensionCaptureAndKeysRequireSpecificConsent(t *testing.T) {
 	controller := &fakeBrowserController{session: selectedBrowserSession()}
-	controller.session.Mode = hotcrossbunsbrowser.ModeExtension
+	controller.session.Mode = noidsbrowser.ModeExtension
 	reviews := 0
 	surface := BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller, Policy: CommandPolicy{
 		Approve: func(_ context.Context, argv []string) (CommandDecision, error) {
@@ -237,7 +237,7 @@ func TestBrowserTabsShowRegisteredUploadsOnly(t *testing.T) {
 	if err != nil || strings.Contains(result.Content, "uploads") {
 		t.Fatalf("unregistered upload: %v %v", result, err)
 	}
-	controller.session.AllowedUploads = []hotcrossbunsbrowser.Upload{{ID: "transfer-75425", Name: "itinerary.csv"}}
+	controller.session.AllowedUploads = []noidsbrowser.Upload{{ID: "transfer-75425", Name: "itinerary.csv"}}
 	result, err = tool.Execute(context.Background(), json.RawMessage("{}"))
 	if err != nil || !strings.Contains(result.Content, `"uploads":[{"id":"transfer-75425","name":"itinerary.csv"}]`) {
 		t.Fatalf("missing upload reference: %v %v", result, err)
@@ -293,14 +293,14 @@ type signingBrowser struct {
 	signedTab string
 }
 
-func (f *signingBrowser) SignIn(_ context.Context, _ string, tabID string) (hotcrossbunsbrowser.Snapshot, error) {
+func (f *signingBrowser) SignIn(_ context.Context, _ string, tabID string) (noidsbrowser.Snapshot, error) {
 	f.signedTab = tabID
 	return f.snapshot, nil
 }
 
 func TestBrowserSignInAsksFirstAndNeverCarriesThePassword(t *testing.T) {
-	controller := &signingBrowser{fakeBrowserController: fakeBrowserController{session: selectedBrowserSession(), snapshot: hotcrossbunsbrowser.Snapshot{TabID: "tab-1", URL: "https://example.test:443", Text: "Your orders"}}}
-	controller.session.Mode = hotcrossbunsbrowser.ModeExtension
+	controller := &signingBrowser{fakeBrowserController: fakeBrowserController{session: selectedBrowserSession(), snapshot: noidsbrowser.Snapshot{TabID: "tab-1", URL: "https://example.test:443", Text: "Your orders"}}}
+	controller.session.Mode = noidsbrowser.ModeExtension
 	var approvals [][]string
 	decision := CommandDeny
 	surface := BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller, Policy: CommandPolicy{
@@ -328,15 +328,15 @@ func TestBrowserSignInAsksFirstAndNeverCarriesThePassword(t *testing.T) {
 		t.Fatalf("approvals = %#v", approvals)
 	}
 
-	// A browser HCB launched itself, or a controller without sign-in, refuses before asking.
-	controller.session.Mode = hotcrossbunsbrowser.ModeManaged
-	if _, err := signIn.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); !errors.Is(err, hotcrossbunsbrowser.ErrSignInUnavailable) {
+	// A browser Noids launched itself, or a controller without sign-in, refuses before asking.
+	controller.session.Mode = noidsbrowser.ModeManaged
+	if _, err := signIn.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); !errors.Is(err, noidsbrowser.ErrSignInUnavailable) {
 		t.Fatalf("managed sign-in error = %v", err)
 	}
 	plain := &fakeBrowserController{session: controller.session}
-	plain.session.Mode = hotcrossbunsbrowser.ModeExtension
+	plain.session.Mode = noidsbrowser.ModeExtension
 	other := toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: plain.session.ID, Controller: plain, Policy: CommandPolicy{Approve: allowOnce}}), "browser_sign_in")
-	if _, err := other.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); !errors.Is(err, hotcrossbunsbrowser.ErrSignInUnavailable) {
+	if _, err := other.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`)); !errors.Is(err, noidsbrowser.ErrSignInUnavailable) {
 		t.Fatalf("plain controller sign-in error = %v", err)
 	}
 	if len(approvals) != 2 {

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func hasSourceEdits(c WorkCase) bool {

@@ -2,7 +2,7 @@ package workapp
 
 import (
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/filenav"
+	"github.com/gongahkia/bag-of-noids/internal/filenav"
 	"io"
 	"os"
 	"path/filepath"

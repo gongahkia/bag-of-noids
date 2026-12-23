@@ -9,8 +9,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 func (m Model) retainsRequests() bool { return m.config.SessionStore != nil && m.conversation != "" }
@@ -47,7 +47,7 @@ func (m *Model) saveRequests(j worksession.RequestJournal) error {
 	return nil
 }
 
-const requestsBusyIssue = "This chat is still working in another window of Hot Cross Buns. It opens here when that finishes."
+const requestsBusyIssue = "This chat is still working in another window of Bag of Noids. It opens here when that finishes."
 
 func (m *Model) restoreRequests() {
 	m.requests, m.activeRequest, m.nextRequest = worksession.RequestJournal{Version: 1}, "", ""

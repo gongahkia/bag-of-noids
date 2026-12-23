@@ -40,7 +40,7 @@ export function queuePanel({ act }) {
   const headCount = element('span', '', 'queue-count');
   const headChevron = icon('chevron-up'); headChevron.classList.add('queue-chevron');
   head.append(headCount, headChevron);
-  const intro = element('p', 'Hot Cross Buns restarted. These messages wait for you: send, resume or remove each one, and the queue continues on its own.', 'queue-intro');
+  const intro = element('p', 'Bag of Noids restarted. These messages wait for you: send, resume or remove each one, and the queue continues on its own.', 'queue-intro');
   const issue = element('p', '', 'queue-issue'); issue.hidden = true; issue.setAttribute('role', 'alert');
   const list = element('ol', undefined, 'queue-list');
   const foot = element('div', undefined, 'queue-foot');

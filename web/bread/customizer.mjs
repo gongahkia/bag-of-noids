@@ -1,6 +1,6 @@
 // The window for your bread: a large live preview, its name, and a button
 // that picks a new look at random. Everything else about the look is
-// changed by asking Hot Cross Buns in the chat. Used by the web app and the
+// changed by asking Bag of Noids in the chat. Used by the web app and the
 // browser extension's side panel, so it brings its own small stylesheet
 // (based on the host page's colours where they exist).
 import { KINDS, TEXTURES, COLORS, EXTRAS, EXTRA_SLOTS, LIMB_COLORS, DEFAULT_LOOK, NAME_LENGTH, normalLook } from '../public/bread-look.mjs';
@@ -109,7 +109,7 @@ export function openCustomizer({ mountBread, look, save, doc = globalThis.docume
     make(doc, 'header', {}, make(doc, 'h2', { id: 'bread-customizer-title', textContent: 'Your bread' }), make(doc, 'span', {}, undo, surprise, closeButton)),
     stage,
     make(doc, 'label', { className: 'bread-name-field' }, 'Name', nameField),
-    make(doc, 'p', { className: 'bread-hint', textContent: 'To change how it looks, ask Hot Cross Buns in the chat, such as “make my bread a croissant in a beret”.' }),
+    make(doc, 'p', { className: 'bread-hint', textContent: 'To change how it looks, ask Bag of Noids in the chat, such as “make my bread a croissant in a beret”.' }),
     issue,
   );
   dialog.append(form);

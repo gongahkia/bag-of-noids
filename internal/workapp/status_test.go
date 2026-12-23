@@ -5,20 +5,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func TestWorkStatusShowsSelectedModelAndAccess(t *testing.T) {
 	m := New(Config{ModelStatus: func() (ModelStatus, error) {
-		return ModelStatus{Provider: "codex", Model: "gpt-5.6", Access: "logged in (Hot Cross Buns OAuth credential)"}, nil
+		return ModelStatus{Provider: "codex", Model: "gpt-5.6", Access: "logged in (Bag of Noids OAuth credential)"}, nil
 	}})
 	status := m.workStatus()
 	for _, expected := range []string{
-		"when Hot Cross Buns works: on request; no enabled scheduled checks (/jobs)",
-		"what Hot Cross Buns may do: auto: inspect or draft; external actions require foreground approval (/mode)",
+		"when Bag of Noids works: on request; no enabled scheduled checks (/jobs)",
+		"what Bag of Noids may do: auto: inspect or draft; external actions require foreground approval (/mode)",
 		"model: codex / gpt-5.6",
-		"model access: logged in (Hot Cross Buns OAuth credential)",
-		"internal specialists: managed by Hot Cross Buns",
+		"model access: logged in (Bag of Noids OAuth credential)",
+		"internal specialists: managed by Bag of Noids",
 	} {
 		if !strings.Contains(status, expected) {
 			t.Fatalf("status omitted %q:\n%s", expected, status)
@@ -40,7 +40,7 @@ func TestWorkStatusShowsCurrentSpecialistsAndApprovalControls(t *testing.T) {
 	status := m.workStatus()
 	for _, expected := range []string{
 		"current work: running (/cancel); steer with /steer MESSAGE",
-		"work run: work-live (inspect from another terminal: hot-cross-buns work decisions work-live)",
+		"work run: work-live (inspect from another terminal: bag-of-noids work decisions work-live)",
 		"live specialists: 2 (/tasks, /cancel-task ID, /steer-task ID MESSAGE)",
 		"subagent-001 source_researcher: running",
 		"subagent-002 claim_verifier: queued",

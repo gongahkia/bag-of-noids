@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,11 +19,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/personalization"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/personalization"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 const maxPacket = 256 << 10
@@ -113,7 +114,7 @@ func eventDigest(e event) string {
 	return entryDigest(Entry{Data: e.Data, Text: e.Text})
 }
 func (s Store) localDirectory() string {
-	return filepath.Join(s.StateDir, "hot-cross-buns", "memory-sync")
+	return filepath.Join(s.StateDir, names.Data(s.StateDir), "memory-sync")
 }
 func (s Store) sharedDirectory() string { return filepath.Join(s.Folder, "hcb-memory-profile") }
 
@@ -137,7 +138,7 @@ func atomic(root *os.Root, name string, data []byte) error {
 	if _, err := rand.Read(random[:]); err != nil {
 		return err
 	}
-	temp := ".hcb-" + hex.EncodeToString(random[:])
+	temp := ".noids-" + hex.EncodeToString(random[:])
 	f, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
@@ -714,7 +715,7 @@ func (s Store) exportViews(device string) error {
 		if len(data) > 8<<20 {
 			return errors.New("memory view exceeds limit")
 		}
-		data = append([]byte("<!-- Read-only sync view. Edit the original category file through HCB; changes to this copy are not imported. -->\n\n"), data...)
+		data = append([]byte("<!-- Read-only sync view. Edit the original category file through Noids; changes to this copy are not imported. -->\n\n"), data...)
 		if prior, readErr := read(root, filepath.Base(file.Path), 8<<20); readErr == nil && bytes.Equal(prior, data) {
 			continue
 		}
@@ -855,7 +856,7 @@ func (s Store) acknowledge(state localState) (int, error) {
 			Heads   string `json:"heads"`
 		}
 		if decode(data, &other) != nil || other.Version != 1 || other.Device != id || !validHash(other.Heads) {
-			return 0, errors.New("invalid HCB sync receipt")
+			return 0, errors.New("invalid Noids sync receipt")
 		}
 		if other.Heads == fingerprint {
 			count++

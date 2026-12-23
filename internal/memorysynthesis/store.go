@@ -4,13 +4,14 @@ package memorysynthesis
 import (
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const MinItems = 40
@@ -38,7 +39,7 @@ func Open(state string) (Store, error) {
 	if !filepath.IsAbs(state) {
 		return Store{}, errors.New("memory synthesis storage must be absolute")
 	}
-	s := Store{state: state, directory: filepath.Join(state, "hot-cross-buns", "memory-synthesis")}
+	s := Store{state: state, directory: filepath.Join(state, names.Data(state), "memory-synthesis")}
 	return s, privatefs.MkdirAll(s.directory)
 }
 func (s Store) Status() (Report, error) {

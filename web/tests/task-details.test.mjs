@@ -56,7 +56,7 @@ test('recovery preparation requires a current original request and exact reviewe
 });
 
 test('ordinary history is inspectable but never becomes a task reply without a linked parent', () => {
-  const { details } = fixture({ conversation_id: 'legacy', messages: [{ role: 'You', text: 'Earlier request' }, { role: 'Hot Cross Buns', text: 'Earlier result', run_id: 'run-old' }, { role: 'Hot Cross Buns', text: 'Approval text', result: { kind: 'approval' } }] });
+  const { details } = fixture({ conversation_id: 'legacy', messages: [{ role: 'You', text: 'Earlier request' }, { role: 'Bag of Noids', text: 'Earlier result', run_id: 'run-old' }, { role: 'Bag of Noids', text: 'Approval text', result: { kind: 'approval' } }] });
   const value = details.inspect('legacy');
   assert.equal(value.canReply, false);
   assert.deepEqual(value.history.map(message => message.text), ['Earlier request', 'Earlier result']);

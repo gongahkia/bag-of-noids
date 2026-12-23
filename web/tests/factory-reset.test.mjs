@@ -1,6 +1,6 @@
 // Factory reset, on throwaway folders only: a stand-in runtime plays
-// `hot-cross-buns factory-reset --yes`, HOME points at a temporary folder and
-// HCB_TEST_SECRETS_DIR keeps every key out of the real Keychain.
+// `bag-of-noids factory-reset --yes`, HOME points at a temporary folder and
+// NOIDS_TEST_SECRETS_DIR keeps every key out of the real Keychain.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, mkdir, writeFile, readdir, readFile, chmod, access } from 'node:fs/promises';
@@ -12,8 +12,8 @@ import { fixture } from './fixture.mjs';
 const exists = path => access(path).then(() => true, () => false);
 
 async function profile({ fails = false } = {}) {
-  const base = await mkdtemp(join(tmpdir(), 'hcb-reset-'));
-  const home = join(base, 'home'), userData = join(home, 'Library', 'Application Support', 'Hot Cross Buns');
+  const base = await mkdtemp(join(tmpdir(), 'noids-reset-'));
+  const home = join(base, 'home'), userData = join(home, 'Library', 'Application Support', 'Bag of Noids');
   const secrets = join(base, 'secrets'), state = join(base, 'state'), projects = join(base, 'projects');
   const files = {
     [join(userData, 'avatar.json')]: '{"name":"Synthetic"}', [join(userData, 'followups.json')]: '{}',
@@ -24,14 +24,14 @@ async function profile({ fails = false } = {}) {
   for (const [path, text] of Object.entries(files)) { await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, text); }
   // The stand-in runtime records its arguments and either succeeds or refuses.
   const binary = join(base, 'runtime');
-  await writeFile(binary, `#!/bin/sh\necho "$@ $HOT_CROSS_BUNS_STATE_DIR" > "${join(base, 'ran')}"\n${fails ? 'echo "Hot Cross Buns is still working on something; finish or stop it, then try again" >&2; exit 1' : 'echo \'{"reset":true}\''}\n`);
+  await writeFile(binary, `#!/bin/sh\necho "$@ $BAG_OF_NOIDS_STATE_DIR" > "${join(base, 'ran')}"\n${fails ? 'echo "Bag of Noids is still working on something; finish or stop it, then try again" >&2; exit 1' : 'echo \'{"reset":true}\''}\n`);
   await chmod(binary, 0o755);
-  const env = { HOME: home, PATH: process.env.PATH, HCB_TEST_SECRETS_DIR: secrets, HOT_CROSS_BUNS_STATE_DIR: state };
+  const env = { HOME: home, PATH: process.env.PATH, NOIDS_TEST_SECRETS_DIR: secrets, BAG_OF_NOIDS_STATE_DIR: state };
   return { base, home, userData, secrets, state, projects, binary, env, workspace: projects };
 }
 
 test('only a folder of its own can be emptied', () => {
-  assert.equal(ownFolder('/Users/fixture/Library/Application Support/Hot Cross Buns', '/Users/fixture'), true);
+  assert.equal(ownFolder('/Users/fixture/Library/Application Support/Bag of Noids', '/Users/fixture'), true);
   assert.equal(ownFolder('/', '/Users/fixture'), false);
   assert.equal(ownFolder('/Users/fixture', '/Users/fixture'), false);
   assert.equal(ownFolder('/Users', '/Users/fixture'), false);
@@ -58,7 +58,7 @@ test('a refused reset deletes nothing and says why', async () => {
 
 test('a home folder given as the app folder is refused before anything runs', async () => {
   const p = await profile();
-  await assert.rejects(factoryReset({ binary: p.binary, workspace: p.workspace, userData: p.home, env: p.env, platform: 'linux' }), /not Hot Cross Buns’s own/);
+  await assert.rejects(factoryReset({ binary: p.binary, workspace: p.workspace, userData: p.home, env: p.env, platform: 'linux' }), /not Bag of Noids’ own/);
   assert.equal(await exists(join(p.base, 'ran')), false);
 });
 

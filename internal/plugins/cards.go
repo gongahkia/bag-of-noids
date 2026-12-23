@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,9 +17,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
@@ -56,7 +57,7 @@ func OpenCards(stateDir string) (Cards, error) {
 	if stateDir == "" {
 		return Cards{}, errors.New("plugin cards need a state directory")
 	}
-	store := Cards{directory: filepath.Join(stateDir, "hot-cross-buns", "plugin-cards"), legacy: filepath.Join(stateDir, "clashes.json")}
+	store := Cards{directory: filepath.Join(stateDir, names.Data(stateDir), "plugin-cards"), legacy: filepath.Join(stateDir, "clashes.json")}
 	return store, privatefs.MkdirAll(store.directory)
 }
 

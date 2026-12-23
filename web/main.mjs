@@ -5,28 +5,27 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startWeb } from "./server.mjs";
 import { desktopNotify } from "./notifications.mjs";
+import { adoptEnvironment, userDataFolder } from "../app-host/src/names.mjs";
 import { factoryReset } from "./factory-reset.mjs";
 
 try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); }
 catch (error) { if (error.code !== 'ENOENT') throw new Error('Cannot load the local application environment.'); }
-const env = process.env;
+const env = adoptEnvironment();
 const home = homedir();
-const userData = env.HOT_CROSS_BUNS_WEB_USER_DATA || env.HOT_CROSS_BUNS_TERMINAL_USER_DATA || env.HOT_CROSS_BUNS_DESKTOP_USER_DATA ||
-  (process.platform === "darwin" ? join(home, "Library", "Application Support", "Hot Cross Buns") :
-    join(process.platform === "win32" ? env.APPDATA || home : env.XDG_CONFIG_HOME || join(home, ".config"), "Hot Cross Buns"));
-const binary = env.HOT_CROSS_BUNS_WEB_BINARY || fileURLToPath(new URL("../runtime/" +
-  (process.platform === "win32" ? "hot-cross-buns-runtime.exe" : "hot-cross-buns-runtime"), import.meta.url));
-const workspace = resolve(env.HOT_CROSS_BUNS_WEB_WORKSPACE || env.HOT_CROSS_BUNS_TERMINAL_WORKSPACE || env.HOT_CROSS_BUNS_DESKTOP_WORKSPACE || join(userData, "workspace"));
-const port = Number(env.HOT_CROSS_BUNS_WEB_PORT ?? 4317);
+const userData = env.BAG_OF_NOIDS_WEB_USER_DATA || env.BAG_OF_NOIDS_TERMINAL_USER_DATA || env.BAG_OF_NOIDS_DESKTOP_USER_DATA || userDataFolder(env, home);
+const binary = env.BAG_OF_NOIDS_WEB_BINARY || fileURLToPath(new URL("../runtime/" +
+  (process.platform === "win32" ? "bag-of-noids-runtime.exe" : "bag-of-noids-runtime"), import.meta.url));
+const workspace = resolve(env.BAG_OF_NOIDS_WEB_WORKSPACE || env.BAG_OF_NOIDS_TERMINAL_WORKSPACE || env.BAG_OF_NOIDS_DESKTOP_WORKSPACE || join(userData, "workspace"));
+const port = Number(env.BAG_OF_NOIDS_WEB_PORT ?? 4317);
 
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Choose a valid local port.");
-const notifier = join(resolve(binary, '..'), 'HCBNotifications.app', 'Contents', 'MacOS', 'hcb-notifications');
+const notifier = join(resolve(binary, '..'), 'NoidsNotifications.app', 'Contents', 'MacOS', 'noids-notifications');
 const notifications = process.platform === 'darwin' && existsSync(notifier) ? {
   executable: notifier,
   launch: {
     node: process.execPath, workspace, userData: resolve(userData), binary: resolve(binary),
-    environment: Object.fromEntries(['PATH', 'HOT_CROSS_BUNS_CONFIG_DIR', 'XDG_CONFIG_HOME', 'CODEX_HOME',
-      'HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL', 'HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT'].filter(key => env[key]).map(key => [key, env[key]])),
+    environment: Object.fromEntries(['PATH', 'BAG_OF_NOIDS_CONFIG_DIR', 'XDG_CONFIG_HOME', 'CODEX_HOME',
+      'BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL', 'BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT'].filter(key => env[key]).map(key => [key, env[key]])),
   },
 } : undefined;
 let app, resetResult, resetting = false;
@@ -47,7 +46,7 @@ async function reset() {
     catch (error) { if (error?.code !== "EADDRINUSE" || attempt >= 40) throw error; await new Promise(done => setTimeout(done, 250)); }
   }
   resetting = false;
-  console.log("Hot Cross Buns · " + app.url);
+  console.log("Bag of Noids · " + app.url);
 }
 try {
   app = await startWeb(startOptions(), port);
@@ -55,14 +54,14 @@ try {
   if (error?.code !== "EADDRINUSE") throw error;
   // The background service (make service-install) or another window already
   // owns this port. Point the user at it instead of failing obscurely.
-  console.error(`Hot Cross Buns is already running at http://127.0.0.1:${port}. Open that address, or stop the background service with make service-remove.`);
+  console.error(`Bag of Noids is already running at http://127.0.0.1:${port}. Open that address, or stop the background service with make service-remove.`);
   process.exit(1);
 }
-console.log("Hot Cross Buns · " + app.url);
+console.log("Bag of Noids · " + app.url);
 let voicePopup;
 if (process.platform === 'darwin' && process.argv.includes('--voice-popup')) {
-  const executable = fileURLToPath(new URL('../runtime/HCBVoice.app/Contents/MacOS/hcb-voice-popup', import.meta.url));
-  voicePopup = spawn(executable, [app.url, env.HOT_CROSS_BUNS_VOICE_SHORTCUT || 'cmd+shift+space'], {
+  const executable = fileURLToPath(new URL('../runtime/NoidsVoice.app/Contents/MacOS/noids-voice-popup', import.meta.url));
+  voicePopup = spawn(executable, [app.url, env.BAG_OF_NOIDS_VOICE_SHORTCUT || 'cmd+shift+space'], {
     env: { HOME: home, TMPDIR: env.TMPDIR || '/tmp' }, stdio: ['pipe', 'ignore', 'inherit'],
   });
   voicePopup.on('error', () => console.error('Could not start the global voice popup. Start it with make run-voice.'));

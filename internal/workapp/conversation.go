@@ -1,7 +1,7 @@
 package workapp
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 	"path/filepath"
 	"strings"
 
@@ -43,7 +43,7 @@ func (m Model) openPrimaryConversation() (tea.Model, tea.Cmd) {
 	next, _ := m.runLocalCommand("/new")
 	m = next.(Model)
 	m.primary, m.primaryID = true, id
-	m.source, m.title = m.primarySource, "Hot Cross Buns"
+	m.source, m.title = m.primarySource, "Bag of Noids"
 	if id != "" {
 		m.home = false
 		m.restoreConversation(id, "")

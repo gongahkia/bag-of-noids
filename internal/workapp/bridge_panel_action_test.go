@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/uisnapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func TestDesktopPanelClickCannotActivateChangedView(t *testing.T) {

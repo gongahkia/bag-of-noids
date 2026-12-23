@@ -1,7 +1,7 @@
 package workapp
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 	"regexp"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -45,7 +45,7 @@ func (m Model) BranchConversation(a BranchAction) (tea.Model, tea.Cmd) {
 	}
 	eligible := false
 	for _, message := range m.messages {
-		if message.role == "Hot Cross Buns" && message.result == nil && message.revisionID == a.RevisionID && message.runID == a.RunID && message.text != "" {
+		if message.role == "Bag of Noids" && message.result == nil && message.revisionID == a.RevisionID && message.runID == a.RunID && message.text != "" {
 			eligible = true
 			break
 		}

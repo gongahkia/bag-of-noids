@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
 )
 
 func TestConnectorSecretsLeaveTheFileAndComeBack(t *testing.T) {

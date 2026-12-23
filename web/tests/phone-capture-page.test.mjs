@@ -1,5 +1,5 @@
-// Sharing into Hot Cross Buns from another app, and photos from the phone
-// camera, in a real Chromium. Skipped unless HCB_BROWSER_EVAL_RUNTIME names
+// Sharing into Bag of Noids from another app, and photos from the phone
+// camera, in a real Chromium. Skipped unless NOIDS_BROWSER_EVAL_RUNTIME names
 // the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -9,13 +9,13 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 
 async function open(t, contextOptions = {}) {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-capture-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-capture-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'], ...contextOptions });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];

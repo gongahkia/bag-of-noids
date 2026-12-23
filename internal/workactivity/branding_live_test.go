@@ -15,24 +15,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
-	"github.com/gongahkia/hot-cross-buns/internal/model"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
 )
 
 // opt-in cloud calls use synthetic data and a loopback Slack fixture, never a real account.
 func TestLiveCloudBrandedActivity(t *testing.T) {
-	directory := os.Getenv("HOT_CROSS_BUNS_LIVE_BRANDING_REPORT_DIR")
+	directory := os.Getenv("BAG_OF_NOIDS_LIVE_BRANDING_REPORT_DIR")
 	if directory == "" {
-		t.Skip("set HOT_CROSS_BUNS_LIVE_BRANDING_REPORT_DIR, HOT_CROSS_BUNS_LIVE_MODELS and OPENAI_API_KEY")
+		t.Skip("set BAG_OF_NOIDS_LIVE_BRANDING_REPORT_DIR, BAG_OF_NOIDS_LIVE_MODELS and OPENAI_API_KEY")
 	}
 	if os.Getenv("OPENAI_API_KEY") == "" {
 		t.Fatal("OpenAI credential unavailable")
 	}
-	selected := strings.Split(os.Getenv("HOT_CROSS_BUNS_LIVE_MODELS"), ",")
+	selected := strings.Split(os.Getenv("BAG_OF_NOIDS_LIVE_MODELS"), ",")
 	if len(selected) == 0 || len(selected) > 2 || selected[0] == "" {
 		t.Fatal("choose one or two cloud models")
 	}

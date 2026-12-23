@@ -10,11 +10,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/mcp"
-	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/mcp"
+	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
 )
 
 var ErrMCPTrust = errors.New("MCP trust is missing or changed")
@@ -56,7 +56,7 @@ func (t *chatMCP) Close() {
 	}
 }
 func (t *chatMCP) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "hot_cross_buns_mcp", Description: "Discover or call a trusted project MCP server directly in chat, including local stdio servers. Inspect app topic mcp first for configured server names. Discover returns tool names, input schemas and read-only hints; use exact tool names and arguments, then await operation results within this run. Calls require review unless the user saved an always-allow grant for this exact server bundle. Writes retain task-mode limits and durable receipts; the explicit server grant may satisfy MCP approval. Do not read SQLite caches as a substitute for a live MCP read. For startup/installation/configuration failures use the configured local CLI coding agent through start_agent/await_agent with the existing filesystem grants; never substitute an unconfigured agent, expose credentials or retry uncertain writes.", Parameters: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","enum":["discover","call"]},"server":{"type":"string","maxLength":48},"repository":{"type":"string","maxLength":8192},"tool":{"type":"string","maxLength":128},"arguments":{"type":"object"}},"required":["operation","server"],"additionalProperties":false}`)}
+	return agent.ToolDefinition{Name: "bag_of_noids_mcp", Description: "Discover or call a trusted project MCP server directly in chat, including local stdio servers. Inspect app topic mcp first for configured server names. Discover returns tool names, input schemas and read-only hints; use exact tool names and arguments, then await operation results within this run. Calls require review unless the user saved an always-allow grant for this exact server bundle. Writes retain task-mode limits and durable receipts; the explicit server grant may satisfy MCP approval. Do not read SQLite caches as a substitute for a live MCP read. For startup/installation/configuration failures use the configured local CLI coding agent through start_agent/await_agent with the existing filesystem grants; never substitute an unconfigured agent, expose credentials or retry uncertain writes.", Parameters: json.RawMessage(`{"type":"object","properties":{"operation":{"type":"string","enum":["discover","call"]},"server":{"type":"string","maxLength":48},"repository":{"type":"string","maxLength":8192},"tool":{"type":"string","maxLength":128},"arguments":{"type":"object"}},"required":["operation","server"],"additionalProperties":false}`)}
 }
 func (t *chatMCP) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
 	t.mu.Lock()

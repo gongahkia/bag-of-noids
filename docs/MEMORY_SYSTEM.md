@@ -1,6 +1,6 @@
 # Memory and knowledge management
 
-HCB separates exact personal statements, proposed memories, saved reference
+Noids separates exact personal statements, proposed memories, saved reference
 notes and reusable procedures. Memory is reference context: it never grants file,
 account, browser or computer permissions.
 
@@ -95,7 +95,7 @@ existing skills/routine management and activation reviews.
 
 ## Reviewed consolidation and invalidation
 
-Ask HCB to organize inspected saved knowledge. `knowledge_consolidate` proposes a
+Ask Noids to organize inspected saved knowledge. `knowledge_consolidate` proposes a
 compact derived note from one to eight eligible saved memory/note/skill sources.
 The approval shows the proposed summary and actual original source statements.
 Acceptance saves pinned source revisions while leaving the originals intact.

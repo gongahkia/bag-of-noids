@@ -1,4 +1,4 @@
-// Something shared to Hot Cross Buns from another app on the phone (the
+// Something shared to Bag of Noids from another app on the phone (the
 // Share sheet). The service worker (sw.js) receives the share, keeps it in
 // this browser's own storage and opens the app at #hcb-share; the page then
 // takes it from here and puts it into the chat's draft. Nothing is sent to

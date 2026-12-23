@@ -17,11 +17,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 type evidenceCatalog struct {
@@ -365,7 +365,7 @@ func (t cataloguedTool) Definition() agent.ToolDefinition {
 	if _, ok := t.Tool.(tools.ReadFile); ok {
 		d.Description += " A frozen source PDF returns extracted text with physical page numbers. Optional line bounds apply to the extracted text in page order. Use extract_document for other supported documents."
 	}
-	d.Description += " Use exact evidence_references for HCB links and citation fields. Page large results with read_evidence using id and next_offset_bytes."
+	d.Description += " Use exact evidence_references for Noids links and citation fields. Page large results with read_evidence using id and next_offset_bytes."
 	return d
 }
 

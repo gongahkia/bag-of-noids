@@ -7,10 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/projectcapture"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/projectcapture"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
 	"os"
 	"path/filepath"
 	"sort"
@@ -90,7 +91,7 @@ func Open(stateDir string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	root := filepath.Join(absolute, "hot-cross-buns", "conversations")
+	root := filepath.Join(absolute, names.Data(absolute), "conversations")
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return Store{}, fmt.Errorf("create conversation store: %w", err)
 	}
@@ -138,6 +139,10 @@ func (s Store) Load(id string) (Conversation, error) {
 	}
 	if _, err := s.loadConversationDisplay(&conversation); err != nil {
 		return Conversation{}, err
+	}
+	// The main chat made before the app was renamed carries its old name.
+	if conversation.Title == "Hot Cross Buns" {
+		conversation.Title = "Bag of Noids"
 	}
 	return conversation, nil
 }

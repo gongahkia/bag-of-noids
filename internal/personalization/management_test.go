@@ -1,7 +1,7 @@
 package personalization
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 	"testing"
 	"time"
 )

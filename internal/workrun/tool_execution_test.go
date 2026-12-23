@@ -12,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestWorkHarnessDeferredDiscoveryAndPrivateCheckpoint(t *testing.T) {
@@ -77,10 +77,10 @@ func TestCompactWorkExposesScheduleInspection(t *testing.T) {
 	request := Request{Mode: action.Inspect, ForegroundApp: true, Objective: "what scheduled tasks do i have"}
 	initial := []agent.Message{{Role: agent.RoleUser, Content: request.Objective}}
 	system, tools := workBootstrap(request, initial, applicationTools(&appControllerFixture{}, request), agent.ContextPolicy{Window: 16384}, true, "")
-	if !slices.Contains(tools, "hot_cross_buns_app_inspect") || !strings.Contains(system, `topic "schedules"`) {
+	if !slices.Contains(tools, "bag_of_noids_app_inspect") || !strings.Contains(system, `topic "schedules"`) {
 		t.Fatalf("schedule inspection missing from compact Work: %v", tools)
 	}
-	if slices.Contains(tools, "hot_cross_buns_app_update") {
+	if slices.Contains(tools, "bag_of_noids_app_update") {
 		t.Fatal("a schedule lookup prioritized the mutation tool")
 	}
 }
@@ -291,7 +291,7 @@ func testWorkHarnessDeferredDiscovery(t *testing.T, window int) {
 			t.Fatalf("work turn estimated at %d tokens, budget %d", count, policy.InputLimit())
 		}
 	}
-	raw, err := os.ReadFile(agent.CheckpointPath(filepath.Join(state, "hot-cross-buns", "checkpoints"), out.Work.ID))
+	raw, err := os.ReadFile(agent.CheckpointPath(filepath.Join(state, "bag-of-noids", "checkpoints"), out.Work.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestWorkCompletionIncludesPostModelPersistenceFailure(t *testing.T) {
 		if event.Kind != agent.EventRunFinished {
 			return
 		}
-		walkErr := filepath.WalkDir(filepath.Join(state, "hot-cross-buns", "workspaces"), func(path string, entry fs.DirEntry, err error) error {
+		walkErr := filepath.WalkDir(filepath.Join(state, "bag-of-noids", "workspaces"), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}

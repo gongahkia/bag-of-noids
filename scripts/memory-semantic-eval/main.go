@@ -11,10 +11,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/model"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 type scenario struct {
@@ -100,7 +100,7 @@ func run() (finalErr error) {
 	if err != nil {
 		return err
 	}
-	root, err := os.MkdirTemp("", "hot-cross-buns-semantic-eval-")
+	root, err := os.MkdirTemp("", "bag-of-noids-semantic-eval-")
 	if err != nil {
 		return err
 	}

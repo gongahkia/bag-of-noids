@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-// Letter is one sealed message waiting for a bun.
+// Letter is one sealed message waiting for a bag.
 type Letter struct {
 	ID       string
 	Envelope []byte

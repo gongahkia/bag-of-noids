@@ -6,12 +6,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/presentation"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/presentation"
 )
 
 // This generator creates small synthetic Office/PDF source files for the
-// user-work-v4 evaluation corpus. It is not used while evaluating Hot Cross Buns.
+// user-work-v4 evaluation corpus. It is not used while evaluating Bag of Noids.
 func main() {
 	deckOnly := flag.Bool("deck-only", false, "regenerate only the presentation fixture")
 	flag.Parse()

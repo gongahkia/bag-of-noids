@@ -1,8 +1,8 @@
-# Hot Cross Buns orchestration
+# Bag of Noids orchestration
 
 ## Decision
 
-Hot Cross Buns uses a user-facing manager with bounded specialists exposed as tools.
+Bag of Noids uses a user-facing manager with bounded specialists exposed as tools.
 This is the common architecture across the official guidance for [OpenAI agent
 orchestration](https://openai.github.io/openai-agents-python/multi_agent/),
 [OpenCode agents](https://opencode.ai/docs/agents/), [Claude Code
@@ -11,18 +11,18 @@ subagents](https://docs.langchain.com/oss/javascript/langchain/multi-agent/subag
 There is no single cross-language industry-standard library behind those
 products; the stable part is the manager-as-tools pattern.
 
-The implementation lives in `internal/orchestrator` and uses Hot Cross Buns's existing
+The implementation lives in `internal/orchestrator` and uses Bag of Noids' existing
 Go `agent.Model`, `agent.Tool`, event, permission, snapshot, and manifest
-contracts. Hot Cross Buns does not add LangGraph or Google ADK as a second runtime.
+contracts. Bag of Noids does not add LangGraph or Google ADK as a second runtime.
 LangGraph's own reference now recommends direct tool-calling supervisors over
 the separate `langgraph-supervisor` helper, and [Google ADK for
-Go](https://github.com/google/adk-go) would duplicate the agent loop Hot Cross Buns
+Go](https://github.com/google/adk-go) would duplicate the agent loop Bag of Noids
 already owns. A second runtime would split provider behavior, approvals,
-logging, and evidence without adding a capability Hot Cross Buns currently lacks.
+logging, and evidence without adding a capability Bag of Noids currently lacks.
 
 ## Provider direction
 
-Hot Cross Buns is a local personal assistant harness. It owns the conversation,
+Bag of Noids is a local personal assistant harness. It owns the conversation,
 memory, task state, scheduling, tool permissions, approvals, and verification.
 Users choose the engine for the main assistant in **Models → Orchestrator**.
 
@@ -31,8 +31,8 @@ targets two additional choices, each subject to live qualification.
 
 | Subscription route | How it uses the user's subscription |
 | --- | --- |
-| **Sign in with ChatGPT** (planned) | The user authorizes Hot Cross Buns to use an eligible plan. HCB's Go runtime sends model requests to OpenAI's Responses API. |
-| **Signed-in Codex CLI** | The user selects an installed Codex CLI that already has a ChatGPT login. HCB can use the CLI for grounded chat, tool-free Work routing, and a separately supervised worker. |
+| **Sign in with ChatGPT** (planned) | The user authorizes Bag of Noids to use an eligible plan. Noids' Go runtime sends model requests to OpenAI's Responses API. |
+| **Signed-in Codex CLI** | The user selects an installed Codex CLI that already has a ChatGPT login. Noids can use the CLI for grounded chat, tool-free Work routing, and a separately supervised worker. |
 
 The first implementation is a Codex CLI pilot. Direct sign-in
 through OpenAI's documented flow for local and open-source tools remains a
@@ -40,17 +40,17 @@ separate route. Reuse the Responses adapter where the plan-usage contract
 permits it. Pi's direct sign-in is a reference for letting an existing account
 power an independent harness. [Pi subscription documentation](https://docs.pi.dev/latest/subscriptions) · [OpenAI plan-usage integration](https://developers.openai.com/siwc/token-sharing-open-source) · [Responses preview requirements](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
 
-For the CLI pilot, HCB uses Codex App Server with the selected native login.
+For the CLI pilot, Noids uses Codex App Server with the selected native login.
 Each model request has an ephemeral Codex thread. Worker requests receive the
-relevant HCB conversation and tool results. HCB registers its tools on the
-thread as Codex dynamic tools. Codex returns each call to HCB, which ends the
+relevant Noids conversation and tool results. Noids registers its tools on the
+thread as Codex dynamic tools. Codex returns each call to Noids, which ends the
 Codex turn there, validates the call and executes it through its existing tool
 and approval loop. Codex runs in an isolated directory with its shell, apps,
 plugins, hooks, and web search disabled. Models that Codex runs in code mode
 only, such as GPT-6 Luna, see dynamic tools only as nested calls inside Codex's
-JavaScript `exec` tool. A turn that offers HCB tools therefore enables Codex's
+JavaScript `exec` tool. A turn that offers Noids tools therefore enables Codex's
 code-mode host, a V8 isolate without file system or network access, so those
-calls can reach HCB. Turns without HCB tools keep it disabled. Tool turns also
+calls can reach Noids. Turns without Noids tools keep it disabled. Tool turns also
 opt into Codex's raw response events, which report each sample's token usage
 before a call ends the turn. One Codex turn may take up to 10 minutes
 (`codexTurnTimeoutSeconds`): when the router hands Work to Codex as the worker,
@@ -63,39 +63,39 @@ assignments. [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [C
 ### Use a signed-in Codex CLI
 
 Sign in to an installed Codex CLI with a ChatGPT login (`codex login`). On
-macOS and Linux, HCB then lists the Codex models in the composer's model picker
+macOS and Linux, Noids then lists the Codex models in the composer's model picker
 under **Codex**, alongside API-key and local providers, and runs them through
-the same HCB tool and approval loop. No environment switch is needed.
+the same Noids tool and approval loop. No environment switch is needed.
 Local-only inference mode hides them, because Codex uses hosted inference.
 
-Listing the models never starts Codex. HCB checks only that the binary is on
+Listing the models never starts Codex. Noids checks only that the binary is on
 its PATH and that the active `CODEX_HOME` holds a private ChatGPT login. The
-list is the models HCB knows the context window for, plus any others the CLI
-reported the last time HCB asked. HCB asks Codex (`model/list`) in the
+list is the models Noids knows the context window for, plus any others the CLI
+reported the last time Noids asked. Noids asks Codex (`model/list`) in the
 background only when a Codex run starts, at most every ten minutes. It stages
 the login only for the child process.
 
 Optional launch settings remain for evaluation:
-`HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL` picks the default model and adds it
-to the picker. `HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT` sets the reasoning
+`BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL` picks the default model and adds it
+to the picker. `BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT` sets the reasoning
 effort for interactive and scheduled inference.
 
 ```sh
 codex login status
-HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT=xhigh make run
+BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT=xhigh make run
 ```
 
-The route handles text chat, foreground Work, and Work dispatched by HCB's
+The route handles text chat, foreground Work, and Work dispatched by Noids'
 local scheduler. Choose a route with image or native PDF support when a task
 needs those inputs.
 
 On 9 December 2026, with Codex CLI 0.174.0 and no environment switch, an
 isolated profile listed all eight Codex models. After selecting
 `gpt-6.2-sol`, a chat request called a user-installed extension tool through
-HCB's per-call review and answered with its result.
+Noids' per-call review and answered with its result.
 
 On 2 December 2026, Codex CLI 0.172.0 on macOS used a ChatGPT Pro login
-to run GPT-6 Luna at `xhigh` from the HCB browser without an API key.
+to run GPT-6 Luna at `xhigh` from the Noids browser without an API key.
 The isolated fixture produced a cited Markdown draft in 68 seconds of Work
 time. A read-only continuation recovered the source fact and denied a read
 outside the workspace in 44 seconds of Work time. The Work traces reported
@@ -103,11 +103,11 @@ outside the workspace in 44 seconds of Work time. The Work traces reported
 output tokens for the continuation. The user-facing stop control also stopped
 an in-flight run. Lower-plan eligibility still needs live qualification.
 
-HCB owns reviewed schedules, due times, job leases, missed runs, source
+Noids owns reviewed schedules, due times, job leases, missed runs, source
 access, Work tools, action approvals, and delivery. The scheduler submits a
 bounded model request through the same adapter used by chat. A literal
-reminder runs entirely in HCB. A web page watch captures and fingerprints its
-reviewed page in HCB before asking the model to assess a changed capture.
+reminder runs entirely in Noids. A web page watch captures and fingerprints its
+reviewed page in Noids before asking the model to assess a changed capture.
 Scheduled connected work uses the saved read scope and stages drafts for
 foreground review. [Job authority and page watches](JOBS.md#authority-boundary)
 
@@ -131,16 +131,16 @@ reviewed 220,000-token run limit. Times below are Work attempt durations.
 Each page run skipped both unchanged captures without inference and surfaced
 one cited inbox alert after the page changed. Both successful connected runs
 created a verified, unsent draft from the reviewed read operation. Use
-`medium` as the starting point when one HCB instance runs both kinds of task.
+`medium` as the starting point when one Noids instance runs both kinds of task.
 Use `low` for a watch-only evaluation. These are single fixture runs on one
 account. Repeat the comparison before setting a general default.
 
 ```sh
 for effort in low medium xhigh; do
-  HCB_RUN_LIVE_CODEX_SCHEDULES=1 \
-    HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna \
-    HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT="$effort" \
-    go test ./cmd/hot-cross-buns -run '^TestLiveCodexScheduledWork$' -count=1 -v
+  NOIDS_RUN_LIVE_CODEX_SCHEDULES=1 \
+    BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna \
+    BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT="$effort" \
+    go test ./cmd/bag-of-noids -run '^TestLiveCodexScheduledWork$' -count=1 -v
 done
 ```
 
@@ -158,10 +158,10 @@ choose another configured route explicitly.
   For example, to qualify a Plus account:
 
   ```sh
-  HCB_CODEX_EXPECTED_PLAN=plus \
-    HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna \
-    HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT=medium \
-    go test ./cmd/hot-cross-buns -run '^TestLiveCodexEntryPlanQualification$' -count=1 -v
+  NOIDS_CODEX_EXPECTED_PLAN=plus \
+    BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL=gpt-6-luna \
+    BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT=medium \
+    go test ./cmd/bag-of-noids -run '^TestLiveCodexEntryPlanQualification$' -count=1 -v
   ```
 
 - Exercise each route without an API key. Verify the selected account can use
@@ -169,32 +169,32 @@ choose another configured route explicitly.
   `xhigh` where the account exposes that model and effort. Record the accepted
   configuration alongside latency and usage. [Plan eligibility](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) · [Luna model reference](https://developers.openai.com/api/docs/models/gpt-6-luna)
 - Use each route through the browser's main chat. Have the assistant read a
-  selected source with an HCB tool, create a verified draft, and pick it up in a
-  later turn using HCB's saved context. Exercise one bounded delegation and one
+  selected source with a Noids tool, create a verified draft, and pick it up in a
+  later turn using Noids' saved context. Exercise one bounded delegation and one
   denied permission through the same main assistant.
 - Verify cancellation and recovery when authentication or quota runs out. Test
   scheduled execution separately across restart, quiet and changed inputs,
   and reviewed read-and-draft work.
 
-Local chat models were removed on 17 December 2026; Hot Cross Buns runs on the
+Local chat models were removed on 17 December 2026; Bag of Noids runs on the
 coding subscription or API key you already have. Claude Code as a main
 assistant engine is future exploration.
 
 
 ### Use any model Pi is signed in to
 
-With the Pi coding agent (0.85 or later) installed and on HCB's PATH, every
+With the Pi coding agent (0.85 or later) installed and on Noids' PATH, every
 model Pi can use with your current logins appears in the model picker under
 **Pi**. That covers subscription logins Pi supports (Claude Pro/Max, ChatGPT,
 GitHub Copilot, OpenRouter), API keys Pi knows, and local servers configured in
 Pi. The names are `<pi provider>/<model>`, for example
 `openai-codex/gpt-5.6-luna`.
 
-HCB does not run Pi's agent. It keeps one Node process running a small bridge
+Noids does not run Pi's agent. It keeps one Node process running a small bridge
 (`internal/cliagent/pi_bridge.mjs`). The bridge calls Pi's own model runtime
-for one model request at a time, with HCB's tool definitions. Pi resolves and
-refreshes its logins. The assistant message comes back to HCB with any tool
-calls unexecuted. HCB runs each call through its own tool and approval loop,
+for one model request at a time, with Noids' tool definitions. Pi resolves and
+refreshes its logins. The assistant message comes back to Noids with any tool
+calls unexecuted. Noids runs each call through its own tool and approval loop,
 then sends the result in the next request. A tool the turn did not offer is
 rejected. Pi's exact assistant message is kept as replay data, so its
 reasoning state carries over. History written by another model is converted
@@ -204,22 +204,22 @@ Listing the models reads Pi's local catalogue and login state through the
 bridge. It makes no model request. The list is cached for ten minutes. Context
 windows come from Pi's catalogue.
 
-Hosted Pi models are subject to HCB's cloud-inference check. Local-only mode
+Hosted Pi models are subject to Noids' cloud-inference check. Local-only mode
 lists only Pi models whose endpoint is on this machine.
 
 Pi's catalogue lists every model of a provider you are signed in to,
 including models your plan may reject. For that reason, only your selected Pi
-model is used for Work. Other Pi models never join HCB's automatic worker
-routing. `HOT_CROSS_BUNS_PI=off` turns the route off.
+model is used for Work. Other Pi models never join Noids' automatic worker
+routing. `BAG_OF_NOIDS_PI=off` turns the route off.
 
-The bridge runs outside HCB's sandbox. It needs network access and write
+The bridge runs outside Noids' sandbox. It needs network access and write
 access to Pi's login file, because Pi refreshes tokens there. It never runs a
 tool. Using a subscription login through a third-party app is governed by
 that provider's terms; some providers restrict it.
 
 On 9 December 2026, with Pi 0.85.1 and a ChatGPT login, an isolated profile
 listed Pi's eight `openai-codex` models. With `openai-codex/gpt-5.6-luna`
-selected, a chat called a user-installed extension tool through HCB's
+selected, a chat called a user-installed extension tool through Noids'
 per-call review and answered with its result.
 
 ## Runtime shape
@@ -231,7 +231,7 @@ user objective
 Orchestrator ── complexity and configured worker model
       |
       v
-Supervised Work worker ── HCB tools, permissions, approvals, and verification
+Supervised Work worker ── Noids tools, permissions, approvals, and verification
       |
       +── bounded specialists when the task needs them
       |
@@ -242,7 +242,7 @@ final answer + sealed artifacts
 The selected orchestrator answers reasoning-only chat and routes Work by
 complexity and suitable configured model. The supervised Work worker receives
 the task context and owns model-directed tool calls, including filesystem
-operations, web search, MCP, browser use, and connector actions. HCB enforces
+operations, web search, MCP, browser use, and connector actions. Noids enforces
 the same permission and review rules for the worker, retains the resulting
 evidence, and returns the outcome in the owning chat. A single eligible model
 can serve both roles through separate invocations. Scheduled model bindings
@@ -250,7 +250,7 @@ and provider-specific computer sessions keep their selected worker model.
 
 Within a Work worker, bounded specialists start with fresh context unless a
 retained result is explicitly selected using `continue`. Specialist tools are
-scoped to their assignment. HCB owns scheduling and approval decisions.
+scoped to their assignment. Noids owns scheduling and approval decisions.
 
 ## Registry: one manager type, two backends
 
@@ -279,7 +279,7 @@ Work's `code` child is `HostedSpecialist("code", ...)`. It runs `internal/codeex
 | --- | --- | --- | --- | --- |
 | `source_researcher` | LLM | A focused source question benefits from separate context | Read/list/search the immutable `source/...` snapshot | Concise findings with exact paths and uncertainty |
 | `artifact_reviewer` | LLM | Staged output needs independent contract review | Read frozen source, prior output, and staged output; call `artifact_status` | Prioritized defects and validation evidence |
-| `code` | Hosted | The Work objective contains a bounded implementation task | Run Hot Cross Buns Code against a private Git repository copied from the exact source snapshot | Summary, changed paths, and a retained `.patch` artifact |
+| `code` | Hosted | The Work objective contains a bounded implementation task | Run Bag of Noids Code against a private Git repository copied from the exact source snapshot | Summary, changed paths, and a retained `.patch` artifact |
 | `claim_verifier` | LLM | Claims need independent quotation checks | Selected evidence catalog | Unsupported and conflicting claims; quote match is not entailment |
 | `connected_researcher` | LLM | Selected services or allowed web need a separate read | Read-only connector/web evidence | Evidence IDs and missing-source disclosure |
 | `spreadsheet_analyst` | LLM | Tables or documents need cell-level inspection | `inspect_table`, `extract_document` on frozen source | Row/cell evidence without writes |
@@ -330,20 +330,20 @@ Settings `work_roles` version-1 entries select per-role provider/model pairs and
 narrow step limits. Configured routing is recorded in effective policy and task
 evidence. A shared request/token/wall budget covers the entire tree and retries.
 The browser app and Work headless controls inspect the same live tasks.
-The `hot-cross-buns ...` commands below are private backend shorthand: use
-`HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns ...` from a
-source checkout. See [Development](DEVELOPMENT.md). `hot-cross-buns work tasks RUN`
+The `bag-of-noids ...` commands below are private backend shorthand: use
+`BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids ...` from a
+source checkout. See [Development](DEVELOPMENT.md). `bag-of-noids work tasks RUN`
 inspects retained records without taking ownership. Completed parent-revision
 tasks can be explicitly continued by global ID; interrupted outcomes require
-inspection. `hot-cross-buns work activity` joins running Work records, retained
+inspection. `bag-of-noids work activity` joins running Work records, retained
 specialist checkpoints, and pending decision IDs in one read-only developer view;
 stale run records are labeled and their task status is only a checkpoint.
 Interactive `/activity` shows this Work view alongside the selected goal's
 checks, or shows Work alone when no goal is selected.
-`hot-cross-buns work cancel-task RUN_ID TASK_ID` requests cancellation of an
+`bag-of-noids work cancel-task RUN_ID TASK_ID` requests cancellation of an
 active specialist and its descendants from another terminal; it does not stop
 the parent Work run. Inspect its retained status to confirm cancellation.
-`hot-cross-buns work steer-task RUN_ID TASK_ID TEXT` queues a bounded instruction for an
+`bag-of-noids work steer-task RUN_ID TASK_ID TEXT` queues a bounded instruction for an
 active LLM specialist. The runner applies it at the next model boundary if
 the specialist continues. Hosted Code specialists reject live steering.
 See [current bounds](WORK_DEPTH.md), [migration/recovery](WORK_DEPTH_MIGRATIONS.md),

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
 )
 
 // Secrets holds the keys extensions declare (Permissions.Secrets). The app

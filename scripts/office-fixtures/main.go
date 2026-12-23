@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/presentation"
-	"github.com/gongahkia/hot-cross-buns/internal/workbook"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/presentation"
+	"github.com/gongahkia/bag-of-noids/internal/workbook"
 )
 
 func main() {

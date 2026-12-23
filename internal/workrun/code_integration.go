@@ -7,11 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/patch"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/patch"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 	"maps"
 	"os"
 	"path/filepath"
@@ -39,7 +40,7 @@ func (c *codeIntegration) restore(patches map[string]string, tasks []orchestrato
 			c.patches[task.Result.ArtifactPath] = task.Result.ArtifactSHA256
 		}
 	}
-	directory := filepath.Join(c.request.StateDir, "hot-cross-buns", "candidates", c.request.RunID)
+	directory := filepath.Join(c.request.StateDir, names.Data(c.request.StateDir), "candidates", c.request.RunID)
 	entries, err := os.ReadDir(directory)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -129,10 +130,10 @@ func (c *codeIntegration) Execute(ctx context.Context, raw json.RawMessage) (age
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	if err := os.MkdirAll(filepath.Join(c.request.StateDir, "hot-cross-buns", "candidates", c.request.RunID), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(c.request.StateDir, names.Data(c.request.StateDir), "candidates", c.request.RunID), 0700); err != nil {
 		return agent.ToolResult{}, err
 	}
-	if err := os.WriteFile(filepath.Join(c.request.StateDir, "hot-cross-buns", "candidates", c.request.RunID, candidate.ID+".json"), data, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(c.request.StateDir, names.Data(c.request.StateDir), "candidates", c.request.RunID, candidate.ID+".json"), data, 0600); err != nil {
 		return agent.ToolResult{}, err
 	}
 	report := struct {

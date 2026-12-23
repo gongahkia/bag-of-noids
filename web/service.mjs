@@ -1,4 +1,4 @@
-// Always-on Hot Cross Buns: install the local web host as a per-user service so
+// Always-on Bag of Noids: install the local web host as a per-user service so
 // chat, scheduled work and notifications keep running after the browser tab
 // closes. The service runs only while this computer is on and the user is
 // signed in. It listens on 127.0.0.1 only, exactly like `make run`.
@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { adoptEnvironment, userDataFolder } from "../app-host/src/names.mjs";
 
 export const SERVICE_LABEL = "com.hot-cross-buns.web";
 export const SYSTEMD_UNIT = "hot-cross-buns-web.service";
@@ -15,9 +16,9 @@ export const WINDOWS_TASK = "Hot Cross Buns";
 // Environment a background service would otherwise lose. PATH matters most:
 // login services start with a minimal PATH, so the Codex, Pi and other agent
 // CLIs the user installed would not be found.
-const CARRIED = ["PATH", "HOT_CROSS_BUNS_CONFIG_DIR", "HOT_CROSS_BUNS_WEB_USER_DATA", "HOT_CROSS_BUNS_WEB_WORKSPACE",
-  "HOT_CROSS_BUNS_WEB_PORT", "XDG_CONFIG_HOME", "CODEX_HOME", "HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_MODEL",
-  "HOT_CROSS_BUNS_CODEX_ORCHESTRATOR_EFFORT"];
+const CARRIED = ["PATH", "BAG_OF_NOIDS_CONFIG_DIR", "BAG_OF_NOIDS_WEB_USER_DATA", "BAG_OF_NOIDS_WEB_WORKSPACE",
+  "BAG_OF_NOIDS_WEB_PORT", "XDG_CONFIG_HOME", "CODEX_HOME", "BAG_OF_NOIDS_CODEX_ORCHESTRATOR_MODEL",
+  "BAG_OF_NOIDS_CODEX_ORCHESTRATOR_EFFORT"];
 
 // Node's own path is often a versioned folder (Homebrew's Cellar, nvm, Volta)
 // that an upgrade deletes, which would stop the service for good. Prefer a
@@ -36,12 +37,10 @@ export function stableNode(node, { platform = process.platform, real = realpathS
 export function serviceSpec({ env = process.env, platform = process.platform, home = homedir(), node = stableNode(process.execPath) } = {}) {
   const main = fileURLToPath(new URL("./main.mjs", import.meta.url));
   const root = resolve(dirname(main), "..");
-  const userData = env.HOT_CROSS_BUNS_WEB_USER_DATA ||
-    (platform === "darwin" ? join(home, "Library", "Application Support", "Hot Cross Buns") :
-      join(platform === "win32" ? env.APPDATA || home : env.XDG_CONFIG_HOME || join(home, ".config"), "Hot Cross Buns"));
+  const userData = env.BAG_OF_NOIDS_WEB_USER_DATA || userDataFolder(env, home, platform);
   const environment = Object.fromEntries(CARRIED.filter(key => env[key]).map(key => [key, env[key]]));
-  environment.HOT_CROSS_BUNS_WEB_SERVICE = "1";
-  const port = Number(env.HOT_CROSS_BUNS_WEB_PORT ?? 4317);
+  environment.BAG_OF_NOIDS_WEB_SERVICE = "1";
+  const port = Number(env.BAG_OF_NOIDS_WEB_PORT ?? 4317);
   // systemd keeps the log in the user journal; the others write a file.
   const log = platform === "linux" ? "journalctl --user -u " + SYSTEMD_UNIT : join(userData, "logs", "service.log");
   const file = platform === "darwin" ? join(home, "Library", "LaunchAgents", SERVICE_LABEL + ".plist") :
@@ -77,7 +76,7 @@ const unitQuote = value => '"' + String(value).replace(/\\/g, "\\\\").replace(/"
 export function systemdUnit(spec) {
   const env = Object.entries(spec.environment).map(([k, v]) => "Environment=" + unitQuote(k + "=" + v)).join("\n");
   return `[Unit]
-Description=Hot Cross Buns local assistant
+Description=Bag of Noids local assistant
 After=network-online.target
 
 [Service]
@@ -158,19 +157,19 @@ export async function status(spec, { fetcher = fetch } = {}) {
 
 async function main(argv) {
   const command = argv[0];
-  const spec = serviceSpec();
+  const spec = serviceSpec({ env: adoptEnvironment() });
   if (command === "print") {
     process.stdout.write(serviceFile(spec));
     return;
   }
   if (command === "install") {
     install(spec);
-    console.log(`Hot Cross Buns now runs in the background while you are signed in.\n  open: ${spec.url}\n  service: ${spec.file}\n  log: ${spec.log}\nTo stop it: make service-remove`);
+    console.log(`Bag of Noids now runs in the background while you are signed in.\n  open: ${spec.url}\n  service: ${spec.file}\n  log: ${spec.log}\nTo stop it: make service-remove`);
     return;
   }
   if (command === "remove") {
     remove(spec);
-    console.log("Hot Cross Buns no longer runs in the background. Start it with make run when you want it.");
+    console.log("Bag of Noids no longer runs in the background. Start it with make run when you want it.");
     return;
   }
   if (command === "status") {

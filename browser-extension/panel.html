@@ -3,49 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Hot Cross Buns · Browser</title>
+  <title>Bag of Noids · Browser</title>
   <link rel="stylesheet" href="activity.css">
   <link rel="stylesheet" href="panel.css">
   <script type="module" src="panel.mjs"></script>
 </head>
-<body class="hcb">
+<body class="noids">
   <header>
     <span class="bread" aria-hidden="true">🍞</span>
-    <h1><span>Hot Cross Buns</span><span id="conversation"></span></h1>
+    <h1><span>Bag of Noids</span><span id="conversation"></span></h1>
     <span id="badge" role="status">Offline</span>
   </header>
-  <p id="error" class="hcb-problem" role="alert"></p>
+  <p id="error" class="noids-problem" role="alert"></p>
   <template id="send-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></template>
   <main>
     <section id="setup" aria-labelledby="connect-title">
       <h2 id="connect-title">Bring a chat alongside your tabs</h2>
-      <p>Open Hot Cross Buns on this computer, then connect. Allow this browser in the chat you want to use.</p>
-      <button id="connect" class="hcb-main" type="button">Connect to Hot Cross Buns</button>
+      <p>Open Bag of Noids on this computer, then connect. Allow this browser in the chat you want to use.</p>
+      <button id="connect" class="noids-main" type="button">Connect to Bag of Noids</button>
       <p id="connect-id" class="note" role="status"></p>
       <details id="by-code">
         <summary>Use a pairing code instead</summary>
-        <p>In Hot Cross Buns, open the menu, choose <strong>Browser sharing</strong> and get a code for the current chat.</p>
+        <p>In Bag of Noids, open the menu, choose <strong>Browser sharing</strong> and get a code for the current chat.</p>
         <form id="pair" autocomplete="off">
           <label for="code">One-time pairing code</label>
           <input id="code" type="password" autocomplete="off" required maxlength="70" placeholder="Paste code here" spellcheck="false">
-          <button class="hcb-main">Connect this chat</button>
+          <button class="noids-main">Connect this chat</button>
         </form>
       </details>
       <p class="note">This panel shows recent messages in that chat. You select tabs separately and approve each change. Closing the panel disconnects it.</p>
     </section>
     <section id="chat" aria-label="Shared conversation" tabindex="0" hidden>
-      <button id="older" type="button" class="hcb-quiet" hidden>Earlier messages</button>
+      <button id="older" type="button" class="noids-quiet" hidden>Earlier messages</button>
       <div id="messages" role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions"></div>
       <div id="live" role="status"></div>
     </section>
     <button id="latest" type="button" hidden>Jump to latest ↓</button>
     <section id="selection" hidden aria-label="Select tabs">
-      <div class="hcb-row"><button id="add" class="hcb-quiet" type="button">+ Add current tab</button><button id="add-all" class="hcb-quiet" type="button">Add all tabs in this window</button></div>
+      <div class="noids-row"><button id="add" class="noids-quiet" type="button">+ Add current tab</button><button id="add-all" class="noids-quiet" type="button">Add all tabs in this window</button></div>
       <div id="selection-options" hidden>
-        <p>Remove any tab HCB should not use. Each tab stays on its own site.</p>
+        <p>Remove any tab Noids should not use. Each tab stays on its own site.</p>
         <ul id="choices"></ul>
-        <label><input type="checkbox" id="capture"> Let HCB take screenshots of these tabs</label>
-        <button id="share" class="hcb-main" disabled>Share these tabs</button>
+        <label><input type="checkbox" id="capture"> Let Noids take screenshots of these tabs</label>
+        <button id="share" class="noids-main" disabled>Share these tabs</button>
       </div>
     </section>
   </main>

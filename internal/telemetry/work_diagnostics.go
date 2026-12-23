@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 // WorkDiagnostics summarizes timing and host-defined reasons. Raw errors,

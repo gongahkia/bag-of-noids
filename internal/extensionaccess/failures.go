@@ -6,12 +6,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // Failure is one failed extension tool call, kept so the user can see what
 // went wrong from settings. Arguments are kept short; they stay on this
-// device with the rest of HCB's state.
+// device with the rest of Noids' state.
 type Failure struct {
 	At        time.Time `json:"at"`
 	Extension string    `json:"extension"`

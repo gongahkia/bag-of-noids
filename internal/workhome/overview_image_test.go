@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/inbox"
+	"github.com/gongahkia/bag-of-noids/internal/inbox"
 )
 
 func TestOverviewItemsCarryAPictureWhenOneFits(t *testing.T) {

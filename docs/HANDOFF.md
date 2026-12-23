@@ -13,7 +13,7 @@ and [ENGINEERING-REVIEW-2026-12.md](ENGINEERING-REVIEW-2026-12.md)
   in `docs/`.
 - Atomic commits; push only when asked.
 - Tests use isolated fixture profiles and synthetic data; never touch a real
-  HCB profile (the owner's runs on port 4396), chats, schedules or accounts.
+  Noids profile (the owner's runs on port 4396), chats, schedules or accounts.
   Keep credentials out of logs and commits.
 - On a small machine: run tests one file at a time at low priority, never
   two Chromiums at once.
@@ -23,7 +23,7 @@ and [ENGINEERING-REVIEW-2026-12.md](ENGINEERING-REVIEW-2026-12.md)
 Run on the 16 GB machine one package or file at a time, at low priority.
 
 - **Everything passes** after the fixes below: every `internal` package,
-  all 495 `cmd/hot-cross-buns` tests, and all 91 web files (459 tests; 3
+  all 495 `cmd/bag-of-noids` tests, and all 91 web files (459 tests; 3
   opt-in live tests skip without their environment).
 - Five tests that failed on `origin/main` too are fixed:
   - Two `workrun` small-window tests: guidance for app chats (clashes,
@@ -52,11 +52,11 @@ How to run them on this machine:
   `app-host/tests/pdf-fixture.mjs`). Then `node web/build.mjs` and
   `node web/build.mjs extension` for `browser-extension/vendor/bread.js`.
 - Build the runtime with `node scripts/build-runtime.mjs`, then set
-  `HOT_CROSS_BUNS_WEB_BINARY` to `runtime/hot-cross-buns-runtime`.
-- Browser tests need `HCB_BROWSER_EVAL_RUNTIME`, a folder with
+  `BAG_OF_NOIDS_WEB_BINARY` to `runtime/bag-of-noids-runtime`.
+- Browser tests need `NOIDS_BROWSER_EVAL_RUNTIME`, a folder with
   `node_modules/playwright`. Here that is
   `~/.npm/_npx/31e32ef8478fbf80`; without it they skip.
-- Set `HCB_TEST_SECRETS_DIR` to a temporary folder.
+- Set `NOIDS_TEST_SECRETS_DIR` to a temporary folder.
 - For `cmd`, compile once with `go test -c`, then run in slices of 30
   with `-test.run`.
 
@@ -88,13 +88,13 @@ All local commits on `main`; none pushed.
    `preflightSubscriptionConnectors` runs in `executeJobAttempt` for jobs
    with connectors. If a source isn't answering, the run fails with "Not
    run, so nothing was built on a missing source" plus the fix. When none
-   of the probes HCB knows is listed, the result is inconclusive and the
+   of the probes Noids knows is listed, the result is inconclusive and the
    run goes ahead.
 5. **Claude Code connectors** (`f8087675b`). Connections → "Use Claude
    Code's Gmail and Calendar instead" (or `setup use-subscription-google
    --via claude`) saves `subscription://claude/<service>`. Claude Code has
    no direct tool-call command, so each call is one locked-down `claude -p`
-   turn: no built-in tools, only that one tool allowed, `dontAsk`. HCB
+   turn: no built-in tools, only that one tool allowed, `dontAsk`. Noids
    checks that the call used exactly that tool and those arguments, then
    returns the tool's own result from the event stream. Tools count as
    read-only only by name (`get_`, `list_`, `search_`, `read_`…), because

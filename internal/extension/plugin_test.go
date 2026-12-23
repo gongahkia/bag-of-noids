@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/config"
 )
 
 func pluginManifest(t *testing.T, extra string) (Manifest, error) {
@@ -77,7 +77,7 @@ func TestOwnPluginsAreOnUnlessSwitchedOffAndRunNoProgram(t *testing.T) {
 
 func TestOneDamagedPluginDoesNotStopTheOthers(t *testing.T) {
 	data := t.TempDir()
-	t.Setenv("HOT_CROSS_BUNS_DATA_DIR", data)
+	t.Setenv("BAG_OF_NOIDS_DATA_DIR", data)
 	store, err := DefaultStore()
 	if err != nil {
 		t.Fatal(err)

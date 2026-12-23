@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
 )
 
 type primaryConversation struct {
@@ -75,7 +75,7 @@ func (s Store) EnsurePrimary(source string, now time.Time) (Conversation, error)
 	if id != "" {
 		return s.Load(id)
 	}
-	chat, err := s.create("Hot Cross Buns", source, "", now, true)
+	chat, err := s.create("Bag of Noids", source, "", now, true)
 	if err != nil {
 		return Conversation{}, err
 	}

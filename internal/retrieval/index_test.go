@@ -59,7 +59,7 @@ func TestIndexIncrementalUpdateAndForget(t *testing.T) {
 	if err := DropID(state, "first"); err != nil {
 		t.Fatal(err)
 	}
-	db, err := openVectors(context.Background(), filepath.Join(state, "hot-cross-buns", "retrieval"))
+	db, err := openVectors(context.Background(), filepath.Join(state, "bag-of-noids", "retrieval"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestIndexIncrementalUpdateAndForget(t *testing.T) {
 
 func TestVectorStoreReplacesLegacyJSONIndexes(t *testing.T) {
 	state := t.TempDir()
-	root := filepath.Join(state, "hot-cross-buns", "retrieval")
+	root := filepath.Join(state, "bag-of-noids", "retrieval")
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		t.Fatal(err)
 	}

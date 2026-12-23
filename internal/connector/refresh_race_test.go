@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
 )
 
 func TestLateRefreshCannotUndoDisconnect(t *testing.T) {

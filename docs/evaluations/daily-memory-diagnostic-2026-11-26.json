@@ -40,7 +40,7 @@
     {
       "id": "meal-exception",
       "category": "runtime",
-      "arm": "hcb_hybrid",
+      "arm": "noids_hybrid",
       "window": 16384,
       "passed": true,
       "correct_fields": 3,

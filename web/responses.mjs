@@ -16,7 +16,7 @@ function plainTokens(tokens, inline = false) {
 export function responseRecords(state = {}) {
   const records = [];
   for (const [index, message] of (state.messages || []).entries()) {
-    if (message.role !== 'Hot Cross Buns' || !message.text || message.result) continue;
+    if (message.role !== 'Bag of Noids' || !message.text || message.result) continue;
     const message_id = 'message:' + (message.revision_id || message.run_id || message.created_at || '') + ':' + index;
     const id=message.revision_id?'revision:'+message.revision_id+':'+message.run_id:'response:'+hash(message.text);
     records.push({ id, message_id, digest: hash(message.text), text: message.text,

@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 type Span struct {
@@ -237,35 +237,35 @@ func ExportOTLP(ctx context.Context, client *http.Client, endpoint string, trace
 				attributes = append(attributes, map[string]any{"key": key, "value": map[string]string{"stringValue": value}})
 			}
 		}
-		integer("hcb.step", int64(span.Step))
-		integer("hcb.attempt", int64(span.Attempt))
-		text("hcb.outcome", span.Outcome)
+		integer("noids.step", int64(span.Step))
+		integer("noids.attempt", int64(span.Attempt))
+		text("noids.outcome", span.Outcome)
 		if retry := span.Retry; retry != nil {
-			text("hcb.retry.decision", retry.Decision)
-			text("hcb.retry.reason", retry.Reason)
-			integer("hcb.retry.delay_ms", retry.DelayMS)
+			text("noids.retry.decision", retry.Decision)
+			text("noids.retry.reason", retry.Reason)
+			integer("noids.retry.delay_ms", retry.DelayMS)
 			if retry.HTTPStatus != 0 {
-				integer("hcb.provider.http_status", int64(retry.HTTPStatus))
+				integer("noids.provider.http_status", int64(retry.HTTPStatus))
 			}
 		}
 		if failure := span.Failure; failure != nil {
-			text("hcb.failure.reason", failure.Reason)
+			text("noids.failure.reason", failure.Reason)
 			if bounds := failure.Context; bounds != nil {
-				integer("hcb.context.estimated_input_tokens", int64(bounds.EstimatedInput))
-				integer("hcb.context.available_input_tokens", int64(bounds.AvailableInput))
+				integer("noids.context.estimated_input_tokens", int64(bounds.EstimatedInput))
+				integer("noids.context.available_input_tokens", int64(bounds.AvailableInput))
 			}
 		}
 		if span.Task != "" {
-			text("hcb.task", ID(span.Task, 32))
+			text("noids.task", ID(span.Task, 32))
 		}
 		if span.Usage != nil {
 			integer("gen_ai.usage.input_tokens", span.Usage.InputTokens)
 			integer("gen_ai.usage.output_tokens", span.Usage.OutputTokens)
-			integer("hcb.usage.unknown_requests", int64(span.Usage.UnknownRequests))
+			integer("noids.usage.unknown_requests", int64(span.Usage.UnknownRequests))
 		}
 		if timing := span.Timing; timing != nil {
-			text("hcb.http.phase", timing.HTTPPhase)
-			text("hcb.http.failure", timing.HTTPFailure)
+			text("noids.http.phase", timing.HTTPPhase)
+			text("noids.http.failure", timing.HTTPFailure)
 			for _, phase := range []struct {
 				name string
 				ms   *float64
@@ -278,14 +278,14 @@ func ExportOTLP(ctx context.Context, client *http.Client, endpoint string, trace
 				{"prompt_processing", timing.PromptProcessingMS}, {"generation", timing.GenerationMS},
 			} {
 				if phase.ms != nil {
-					attributes = append(attributes, map[string]any{"key": "hcb.timing." + phase.name + "_ms", "value": map[string]any{"doubleValue": *phase.ms}})
+					attributes = append(attributes, map[string]any{"key": "noids.timing." + phase.name + "_ms", "value": map[string]any{"doubleValue": *phase.ms}})
 				}
 			}
 		}
 		// Diagnostics may contain URLs or provider-generated text. Export only
 		// numeric status metadata; raw errors, prompts and tool arguments stay out.
 		if d := span.ProviderDiagnostic; d != nil {
-			integer("hcb.provider.http_status", int64(d.Status))
+			integer("noids.provider.http_status", int64(d.Status))
 		}
 		end := span.End
 		if end.IsZero() {
@@ -293,7 +293,7 @@ func ExportOTLP(ctx context.Context, client *http.Client, endpoint string, trace
 		}
 		spans = append(spans, map[string]any{"traceId": trace.ID, "spanId": span.ID, "parentSpanId": span.Parent, "name": span.Name, "kind": 1, "startTimeUnixNano": strconv.FormatInt(span.Start.UnixNano(), 10), "endTimeUnixNano": strconv.FormatInt(end.UnixNano(), 10), "attributes": attributes})
 	}
-	payload := map[string]any{"resourceSpans": []any{map[string]any{"resource": map[string]any{"attributes": []any{map[string]any{"key": "service.name", "value": map[string]string{"stringValue": "hot-cross-buns"}}}}, "scopeSpans": []any{map[string]any{"scope": map[string]string{"name": "hot-cross-buns.work", "version": "1"}, "spans": spans}}}}}
+	payload := map[string]any{"resourceSpans": []any{map[string]any{"resource": map[string]any{"attributes": []any{map[string]any{"key": "service.name", "value": map[string]string{"stringValue": "bag-of-noids"}}}}, "scopeSpans": []any{map[string]any{"scope": map[string]string{"name": "bag-of-noids.work", "version": "1"}, "spans": spans}}}}}
 	return Post(ctx, client, endpoint, "", payload, nil)
 }
 func Post(ctx context.Context, client *http.Client, endpoint, key string, value, result any) error {

@@ -5,11 +5,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/config"
-	"github.com/gongahkia/hot-cross-buns/internal/model"
-	"github.com/gongahkia/hot-cross-buns/internal/websearch"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/websearch"
 )
 
 func TestCatalogMatchesImplementedAdapters(t *testing.T) {

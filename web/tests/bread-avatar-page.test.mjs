@@ -14,21 +14,21 @@ async function until(check, timeout = 30000) {
   while (!(await check())) { if (Date.now() > end) throw new Error('Timed out'); await new Promise(resolve => setTimeout(resolve, 200)); }
 }
 
-const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
-const options = { skip: !runtime && 'set HCB_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
+const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
+const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 
 test('the bread can be changed and every screen shows the saved look', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   // The model decides what fits the request and calls the bread tool itself.
   const respond = ({ messages, tools }, { prompt }) => {
-    const update = 'hot_cross_buns_app_update';
+    const update = 'bag_of_noids_app_update';
     if (!prompt.includes('in a beret') || !tools?.some(tool => tool.function?.name === update)) return;
     if (messages.some(message => message.role === 'tool')) return { role: 'assistant', content: 'I’m a croissant in a beret now, coffee in hand.' };
     return { role: 'assistant', tool_calls: [{ id: 'bread', type: 'function', function: { name: update,
       arguments: JSON.stringify({ setting: 'bread', value: { kind: 'croissant', hat: 'beret', held: 'coffee' } }) } }] };
   };
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped', inlineWork: true, respond });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-bread-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
@@ -37,7 +37,7 @@ test('the bread can be changed and every screen shows the saved look', options, 
   const avatar = page.locator('#bread-avatar');
   // Drawn in 3D once the page is up (WebGL; software rendering in headless Chromium).
   await page.locator('#bread-avatar.bread-avatar-ready canvas').waitFor({ timeout: 30000 });
-  assert.equal(await avatar.getAttribute('aria-label'), 'Hot Cross Buns: Here. Change your bread');
+  assert.equal(await avatar.getAttribute('aria-label'), 'Bag of Noids: Here. Change your bread');
   const drawn = await page.evaluate(() => {
     const canvas = document.querySelector('#bread-avatar canvas');
     return canvas.width > 0 && canvas.height > 0;
@@ -49,7 +49,7 @@ test('the bread can be changed and every screen shows the saved look', options, 
   await dialog.waitFor();
   // Only its name and a new look at random are chosen here; the rest is asked for in the chat.
   assert.equal(await dialog.getByRole('textbox').count(), 1);
-  assert.equal(await dialog.getByRole('textbox', { name: 'Name' }).inputValue(), 'Hot Cross Buns');
+  assert.equal(await dialog.getByRole('textbox', { name: 'Name' }).inputValue(), 'Bag of Noids');
   // No Save or Cancel: every change is saved as it is made.
   assert.deepEqual(await dialog.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), ['Surprise me', 'Close']);
   assert.equal(await dialog.getByText('Saved', { exact: true }).count(), 0);
@@ -97,7 +97,7 @@ test('the bread can be changed and every screen shows the saved look', options, 
 test('the app, tab and notification icons become the bread', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-icon-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-bread-icon-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
@@ -128,7 +128,7 @@ test('the app, tab and notification icons become the bread', options, async t =>
 test('the bread sits in the middle, faces you and looks at the pointer', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-follow-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-bread-follow-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'], viewport: { width: 1000, height: 700 } });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
@@ -193,7 +193,7 @@ test('the bread sits in the middle, faces you and looks at the pointer', options
 test('every extra draws on every kind of bread', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-extras-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-bread-extras-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
@@ -224,7 +224,7 @@ test('every extra draws on every kind of bread', options, async t => {
 test('the bread floats at the top centre of the chat with its name', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-bread-perch-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-bread-perch-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'], viewport: { width: 1200, height: 800 } });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const page = context.pages()[0], errors = [];
@@ -249,7 +249,7 @@ test('the bread floats at the top centre of the chat with its name', options, as
     assert.ok(at.bread[2] >= (width > 520 ? 70 : 55), `${width}: ${JSON.stringify(at)}`);
     assert.ok(at.menu < at.bread[0] && at.bread[1] < at.actions, `${width}: ${JSON.stringify(at)}`);
     assert.ok(at.name[3] < at.title, `${width}: ${JSON.stringify(at)}`);
-    assert.equal(at.text, 'Hot Cross Buns');
+    assert.equal(at.text, 'Bag of Noids');
     assert.equal(at.menuText, '');
   }
   // It stays put as the chat scrolls under it, and still opens Your bread.

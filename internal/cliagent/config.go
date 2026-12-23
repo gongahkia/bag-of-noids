@@ -1,11 +1,11 @@
-// Package cliagent adapts explicit user-configured coding CLIs to Hot Cross Buns's
+// Package cliagent adapts explicit user-configured coding CLIs to Bag of Noids'
 // specialist supervisor. Each invocation owns a private copy and OS sandbox.
 package cliagent
 
 import (
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -95,12 +95,12 @@ func ValidateAll(configs []Config) error {
 func (c Config) Arguments(edit bool) []string {
 	switch c.Kind {
 	case "codex":
-		// Hot Cross Buns establishes the strict OS sandbox before executing this argv.
+		// Bag of Noids establishes the strict OS sandbox before executing this argv.
 		// Nested Seatbelt cannot initialize on macOS. The child's sandbox mode
-		// does not relax Hot Cross Buns's enforced read/write envelope.
+		// does not relax Bag of Noids' enforced read/write envelope.
 		args := []string{"exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--sandbox", "danger-full-access", "-c", `approval_policy="never"`, "--disable", "multi_agent", "--color", "never"}
 		if c.BaseURL != "" {
-			args = append(args, "-c", `model_provider="hot-cross-buns"`, "-c", `model_providers.hot-cross-buns.name="Hot Cross Buns selected endpoint"`, "-c", "model_providers.hot-cross-buns.base_url="+strconv.Quote(c.BaseURL), "-c", `model_providers.hot-cross-buns.env_key="CODEX_API_KEY"`, "-c", `model_providers.hot-cross-buns.wire_api="responses"`)
+			args = append(args, "-c", `model_provider="bag-of-noids"`, "-c", `model_providers.bag-of-noids.name="Bag of Noids selected endpoint"`, "-c", "model_providers.bag-of-noids.base_url="+strconv.Quote(c.BaseURL), "-c", `model_providers.bag-of-noids.env_key="CODEX_API_KEY"`, "-c", `model_providers.bag-of-noids.wire_api="responses"`)
 		}
 		if c.Model != "" {
 			args = append(args, "--model", c.Model)

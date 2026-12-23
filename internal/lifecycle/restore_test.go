@@ -15,17 +15,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/goal"
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
-	"github.com/gongahkia/hot-cross-buns/internal/usage"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/goal"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/usage"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 type restoreModel struct{}
@@ -333,13 +333,13 @@ func TestRestoreRejectsTraversalLinksAndRuntimeCapabilities(t *testing.T) {
 	s, _ := Open(t.TempDir())
 	for _, header := range []*tar.Header{
 		{Name: "../escaped", Typeflag: tar.TypeReg},
-		{Name: "hot-cross-buns/memory/link", Typeflag: tar.TypeSymlink, Linkname: "/tmp"},
-		{Name: "hot-cross-buns/memory/link", Typeflag: tar.TypeLink, Linkname: "hot-cross-buns/auth.json"},
-		{Name: "hot-cross-buns/auth.json", Typeflag: tar.TypeReg},
-		{Name: "hot-cross-buns/work-control/access.json", Typeflag: tar.TypeReg},
+		{Name: "bag-of-noids/memory/link", Typeflag: tar.TypeSymlink, Linkname: "/tmp"},
+		{Name: "bag-of-noids/memory/link", Typeflag: tar.TypeLink, Linkname: "bag-of-noids/auth.json"},
+		{Name: "bag-of-noids/auth.json", Typeflag: tar.TypeReg},
+		{Name: "bag-of-noids/work-control/access.json", Typeflag: tar.TypeReg},
 	} {
 		t.Run(header.Name+strconv.Itoa(int(header.Typeflag)), func(t *testing.T) {
-			archive := hostileBackup(t, map[string][]byte{"hot-cross-buns/memory/one.json": []byte("{}")}, header)
+			archive := hostileBackup(t, map[string][]byte{"bag-of-noids/memory/one.json": []byte("{}")}, header)
 			target := filepath.Join(t.TempDir(), "fresh")
 			if _, err := s.PreviewRestore(context.Background(), archive, target, nil); err == nil {
 				t.Fatal("unsafe archive accepted")
@@ -368,7 +368,7 @@ func TestEmptyBackupCanBecomeAFreshProfile(t *testing.T) {
 	if p.Files != 0 {
 		t.Fatal("fixture is not an empty backup")
 	}
-	if _, err = os.Stat(filepath.Join(receipt.Plan.Target, "hot-cross-buns", "usage", "policy.json")); err != nil {
+	if _, err = os.Stat(filepath.Join(receipt.Plan.Target, "bag-of-noids", "usage", "policy.json")); err != nil {
 		t.Fatal("empty profile was not initialized")
 	}
 }
@@ -470,7 +470,7 @@ func TestRestoreStillRejectsClaimedMissingRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(root, "hot-cross-buns", "conversations", chat.ID, "conversation.json"), bytes, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(root, "bag-of-noids", "conversations", chat.ID, "conversation.json"), bytes, 0600); err != nil {
 		t.Fatal(err)
 	}
 	store, err := Open(root)

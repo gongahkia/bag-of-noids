@@ -21,9 +21,9 @@ async function post(binding, body) {
     cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
   });
   if (!res.ok && body.op === 'skills') fault(res.status === 403 ?
-    'Allow saved skills in Browser sharing in HCB.' : 'This skill is unavailable or changed. Reopen it in Memory.');
-  if (res.status === 403) throw Object.assign(new Error('Pair again from the selected chat in Hot Cross Buns.'), { code: 'revoked' });
-  if (!res.ok) fault('Check the current approval, scope or task in Hot Cross Buns.');
+    'Allow saved skills in Browser sharing in Noids.' : 'This skill is unavailable or changed. Reopen it in Memory.');
+  if (res.status === 403) throw Object.assign(new Error('Pair again from the selected chat in Bag of Noids.'), { code: 'revoked' });
+  if (!res.ok) fault('Check the current approval, scope or task in Bag of Noids.');
   return res.json();
 }
 
@@ -37,7 +37,7 @@ function toolbar() {
     view.issue || trouble ? ['!', 'Check the side panel', '#872d20'] :
     view.running || view.chatBusy ? ['…', 'Working'] : [''];
   const [text, label, color = '#485841'] = state;
-  const title = label ? 'Hot Cross Buns · ' + label : chrome.runtime.getManifest().action.default_title;
+  const title = label ? 'Bag of Noids · ' + label : chrome.runtime.getManifest().action.default_title;
   if (title === lastTitle) return;
   lastTitle = title;
   void Promise.all([
@@ -48,12 +48,12 @@ function toolbar() {
 }
 toolbar();
 
-// The in-page glow and pill follow the task: shown while HCB works or waits
+// The in-page glow and pill follow the task: shown while Noids works or waits
 // for approval on these tabs, removed when it stops or the person takes over.
 function presenceText(current) {
   if (!current?.key || view.paused || view.pausing) return '';
-  if (view.review && !view.review.stale) return 'Hot Cross Buns needs your approval\nCheck the side panel';
-  if (view.running) return 'Hot Cross Buns is working\nClick the page or press Esc to take over';
+  if (view.review && !view.review.stale) return 'Bag of Noids needs your approval\nCheck the side panel';
+  if (view.running) return 'Bag of Noids is working\nClick the page or press Esc to take over';
   return '';
 }
 function present(current) {
@@ -129,7 +129,7 @@ async function run(item, op, params, gate) {
   const [reply] = await bounded(chrome.scripting.executeScript({
     target: { tabId: item.tabId, documentIds: [item.documentId] },
     world: 'ISOLATED',
-    func: request => globalThis.hcbPage?.(request),
+    func: request => globalThis.noidsPage?.(request),
     args: [{ op, key: gate, site: item.url, params: params || {}, expires: Date.now() + timeout }],
   }), timeout, mutations.has(op) ? 'uncertain' : 'timeout');
   if (!reply?.result) throw problem('stale');
@@ -197,7 +197,7 @@ async function addTab(tab) {
   if (group || opening || choices.length >= maxTabs) fault('Stop sharing first or choose up to twenty tabs.');
   if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const url = tab && eligibleSite(tab.url, peer.port);
-  if (!url || tab.incognito) fault('On a regular HTTPS page, click the HCB toolbar icon to allow access, then add that tab.');
+  if (!url || tab.incognito) fault('On a regular HTTPS page, click the Noids toolbar icon to allow access, then add that tab.');
   if (tab.groupId !== -1 || tab.pinned || choices.length && choices[0].windowId !== tab.windowId) {
     fault('Choose an unpinned tab outside a tab group in the same window.');
   }
@@ -205,7 +205,7 @@ async function addTab(tab) {
   choices.push({ tabId: tab.id, windowId: tab.windowId, id: 'tab-' + crypto.randomUUID(), url, title: (tab.title || '').slice(0, 120) });
 }
 
-// Every regular tab in the current window that HCB may reach. Tabs the
+// Every regular tab in the current window that Noids may reach. Tabs the
 // person cannot share (pinned, grouped, private, other schemes) are skipped.
 async function addAllTabs() {
   if (group || opening) fault('Stop sharing first.');
@@ -503,7 +503,7 @@ async function input(data) {
   trouble = '';
   if (data.op === 'pair') {
     const binding = pairCode(data.code);
-    if (peer || connecting || !binding) fault('Paste the full pairing code from Hot Cross Buns.');
+    if (peer || connecting || !binding) fault('Paste the full pairing code from Bag of Noids.');
     const owner = panel;
     const { token, view: initial } = await post(binding, { op: 'pair', code: binding.code });
     delete binding.code;
@@ -519,17 +519,17 @@ async function input(data) {
     for (const port of [...new Set([hcbPort, defaultPort].filter(Number.isInteger))]) {
       try { ask = await post({ port }, { op: 'request' }); binding = { port }; break; } catch {}
     }
-    if (!ask?.request) fault('Open Hot Cross Buns on this computer and try again, or use a pairing code.');
+    if (!ask?.request) fault('Open Bag of Noids on this computer and try again, or use a pairing code.');
     connecting = true;
     publish();
     try {
       for (const until = Date.now() + 120000; Date.now() < until && owner === panel && !peer;) {
         const reply = await post(binding, { op: 'claim', request: ask.request })
-          .catch(() => fault('Hot Cross Buns declined or the request expired. Choose Connect to ask again.'));
+          .catch(() => fault('Bag of Noids declined or the request expired. Choose Connect to ask again.'));
         if (reply.token) return await joined(binding, owner, reply.token, reply.view);
         await wait(800);
       }
-      fault('No answer from Hot Cross Buns. Choose Connect to ask again.');
+      fault('No answer from Bag of Noids. Choose Connect to ask again.');
     } finally {
       connecting = false;
     }
@@ -541,7 +541,7 @@ async function input(data) {
     return post(binding, data);
   }
   if (data.op === 'skills') {
-    if (!view.skillGrant || data.grant !== view.skillGrant) fault('Check saved skill access in HCB.');
+    if (!view.skillGrant || data.grant !== view.skillGrant) fault('Check saved skill access in Noids.');
     const result = await post(binding, data);
     if (binding !== peer || data.grant !== view.skillGrant) fault('Saved skill access changed.');
     return result;
@@ -605,7 +605,7 @@ async function input(data) {
 }
 
 chrome.runtime.onConnect.addListener(port => {
-  if (port.name !== 'hcb-panel' || port.sender?.id !== chrome.runtime.id || port.sender.url !== panelURL || panel) {
+  if (port.name !== 'noids-panel' || port.sender?.id !== chrome.runtime.id || port.sender.url !== panelURL || panel) {
     port.disconnect();
     return;
   }
@@ -624,7 +624,7 @@ chrome.runtime.onConnect.addListener(port => {
     port.postMessage({ type: 'reply', request, error, result });
   });
   // Closing the panel stops sharing tabs, as before, but keeps the chat
-  // pairing, so reopening it needs no new Allow in Hot Cross Buns.
+  // pairing, so reopening it needs no new Allow in Bag of Noids.
   port.onDisconnect.addListener(() => {
     if (panel !== port) return;
     panel = undefined;

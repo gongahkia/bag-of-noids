@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
 )
 
 func hostedReader(run func(context.Context, Invocation) (Result, error)) Specialist {

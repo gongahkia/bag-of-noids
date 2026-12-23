@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fixture } from './fixture.mjs';
 
-export const runtime = process.env.HCB_BROWSER_EVAL_RUNTIME;
+export const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
 export const shot = async (page, name) => {
-  if (!process.env.HCB_BROWSER_EVAL_SHOTS) return;
-  await page.screenshot({ path: join(process.env.HCB_BROWSER_EVAL_SHOTS, name + '.png'), animations: 'disabled' });
+  if (!process.env.NOIDS_BROWSER_EVAL_SHOTS) return;
+  await page.screenshot({ path: join(process.env.NOIDS_BROWSER_EVAL_SHOTS, name + '.png'), animations: 'disabled' });
 };
 export const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function until(check, label, timeout = 15000) {
@@ -37,7 +37,7 @@ export const click = (page, name) => page.getByRole('button', { name, exact: tru
 export async function companion(t, options, nativePanel, existingApp) {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = existingApp || await fixture({ chatCount: 1, inlineWork: true, ...options });
-  const profile = await mkdtemp(join(tmpdir(), 'hcb-chromium-'));
+  const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-'));
   const path = fileURLToPath(new URL('../../browser-extension', import.meta.url));
   let context;
   t.after(async () => {
@@ -46,7 +46,7 @@ export async function companion(t, options, nativePanel, existingApp) {
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: !nativePanel && !process.env.HCB_BROWSER_EVAL_HEADFUL,
+    channel: 'chromium', headless: !nativePanel && !process.env.NOIDS_BROWSER_EVAL_HEADFUL,
     args: ['--disable-extensions-except=' + path, '--load-extension=' + path, '--disable-background-networking', '--no-first-run',
       ...(nativePanel ? ['--force-device-scale-factor=1', '--window-size=1260,858', '--window-position=0,0', '--ozone-platform=x11'] : [])],
     viewport: nativePanel ? null : { width: 1240, height: 870 },
@@ -76,7 +76,7 @@ export async function companion(t, options, nativePanel, existingApp) {
     await click(desktop, 'Browser sharing');
     if (skills) await desktop.getByLabel('Share saved skills with this panel').check();
     await shot(desktop, 'desktop-connect');
-    await desktop.locator('.hcb-by-code > summary').click();
+    await desktop.locator('.noids-by-code > summary').click();
     await click(desktop, 'Get pairing code');
     const codeInput = desktop.getByLabel('One-time pairing code');
     await codeInput.waitFor();
@@ -84,7 +84,7 @@ export async function companion(t, options, nativePanel, existingApp) {
   };
   const pair = async (skills = false) => {
     const code = await pairingCode(skills);
-    // After HCB restarts, the panel retries for a few seconds before it lets go.
+    // After Noids restarts, the panel retries for a few seconds before it lets go.
     await panel.locator('#setup').waitFor({ timeout: 20000 });
     await panel.locator('#by-code').evaluate(section => { section.open = true; });
     await panel.getByLabel('One-time pairing code').fill(code);

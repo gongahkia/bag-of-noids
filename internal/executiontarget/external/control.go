@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
-	"github.com/gongahkia/hot-cross-buns/internal/companionaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget"
-	"github.com/gongahkia/hot-cross-buns/internal/executiontarget/tmux"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/companionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget"
+	"github.com/gongahkia/bag-of-noids/internal/executiontarget/tmux"
 )
 
 type Action struct {

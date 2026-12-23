@@ -58,7 +58,7 @@ export function delegatedSummaries(host) {
       const status = owner.closed ? 'disconnected' : statuses[card.status] || 'idle';
       result.push({ id: state.conversation_id + ':' + card.id, conversation: state.conversation_id,
         title: String(card.assignment || card.description || card.name).slice(0, 180),
-        engine: names[card.name] || 'Hot Cross Buns', brand: brands.find(brand => brand.specialists.includes(card.name))?.id || '', assignment: card.assignment || card.description,
+        engine: names[card.name] || 'Bag of Noids', brand: brands.find(brand => brand.specialists.includes(card.name))?.id || '', assignment: card.assignment || card.description,
         state: status, active: !owner.closed && ['running', 'waiting', 'queued'].includes(status), current: false,
         canOpen: owner === host.backend || host.sessions.canOpen(state.conversation_id), steps: [],
       });
@@ -82,7 +82,7 @@ export function agentSummaries(host) {
     if (!state?.conversation_id || owner !== host.backend && !host.sessions.canOpen(state.conversation_id)) continue;
     for (const card of state.agent_activity || state.specialists || []) tasks.push({
       id: state.conversation_id + ':' + card.id, conversation: state.conversation_id,
-      title: card.name, engine: names[card.name] || 'Hot Cross Buns', model: agentModelLabel(card, state.composer?.models) + (card.engine ? ' · ' + card.engine : ''),
+      title: card.name, engine: names[card.name] || 'Bag of Noids', model: agentModelLabel(card, state.composer?.models) + (card.engine ? ' · ' + card.engine : ''),
       state: owner.closed ? 'disconnected' : ({awaiting_input:'waiting', answering:'running', cancelled:'stopped'}[card.status] || card.status),
       active: !owner.closed && ['running','queued','answering','awaiting_input'].includes(card.status),
       assignment: card.assignment, output: card.output, error: card.error,

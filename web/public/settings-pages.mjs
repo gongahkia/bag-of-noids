@@ -56,7 +56,7 @@ function leftovers(root, rows, run) {
 const linkRow = (row, run, title, glyph) => row && settingsRow({ glyph, title, tone: 'link', run: () => run(row), label: row.label });
 const dangerRow = (row, run, title = row?.label, glyph) => row && settingsRow({ glyph, title, tone: 'danger', run: () => run(row), label: row.label });
 
-// Permissions: folders HCB may use, full access, schedule changes, what was
+// Permissions: folders Noids may use, full access, schedule changes, what was
 // always allowed in a review, MCP servers, and the other permission pages.
 export function permissionsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
@@ -75,7 +75,7 @@ export function permissionsPage(panel, run) {
     settingsRow({ glyph: 'hard-drive', title: 'Full filesystem access', detail: filesystem[0],
       trail: on ? rowAction('Turn off', on.label, () => run(on), 'danger') : off ? rowAction('Turn on', off.label, () => run(off)) : undefined }),
     dangerRow(one('Revoke all filesystem access'), run, 'Revoke all filesystem access', 'rotate-ccw'),
-  ], 'Without full access, HCB asks before using a folder that is not listed above.');
+  ], 'Without full access, Noids asks before using a folder that is not listed above.');
 
   const always = one('Always allow scheduling'), ask = one('Ask before schedule changes');
   const schedule = lines('Scheduled tasks');
@@ -123,7 +123,7 @@ export function browserPage(panel, run, sharing) {
   const setup = lines('Setup');
   const browsers = [];
   if (sharing) {
-    const extension = settingsRow({ glyph: 'puzzle', title: 'Hot Cross Buns extension', detail: 'Share tabs from your own Chromium through its side panel.',
+    const extension = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Share tabs from your own Chromium through its side panel.',
       run: sharing.enter, label: 'Share tabs with the browser extension' });
     sharing.status?.().then(state => {
       if (state.paired) extension.querySelector('small').replaceWith(statusDot(state.paused ? 'Connected · sharing paused' : 'Connected', state.paused ? 'paused' : 'on'));
@@ -239,7 +239,7 @@ export function pluginsPage(panel, run) {
   if (checks.length) settingsSection(root, 'Checks', checks.map(row => {
     const title = row.label.replace(/^Switch (on|off) /, '');
     return settingsRow({ glyph: 'calendar-days', title, detail: row.detail, trail: flip(row, title), label: row.label });
-  }), 'A check runs the plugin’s own code by itself while Hot Cross Buns is open.');
+  }), 'A check runs the plugin’s own code by itself while Bag of Noids is open.');
 
   const remove = one('Remove plugin');
   leftovers(root, rest(), run);
@@ -252,7 +252,7 @@ export function pluginsPage(panel, run) {
   return root;
 }
 
-// Basket of buns: everyone, or one friend's page with what they may find out.
+// Friends’ bags: everyone, or one friend's page with what they may find out.
 export function basketPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const back = one('Everyone');

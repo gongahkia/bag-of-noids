@@ -11,15 +11,15 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 // KindSubscription reaches a service through the plugged-in coding
 // subscription's own connectors (for example the Gmail and Google Calendar
-// apps a Codex sign-in already has). Hot Cross Buns holds no credential for
+// apps a Codex sign-in already has). Bag of Noids holds no credential for
 // it: the subscription signs in. Reads run directly; every tool the service
 // does not mark read-only is an external action that needs exact approval,
-// so HCB's review still stands before anything is sent or changed.
+// so Noids' review still stands before anything is sent or changed.
 const KindSubscription = "subscription"
 
 // SubscriptionTool is one tool a subscription exposes, with the service's
@@ -44,7 +44,7 @@ type SubscriptionBridge interface {
 var subscriptionResourcePattern = regexp.MustCompile(`\Asubscription://(codex|claude)/([a-z][a-z0-9_]{0,63})\z`)
 var subscriptionToolPattern = regexp.MustCompile(`\A[a-z][a-z0-9_]{0,63}\.[a-z][a-z0-9_]{0,127}\z`)
 
-// ValidSubscriptionToolName reports whether a full tool name has HCB's form.
+// ValidSubscriptionToolName reports whether a full tool name has Noids' form.
 func ValidSubscriptionToolName(name string) bool { return subscriptionToolPattern.MatchString(name) }
 
 // SubscriptionResource names a brain's service as a connector resource.

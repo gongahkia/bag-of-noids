@@ -13,7 +13,7 @@ const { values } = parseArgs({ options: {
 } });
 const base = new URL(values.url);
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname) || base.protocol !== 'http:' || base.username || base.password) {
-  throw Error('Choose a local HTTP HCB instance without URL credentials.');
+  throw Error('Choose a local HTTP Noids instance without URL credentials.');
 }
 const seconds = Number(values.seconds);
 const maxMiB = Number(values['max-mib']);
@@ -30,7 +30,7 @@ let count = 0, written = 0, previous;
 try {
   const response = await fetch(new URL('/api/events', base), { signal: abort.signal });
   if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) {
-    throw Error(`HCB event stream unavailable (${response.status}).`);
+    throw Error(`Noids event stream unavailable (${response.status}).`);
   }
   const decoder = new TextDecoder();
   let pending = '';
@@ -68,5 +68,5 @@ try {
 } finally {
   clearTimeout(timer); await file.close();
 }
-if (!count) throw Error('No HCB state received; inspect connection before testing.');
+if (!count) throw Error('No Noids state received; inspect connection before testing.');
 console.log(JSON.stringify({ snapshots: count, bytes: written, output, rawContentIncluded: values.content }));

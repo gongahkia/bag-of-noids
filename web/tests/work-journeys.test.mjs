@@ -76,7 +76,7 @@ test('a notification opens its retained update and selects that update for a voi
     const { profile } = await (await fetch(app.url + '/api/notification-profile')).json();
     const target = { op: 'notification-open', kind: 'update', id, context: first.context };
     const wrong = await action(app, { ...target, profile: 'different-profile' }, 400);
-    assert.match((await wrong.json()).error, /different Hot Cross Buns profile/);
+    assert.match((await wrong.json()).error, /different Bag of Noids profile/);
     const opened = await (await action(app, { ...target, profile })).json();
     assert.equal(opened.context, 'conversation:' + origin);
     assert.deepEqual(opened.update.evidence, ['evidence-registration']);
@@ -703,7 +703,7 @@ test('checkpoint resumes automatically with the same Work identity and no duplic
     const changes = await (await action(app,{op:'agent-changes',context:done.context})).json();
     assert.equal(changes.operations.filter(op=>op.path==='report.txt').length,1);
     assert.ok(changes.operations.some(op=>op.path==='manual.adoc' && op.run===edit.run));
-    const trace = JSON.parse(await readFile(join(app.workspace,'..','state','hot-cross-buns','traces',edit.run,'trace.json'),'utf8'));
+    const trace = JSON.parse(await readFile(join(app.workspace,'..','state','bag-of-noids','traces',edit.run,'trace.json'),'utf8'));
     assert.equal(trace.spans.filter(span=>span.name==='tool/write_artifact' && span.outcome==='completed').length,3);
     assert.ok(trace.spans.some(span=>span.name==='model_attempt' && span.timing?.http_ms >= 0));
 
@@ -775,7 +775,7 @@ test('checkpoint resume rejects changed staged output before another model reque
     app.blockAfterTool();
     await send(app,initial.context,journeyPrompts.text);
     await live.until(s=>s.state?.running && app.payloads.some(p=>p.messages.some(m=>m.tool_call_id==='plain')),'committed artifact tool result');
-    const directory = join(app.workspace,'..','state','hot-cross-buns','checkpoints');
+    const directory = join(app.workspace,'..','state','bag-of-noids','checkpoints');
     const boundary = (await readdir(directory)).find(name=>/^work-[a-f0-9]{32}\.json$/.test(name));
     const saved = JSON.parse(await readFile(join(directory,boundary),'utf8'));
     const staged = join(saved.Workspace,'output','report.txt');
@@ -938,12 +938,12 @@ test('a paired phone hears scheduled-job updates the supervisor delivered', {tim
     const subscription = {endpoint:'https://fcm.googleapis.com/fcm/send/fixture', keys:{p256dh, auth:Buffer.alloc(16, 1).toString('base64url')}};
     assert.equal((await fetch(phone + '/api/push', {method:'POST', headers:{'Content-Type':'application/json', Origin:phone, Cookie:cookie}, body:JSON.stringify({subscription})})).status, 200);
     // The Go supervisor writes this file when it delivers a job notification.
-    await mkdir(join(app.stateDir, 'hot-cross-buns'), {recursive:true});
+    await mkdir(join(app.stateDir, 'bag-of-noids'), {recursive:true});
     const items = [];
     async function publishUpdate() {
       const seq = items.length + 1;
       items.push({seq, id:'job-update-' + seq, title:'Morning brief', body:'Three new emails need replies.'});
-      await writeFile(join(app.stateDir, 'hot-cross-buns', 'phone-outbox.json'), JSON.stringify({version:1, next:seq + 1, items}));
+      await writeFile(join(app.stateDir, 'bag-of-noids', 'phone-outbox.json'), JSON.stringify({version:1, next:seq + 1, items}));
     }
     async function waitForPushes(count) {
       for (let i = 0; i < 100 && pushed.length < count; i++) await new Promise(resolve => setTimeout(resolve, 100));
@@ -952,7 +952,7 @@ test('a paired phone hears scheduled-job updates the supervisor delivered', {tim
     await waitForPushes(1);
     // Tapping it opens that update: the address names it in the laptop's notice format.
     assert.deepEqual(pushed.map(({url, ...rest}) => rest), [{title:'Morning brief', body:'Three new emails need replies.', tag:'update:job-update-1', notice:{kind:'update', id:'job-update-1'}}]);
-    assert.match(pushed[0].url, /^\/#hcb-notice=update&profile=[0-9a-f]+&id=job-update-1$/);
+    assert.match(pushed[0].url, /^\/#noids-notice=update&profile=[0-9a-f]+&id=job-update-1$/);
     const savedSequence = async () => JSON.parse(await readFile(join(app.userData, 'phone-outbox-cursor.json'), 'utf8')).seq;
     const other = await app.startAlongside({phonePort: Number(new URL(phone).port)});
     try {
@@ -1029,8 +1029,8 @@ test('a tool trial, installation and each bound step have separate reviews acros
         source: program('"Label " + str(args["count"])'), examples: [{ arguments: { count: 8 }, expect_exact: 'Label 8' }] },
     ],
   };
-  const discover = ['hot_cross_buns_app_inspect', { topic: 'extensions', query: 'parcel' }];
-  const change = action => ['hot_cross_buns_app_update', { setting: 'extension_setup', value: { action, ...bundle } }];
+  const discover = ['bag_of_noids_app_inspect', { topic: 'extensions', query: 'parcel' }];
+  const change = action => ['bag_of_noids_app_update', { setting: 'extension_setup', value: { action, ...bundle } }];
   const compose = word => ['compose_extension_tools', { steps: [
     { tool: 'extension_parcel_count', arguments: { word } },
     { tool: 'extension_parcel_format', arguments: {}, bind: { count: 'letters' } },
@@ -1089,7 +1089,7 @@ test('a tool trial, installation and each bound step have separate reviews acros
       assert.deepEqual(missing, []);
       assert.deepEqual(steps, []);
     };
-    const manifest = join(app.dataDir, 'hot-cross-buns', 'extensions', 'parcel', 'hot-cross-buns-extension.json');
+    const manifest = join(app.dataDir, 'bag-of-noids', 'extensions', 'parcel', 'hot-cross-buns-extension.json');
     await request('Try the parcel label tool in temporary storage. Do not install it.', [discover, change('trial')]);
     if (process.platform === 'win32') {
       await done();

@@ -121,7 +121,7 @@ export async function workJourneyFixture({scheduleHold, ...options} = {}) {
       }
       if (task.includes('handoff recovery fixture')) {
         const patch = 'diff --git a/greeting.js b/greeting.js\n--- a/greeting.js\n+++ b/greeting.js\n@@ -1 +1 @@\n-export const greet = () => "hi";\n+export const greet = () => "hello";\n';
-        if (system.includes('internal Hot Cross Buns Code specialist')) {
+        if (system.includes('internal Bag of Noids Code specialist')) {
           return next([
             ['child-read','read_file',{path:'greeting.js'}],
             ['child-edit','apply_patch',{patch}],

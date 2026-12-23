@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 const sessionsFile = "sessions.json"
@@ -36,7 +37,7 @@ func Open(stateDir string) (*Store, error) {
 	if !filepath.IsAbs(stateDir) {
 		return nil, errors.New("desktop state directory must be absolute")
 	}
-	directory := filepath.Join(stateDir, "hot-cross-buns", "desktop")
+	directory := filepath.Join(stateDir, names.Data(stateDir), "desktop")
 	if err := privatefs.MkdirAll(directory); err != nil {
 		return nil, fmt.Errorf("create desktop state directory: %w", err)
 	}

@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 func privateDirectory(path string) error {

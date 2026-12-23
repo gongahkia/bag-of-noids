@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 func TestCodexModelDisablesBuiltInActionsForEveryTurn(t *testing.T) {
@@ -25,12 +25,12 @@ func TestCodexModelDisablesBuiltInActionsForEveryTurn(t *testing.T) {
 			}
 		}
 		if disabled["code_mode_host"] == codeMode {
-			t.Fatalf("code mode host setting does not match HCB tools: %v", args)
+			t.Fatalf("code mode host setting does not match Noids tools: %v", args)
 		}
 	}
 }
 
-func TestCodexDynamicToolsRegisterHCBDefinitions(t *testing.T) {
+func TestCodexDynamicToolsRegisterNoidsDefinitions(t *testing.T) {
 	specs := codexDynamicTools([]agent.ToolDefinition{
 		{Name: "read_file", Description: "Read a file.", Parameters: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
 		{Name: "discover_tools", Description: "Expose more tools."},
@@ -53,7 +53,7 @@ func codexEvents(t *testing.T, events ...string) *rpcWire {
 	return wire
 }
 
-func TestCodexDynamicToolCallsReturnToHCBLoopWithSampleUsage(t *testing.T) {
+func TestCodexDynamicToolCallsReturnToNoidsLoopWithSampleUsage(t *testing.T) {
 	defer func(previous time.Duration) { codexCallSettle = previous }(codexCallSettle)
 	codexCallSettle = 20 * time.Millisecond
 	wire := codexEvents(t,
@@ -86,7 +86,7 @@ func TestCodexRejectsItemsWithOnlySafeCategories(t *testing.T) {
 			`{"id":0,"method":"item/tool/call","params":{"threadId":"own","turnId":"turn","callId":"one","tool":"read_file","arguments":{"path":"note.txt"}}}`,
 			`{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"`+kind+`","name":"private tool","text":"private argument"}}}`)
 		turn, err := readCodexModelTurn(t.Context(), wire, "own", "turn", map[string]bool{"read_file": true})
-		want := codexTurnError("HCB stopped this turn because Codex reported an unsupported event (" + category + ")")
+		want := codexTurnError("Noids stopped this turn because Codex reported an unsupported event (" + category + ")")
 		if !errors.Is(err, want) || len(turn.ToolCalls) != 0 || turn.Text != "" || turn.Usage.InputTokens != 155 || turn.Usage.OutputTokens != 19 {
 			t.Errorf("%s: expected a bounded error, metered usage and no partial results", category)
 		}
@@ -111,9 +111,9 @@ func TestCodexDynamicToolCallsStayInScopeWithoutPartialCalls(t *testing.T) {
 			t.Fatalf("accepted %s: %+v %v", event, turn, err)
 		}
 	}
-	// Without registered HCB tools a dynamic tool item is a built-in action.
-	if _, err := readCodexModelTurn(context.Background(), codexEvents(t, `{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"dynamicToolCall"}}}`), "own", "turn", nil); !errors.Is(err, codexTurnError("HCB stopped this turn because Codex reported an unsupported event (unexpected tool call)")) {
-		t.Fatal("expected a safe rejection of a dynamic tool item on a turn without HCB tools")
+	// Without registered Noids tools a dynamic tool item is a built-in action.
+	if _, err := readCodexModelTurn(context.Background(), codexEvents(t, `{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"dynamicToolCall"}}}`), "own", "turn", nil); !errors.Is(err, codexTurnError("Noids stopped this turn because Codex reported an unsupported event (unexpected tool call)")) {
+		t.Fatal("expected a safe rejection of a dynamic tool item on a turn without Noids tools")
 	}
 }
 

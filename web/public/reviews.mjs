@@ -103,7 +103,7 @@ const browserTitles = { click: 'Click on a shared tab', fill: 'Fill in a field o
   press: 'Press a key on a shared tab', download: 'Download from a shared tab', upload: 'Upload a file to a shared tab',
   navigate: 'Open a page in a shared tab', sign_in: 'Sign in on a shared tab with your saved password', screenshot: 'Capture a shared tab', snapshot: 'Read a shared tab' };
 
-// Browser reviews arrive as the exact command HCB will run:
+// Browser reviews arrive as the exact command Noids will run:
 // ['browser', action, session, tab, detail]. Show the action and its full
 // value as text; the exact data stays one tap away.
 export function browserReview(preview) {
@@ -227,7 +227,7 @@ export function inlineApproval({ choose, correct }) {
     const page = review.kind === 'browser';
     if (always) actions.append(textButton(page ? 'Allow for this page' : 'Always allow', decide(true, 'always'), suggest, always));
     rule.textContent = suggest ? `You've allowed this ${review.repeats} times. ${always}.`
-      : always && page ? 'Allow for this page: ' + always.charAt(0).toLowerCase() + always.slice(1) + ', until HCB clicks, presses a key or leaves the page. Submitting always asks.'
+      : always && page ? 'Allow for this page: ' + always.charAt(0).toLowerCase() + always.slice(1) + ', until Noids clicks, presses a key or leaves the page. Submitting always asks.'
       : always ? 'Always allow: ' + always + '.'
       : alwaysAsks.has(review.kind) ? 'This always asks, because it sends, publishes or controls your browser or computer.' : '';
     rule.hidden = !rule.textContent;

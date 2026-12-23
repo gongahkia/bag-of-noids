@@ -16,7 +16,7 @@ const roundTrip = (before, after) => {
   return patch;
 };
 const chat = (n, extra = {}) => ({ context: 'c1', connection: 'connected', tasks: [{ id: 't1' }],
-  state: { title: 'Plans', messages: Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'Hot Cross Buns' : 'You', text: 'message ' + i })), ...extra } });
+  state: { title: 'Plans', messages: Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'Bag of Noids' : 'You', text: 'message ' + i })), ...extra } });
 
 test('a new message sends only that message', () => {
   const patch = roundTrip(chat(40), chat(41));

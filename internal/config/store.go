@@ -1,10 +1,11 @@
-// Package config stores non-secret Hot Cross Buns settings.
+// Package config stores non-secret Bag of Noids settings.
 package config
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,21 +13,21 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
-	"github.com/gongahkia/hot-cross-buns/internal/filenav"
-	"github.com/gongahkia/hot-cross-buns/internal/hooks"
-	"github.com/gongahkia/hot-cross-buns/internal/lsp"
-	"github.com/gongahkia/hot-cross-buns/internal/mcp"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/state"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/filenav"
+	"github.com/gongahkia/bag-of-noids/internal/hooks"
+	"github.com/gongahkia/bag-of-noids/internal/lsp"
+	"github.com/gongahkia/bag-of-noids/internal/mcp"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/state"
 )
 
 const version = 4
 
 // Settings is the single user-owned configuration document. Credentials do
-// not belong here; they remain in Hot Cross Buns's private auth store.
+// not belong here; they remain in Bag of Noids' private auth store.
 type WorkRole struct {
 	Version  int    `json:"version"`
 	Name     string `json:"name"`
@@ -60,7 +61,7 @@ type Settings struct {
 	Theme               string            `json:"theme,omitempty"`
 	TUI                 TUISettings       `json:"tui,omitzero"`
 	// ProviderEndpoints stores explicit non-secret endpoint overrides by
-	// provider ID. Credentials remain exclusively in Hot Cross Buns's auth store.
+	// provider ID. Credentials remain exclusively in Bag of Noids' auth store.
 	ProviderEndpoints map[string]string `json:"provider_endpoints,omitempty"`
 	// ProviderOptions stores provider-specific non-secret settings such as an
 	// Azure resource, Cloudflare account ID, or Vertex project and location.
@@ -69,7 +70,7 @@ type Settings struct {
 	Extensions      []Extension                  `json:"extensions,omitempty"`
 	CustomProviders []CustomProvider             `json:"custom_providers,omitempty"`
 	// ModelAliases changes only a model's local display label. Its key is the
-	// stable provider:model identity; Hot Cross Buns always sends the real model ID.
+	// stable provider:model identity; Bag of Noids always sends the real model ID.
 	ContextWindows       map[string]int             `json:"context_windows,omitempty"`
 	ModelAliases         map[string]string          `json:"model_aliases,omitempty"`
 	OrchestratorModels   map[string][]string        `json:"orchestrator_models,omitempty"`
@@ -153,7 +154,7 @@ type ModelChoice struct {
 const MaxFallbacks = 3
 
 // Extension records whether a globally installed extension is available to
-// native runs. Extension files live in Hot Cross Buns's data directory, not config.json.
+// native runs. Extension files live in Bag of Noids' data directory, not config.json.
 type Extension struct {
 	ID      string `json:"id"`
 	Enabled bool   `json:"enabled"`
@@ -213,7 +214,7 @@ func Default() Settings {
 func (s Settings) LocalOnly() bool { return false }
 
 // RetiredLocalProviderID is the app-managed local-model provider that saved
-// settings from before 17 December 2026 may still name. Hot Cross Buns no
+// settings from before 17 December 2026 may still name. Bag of Noids no
 // longer runs local chat models: the entry stays in the user's file untouched
 // but is never used, and a default that names it reads as "no chat model
 // selected".
@@ -283,18 +284,18 @@ func (s Settings) OptionsForProvider(provider string) map[string]string {
 	return options
 }
 
-// ResolveDir resolves Hot Cross Buns's configuration root. An explicit override and
-// HOT_CROSS_BUNS_CONFIG_DIR are useful for tests and managed installations.
+// ResolveDir resolves Bag of Noids' configuration root. An explicit override and
+// BAG_OF_NOIDS_CONFIG_DIR are useful for tests and managed installations.
 func ResolveDir(override string) (string, error) {
 	if strings.TrimSpace(override) != "" {
 		return absoluteDirectory(override)
 	}
-	if configured := os.Getenv("HOT_CROSS_BUNS_CONFIG_DIR"); strings.TrimSpace(configured) != "" {
+	if configured := os.Getenv("BAG_OF_NOIDS_CONFIG_DIR"); strings.TrimSpace(configured) != "" {
 		return absoluteDirectory(configured)
 	}
 
 	if root, err := state.ResolveDir(""); err == nil {
-		marker := filepath.Join(root, "hot-cross-buns", "data-control", "restored.json")
+		marker := filepath.Join(root, names.Data(root), "data-control", "restored.json")
 		if info, err := os.Lstat(marker); err == nil && info.Mode().IsRegular() {
 			return filepath.Join(root, "config"), nil
 		}
@@ -307,7 +308,7 @@ func ResolveDir(override string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("resolve local application data: %w", err)
 		}
-		return filepath.Join(base, "Hot Cross Buns", "config"), nil
+		return filepath.Join(base, names.App(base), "config"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -325,7 +326,7 @@ func New(configurationRoot string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	return Store{path: filepath.Join(root, "hot-cross-buns", "config.json")}, nil
+	return Store{path: filepath.Join(root, names.Data(root), "config.json")}, nil
 }
 
 // DefaultStore opens the standard user settings location.
@@ -380,7 +381,7 @@ func (s Store) Load() (Settings, error) {
 
 // Save atomically publishes the entire settings document. Callers normally
 // load, change one field, then save so the document stays understandable when
-// inspected or managed outside Hot Cross Buns.
+// inspected or managed outside Bag of Noids.
 func (s Store) Save(settings Settings) error {
 	if strings.TrimSpace(s.path) == "" {
 		return errors.New("configuration store is not initialized")

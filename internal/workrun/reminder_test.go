@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
+	"github.com/gongahkia/bag-of-noids/internal/scheduleaccess"
 )
 
 func TestExactRemindersUseUserTextAndAResolvedMinute(t *testing.T) {

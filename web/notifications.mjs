@@ -1,3 +1,4 @@
+import { dataFolder } from '../app-host/src/names.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { realpath, rename, rm, writeFile } from 'node:fs/promises';
@@ -14,7 +15,7 @@ export async function notificationProfile(stateRoot) {
 }
 
 export async function registerNotificationHost(host, address, profile, launch) {
-  const path = join(host.backendStateRoot, 'hot-cross-buns', 'notification-web.json');
+  const path = join(host.backendStateRoot, dataFolder(host.backendStateRoot), 'notification-web.json');
   const temporary = path + '.' + randomUUID();
   try {
     await writeFile(temporary, JSON.stringify({ profile, port: address.port, ...launch }), { flag: 'wx', mode: 0o600 });
@@ -31,14 +32,14 @@ export function announceReview(executable, registration, owner, id) {
   child.once('close', () => clearTimeout(timeout));
   child.stdin.on('error', () => {});
   child.stdin.end(JSON.stringify({
-    title: 'Action needs review', body: 'Open Hot Cross Buns to review the proposed action.',
+    title: 'Action needs review', body: 'Open Bag of Noids to review the proposed action.',
     path: registration, kind: 'review', id, conversation: owner,
   }));
 }
 
 export async function retainedUpdate(host, id) {
-  if (typeof id !== 'string' || !updateID.test(id)) throw new Error('Invalid Hot Cross Buns update.');
-  const directory = join(host.backendStateRoot, 'hot-cross-buns', 'inbox');
+  if (typeof id !== 'string' || !updateID.test(id)) throw new Error('Invalid Bag of Noids update.');
+  const directory = join(host.backendStateRoot, dataFolder(host.backendStateRoot), 'inbox');
   try {
     const update = JSON.parse(await readBoundedFile(directory, id + '.json', 16384));
     if (update.version === 1 && update.id === id && typeof update.title === 'string' && typeof update.summary === 'string') return update;
@@ -49,7 +50,7 @@ export async function retainedUpdate(host, id) {
 // Notification activation is navigation. The ordinary review and message
 // endpoints still bind a decision or request to its owning chat and content.
 export async function openNotification(host, body, profile, reviewFor) {
-  if (body.profile !== profile) throw new Error('This notification belongs to a different Hot Cross Buns profile.');
+  if (body.profile !== profile) throw new Error('This notification belongs to a different Bag of Noids profile.');
   if (body.kind === 'review' && typeof body.id === 'string' && reviewID.test(body.id) && typeof body.conversation === 'string' && conversationID.test(body.conversation)) {
     const owner = [...host.sessions.workers].find(worker => !worker.closed && worker.state?.conversation_id === body.conversation);
     const review = reviewFor(owner?.state, 'conversation:' + body.conversation);
@@ -67,7 +68,7 @@ export async function openNotification(host, body, profile, reviewFor) {
     }
     return { context: host.context, chat: body.conversation };
   }
-  if (body.kind !== 'update' || typeof body.id !== 'string' || !updateID.test(body.id)) throw new Error('Invalid Hot Cross Buns notification.');
+  if (body.kind !== 'update' || typeof body.id !== 'string' || !updateID.test(body.id)) throw new Error('Invalid Bag of Noids notification.');
   const update = await retainedUpdate(host, body.id);
   const origin = body.view === 'run' ? update.conversation_id : update.origin_conversation_id || update.conversation_id;
   let opened = false;
@@ -91,7 +92,7 @@ export async function openNotification(host, body, profile, reviewFor) {
 // Untrusted text is passed as arguments (macOS, Linux) or as base64 literals
 // (Windows), never spliced into a script.
 export function desktopNotificationCommand(platform, title, body) {
-  title = 'Hot Cross Buns: ' + String(title).slice(0, 200);
+  title = 'Bag of Noids: ' + String(title).slice(0, 200);
   body = String(body).slice(0, 500);
   if (platform === 'darwin') return ['osascript', ['-e', 'on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run', '--', body, title]];
   if (platform === 'linux') return ['notify-send', ['--', title, body]];

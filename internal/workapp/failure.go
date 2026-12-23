@@ -3,7 +3,7 @@ package workapp
 import (
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/config"
 )
 
 // explainRunFailure keeps provider failures useful without hiding the original
@@ -31,7 +31,7 @@ func explainRunFailure(runError string, status ModelStatus) string {
 			"Detail: " + detail + "\n" +
 			"Recovery: open /model to verify the selected provider and endpoint, then make sure its service is running and reachable."
 	}
-	if strings.Contains(lower, "unknown provider") || strings.Contains(lower, "no direct hot cross buns") {
+	if strings.Contains(lower, "unknown provider") || strings.Contains(lower, "no direct bag of noids") {
 		return "The selected model provider is no longer available.\n" +
 			"Detail: " + detail + "\n" +
 			"Recovery: open /model and choose your coding subscription or a cloud API key before sending the request again."

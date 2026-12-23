@@ -6,12 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 var ErrChanged = errors.New("scheduling permissions changed; inspect and review the action again")
@@ -35,7 +36,7 @@ func Open(stateDir string) (Store, error) {
 	if !filepath.IsAbs(stateDir) {
 		return Store{}, errors.New("scheduling permission storage must be absolute")
 	}
-	s := Store{filepath.Join(stateDir, "hot-cross-buns", "schedule-permissions")}
+	s := Store{filepath.Join(stateDir, names.Data(stateDir), "schedule-permissions")}
 	return s, privatefs.MkdirAll(s.directory)
 }
 func (s Store) lock() (func(), error) {

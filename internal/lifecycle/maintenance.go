@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/state"
+	"github.com/gongahkia/bag-of-noids/internal/state"
 )
 
 type Sweep struct {

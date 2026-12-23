@@ -1,6 +1,6 @@
 import { button, el } from './browser-activity.mjs';
 
-// A card at the end of the conversation while tabs are shared: what HCB is
+// A card at the end of the conversation while tabs are shared: what Noids is
 // doing, the steps so far, the latest approved capture and a way to bring the
 // tab forward. It shows only what the sharing session already reports.
 const done = {
@@ -14,44 +14,44 @@ const doing = {
 };
 
 const style = `
-.hcb-card{margin:14px 0 6px;padding:12px 14px;border-radius:14px;border:1px solid #54cead66;background:var(--surface,#fff);display:grid;gap:8px}
-.hcb-card-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.hcb-card-now{color:var(--muted,#667);font-size:.92em}
-.hcb-card-summary{all:unset;cursor:pointer;color:var(--muted,#667);font-size:.92em;justify-self:start}
-.hcb-card-summary:disabled{cursor:default}
-.hcb-card-summary:focus-visible{outline:2px solid #54cead;border-radius:4px}
-.hcb-card-steps{margin:0;padding-left:20px;font-size:.9em;color:var(--muted,#667)}
-.hcb-card-picture{width:100%;max-height:200px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid #0001;background:#f6f7f8;cursor:zoom-in}
-.hcb-card-picture[data-full]{max-height:none;object-fit:contain;cursor:zoom-out}
-.hcb-card-head>button.hcb-quiet{margin-left:auto}`;
+.noids-card{margin:14px 0 6px;padding:12px 14px;border-radius:14px;border:1px solid #54cead66;background:var(--surface,#fff);display:grid;gap:8px}
+.noids-card-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.noids-card-now{color:var(--muted,#667);font-size:.92em}
+.noids-card-summary{all:unset;cursor:pointer;color:var(--muted,#667);font-size:.92em;justify-self:start}
+.noids-card-summary:disabled{cursor:default}
+.noids-card-summary:focus-visible{outline:2px solid #54cead;border-radius:4px}
+.noids-card-steps{margin:0;padding-left:20px;font-size:.9em;color:var(--muted,#667)}
+.noids-card-picture{width:100%;max-height:200px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid #0001;background:#f6f7f8;cursor:zoom-in}
+.noids-card-picture[data-full]{max-height:none;object-fit:contain;cursor:zoom-out}
+.noids-card-head>button.noids-quiet{margin-left:auto}`;
 
 export function browserCard({ request, anchor }) {
-  if (!document.getElementById('hcb-card-style')) {
+  if (!document.getElementById('noids-card-style')) {
     const sheet = document.createElement('style');
-    sheet.id = 'hcb-card-style';
+    sheet.id = 'noids-card-style';
     sheet.textContent = style;
     document.head.append(sheet);
   }
-  const card = el('section', '', 'hcb-card');
+  const card = el('section', '', 'noids-card');
   card.setAttribute('aria-label', 'Shared browser');
-  const head = el('div', '', 'hcb-card-head');
-  const now = el('span', '', 'hcb-card-now');
+  const head = el('div', '', 'noids-card-head');
+  const now = el('span', '', 'noids-card-now');
   head.append(el('strong', 'Browser'), now);
-  const summary = el('button', '', 'hcb-card-summary');
+  const summary = el('button', '', 'noids-card-summary');
   summary.type = 'button';
   summary.setAttribute('aria-expanded', 'false');
-  const steps = el('ol', '', 'hcb-card-steps');
+  const steps = el('ol', '', 'noids-card-steps');
   steps.hidden = true;
   summary.addEventListener('click', () => {
     steps.hidden = !steps.hidden;
     summary.setAttribute('aria-expanded', String(!steps.hidden));
   });
-  const picture = el('img', '', 'hcb-card-picture');
+  const picture = el('img', '', 'noids-card-picture');
   picture.alt = 'Latest approved capture of a shared tab';
   picture.hidden = true;
   // A preview strip by default; a click shows the whole capture.
   picture.addEventListener('click', () => picture.toggleAttribute('data-full'));
-  const show = button('Show tab', () => focus(), 'hcb-quiet');
+  const show = button('Show tab', () => focus(), 'noids-quiet');
   head.append(show);
   card.append(head, summary, steps, picture);
   card.hidden = true;

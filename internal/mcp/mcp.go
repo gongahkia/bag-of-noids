@@ -1,5 +1,5 @@
 // Package mcp exposes explicitly trusted Model Context Protocol servers as
-// bounded Hot Cross Buns tools. It supports the protocol's stdio and Streamable HTTP
+// bounded Bag of Noids tools. It supports the protocol's stdio and Streamable HTTP
 // transports; OAuth is intentionally not synthesized from project config.
 package mcp
 
@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"net/url"
 	"os"
@@ -20,14 +21,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
-	manifestPath    = ".hot-cross-buns/mcp.json"
 	manifestVersion = 1
 	protocolVersion = "2025-11-25"
 	modernVersion   = "2026-07-28"
@@ -140,7 +140,7 @@ func Load(ctx context.Context, worktreePath, trustedHash string) (Set, error) {
 	return load(ctx, worktreePath, trustedHash, auth.Store{})
 }
 
-// LoadWithCredentials is Load with Hot Cross Buns's private credential store available
+// LoadWithCredentials is Load with Bag of Noids' private credential store available
 // to explicitly trusted Streamable HTTP servers. Credentials are selected only
 // by an exact canonical MCP resource identifier.
 func LoadWithCredentials(ctx context.Context, worktreePath, trustedHash string, credentials auth.Store) (Set, error) {
@@ -241,6 +241,7 @@ func CanonicalRepository(repository string) (string, error) {
 }
 
 func loadManifest(root workspace.Root) (manifest, string, error) {
+	manifestPath := names.ProjectFile(root.Path(), "mcp.json")
 	contents, err := root.ReadRegularFile(manifestPath, maxManifest)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -261,6 +262,7 @@ func loadManifest(root workspace.Root) (manifest, string, error) {
 }
 
 func validateManifest(root workspace.Root, document manifest, contents []byte) (manifest, string, error) {
+	manifestPath := names.ProjectFile(root.Path(), "mcp.json")
 	if document.Version != manifestVersion || len(document.Servers) > maxServers {
 		return manifest{}, "", errors.New("MCP manifest has an unsupported version or too many servers")
 	}

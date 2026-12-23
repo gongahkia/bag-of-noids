@@ -16,19 +16,19 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/connector"
-	"github.com/gongahkia/hot-cross-buns/internal/document"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/connector"
+	"github.com/gongahkia/bag-of-noids/internal/document"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 func TestCataloguedReadDistinguishesCitationFieldsFromPublicReferences(t *testing.T) {
 	description := (cataloguedTool{Tool: tools.ReadFile{}}).Definition().Description
-	for _, term := range []string{"exact evidence_references", "HCB links", "citation fields", "read_evidence", "next_offset_bytes"} {
+	for _, term := range []string{"exact evidence_references", "Noids links", "citation fields", "read_evidence", "next_offset_bytes"} {
 		if !strings.Contains(description, term) {
 			t.Errorf("read_file lacks %q guidance", term)
 		}

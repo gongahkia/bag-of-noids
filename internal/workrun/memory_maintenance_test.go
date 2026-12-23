@@ -6,9 +6,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/learning"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/learning"
 )
 
 func TestWorkFinalizationProposesRepeatedFailuresOnlyWhenEnabled(t *testing.T) {

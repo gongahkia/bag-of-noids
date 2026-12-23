@@ -1,4 +1,4 @@
-// Package usage accounts for provider requests across Hot Cross Buns processes. The
+// Package usage accounts for provider requests across Bag of Noids processes. The
 // ledger contains counters and provider labels, never prompts or credentials.
 package usage
 
@@ -8,13 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/state"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/state"
 )
 
 var ErrLimit = errors.New("shared usage limit reached; open /usage to review limits")
@@ -70,7 +71,7 @@ func Open(stateDir string) (Store, error) {
 	if strings.TrimSpace(stateDir) == "" {
 		return Store{}, errors.New("usage state directory required")
 	}
-	root := filepath.Join(stateDir, "hot-cross-buns", "usage")
+	root := filepath.Join(stateDir, names.Data(stateDir), "usage")
 	for _, path := range []string{root, filepath.Join(root, "days"), filepath.Join(root, "active")} {
 		if err := os.MkdirAll(path, 0700); err != nil {
 			return Store{}, err

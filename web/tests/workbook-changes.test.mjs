@@ -54,7 +54,7 @@ test('workbook semantics keep cache, formulas, styles, ranges and sheet operatio
 });
 
 test('save and reopen keep untouched workbook content and formatting while recording exact cells',async()=>{
-  const dir=await mkdtemp(join(tmpdir(),'hcb-workbook-replay-'));
+  const dir=await mkdtemp(join(tmpdir(),'noids-workbook-replay-'));
   try {
     const source=workbookFixture(), path=join(dir,'saved.xlsx');
     const bytes=editOffice('xlsx',source,{cells:{'0!B1':'6','0!C1':'=B1*3'}});

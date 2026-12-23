@@ -1,7 +1,7 @@
 package cliagent
 
 import (
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 	"strings"
 	"testing"
 )

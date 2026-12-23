@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/gongahkia/hot-cross-buns/internal/learning"
+	"github.com/gongahkia/bag-of-noids/internal/learning"
 )
 
 // View is an empty event-loop adapter; the browser owns all rendering.

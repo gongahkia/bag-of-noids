@@ -26,7 +26,7 @@ export async function captureSpeech({ silence = false, onLevel, onPreview, envir
     if (onPreview && audio.sampleRate === 16000 && audio.audioWorklet && environment.AudioWorkletNode) {
       try {
         await audio.audioWorklet.addModule('/voice-pcm-worklet.js');
-        tap = new environment.AudioWorkletNode(audio, 'hcb-voice-pcm');
+        tap = new environment.AudioWorkletNode(audio, 'noids-voice-pcm');
         const source = audio.createMediaStreamSource(stream);
         const pcm = new Float32Array(120 * 16000);
         let length = 0, lastSpeech = 0;

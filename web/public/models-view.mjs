@@ -26,7 +26,7 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     return [signIn];
   }
   // Coding agents: one row per tool, in the same row style as everywhere
-  // else. A tool HCB also runs as an agent opens to that agent's details.
+  // else. A tool Noids also runs as an agent opens to that agent's details.
   function codingAgentRows(agents) {
     const rows = [], shown = new Set();
     if (subscriptions && !subs) { if (!subsIssue) queueMicrotask(() => void loadSubs()); if (!subsIssue) rows.push(element('p', 'Checking which subscriptions are signed in…', 'hint')); }
@@ -165,8 +165,8 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       return (known?.label || item.model) + ' · ' + providerLabel(item.provider);
     };
     section.append(element('strong', 'Backup models'), element('p', backups.length
-      ? 'If the chat model’s provider is unavailable, HCB tries these in order and says when it switched.'
-      : 'None yet. Add up to three from the list below; HCB uses them only when the chat model’s provider is unavailable.', 'hint'));
+      ? 'If the chat model’s provider is unavailable, Noids tries these in order and says when it switched.'
+      : 'None yet. Add up to three from the list below; Noids uses them only when the chat model’s provider is unavailable.', 'hint'));
     if (backups.length) {
       const list = element('ol');
       backups.forEach((item, index) => {

@@ -64,7 +64,7 @@ test('observation failures retire stale servers and do not expose diagnostics', 
 });
 
 test('only runtime-owned app servers are discovered, including custom binaries and scheduled workers', async () => {
-  const observe=localServers({uid:501,roots:()=>[10,20],run:async program=>({stdout:program==='ps'?table([[1,0],[10,1],[11,10],[12,11],[20,1],[21,20],[30,1],[31,30]]):'p1\ncnode\nn*:4317\np10\nchot-cross-buns-runtime\nn*:52000\np11\ncagent\nn*:4318\np12\ncmy-app\nn*:3000\np21\ncpython\nn*:8000\np31\ncnode\nn*:4000\n'})});
+  const observe=localServers({uid:501,roots:()=>[10,20],run:async program=>({stdout:program==='ps'?table([[1,0],[10,1],[11,10],[12,11],[20,1],[21,20],[30,1],[31,30]]):'p1\ncnode\nn*:4317\np10\ncbag-of-noids-runtime\nn*:52000\np11\ncagent\nn*:4318\np12\ncmy-app\nn*:3000\np21\ncpython\nn*:8000\np31\ncnode\nn*:4000\n'})});
   assert.deepEqual((await observe()).servers.map(server=>server.port),[3000,4318,8000]);
 });
 

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/attachment"
+	"github.com/gongahkia/bag-of-noids/internal/attachment"
 )
 
 func (s Store) inputNamesPath(conversation, revision string) string {

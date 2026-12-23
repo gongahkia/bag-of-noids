@@ -5,9 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 	"os"
 	"path/filepath"
 )
@@ -47,7 +48,7 @@ func Open(state string) (Store, error) {
 	if !filepath.IsAbs(state) {
 		return Store{}, errors.New("MCP permission storage must be absolute")
 	}
-	s := Store{filepath.Join(state, "hot-cross-buns", "mcp-permissions")}
+	s := Store{filepath.Join(state, names.Data(state), "mcp-permissions")}
 	return s, privatefs.MkdirAll(s.directory)
 }
 func (s Store) lock() (func(), error) {

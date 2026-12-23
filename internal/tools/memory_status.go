@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/memory"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
 type memoryStatus struct{ PersonalKnowledge }
@@ -60,6 +60,6 @@ func (t memoryStatus) Execute(ctx context.Context, raw json.RawMessage) (agent.T
 		}
 		items = append(items, item{r.ID, r.Subject, r.GoalID, status, reason, r.UpdatedAt, r.LastConfirmedAt, r.ReviewAfter})
 	}
-	content, err := success(map[string]any{"items": items, "truncated": truncated, "warning": warning, "markdown_directory": t.Memories.MarkdownDirectory(), "file_editing": "Category Markdown files are local editable views. Read their instructions and request filesystem permission before editing. Edit existing memory/note text between its markers; IDs, scope, approvals, routines and source metadata remain managed by HCB. Refresh Memory or start a new request to import edits.", "authority": "metadata only; unavailable facts are excluded from recall; use Memory for reviewed corrections"})
+	content, err := success(map[string]any{"items": items, "truncated": truncated, "warning": warning, "markdown_directory": t.Memories.MarkdownDirectory(), "file_editing": "Category Markdown files are local editable views. Read their instructions and request filesystem permission before editing. Edit existing memory/note text between its markers; IDs, scope, approvals, routines and source metadata remain managed by Noids. Refresh Memory or start a new request to import edits.", "authority": "metadata only; unavailable facts are excluded from recall; use Memory for reviewed corrections"})
 	return agent.ToolResult{Content: content}, err
 }

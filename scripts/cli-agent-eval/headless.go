@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/model"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func runHeadlessHandoff(ctx context.Context, cfg cliagent.Config, root, source string, coding bool) error {
@@ -44,7 +44,7 @@ func runHeadlessHandoff(ctx context.Context, cfg cliagent.Config, root, source s
 	}
 	request.Objective = prompt
 	outcome, runErr := (workrun.Service{Executor: workrun.Executor{Model: agent.WithBudget(backend.Model, budget), StateDir: state}}).Execute(ctx, request)
-	tasks, taskErr := orchestrator.ReadTasks(filepath.Join(state, "hot-cross-buns", "tasks", "headless-handoff"))
+	tasks, taskErr := orchestrator.ReadTasks(filepath.Join(state, "bag-of-noids", "tasks", "headless-handoff"))
 	checks := map[string]bool{"manager_completed": runErr == nil, "two_tasks": taskErr == nil && len(tasks) == 2}
 	for _, task := range tasks {
 		if task.Previous != "" {

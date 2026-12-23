@@ -3,8 +3,8 @@ package workapp
 import (
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/jobs"
-	"github.com/gongahkia/hot-cross-buns/internal/workhome"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
+	"github.com/gongahkia/bag-of-noids/internal/workhome"
 )
 
 // Chat checks are scoped by the reviewed definition's originating chat. A

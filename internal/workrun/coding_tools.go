@@ -13,10 +13,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // conversationCode binds direct coding to this existing runner, not a second
@@ -86,7 +86,7 @@ func (t conversationCodeTool) Definition() agent.ToolDefinition { return t.defin
 
 func newConversationCode(factory CodeSessionFactory, request Request, work workspace.Work, emit agent.EventSink) *conversationCode {
 	return &conversationCode{factory: factory, work: work, integration: request.integration, request: CodeRequest{
-		Changes: request.changes.Actor("Hot Cross Buns", "Staged code"), Filesystem: request.files, ID: conversationCodeID, SourcePath: work.Source.Path(), ScratchPath: work.Scratch.Path(), Task: request.Objective,
+		Changes: request.changes.Actor("Bag of Noids", "Staged code"), Filesystem: request.files, ID: conversationCodeID, SourcePath: work.Source.Path(), ScratchPath: work.Scratch.Path(), Task: request.Objective,
 		ParentRunID: request.RunID, MaxSteps: request.MaxSteps, Project: request.Project, Policy: request.Code,
 		Budget: request.Budget, Approve: request.ApproveCodeCommand, OnEvent: emit,
 	}}

@@ -146,7 +146,7 @@ async function openRealtimeAudio(environment, lease, callbacks) {
     const query = new URLSearchParams({ token: lease.token, model_id: 'scribe_v2_realtime',
       audio_format: 'pcm_' + context.sampleRate, commit_strategy: 'vad', vad_silence_threshold_secs: '0.8' });
     socket = new environment.WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?' + query);
-    capture = new environment.AudioWorkletNode(context, 'hcb-voice-pcm');
+    capture = new environment.AudioWorkletNode(context, 'noids-voice-pcm');
     let ready = false;
     socket.onmessage = event => {
       if (!callbacks.current()) return;

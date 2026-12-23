@@ -1,3 +1,4 @@
+import { dataFolder } from '../app-host/src/names.mjs';
 import { createHash } from 'node:crypto';
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
@@ -22,7 +23,7 @@ export async function localFilePreview(host, { context, name, run, page = 1 }) {
     if (isAbsolute(name)) name = '';
     if (process.platform === 'win32') name = name.replaceAll('\\', '/');
   }
-  if (!name || name.startsWith('/') || name.split('/').some(part => !part || part.startsWith('.'))) throw new Error('This file is outside the selected workspace or unavailable for preview. Open its original task or ask HCB to read it with the required folder access.');
+  if (!name || name.startsWith('/') || name.split('/').some(part => !part || part.startsWith('.'))) throw new Error('This file is outside the selected workspace or unavailable for preview. Open its original task or ask Noids to read it with the required folder access.');
   const owners = [...host.sessions.workers].filter(owner => !owner.closed && (owner === current || host.sessions.canOpen(owner.state?.conversation_id)));
   const candidates = [];
   for (const owner of run ? owners : []) {
@@ -39,12 +40,12 @@ export async function localFilePreview(host, { context, name, run, page = 1 }) {
   const ids = [...new Set((current.state.dialogue || []).map(turn => turn.task_chat).filter(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,96}$/.test(id)))].slice(-16);
   if (run && host.backendStateRoot) for (const id of ids) {
     try {
-      const directory = join(host.backendStateRoot, 'hot-cross-buns', 'conversations', id);
+      const directory = join(host.backendStateRoot, dataFolder(host.backendStateRoot), 'conversations', id);
       const metadata = JSON.parse(await readBoundedFile(directory, 'conversation.json', 128 * 1024));
       if (metadata.id !== id || !/^[a-zA-Z0-9_-]{1,96}$/.test(metadata.head_revision_id || '')) continue;
       const revision = JSON.parse(await readBoundedFile(directory, 'revisions/' + metadata.head_revision_id + '.json', 8 * 1024 * 1024));
       if (revision.conversation_id !== id || revision.id !== metadata.head_revision_id || typeof revision.bundle_path !== 'string') continue;
-      const root = join(host.backendStateRoot, 'hot-cross-buns', 'workspaces');
+      const root = join(host.backendStateRoot, dataFolder(host.backendStateRoot), 'workspaces');
       const path = relative(root, revision.bundle_path);
       const manifest = JSON.parse(await readBoundedFile(root, join(path, 'manifest.json'), 2 * 1024 * 1024));
       if (manifest.run_id !== revision.id || run && manifest.run_id !== run) continue;
@@ -66,7 +67,7 @@ export async function localFilePreview(host, { context, name, run, page = 1 }) {
     try { bytes = await readBoundedFile(current.state.source, name.replace(/^source\//, ''), 512 * 1024); }
     catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      throw new Error(run ? 'This file was not retained for the selected answer or found in the current workspace.' : 'This file was not found in the current workspace. If Hot Cross Buns created it, open the file attached to its response.');
+      throw new Error(run ? 'This file was not retained for the selected answer or found in the current workspace.' : 'This file was not found in the current workspace. If Bag of Noids created it, open the file attached to its response.');
     }
     note = 'Current workspace file';
   }

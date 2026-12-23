@@ -63,17 +63,17 @@ export function encrypt(subscription, payload, { salt = randomBytes(16) } = {}) 
 export function vapidHeader(endpoint, keys, now = Date.now()) {
   const audience = new URL(endpoint).origin;
   const unsigned = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' +
-    b64u(JSON.stringify({ aud: audience, exp: Math.floor(now / 1000) + 12 * 3600, sub: 'https://github.com/gongahkia/hot-cross-buns' }));
+    b64u(JSON.stringify({ aud: audience, exp: Math.floor(now / 1000) + 12 * 3600, sub: 'https://github.com/gongahkia/bag-of-noids' }));
   const signature = sign('sha256', Buffer.from(unsigned), { key: keys.privateKey, dsaEncoding: 'ieee-p1363' });
   return `vapid t=${unsigned}.${b64u(signature)}, k=${keys.publicKey}`;
 }
 
-// Where tapping a notification goes: the page with a #hcb-notice address
+// Where tapping a notification goes: the page with a #noids-notice address
 // (the format laptop notifications use), naming the review, update or chat.
 export function noticeURL(notice, profile) {
   const kinds = ['review', 'update', 'chat'];
   if (!notice || !kinds.includes(notice.kind) || typeof profile !== 'string') return '/';
-  const values = new URLSearchParams({ 'hcb-notice': notice.kind, profile });
+  const values = new URLSearchParams({ 'noids-notice': notice.kind, profile });
   if (typeof notice.id === 'string') values.set('id', notice.id);
   if (typeof notice.chat === 'string') values.set('chat', notice.chat);
   return '/#' + values;
@@ -84,7 +84,7 @@ export function noticeURL(notice, profile) {
 export async function sendPush(subscription, message, keys, { fetcher = fetch } = {}) {
   if (!validSubscription(subscription)) return 'gone';
   const payload = JSON.stringify({ title: String(message.title).slice(0, 120), body: String(message.body).slice(0, 300), tag: message.tag,
-    url: typeof message.url === 'string' && (message.url.startsWith('/#hcb-notice=') || message.url === '/#hcb-followups') ? message.url : '/', ...(message.action ? { action: message.action } : {}) });
+    url: typeof message.url === 'string' && (message.url.startsWith('/#noids-notice=') || message.url === '/#noids-followups') ? message.url : '/', ...(message.action ? { action: message.action } : {}) });
   try {
     const response = await fetcher(subscription.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: {
       'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high',

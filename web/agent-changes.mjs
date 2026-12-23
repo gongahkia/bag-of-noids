@@ -1,3 +1,4 @@
+import { dataFolder } from '../app-host/src/names.mjs';
 import { createHash } from 'node:crypto';
 import { open, readdir } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -42,7 +43,7 @@ export async function agentChanges(host, { id, path, format, page, children, sou
   const owner = host.backend, conversation = owner.state?.conversation_id;
   if (!conversation) return { operations: [] };
   const sameOwner = () => owner === host.backend && conversation === owner.state?.conversation_id && !host.sessions.switching;
-  const directory = thread => join(host.backendStateRoot, 'hot-cross-buns', 'agent-changes', fingerprint(thread));
+  const directory = thread => join(host.backendStateRoot, dataFolder(host.backendStateRoot), 'agent-changes', fingerprint(thread));
   const current = () => {
     if (!sameOwner()) throw unavailable('The conversation changed.');
   };

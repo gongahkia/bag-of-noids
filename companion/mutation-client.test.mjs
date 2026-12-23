@@ -4,12 +4,12 @@ import { mkdtemp,writeFile,rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createCompanion } from './server.mjs';
-const {chromium}=await import(process.env.HOT_CROSS_BUNS_PLAYWRIGHT_MODULE||'./node_modules/playwright/index.mjs');
+const {chromium}=await import(process.env.BAG_OF_NOIDS_PLAYWRIGHT_MODULE||'./node_modules/playwright/index.mjs');
 
 test('semantic phone controls bind review to selection, invalidate revoked grants and reconcile unknown receipts without replay', {timeout:90000},async()=>{
-  const root=await mkdtemp(join(tmpdir(),'hot-cross-buns-control-browser-')),tokenFile=join(root,'owner.token'),token='a'.repeat(64);let companion,browser,granted=true,online=true,dispatches=0,reads=0,sent,receipt;
+  const root=await mkdtemp(join(tmpdir(),'bag-of-noids-control-browser-')),tokenFile=join(root,'owner.token'),token='a'.repeat(64);let companion,browser,granted=true,online=true,dispatches=0,reads=0,sent,receipt;
   const offer={operation:'steer',scope:'subagent-001',expires_at:new Date(Date.now()+60000).toISOString(),specialist:'subagent-001'};
-  const item=d=>({target:{binding:{id:'target-'+d.repeat(32),backend:'hot_cross_buns_work',owner:'owner-'+d,generation:d.repeat(32),incarnation:'one'},label:'Work '+d,available:true,capabilities:['inspect']},run_id:'run-'+d,conversation_id:'chat-'+d,status:'running',started_at:new Date().toISOString(),observed_at:new Date().toISOString(),updated_at:new Date().toISOString(),progress:[],specialists:[],pending_approvals:0,limitations:['Fixture'],controls:granted?[offer]:[]});
+  const item=d=>({target:{binding:{id:'target-'+d.repeat(32),backend:'bag_of_noids_work',owner:'owner-'+d,generation:d.repeat(32),incarnation:'one'},label:'Work '+d,available:true,capabilities:['inspect']},run_id:'run-'+d,conversation_id:'chat-'+d,status:'running',started_at:new Date().toISOString(),observed_at:new Date().toISOString(),updated_at:new Date().toISOString(),progress:[],specialists:[],pending_approvals:0,limitations:['Fixture'],controls:granted?[offer]:[]});
   try{
     await writeFile(tokenFile,token+'\n',{mode:0o600});companion=createCompanion({binary:'',workspace:root,tokenFile,queryCatalog:async()=>({items:[]}),queryWork:async({target})=>online?{targets:target?[item(target.endsWith('a')?'a':'b')]:[item('a'),item('b')]}:{targets:[],unavailable:true},controlWork:async(mode,input)=>{
       if(mode==='check')return{authorized:granted};if(mode==='receipt'){reads++;return{receipt};}

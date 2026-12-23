@@ -1,15 +1,15 @@
 # macOS computer access
 
-HCB can give an ordinary function-calling local or cloud model access to an explicitly selected macOS app. The model reads a bounded accessibility tree and uses opaque control references to press buttons, increment/decrement supported controls or replace ordinary text fields. This path does not require image input, screenshots or OpenAI's computer protocol.
+Noids can give an ordinary function-calling local or cloud model access to an explicitly selected macOS app. The model reads a bounded accessibility tree and uses opaque control references to press buttons, increment/decrement supported controls or replace ordinary text fields. This path does not require image input, screenshots or OpenAI's computer protocol.
 
-The signed-in Codex CLI orchestrator uses these same text tools. HCB drives the
+The signed-in Codex CLI orchestrator uses these same text tools. Noids drives the
 approved app, reviews each action and requires a fresh accessibility read after
 the action.
 
 ## Use it
 
 1. Open **Settings → Computer access** in the local browser app, or use `/computer`.
-2. If setup is required, allow the runtime or its launching terminal in macOS **Privacy & Security → Accessibility**, then refresh. HCB does not change macOS permissions itself. The native driver requires a cgo-enabled macOS build.
+2. If setup is required, allow the runtime or its launching terminal in macOS **Privacy & Security → Accessibility**, then refresh. Noids does not change macOS permissions itself. The native driver requires a cgo-enabled macOS build.
 3. Open the app you want to share, choose it from the running-app list, and review the selection. The session starts paused. Set up the app and sign in privately before resuming.
 4. Resume access and review **Use for next task**. Return to the same chat and submit or queue one task. The grant is consumed by that task; it does not automatically carry into another task or chat.
 5. The agent requests approval before activating an app or acting on a control. Review the app/window, control and full replacement text. Approval returns focus to the reviewed app. After dispatch, the harness requires a successful fresh snapshot before accepting a final reply; the model must compare it with the intended outcome.
@@ -43,7 +43,7 @@ The normal `make check` runs controller, review, model routing, task-grant and b
 For native acceptance after granting Accessibility:
 
 ```sh
-HCB_DESKTOP_NATIVE_SMOKE=1 go test -v ./internal/desktop -run '^TestNativeAccessibilityAcceptance$'
+NOIDS_DESKTOP_NATIVE_SMOKE=1 go test -v ./internal/desktop -run '^TestNativeAccessibilityAcceptance$'
 ```
 
 This opt-in test compiles and opens its own temporary AppKit app, replaces its disposable field, presses its fixture button and reads the resulting value. It kills only its owned fixture process. It skips with **No access** when macOS permission is unavailable, rather than treating a fake driver as native acceptance.

@@ -8,7 +8,7 @@ export function specialistBrand(specialist) {
   return brandCatalog.find(brand => brand.specialists.includes(specialist))?.id || '';
 }
 export function brandLabel(id) { return catalog.get(id)?.label || ''; }
-// "acp" is HCB's route to coding agents over the Agent Client Protocol; people
+// "acp" is Noids' route to coding agents over the Agent Client Protocol; people
 // know them as agents, not by the protocol name.
 // Two connections to one company differ by how they connect, not by name.
 const variants = { '-responses': 'Responses API', '-cli': 'command line' };

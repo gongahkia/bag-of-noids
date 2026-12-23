@@ -1,6 +1,6 @@
 package workapp
 
-import "github.com/gongahkia/hot-cross-buns/internal/knowledge"
+import "github.com/gongahkia/bag-of-noids/internal/knowledge"
 
 type RecallStatus struct {
 	MemorySynthesisMode      string

@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 )
 
 // Opt-in acceptance uses the existing local Codex login, never the manager key.
 func TestLiveCodexFilesystemGrant(t *testing.T) {
-	report := os.Getenv("HCB_LIVE_CODEX_FILES_REPORT")
+	report := os.Getenv("NOIDS_LIVE_CODEX_FILES_REPORT")
 	if report == "" {
 		t.Skip("opt-in local Codex live filesystem acceptance")
 	}
@@ -25,7 +25,7 @@ func TestLiveCodexFilesystemGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(home, ".config", "hot-cross-buns", "config.json"))
+	data, err := os.ReadFile(filepath.Join(home, ".config", "bag-of-noids", "config.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestLiveCodexFilesystemGrant(t *testing.T) {
 	task := "This is a disposable live-filesystem acceptance test. Host-approved live directory: " + folder + ". Read the file at read_then_replace, then replace its entire contents with exactly live filesystem verified (no trailing newline). Create the file at create with exactly created through Codex (no trailing newline). Delete only the disposable file at delete. Read back the two remaining files and check the deleted path is absent. Do not modify the private checkout or any other files. Do not use network or spawn other agents. Return a concise result. Paths: " + string(targets)
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
-	result, runErr := RunSession(ctx, SessionRequest{Request: Request{Config: cfg, Source: source, Scratch: scratch, ID: "live-files", Task: task}, Store: filepath.Join(state, "hot-cross-buns", "cli-sessions"), Owner: "live-files-acceptance", Capture: "synthetic-empty-source"})
+	result, runErr := RunSession(ctx, SessionRequest{Request: Request{Config: cfg, Source: source, Scratch: scratch, ID: "live-files", Task: task}, Store: filepath.Join(state, "bag-of-noids", "cli-sessions"), Owner: "live-files-acceptance", Capture: "synthetic-empty-source"})
 	actual, _ := os.ReadFile(note)
 	newFile, _ := os.ReadFile(created)
 	_, deletedErr := os.Stat(deleted)

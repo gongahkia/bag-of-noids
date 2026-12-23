@@ -1,23 +1,23 @@
 # Durable jobs design
 
-**Interface status:** Hot Cross Buns runs as a local browser app (`make run`).
-The `hot-cross-buns job ...` shorthand below describes private backend command
+**Interface status:** Bag of Noids runs as a local browser app (`make run`).
+The `bag-of-noids job ...` shorthand below describes private backend command
 families. From a source checkout, invoke them as
-`HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job ...`;
+`BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job ...`;
 see [development instructions](DEVELOPMENT.md). There is no public CLI installation.
 
 ## Implemented boundary
 
-Hot Cross Buns does not turn the process-local terminal registry, conversation queue, or app
+Bag of Noids does not turn the process-local terminal registry, conversation queue, or app
 server into a scheduler. Those components own live resources in one process;
 they do not provide durable ownership, missed-run policy, or restart safety.
 
 Scheduled Work runs through a separate local supervisor backed by versioned job
 definitions and immutable attempt records. The user can start it in a foreground
-terminal with `hot-cross-buns job supervisor`. On macOS, `hot-cross-buns job launchagent install`
-installs an opt-in per-user service; on Linux, `hot-cross-buns job systemd install` installs
+terminal with `bag-of-noids job supervisor`. On macOS, `bag-of-noids job launchagent install`
+installs an opt-in per-user service; on Linux, `bag-of-noids job systemd install` installs
 a per-user systemd service. Both keep the supervisor running while the
-host is on and the user manager is active. Hot Cross Buns does not stretch its process-local
+host is on and the user manager is active. Bag of Noids does not stretch its process-local
 conversation queue into a scheduler.
 
 This is a product boundary. The supervisor reconciles interrupted attempts and
@@ -34,12 +34,12 @@ chat's permissions.
 
 ## Account triggers and attention in chat
 
-- Ask HCB to follow a selected Gmail thread until a named sender replies, or
+- Ask Noids to follow a selected Gmail thread until a named sender replies, or
   to prepare a follow-up after a deadline. Review the original sent time,
   sender, thread and deadline. A matching reply ends the check quietly. If the
-  deadline has passed and the thread can be read without a match, HCB prepares
+  deadline has passed and the thread can be read without a match, Noids prepares
   a required `follow-up.md` draft unless another output path was reviewed.
-- Ask HCB to watch for new inbox mail from one sender, timed meetings on a
+- Ask Noids to watch for new inbox mail from one sender, timed meetings on a
   selected Google Calendar, or new active tasks in a Todoist project. The
   default poll is every five minutes. Todoist establishes a baseline on the
   first successful poll. Meeting prep skips cancelled and all-day events and
@@ -49,7 +49,7 @@ chat's permissions.
   Ask for personalized prep to review a schedule that uses relevant saved
   decisions and preferences. The same personal context option works for
   other model-driven responsibilities.
-  Afterward, share the notes or transcript in chat and ask HCB to draft a recap
+  Afterward, share the notes or transcript in chat and ask Noids to draft a recap
   or follow-up actions. Sending and creating tasks use the exact action review.
 - Ask “What needs me?” for current reviews, due work and blockers. Ask to
   snooze a specific retained update until a stated time or set up a recurring
@@ -66,7 +66,7 @@ chat's permissions.
 The scheduler checks approved read operations and the selected account at run
 time. An unreadable source is a failed check. New account reads and scheduled
 scope changes require review. The configured orchestrator is called only when
-work is needed after a matching event. HCB owns timing, records and approvals.
+work is needed after a matching event. Noids owns timing, records and approvals.
 
 A reviewed Work schedule can enable `personal_context` in chat. Applicable
 saved profile preferences enter its normal memory budget, and bounded labels
@@ -78,7 +78,7 @@ attention digests keep their model-free execution paths.
 
 ### Choosing when to hear from a recurring task
 
-Tell HCB how to handle the first check and whose next step matters.
+Tell Noids how to handle the first check and whose next step matters.
 For instance, these two requests start from the same folder.
 
 * “Check the review folder every morning. Tell me which documents need
@@ -88,7 +88,7 @@ For instance, these two requests start from the same folder.
   silently. Then tell me whenever a document moves to the next review
   stage, even if someone else takes over.”
 
-Review the notification rule before accepting the schedule. If HCB
+Review the notification rule before accepting the schedule. If Noids
 cannot verify a reference or interpret a decision, it can still ask
 for review. A quiet run can appear in the task history without an
 inbox update. Check that history for omissions and use the feedback
@@ -148,7 +148,7 @@ using a Google OAuth connector store a SHA-256 pin of the Google account's
 OIDC subject after a live identity check. Reauthorization of the same account
 keeps the check valid; a different account stops it before connected reads.
 Older definitions retain their refresh-grant pins and still fail closed on
-grant changes. Secrets remain in Hot Cross Buns's credential store. A definition never embeds an API key,
+grant changes. Secrets remain in Bag of Noids' credential store. A definition never embeds an API key,
 bearer token, refresh token, or approval.
 
 Each invocation creates an immutable `intent.json` before model work starts,
@@ -182,10 +182,10 @@ unknown effects.
 
 ## State and ownership
 
-The supervisor owns a private subtree below Hot Cross Buns's state directory:
+The supervisor owns a private subtree below Bag of Noids' state directory:
 
 ```text
-hot-cross-buns/jobs/
+bag-of-noids/jobs/
   definitions/<job-id>.json
   history/<job-id>/<execution-id>/intent.json
   history/<job-id>/<execution-id>/events.jsonl
@@ -208,8 +208,8 @@ with the app server, but it is a different lifecycle and state owner.
 
 ## Scheduling semantics
 
-`hot-cross-buns job add ... --change-only` and `hot-cross-buns goal schedule ID ... --change-only`
-opt into a local input gate. Before each scheduled run, Hot Cross Buns hashes the
+`bag-of-noids job add ... --change-only` and `bag-of-noids goal schedule ID ... --change-only`
+opt into a local input gate. Before each scheduled run, Bag of Noids hashes the
 selected regular files, goal context and plan, visible notes, enabled skills,
 and active memories. If they exactly match the most recent successful run
 under the same job policy, it records an `unchanged` attempt and skips the
@@ -222,9 +222,9 @@ total; an oversized or non-regular source fails the check rather than claiming
 that nothing changed. `.git` is excluded. Use ordinary cron jobs for checks
 whose result depends on time passing even when local inputs stay the same.
 
-From chat, ask HCB to check one specific public HTTPS page on a recurring
+From chat, ask Noids to check one specific public HTTPS page on a recurring
 schedule and say when you want an update. The schedule review shows the exact
-page, timing, and alert condition. HCB fetches it without credentials and
+page, timing, and alert condition. Noids fetches it without credentials and
 retains the captured text as Work evidence. Identical captures skip model
 inference and stay out of the inbox. The model evaluates the notification
 condition when a new capture arrives. An inaccessible, redirected, or oversized
@@ -233,10 +233,10 @@ schedule details.
 
 For a connected workflow, select the connection in chat and review the exact
 read operations when saving the task. A draft-mode schedule can require a named
-staged output every run. HCB checks that the file exists before displaying the
+staged output every run. Noids checks that the file exists before displaying the
 run as complete, then delivers the Work bundle for review in the inbox.
 
-`hot-cross-buns goal watch ID [--task TEXT] [--artifact venue-reply.md]` creates one
+`bag-of-noids goal watch ID [--task TEXT] [--artifact venue-reply.md]` creates one
 active local watch for a goal. The supervisor polls its selected local files,
 saved context, and plan once per minute while running. A due plan step or
 `review-at` crossing also changes the watch input, even when files do not.
@@ -247,7 +247,7 @@ The watch resumes one missed check after a restart. Existing goal review
 reminders are owned by the watch while it is enabled, so one due review does
 not create a second inbox entry.
 
-`hot-cross-buns goal notifications ID` shows that goal's desktop delivery policy.
+`bag-of-noids goal notifications ID` shows that goal's desktop delivery policy.
 `--desktop off` mutes desktop alerts for that goal, while `--quiet
 22:00-08:00 --timezone Asia/Singapore` suppresses them during local quiet
 hours. `--urgent-only on` sends desktop alerts only for failed jobs and goal
@@ -297,10 +297,10 @@ live evaluation; the host only verifies the gating and review boundary.
 Completed runs also retain a short final-response summary and an output
 digest. The inbox suppresses exact repeated results under the same job policy;
 it does not attempt semantic equivalence between different phrasings.
-Use `hot-cross-buns job inbox show ENTRY_ID` to inspect a retained result and
-`hot-cross-buns job inbox rate ENTRY_ID useful|noise|wrong|clear` to record or correct
-your judgment of a surfaced job alert. `hot-cross-buns job inbox report GOAL_ID` counts
-the shown job alerts and their ratings for one goal; `hot-cross-buns goal activity GOAL_ID`
+Use `bag-of-noids job inbox show ENTRY_ID` to inspect a retained result and
+`bag-of-noids job inbox rate ENTRY_ID useful|noise|wrong|clear` to record or correct
+your judgment of a surfaced job alert. `bag-of-noids job inbox report GOAL_ID` counts
+the shown job alerts and their ratings for one goal; `bag-of-noids goal activity GOAL_ID`
 shows the same count. Reading an alert does not rate it, and quiet checks do
 not create an inbox entry. These ratings describe only alerts that were shown;
 they cannot measure missed important changes or establish alert accuracy on
@@ -314,12 +314,12 @@ and after an inbox action, including actions through `/jobs inbox ...`.
 Urgent job alerts show an explicit marker in the private command output and application inbox; a
 user rating is independent of that model-assigned label.
 
-`hot-cross-buns job quiet-audit JOB_ID` lists the newest 50 completed checks under a watch or notification agreement
+`bag-of-noids job quiet-audit JOB_ID` lists the newest 50 completed checks under a watch or notification agreement
 where the model explicitly chose quiet, along with their attempt IDs, retained
 connected-item change counts, summaries, and Work IDs. It counts every retained
 quiet decision, even when only 50 rows are displayed. After inspecting the
 underlying source and Work run, use
-`hot-cross-buns job quiet-audit JOB_ID ATTEMPT_ID missed --note 'reason'`
+`bag-of-noids job quiet-audit JOB_ID ATTEMPT_ID missed --note 'reason'`
 to record a missed important change, or `... correct` to confirm that staying
 quiet was appropriate. `... clear` removes a previous judgment. The audit
 excludes unchanged-input skips, because no new model decision was made, and
@@ -327,7 +327,7 @@ excludes alerted and failed attempts. Unreviewed checks are not assumed correct
 or missed. These user labels can support a supervised recall study only when
 the relevant quiet checks are actually reviewed; counts alone are not recall.
 
-On a recurring job's next model-evaluated run, HCB can include up to four
+On a recurring job's next model-evaluated run, Noids can include up to four
 explicit ratings or quiet-check reviews from the last 64 completed attempts
 under the same reviewed agreement. Reviews expire after 90 days. Clearing a rating or
 quiet-check review removes it from future runs. The feedback helps the job
@@ -345,9 +345,9 @@ access to the extra updates.
 
 A quiet check carries no delivery receipt. A post about one item does
 not imply that a different item was resolved. Posting means the update
-reached the HCB inbox. It says nothing about whether you read it. HCB
+reached the Noids inbox. It says nothing about whether you read it. Noids
 looks back at most 64 attempts and limits the combined summaries to
-2,400 bytes. HCB marks the comparison as partial when a limit cuts
+2,400 bytes. Noids marks the comparison as partial when a limit cuts
 off history, a post is shortened or its chat is unavailable. A missing
 receipt leaves delivery unconfirmed. It withholds this history when a
 memory withdrawal calls for screening. The model can still repeat a
@@ -375,7 +375,7 @@ To route a developer-created check's updates to an existing chat, use the privat
 launcher with that chat's exact ID:
 
 ```sh
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job add 'Weekly review' --conversation work-EXISTING_ID \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job add 'Weekly review' --conversation work-EXISTING_ID \
   --schedule '0 9 * * 1' --timezone Asia/Singapore --mode inspect \
   -- 'Review this project and report changes needing attention'
 ```
@@ -383,7 +383,7 @@ HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job add 'Weekly r
 The chat must exist in the selected profile. Its folder becomes the default
 source; an explicit `--source` must identify that same directory. Later source
 edits must preserve this binding. Updates appear in the originating chat in
-Hot Cross Buns and the companion, with separate execution conversations for each run.
+Bag of Noids and the companion, with separate execution conversations for each run.
 Opening an execution conversation does not grant it the originating chat's
 follow-up controls. The command confirms the selected chat ID after saving.
 Without `--conversation`, jobs retain their existing host inbox behavior; the
@@ -392,33 +392,33 @@ does not start the supervisor, configure remote access or send a notification
 immediately. The configured execution host still needs to stay online.
 
 ```text
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job add NAME --schedule '0 9 * * 1' --timezone Asia/Singapore \
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job add NAME --schedule '0 9 * * 1' --timezone Asia/Singapore \
   --source ./briefing --artifact brief.docx -- 'Prepare the weekly brief'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job list
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job show ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job edit ID --schedule '30 9 * * 1'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job enable|disable ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job run ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job history ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job supervisor [--notify=false]
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job status
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job stop
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job inbox [--unread]
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job inbox show ENTRY_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job inbox read ENTRY_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job inbox rate ENTRY_ID useful|noise|wrong|clear
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job inbox report GOAL_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job quiet-audit JOB_ID
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job quiet-audit JOB_ID ATTEMPT_ID missed --note 'The deadline changed'
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job quiet-audit JOB_ID ATTEMPT_ID correct
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job quiet-audit JOB_ID ATTEMPT_ID clear
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job remove ID --yes        # keeps immutable history by default
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job launchagent install    # macOS, opt-in per-user supervisor
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job launchagent status
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job launchagent remove --yes
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job systemd install        # Linux, opt-in per-user supervisor
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job systemd status
-HOT_CROSS_BUNS_INTERNAL_COMMANDS=1 go run ./cmd/hot-cross-buns job systemd remove --yes
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job list
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job show ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job edit ID --schedule '30 9 * * 1'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job enable|disable ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job run ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job history ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job supervisor [--notify=false]
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job status
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job stop
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job inbox [--unread]
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job inbox show ENTRY_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job inbox read ENTRY_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job inbox rate ENTRY_ID useful|noise|wrong|clear
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job inbox report GOAL_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job quiet-audit JOB_ID
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job quiet-audit JOB_ID ATTEMPT_ID missed --note 'The deadline changed'
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job quiet-audit JOB_ID ATTEMPT_ID correct
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job quiet-audit JOB_ID ATTEMPT_ID clear
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job remove ID --yes        # keeps immutable history by default
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job launchagent install    # macOS, opt-in per-user supervisor
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job launchagent status
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job launchagent remove --yes
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job systemd install        # Linux, opt-in per-user supervisor
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job systemd status
+BAG_OF_NOIDS_INTERNAL_COMMANDS=1 go run ./cmd/bag-of-noids job systemd remove --yes
 ```
 
 Cron uses five fields and an explicit IANA timezone. `skip` is the default
@@ -431,7 +431,7 @@ connected mutation or publish operation.
 The supervisor runs in the foreground by default. The `launchagent` and
 `systemd` commands install or remove per-user services on macOS and Linux,
 respectively. Neither enables Linux lingering or runs while the machine is off.
-`hot-cross-buns job stop` verifies
+`bag-of-noids job stop` verifies
 the private bearer token, literal loopback endpoint, PID, and instance nonce
 before requesting shutdown. Stop cancels the active Work context and joins its
 children. Startup reconciliation marks interrupted attempts for inspection; it

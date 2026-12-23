@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 

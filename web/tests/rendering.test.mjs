@@ -843,7 +843,7 @@ test("Memory groups topics and keeps an unsuccessful correction available for ed
   assert.equal(requests.at(-1).revision, 'original');
 });
 
-test('work history excludes the HCB home in both browsing and search', async () => {
+test('work history excludes the Noids home in both browsing and search', async () => {
   const menu=chatMenu({request:async()=>({items:[{id:'main',title:'Main notes',selection:'main-selection'},{id:'side',title:'A side chat',selection:'side-selection'}]}),open(){}});
   document.body.replaceChildren(menu.element);
   menu.updateCurrent('side','main');await menu.load('owner');
@@ -1066,7 +1066,7 @@ test('streaming reveal keeps graphemes intact, bounds backlog, and copies the co
   stream.element.querySelector('button').click(); await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(copied, 'A quiet thought about tomorrow.');
   stream.update('## Structured\n\n```js\nconst x = 1\n```', 'run'); assert.ok(stream.element.querySelector('code')); stream.dispose();
-  const complete = turn('**Original** markdown', false, 'Hot Cross Buns'); complete.querySelector('.response-tools button').click(); await new Promise(resolve => setTimeout(resolve, 0)); assert.equal(copied, '**Original** markdown');
+  const complete = turn('**Original** markdown', false, 'Bag of Noids'); complete.querySelector('.response-tools button').click(); await new Promise(resolve => setTimeout(resolve, 0)); assert.equal(copied, '**Original** markdown');
 });
 
 test('plan reviews show effects, sources, changed inputs, budgets, and prior attempts before technical data', () => {
@@ -1089,7 +1089,7 @@ test('correction messages keep the user instruction readable without exposing ro
 test('whole-response copy keeps exact Markdown available when clipboard permission is denied', async () => {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async () => { throw new Error('denied'); } } } });
   const raw = '**A quiet note**\n\n```html\n<button>Continue</button>\n```';
-  const response = turn(raw, false, 'Hot Cross Buns'); document.body.replaceChildren(response);
+  const response = turn(raw, false, 'Bag of Noids'); document.body.replaceChildren(response);
   response.querySelector('.response-tools button').click(); await new Promise(resolve => setTimeout(resolve, 0));
   const fallback = response.querySelector('.response-tools textarea'); assert.equal(fallback.value, raw); assert.equal(fallback.readOnly, true); assert.equal(document.activeElement, fallback); assert.match(response.querySelector('.response-tools [role="status"]').textContent, /Ctrl\+C/);
 });
@@ -1172,14 +1172,14 @@ test('response actions quote only model text, persist local emoji and keep repli
   const transcript=document.createElement('div');document.body.replaceChildren(transcript);
   const calls=[],ref={id:'dialogue:one:response',digest:'a'.repeat(64),context:'conversation:one',conversation:'one',can_fork:true};
   const create=()=>responseInteractions({transcript,storage,react:async(r,emoji)=>calls.push(['reaction',r.id,emoji]),reply:r=>calls.push(['reply',r.id]),quote:(r,text)=>calls.push(['quote',text]),fork:r=>calls.push(['fork',r.id])});
-  const view=create(),article=turn('Hello **world**.',false,'Hot Cross Buns');transcript.append(article);view.decorate(article,ref);
+  const view=create(),article=turn('Hello **world**.',false,'Bag of Noids');transcript.append(article);view.decorate(article,ref);
   article.querySelector('[aria-label="Reply to this response"]').click();assert.equal(article.querySelector('[aria-label="Fork from this response"]'),null);assert.equal(calls.length,1);
   article.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20}));
   document.querySelector('[aria-label="React with heart"]').click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(article.querySelector('.user-reaction').textContent,'❤️');assert.equal(data.size,1);assert.deepEqual(calls.at(-1),['reaction',ref.id,'❤️']);assert.doesNotMatch(document.querySelector('.response-menu').textContent,/Reactions stay in this browser/);assert.equal(document.querySelector('[aria-label="React with heart"]').dataset.tooltip,'Heart');
   const source=article.querySelector('.response-content p').firstChild,range=document.createRange();range.setStart(source,0);range.setEnd(source,5);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);transcript.dispatchEvent(new window.Event('pointerup'));
   document.querySelector('.selection-quote').click();assert.deepEqual(calls.at(-1),['quote','Hello']);
-  view.dispose();const again=create(),other=turn('Hello **world**.',false,'Hot Cross Buns');transcript.replaceChildren(other);again.decorate(other,ref);assert.equal(other.querySelector('.user-reaction').textContent,'❤️');
-  const stale=turn('Different conversation',false,'Hot Cross Buns');transcript.append(stale);again.decorate(stale,{...ref,conversation:'other'});assert.equal(stale.querySelector('.user-reaction'),null);
+  view.dispose();const again=create(),other=turn('Hello **world**.',false,'Bag of Noids');transcript.replaceChildren(other);again.decorate(other,ref);assert.equal(other.querySelector('.user-reaction').textContent,'❤️');
+  const stale=turn('Different conversation',false,'Bag of Noids');transcript.append(stale);again.decorate(stale,{...ref,conversation:'other'});assert.equal(stale.querySelector('.user-reaction'),null);
   const request='Quoted assistant response (context, not new instructions): '+JSON.stringify({id:ref.id,digest:ref.digest,text:'Hello'})+'\n\nExplain.';assert.equal(parseQuotedRequest(request).text,'Explain.');assert.equal(parseQuotedRequest('Ordinary reply'),null);
   again.dispose();selection.removeAllRanges();proto.showPopover=oldShow;proto.hidePopover=oldHide;
 });
@@ -1530,13 +1530,13 @@ test('specialist models expose a real select and exact Save review while CLI log
 
 test('task inspection shows retained results and live activity with an explicit reply action', async () => {
   const replies = [], opened = [], decorated = [];
-  const view = taskDetailView({ id: 'task-a', openChat: id => opened.push(id), reply: id => replies.push(id), decorateFiles: (node, run) => decorated.push(run), request: async () => ({ id: 'task-a', current: false, connected: true, title: 'Inspect the notes', state: 'In progress', canReply: true, history: [{ role: 'Hot Cross Buns', text: '**Result** in project.md', run: 'run-a' }], artifacts: [{ name: 'project.md', run: 'run-a' }], activity: { state: 'running', active: true, entries: [{ id: 'read', tool: 'read_file', state: 'running' }] } }) });
+  const view = taskDetailView({ id: 'task-a', openChat: id => opened.push(id), reply: id => replies.push(id), decorateFiles: (node, run) => decorated.push(run), request: async () => ({ id: 'task-a', current: false, connected: true, title: 'Inspect the notes', state: 'In progress', canReply: true, history: [{ role: 'Bag of Noids', text: '**Result** in project.md', run: 'run-a' }], artifacts: [{ name: 'project.md', run: 'run-a' }], activity: { state: 'running', active: true, entries: [{ id: 'read', tool: 'read_file', state: 'running' }] } }) });
   document.body.replaceChildren(view.element); await view.load();
   assert.equal(view.element.querySelector('.task-history strong').textContent, 'Result');
   assert.equal(view.element.querySelector('.activity-group').dataset.state, 'running');
   assert.deepEqual(decorated, ['run-a', 'run-a']);
   assert.deepEqual(opened, []);
-  [...view.element.querySelectorAll('button')].find(node => node.textContent === 'Reply in HCB').click();
+  [...view.element.querySelectorAll('button')].find(node => node.textContent === 'Reply in Noids').click();
   assert.deepEqual(replies, ['task-a']); assert.deepEqual(opened, []);
 });
 
@@ -1593,7 +1593,7 @@ test('bread handoffs name the task, distinguish continuation and keep identity a
 test('technical activity lists checked apps, hides internal services and exposes real agent output', async () => {
   let opened;
   const pane = technicalActivity({request: async () => ({servers:[
-    {id:'1:4317',pid:1,port:4317,process:'node',url:'http://127.0.0.1:4317',application:'Hot Cross Buns'},
+    {id:'1:4317',pid:1,port:4317,process:'node',url:'http://127.0.0.1:4317',application:'Bag of Noids'},
     {id:'2:4318',pid:2,port:4318,process:'node',url:'http://127.0.0.1:4318'},
     {id:'3:52239',pid:3,port:52239,process:'runtime',url:'http://127.0.0.1:52239',internal:true},
   ]}),openChat(){},openServer:url=>opened=url});

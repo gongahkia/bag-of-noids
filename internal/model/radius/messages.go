@@ -1,5 +1,5 @@
-// Package radius implements Hot Cross Buns's adapter for a pi-messages-compatible
-// gateway such as Radius. Hot Cross Buns still owns the coding-agent and tool loop.
+// Package radius implements Bag of Noids' adapter for a pi-messages-compatible
+// gateway such as Radius. Bag of Noids still owns the coding-agent and tool loop.
 package radius
 
 import (
@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/model/providerhttp"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/model/providerhttp"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 	maxResponseSize = 2 * 1024 * 1024
 )
 
-// Messages sends a normalized Hot Cross Buns turn to a pi-messages gateway.
+// Messages sends a normalized Bag of Noids turn to a pi-messages gateway.
 type Messages struct {
 	CredentialSource string
 	ProviderID       string

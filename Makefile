@@ -34,7 +34,7 @@ run: build
 update:
 	node scripts/update.mjs
 
-# Keep Hot Cross Buns running in the background while you are signed in.
+# Keep Bag of Noids running in the background while you are signed in.
 service-install: build
 	node web/service.mjs install
 
@@ -45,8 +45,8 @@ service-status:
 	node web/service.mjs status
 
 ifeq ($(shell uname -s),Darwin)
-NOTIFICATION_APP := runtime/HCBNotifications.app
-NOTIFICATION_EXECUTABLE := $(NOTIFICATION_APP)/Contents/MacOS/hcb-notifications
+NOTIFICATION_APP := runtime/NoidsNotifications.app
+NOTIFICATION_EXECUTABLE := $(NOTIFICATION_APP)/Contents/MacOS/noids-notifications
 build: $(NOTIFICATION_EXECUTABLE)
 
 $(NOTIFICATION_EXECUTABLE): native/notifications/main.swift native/notifications/Info.plist
@@ -55,8 +55,8 @@ $(NOTIFICATION_EXECUTABLE): native/notifications/main.swift native/notifications
 	xcrun swiftc -O -target "$$(uname -m)-apple-macosx13.0" native/notifications/main.swift -o "$@"
 	@codesign --force --sign - "$(NOTIFICATION_APP)"
 
-VOICE_APP := runtime/HCBVoice.app
-VOICE_EXECUTABLE := $(VOICE_APP)/Contents/MacOS/hcb-voice-popup
+VOICE_APP := runtime/NoidsVoice.app
+VOICE_EXECUTABLE := $(VOICE_APP)/Contents/MacOS/noids-voice-popup
 
 $(VOICE_EXECUTABLE): native/voice-popup/main.swift native/voice-popup/Info.plist
 	@mkdir -p "$(dir $@)"
@@ -65,8 +65,8 @@ $(VOICE_EXECUTABLE): native/voice-popup/main.swift native/voice-popup/Info.plist
 	@codesign --force --sign - "$(VOICE_APP)"
 
 # On-device transcription through macOS 26's SpeechAnalyzer. An older SDK
-# cannot build it; HCB then simply does not offer Apple on-device dictation.
-APPLE_SPEECH_EXECUTABLE := runtime/hcb-apple-speech
+# cannot build it; Noids then simply does not offer Apple on-device dictation.
+APPLE_SPEECH_EXECUTABLE := runtime/noids-apple-speech
 build: $(APPLE_SPEECH_EXECUTABLE)
 
 $(APPLE_SPEECH_EXECUTABLE): native/apple-speech/main.swift
@@ -76,16 +76,16 @@ $(APPLE_SPEECH_EXECUTABLE): native/apple-speech/main.swift
 		|| printf '%s\n' 'Skipped Apple on-device transcription: it needs the macOS 26 SDK.'
 
 # On-device Parakeet through FluidAudio, pinned in native/parakeet/Package.resolved.
-# Apple silicon only; elsewhere HCB simply does not offer Parakeet.
-PARAKEET_EXECUTABLE := runtime/hcb-parakeet
+# Apple silicon only; elsewhere Noids simply does not offer Parakeet.
+PARAKEET_EXECUTABLE := runtime/noids-parakeet
 ifeq ($(shell uname -m),arm64)
 build: $(PARAKEET_EXECUTABLE)
 endif
 
-$(PARAKEET_EXECUTABLE): native/parakeet/Package.swift native/parakeet/Package.resolved native/parakeet/Sources/hcb-parakeet/main.swift
+$(PARAKEET_EXECUTABLE): native/parakeet/Package.swift native/parakeet/Package.resolved native/parakeet/Sources/noids-parakeet/main.swift
 	@mkdir -p "$(dir $@)"
 	@swift build -c release --package-path native/parakeet \
-		&& cp native/parakeet/.build/release/hcb-parakeet "$@" \
+		&& cp native/parakeet/.build/release/noids-parakeet "$@" \
 		&& codesign --force --sign - "$@" \
 		|| printf '%s\n' 'Skipped Parakeet: its Swift package did not build.'
 
@@ -106,7 +106,7 @@ harness-check: build
 
 check: build test vet
 	node --test --test-concurrency=$(WEB_TEST_CONCURRENCY) web/tests/*.test.mjs
-	HOT_CROSS_BUNS_INDEPENDENCE_BINARY="$(CURDIR)/runtime/hot-cross-buns-runtime$(if $(filter Windows_NT,$(OS)),.exe,)" npm test --prefix app-host
+	BAG_OF_NOIDS_INDEPENDENCE_BINARY="$(CURDIR)/runtime/bag-of-noids-runtime$(if $(filter Windows_NT,$(OS)),.exe,)" npm test --prefix app-host
 	node --test scripts/google-oauth-build.test.mjs
 	node --test --test-concurrency=$(WEB_TEST_CONCURRENCY) scripts/assistant-eval/*.test.mjs
 

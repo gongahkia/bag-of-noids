@@ -1,4 +1,4 @@
-// Package steering keeps what the person told Hot Cross Buns about what to
+// Package steering keeps what the person told Bag of Noids about what to
 // raise: "less about newsletters", "always tell me about invoices", "stop
 // flagging my gym block". The brief, follow-up checks and calendar-clash
 // flags read them; "what have I told you to mute?" lists them, and each can

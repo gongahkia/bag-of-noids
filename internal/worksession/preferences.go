@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
 )
 
 type Preferences struct {

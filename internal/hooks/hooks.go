@@ -1,7 +1,7 @@
 // Package hooks runs explicitly trusted repository lifecycle hooks.
 //
 // Project hooks are executable code. A repository's tracked manifest and every
-// declared executable are hashed as one bundle, and Hot Cross Buns activates the bundle
+// declared executable are hashed as one bundle, and Bag of Noids activates the bundle
 // only when that exact hash is present in user-owned settings.
 package hooks
 
@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,12 +21,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 const (
-	manifestPath    = ".hot-cross-buns/hooks.json"
 	manifestVersion = 1
 	maxManifest     = 64 * 1024
 	maxHooks        = 64
@@ -44,7 +44,7 @@ const (
 	Verification   Event = "verification"
 )
 
-// Trust is persisted in user-owned config after `hot-cross-buns config hook trust`. Repository
+// Trust is persisted in user-owned config after `bag-of-noids config hook trust`. Repository
 // paths are canonical, and Hash is the exact active hook-bundle digest.
 type Trust struct {
 	Repository string `json:"repository"`
@@ -146,6 +146,7 @@ func CanonicalRepository(repository string) (string, error) {
 }
 
 func loadManifest(root workspace.Root) ([]activeHook, string, error) {
+	manifestPath := names.ProjectFile(root.Path(), "hooks.json")
 	contents, err := root.ReadRegularFile(manifestPath, maxManifest)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

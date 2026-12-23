@@ -1,5 +1,5 @@
 // Package chatcompletions adapts OpenAI-compatible Chat Completions APIs to
-// Hot Cross Buns's provider-independent turn contract.
+// Bag of Noids' provider-independent turn contract.
 package chatcompletions
 
 import (
@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/model/providerhttp"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/model/providerhttp"
 )
 
 const maxResponseBytes = 2 * 1024 * 1024
@@ -49,7 +49,7 @@ type Config struct {
 }
 
 // Model is a stateless adapter for OpenAI-compatible Chat Completions APIs.
-// The complete normalized conversation is sent for every turn so Hot Cross Buns owns
+// The complete normalized conversation is sent for every turn so Bag of Noids owns
 // resume state and providers do not need server-side conversation storage.
 type Model struct {
 	Config Config

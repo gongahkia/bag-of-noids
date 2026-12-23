@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/hostproc"
-	"github.com/gongahkia/hot-cross-buns/internal/patch"
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/hostproc"
+	"github.com/gongahkia/bag-of-noids/internal/patch"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
 )
 
 type SessionControl struct {
@@ -36,7 +36,7 @@ type SessionRequest struct {
 	Recover bool
 }
 
-const recoveredTask = "Hot Cross Buns restarted while you were working, so your last turn was cut off. Your checkout is as you left it and may hold half-finished edits. Inspect its current state before you change anything, then continue.\n\n"
+const recoveredTask = "Bag of Noids restarted while you were working, so your last turn was cut off. Your checkout is as you left it and may hold half-finished edits. Inspect its current state before you change anything, then continue.\n\n"
 
 // RunSession performs one assignment in a retained native conversation. The
 // native process stays live for steering/questions, then stops before trusted
@@ -296,7 +296,7 @@ func initializeSession(ctx context.Context, s *sessionLease, r Request) error {
 		if err := patch.ApplySnapshot(ctx, directory, r.Baseline); err != nil {
 			return err
 		}
-		for _, args := range [][]string{{"add", "--all"}, {"-c", "user.name=Hot Cross Buns", "-c", "user.email=hot-cross-buns@invalid", "commit", "--quiet", "--allow-empty", "-m", "selected baseline"}} {
+		for _, args := range [][]string{{"add", "--all"}, {"-c", "user.name=Bag of Noids", "-c", "user.email=bag-of-noids@invalid", "commit", "--quiet", "--allow-empty", "-m", "selected baseline"}} {
 			if _, err := git(args...); err != nil {
 				return err
 			}

@@ -155,7 +155,7 @@ func (t *Task) Access(ctx context.Context, path, access, operation, reason strin
 		}
 	}
 	if t.store.blocked(target) {
-		return "", errors.New("HCB permission, credential and execution records are outside live filesystem tools")
+		return "", errors.New("Noids permission, credential and execution records are outside live filesystem tools")
 	}
 	p, err := t.store.Get()
 	if err != nil {
@@ -216,7 +216,7 @@ func (t *Task) Access(ctx context.Context, path, access, operation, reason strin
 	if t.decide == nil {
 		return "", errors.New("live filesystem access requires a foreground permission review")
 	}
-	choice, err := t.decide(ctx, Review{Folder: folder, Path: target, Access: access, Operation: operation, Reason: reason, Revision: p.Revision, Identity: identity, FullAccessNotice: "Allow once shares this folder for this task and its delegates. Always saves this folder's requested access. Full filesystem access saves read/create/update/delete permission across the accessible filesystem for future tasks; HCB control records remain protected. OS permissions still apply."})
+	choice, err := t.decide(ctx, Review{Folder: folder, Path: target, Access: access, Operation: operation, Reason: reason, Revision: p.Revision, Identity: identity, FullAccessNotice: "Allow once shares this folder for this task and its delegates. Always saves this folder's requested access. Full filesystem access saves read/create/update/delete permission across the accessible filesystem for future tasks; Noids control records remain protected. OS permissions still apply."})
 	if err != nil {
 		return "", err
 	}

@@ -3,7 +3,7 @@ package workrun
 import (
 	"fmt"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 // A routine can narrow future calls, but cannot widen the task's tool surface

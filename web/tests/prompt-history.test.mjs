@@ -63,7 +63,7 @@ test('history leaves multiline editing, selection, composition, modifiers and lo
 test('past prompts combine retained Work and dialogue chronologically without assistant text or local commands', () => {
   const old = '2026-11-28T01:00:00Z', recent = '2026-11-28T02:00:00Z';
   assert.deepEqual(pastPrompts({
-    messages: [{ role: 'You', text: 'first', created_at: old }, { role: 'Hot Cross Buns', text: 'assistant' }, { role: 'You', text: '/settings' }],
+    messages: [{ role: 'You', text: 'first', created_at: old }, { role: 'Bag of Noids', text: 'assistant' }, { role: 'You', text: '/settings' }],
     dialogue: [{ text: 'second', created_at: recent }, { text: '  ' }],
   }), ['first', 'second']);
   assert.deepEqual(pastPrompts({}), []);

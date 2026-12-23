@@ -19,9 +19,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/auth"
-	"github.com/gongahkia/hot-cross-buns/internal/mcp"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/mcp"
 )
 
 const maxHTTPJSONBytes = 256 * 1024
@@ -89,7 +89,7 @@ type PreparedAction struct {
 
 // ExecutionEvidence records what a provider returned after an action. A
 // resource ID names the affected document or sheet; it is not a unique
-// mutation receipt. The digest identifies the response Hot Cross Buns observed, not
+// mutation receipt. The digest identifies the response Bag of Noids observed, not
 // proof that a later read will show the intended change.
 type ExecutionEvidence struct {
 	ReceiptID          string
@@ -219,7 +219,7 @@ func (r Runtime) PrepareAction(connectorID, operationID string, input json.RawMe
 		if err != nil {
 			return PreparedAction{}, err
 		}
-		target = strings.TrimRight(descriptor.Resource, "/") + "/hot-cross-buns/google-batch"
+		target = strings.TrimRight(descriptor.Resource, "/") + "/bag-of-noids/google-batch"
 	}
 	if isServiceKind(descriptor.Kind) {
 		if !(descriptor.Kind == KindGoogle && operation.ID == "batch") {
@@ -1037,7 +1037,7 @@ func (r Runtime) requestJSONWithPrecondition(ctx context.Context, descriptor Des
 		return Result{}, err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "hot-cross-buns-work/2")
+	request.Header.Set("User-Agent", "bag-of-noids-work/2")
 	if descriptor.Kind == KindGitHub {
 		request.Header.Set("Accept", "application/vnd.github+json")
 		request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -1177,7 +1177,7 @@ func (r Runtime) fetchHTTPJSON(ctx context.Context, descriptor Descriptor) (Resu
 		return Result{}, fmt.Errorf("create connector request: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "hot-cross-buns-work/1")
+	request.Header.Set("User-Agent", "bag-of-noids-work/1")
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -1227,7 +1227,7 @@ func (r Runtime) publishHTTPJSON(ctx context.Context, descriptor Descriptor, pay
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "hot-cross-buns-work/1")
+	request.Header.Set("User-Agent", "bag-of-noids-work/1")
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}

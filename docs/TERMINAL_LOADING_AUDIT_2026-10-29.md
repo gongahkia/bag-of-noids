@@ -42,7 +42,7 @@ quick actions. Existing working/form indicators and feedback saves appear
 immediately. Operation tracking clears in `finally`, handles overlapping
 operations, and only displays operations owned by the selected chat. Repeated
 unrelated snapshots do not restart the visibility delay. `NO_COLOR` and
-`HOT_CROSS_BUNS_REDUCED_MOTION=1` retain static `⋯` feedback. Labels remain readable without
+`BAG_OF_NOIDS_REDUCED_MOTION=1` retain static `⋯` feedback. Labels remain readable without
 color or motion. No progress percentages are invented.
 
 ## Ambiguous placements kept static
@@ -54,7 +54,7 @@ color or motion. No progress percentages are invented.
 - Microphone recording and spoken playback: keep their explicit phase labels
   and stop controls. Only transcription uses a loading indicator.
 - External editor/terminal handoff: the external program owns the terminal;
-  Hot Cross Buns must not draw over it.
+  Bag of Noids must not draw over it.
 - Cancellation: retain “Stopping…”; it must not look like ordinary execution.
 
 ## Navigation changes reviewed alongside loading
@@ -83,8 +83,8 @@ color or motion. No progress percentages are invented.
 
 | Severity | Location | Before | After | Reason |
 | --- | --- | --- | --- | --- |
-| Medium | `hot-cross-buns/progress.tsx`, `client.ts`, backend bridge | Several slow operations had no visible progress | Shared current-chat operation feedback with explicit backend signals | Distinguish actual work from an unresponsive interface |
-| Medium | `hot-cross-buns/files.tsx`, `path-picker.tsx`, `panel.tsx`, `transcript.tsx` | Plain loading text or no indicator | Shared Dots component at the operation's surface | Consistent motion and lifecycle |
+| Medium | `bag-of-noids/progress.tsx`, `client.ts`, backend bridge | Several slow operations had no visible progress | Shared current-chat operation feedback with explicit backend signals | Distinguish actual work from an unresponsive interface |
+| Medium | `bag-of-noids/files.tsx`, `path-picker.tsx`, `panel.tsx`, `transcript.tsx` | Plain loading text or no indicator | Shared Dots component at the operation's surface | Consistent motion and lifecycle |
 | Medium | `component/session-tabs.tsx` | Other running chats used plain status | Spinner for other actively working chats | Show concurrent work without animating retained/paused states |
 | Medium | `component/command-palette.tsx` | Mixed case; uppercasing initially broke hyphenated searches | Uppercase labels with original searchable aliases | Consistency without losing command discovery |
 | Medium | Sidebar and catalog components | Repeated branding, tight rows, fixed sidebar | Search text, row spacing and draggable divider | Reduce clutter and let users allocate width |

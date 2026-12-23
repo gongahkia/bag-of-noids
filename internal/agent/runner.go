@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/branding"
+	"github.com/gongahkia/bag-of-noids/internal/branding"
 )
 
 const defaultMaxSteps = 24
@@ -202,7 +202,7 @@ turnLoop:
 				return base
 			}
 			withFeedback := base
-			withFeedback.System += "\n\nHot Cross Buns execution diagnostics: " + feedback
+			withFeedback.System += "\n\nBag of Noids execution diagnostics: " + feedback
 			policy := ContextFor(r.Model)
 			if policy.RequestTokens(withFeedback) > policy.InputLimit() {
 				return base

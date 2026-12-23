@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/desktop"
+	"github.com/gongahkia/bag-of-noids/internal/desktop"
 )
 
 type toolAXRuntime struct {
@@ -16,7 +16,7 @@ type toolAXRuntime struct {
 
 func (*toolAXRuntime) AccessibilityTrusted() (bool, error) { return true, nil }
 func (*toolAXRuntime) FrontWindow(context.Context) (desktop.Window, error) {
-	return desktop.Window{Application: desktop.Application{BundleID: "dev.hcb.fixture"}, ID: 1, PID: 10, Width: 500, Height: 300}, nil
+	return desktop.Window{Application: desktop.Application{BundleID: "dev.noids.fixture"}, ID: 1, PID: 10, Width: 500, Height: 300}, nil
 }
 func (*toolAXRuntime) Activate(context.Context, string) error { return nil }
 func (*toolAXRuntime) ReadAccessibility(context.Context, desktop.Window) (desktop.AccessibilityTree, error) {
@@ -31,7 +31,7 @@ func TestDesktopAccessibilityActionsAlwaysReviewFullReplacement(t *testing.T) {
 		t.Run(decision.String(), func(t *testing.T) {
 			ctx := context.Background()
 			store, _ := desktop.Open(t.TempDir())
-			session, _ := store.Start(desktop.StartOptions{Apps: []desktop.Application{{BundleID: "dev.hcb.fixture"}}})
+			session, _ := store.Start(desktop.StartOptions{Apps: []desktop.Application{{BundleID: "dev.noids.fixture"}}})
 			runtime := &toolAXRuntime{}
 			controller, _ := desktop.NewController(store, runtime)
 			snapshot, err := controller.AccessibilitySnapshot(ctx, session.ID)

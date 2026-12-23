@@ -36,12 +36,12 @@ func TestChatsScopeDeletesChatsAndMemoryOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range removed {
-		if _, err := os.Stat(filepath.Join(root, "hot-cross-buns", path)); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(root, "bag-of-noids", path)); !os.IsNotExist(err) {
 			t.Fatalf("%s survived", path)
 		}
 	}
 	for _, path := range kept {
-		if _, err := os.Stat(filepath.Join(root, "hot-cross-buns", path)); err != nil {
+		if _, err := os.Stat(filepath.Join(root, "bag-of-noids", path)); err != nil {
 			t.Fatalf("%s was deleted: %v", path, err)
 		}
 	}

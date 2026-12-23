@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 )
 
 // The shortcut picker needs a narrow projection of Memory. Only an explicit

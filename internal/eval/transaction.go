@@ -3,15 +3,16 @@ package eval
 import (
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/delivery"
-	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/delivery"
+	"github.com/gongahkia/bag-of-noids/internal/snapshot"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
 )
 
 // TransactionDimension is one independently inspectable property of Work.
@@ -148,7 +149,7 @@ func historyDimension(stateRoot string, record workhistory.Record, expectedMode 
 	if record.Evidence.ArtifactManifestPath == "" {
 		problems = append(problems, "artifact manifest reference is missing")
 	}
-	wantDeliveries := filepath.Join(stateRoot, "hot-cross-buns", "delivery", record.ID)
+	wantDeliveries := filepath.Join(stateRoot, names.Data(stateRoot), "delivery", record.ID)
 	if record.Evidence.DeliveriesPath != wantDeliveries {
 		problems = append(problems, "delivery evidence reference does not match Work ID")
 	}

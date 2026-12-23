@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 // The test binary doubles as a scripted ACP agent and as the MCP relay.
@@ -23,7 +23,7 @@ func init() {
 		}
 		os.Exit(0)
 	}
-	if os.Getenv("HCB_ACP_FAKE") == "agent" {
+	if os.Getenv("NOIDS_ACP_FAKE") == "agent" {
 		fakeACPAgent()
 		os.Exit(0)
 	}
@@ -115,12 +115,12 @@ func fakeACPAgent() {
 	}
 }
 
-func TestACPAgentToolCallsSuspendIntoHCBLoopAndReasoningIsVisible(t *testing.T) {
+func TestACPAgentToolCallsSuspendIntoNoidsLoopAndReasoningIsVisible(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HCB_ACP_FAKE", "agent")
+	t.Setenv("NOIDS_ACP_FAKE", "agent")
 	model := ACPModel{Agent: ACPAgent{ID: "fake", Name: "Fake agent", Command: exe}, Relay: []string{exe, "acp-mcp-relay"}}
 	t.Cleanup(func() {
 		acpSessions.mu.Lock()
@@ -143,7 +143,7 @@ func TestACPAgentToolCallsSuspendIntoHCBLoopAndReasoningIsVisible(t *testing.T) 
 		t.Fatal(err)
 	}
 	if len(turn.ToolCalls) != 1 || turn.ToolCalls[0].Name != "find_note" || string(turn.ToolCalls[0].Arguments) != `{"q":"note"}` {
-		t.Fatalf("expected the HCB tool call to surface: %+v", turn)
+		t.Fatalf("expected the Noids tool call to surface: %+v", turn)
 	}
 	call := turn.ToolCalls[0]
 	messages = append(messages, agent.Message{Role: agent.RoleAgent, ToolCalls: []agent.ToolCall{call}},

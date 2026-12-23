@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 type taskPlanModel func(context.Context, agent.TurnRequest) (agent.Turn, error)

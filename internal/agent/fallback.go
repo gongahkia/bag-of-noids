@@ -13,7 +13,7 @@ import (
 // chosen one was unavailable.
 const EventModelFallback EventKind = "model_fallback"
 
-// NamedModel is a model with the label shown when HCB switches to it.
+// NamedModel is a model with the label shown when Noids switches to it.
 type NamedModel struct {
 	Label string
 	Model Model

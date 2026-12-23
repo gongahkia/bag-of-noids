@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/model"
 )
 
 // RememberOrchestratorModel retains explicit API model IDs across selection

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 // The HTTP trace observes client boundaries. Waiting for a response can include

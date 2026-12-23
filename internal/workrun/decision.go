@@ -2,12 +2,12 @@ package workrun
 
 import (
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 	"slices"
 	"strings"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/workhistory"
 )
 
 // resolveDecision projects the effective host policy into a display-safe route.

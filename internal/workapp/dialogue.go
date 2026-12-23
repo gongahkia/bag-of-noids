@@ -12,9 +12,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/workrun"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 // ConversationInput is the immutable envelope captured by admission. Public
@@ -197,7 +197,7 @@ func (m Model) conversationRecent() []workrun.ConversationMessage {
 		entries = append(entries, entry{intake.StartedAt, workrun.ConversationMessage{Role: "assistant", Text: intake.Greeting}})
 	}
 	for _, message := range m.messages {
-		if (message.role == "You" || message.role == "Hot Cross Buns") && message.text != "" {
+		if (message.role == "You" || message.role == "Bag of Noids") && message.text != "" {
 			role := "assistant"
 			if message.role == "You" {
 				role = "user"
@@ -354,7 +354,7 @@ func (m Model) retryDialogueAdmission(request BridgeUploadSubmission, text strin
 }
 func (m Model) admitConversation(request BridgeUploadSubmission, text string) (tea.Model, tea.Cmd) {
 	if len(m.dialogueQueue) >= 16 {
-		m.bridgeUploadResult.Error = "Hot Cross Buns has several messages to consider. Wait for a response before sending another."
+		m.bridgeUploadResult.Error = "Bag of Noids has several messages to consider. Wait for a response before sending another."
 		return m, nil
 	}
 	release := func() {}
@@ -510,7 +510,7 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 	}
 	if value.Err != nil {
 		if errors.Is(value.Err, workrun.ErrConversationDecision) {
-			return m.failConversation(turn, "Hot Cross Buns couldn’t decide how to handle this message. Your message is saved and no task was changed.")
+			return m.failConversation(turn, "Bag of Noids couldn’t decide how to handle this message. Your message is saved and no task was changed.")
 		}
 		reason := value.Err.Error()
 		var provider agent.ProviderRequestError
@@ -525,7 +525,7 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 	current.CanWork = m.config.Run != nil && (m.dialogueCanStart || m.running) && len(m.queue) < 16
 	current.AcknowledgementBlocked = current.AcknowledgementBlocked || m.acknowledgementBlocked()
 	if err := value.Decision.Validate(current); err != nil {
-		return m.failConversation(turn, "The task or available controls changed while Hot Cross Buns considered this message. Send a new message after reviewing its current state.")
+		return m.failConversation(turn, "The task or available controls changed while Bag of Noids considered this message. Send a new message after reviewing its current state.")
 	}
 	var controlID string
 	if value.Decision.Kind == "guide" || value.Decision.Kind == "stop" || value.Decision.Kind == "revise_plan" || value.Decision.Kind == "revise_action" {
@@ -544,7 +544,7 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 			}
 		}
 		if !matched {
-			return m.failConversation(turn, "That task's operation or reviewed plan changed while Hot Cross Buns considered your message. No task was changed. Review its current state before trying again.")
+			return m.failConversation(turn, "That task's operation or reviewed plan changed while Bag of Noids considered your message. No task was changed. Review its current state before trying again.")
 		}
 	}
 	decision, _ := json.Marshal(value.Decision)

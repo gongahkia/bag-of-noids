@@ -17,7 +17,7 @@ import (
 )
 
 // relay is a small Nostr relay that checks signatures and, like some public
-// ones, shows a letter only to the bun it is for.
+// ones, shows a letter only to the bag it is for.
 type relay struct {
 	mu     sync.Mutex
 	events []event
@@ -115,7 +115,7 @@ func TestBunsTalkOverRelaysThatNoneOfThemHost(t *testing.T) {
 	// One relay is always down.
 	addresses = append(addresses, "ws://127.0.0.1:1")
 	c := &clock{time.Now()}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	boxes := map[*Basket]*Nostr{}
 	for _, one := range []*Basket{a, b} {
 		box, err := one.Nostr(addresses)
@@ -124,8 +124,8 @@ func TestBunsTalkOverRelaysThatNoneOfThemHost(t *testing.T) {
 		}
 		boxes[one] = box
 	}
-	round := func(buns ...*Basket) {
-		for _, one := range buns {
+	round := func(bags ...*Basket) {
+		for _, one := range bags {
 			if err := one.Deliver(context.Background(), boxes[one], nil); err != nil {
 				t.Fatal(err)
 			}
@@ -172,7 +172,7 @@ func (n *Nostr) address() string { return publicHex(n.key) }
 func TestARelayThatThrowsLettersAwayDoesNotCount(t *testing.T) {
 	server := httptest.NewServer(&relay{forget: true})
 	t.Cleanup(server.Close)
-	box, err := bun(t, &clock{time.Now()}).Nostr([]string{"ws" + strings.TrimPrefix(server.URL, "http")})
+	box, err := bag(t, &clock{time.Now()}).Nostr([]string{"ws" + strings.TrimPrefix(server.URL, "http")})
 	if err != nil {
 		t.Fatal(err)
 	}

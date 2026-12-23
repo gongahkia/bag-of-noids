@@ -1,7 +1,7 @@
 import { localAppURL } from './public/local-url.mjs';
 
 // Linux socket listings may truncate the runtime's executable name to 15 bytes.
-const infrastructure = new Set(['hot-cross-buns-runtime', 'hot-cross-buns-', 'ollama', 'llama-server']);
+const infrastructure = new Set(['bag-of-noids-runtime', 'bag-of-noids-', 'ollama', 'llama-server']);
 const isAppCandidate = server => !server.internal && !server.application && !infrastructure.has(server.process?.toLowerCase());
 
 function permitsAncestor(value, target, ancestor) {
@@ -79,12 +79,12 @@ export async function listLocalApps(parentURL, discover, fetcher = fetch) {
 
 export async function localAppStatus(value, parentURL, discover, fetcher = fetch) {
   const url = typeof value === 'string' && value.length <= 8192 && localAppURL(value, parentURL);
-  if (!url) throw new Error('Choose an HCB app on localhost.');
+  if (!url) throw new Error('Choose a Noids app on localhost.');
   const target = new URL(url);
   const port = Number(target.port || (target.protocol === 'https:' ? 443 : 80));
   const { servers } = await discover({fresh:true});
   if (!servers.some(server => server.port === port && isAppCandidate(server))) {
-    return {state:'unavailable',message:'This app is no longer running under HCB. Start it through HCB, or open the address in your browser.'};
+    return {state:'unavailable',message:'This app is no longer running under Noids. Start it through Noids, or open the address in your browser.'};
   }
   return checkPreview(url, parentURL, fetcher, AbortSignal.timeout(2000));
 }

@@ -9,9 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/knowledge"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/knowledge"
+	"github.com/gongahkia/bag-of-noids/internal/names"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,7 +21,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/action"
 )
 
 const Version = 1
@@ -164,7 +165,7 @@ type Finish struct {
 
 type Store struct{ root string }
 
-// Open returns the private Work history store in Hot Cross Buns's existing state root.
+// Open returns the private Work history store in Bag of Noids' existing state root.
 func Open(stateDir string) (Store, error) {
 	if strings.TrimSpace(stateDir) == "" {
 		return Store{}, errors.New("work history state directory is required")
@@ -173,7 +174,7 @@ func Open(stateDir string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	root := filepath.Join(absolute, "hot-cross-buns", "work-history")
+	root := filepath.Join(absolute, names.Data(absolute), "work-history")
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return Store{}, fmt.Errorf("create Work history store: %w", err)
 	}

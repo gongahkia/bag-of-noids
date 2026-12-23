@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gongahkia/hot-cross-buns/internal/workchange"
+	"github.com/gongahkia/bag-of-noids/internal/workchange"
 )
 
 func TestLocalCLIReplayUsesVerifiedPrivateCheckout(t *testing.T) {
@@ -20,7 +20,7 @@ func TestLocalCLIReplayUsesVerifiedPrivateCheckout(t *testing.T) {
 	if err != nil || !strings.Contains(string(result.Patch), "+delegated") {
 		t.Fatalf("run: %+v %v", result, err)
 	}
-	files, err := filepath.Glob(filepath.Join(state, "hot-cross-buns", "agent-changes", "*", "*.json"))
+	files, err := filepath.Glob(filepath.Join(state, "bag-of-noids", "agent-changes", "*", "*.json"))
 	if err != nil || len(files) != 2 {
 		t.Fatalf("missing journal: %v %v", files, err)
 	}
@@ -70,7 +70,7 @@ func TestLocalCLISessionReplayUsesPreviousTurnAsBaseline(t *testing.T) {
 		}
 		request.SessionID = result.SessionID
 	}
-	files, err := filepath.Glob(filepath.Join(state, "hot-cross-buns", "agent-changes", "*", "*.json"))
+	files, err := filepath.Glob(filepath.Join(state, "bag-of-noids", "agent-changes", "*", "*.json"))
 	if err != nil || len(files) != 4 {
 		t.Fatalf("turn records: %v %v", files, err)
 	}

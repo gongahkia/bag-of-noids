@@ -21,7 +21,7 @@ async function page(url, body) {
   window.eval(source);
   const site = window.location.origin, expires = Date.now() + 10000, key = 'gate-1';
   // Replies come from the page's realm: compare them as plain data.
-  const call = async request => JSON.parse(JSON.stringify(await window.hcbPage({ key, site, expires, ...request })));
+  const call = async request => JSON.parse(JSON.stringify(await window.noidsPage({ key, site, expires, ...request })));
   assert.deepEqual(await call({ op: 'arm' }), { ok: true });
   return { window, submitted, signIn: saved => call({ op: 'sign_in', params: { credential: saved } }) };
 }

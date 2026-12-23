@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 type BrowserDispatchError struct {

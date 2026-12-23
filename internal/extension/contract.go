@@ -96,7 +96,7 @@ func compileSchema(data json.RawMessage, object bool) (*jsonschema.Schema, error
 	if !ok || object && def["type"] != nil && def["type"] != "object" {
 		return nil, errors.New("expected a JSON schema object describing the tool's value")
 	}
-	const resource = "https://hcb.invalid/schema"
+	const resource = "https://noids.invalid/schema"
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	// No file, HTTP or other external resolver. Compiling a manifest does

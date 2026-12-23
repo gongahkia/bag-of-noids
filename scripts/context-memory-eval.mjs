@@ -18,8 +18,8 @@ try {
   if (!process.env.OPENAI_API_KEY) throw Error('Load OPENAI_API_KEY; Node.js --env-file=.env is supported.');
   const report = resolve(options.report);
   mkdirSync(dirname(report), { recursive: true, mode: 0o700 });
-  const child = spawn('go', ['test', '-count=1', '-v', './cmd/hot-cross-buns', '-run', '^TestLiveDailyMemoryEvaluation$', '-timeout=30m'], {
-    cwd: root, stdio: 'inherit', env: { ...process.env, TMPDIR: realpathSync(tmpdir()), HOT_CROSS_BUNS_LIVE_DAILY_REPORT: report, HOT_CROSS_BUNS_LIVE_MEMORY_MODEL: options.model, HOT_CROSS_BUNS_LIVE_DAILY_CASE: options.case || '', HOT_CROSS_BUNS_LIVE_DAILY_WINDOW: options.window || '' },
+  const child = spawn('go', ['test', '-count=1', '-v', './cmd/bag-of-noids', '-run', '^TestLiveDailyMemoryEvaluation$', '-timeout=30m'], {
+    cwd: root, stdio: 'inherit', env: { ...process.env, TMPDIR: realpathSync(tmpdir()), BAG_OF_NOIDS_LIVE_DAILY_REPORT: report, BAG_OF_NOIDS_LIVE_MEMORY_MODEL: options.model, BAG_OF_NOIDS_LIVE_DAILY_CASE: options.case || '', BAG_OF_NOIDS_LIVE_DAILY_WINDOW: options.window || '' },
   });
   child.on('error', error => { console.error(error.message); process.exitCode = 1; });
   child.on('exit', code => { process.exitCode = code ?? 1; });

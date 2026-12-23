@@ -14,8 +14,8 @@ import (
 
 // This opt-in acceptance test only operates on its own disposable AppKit app.
 func TestNativeAccessibilityAcceptance(t *testing.T) {
-	if os.Getenv("HCB_DESKTOP_NATIVE_SMOKE") != "1" {
-		t.Skip("set HCB_DESKTOP_NATIVE_SMOKE=1 for the disposable native app acceptance test")
+	if os.Getenv("NOIDS_DESKTOP_NATIVE_SMOKE") != "1" {
+		t.Skip("set NOIDS_DESKTOP_NATIVE_SMOKE=1 for the disposable native app acceptance test")
 	}
 	runtime := DefaultRuntime()
 	trusted, err := runtime.AccessibilityTrusted()
@@ -27,13 +27,13 @@ func TestNativeAccessibilityAcceptance(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	app := filepath.Join(t.TempDir(), "HCBFixture.app")
+	app := filepath.Join(t.TempDir(), "NoidsFixture.app")
 	contents := filepath.Join(app, "Contents")
 	binary := filepath.Join(contents, "MacOS", "fixture")
 	if err := os.MkdirAll(filepath.Dir(binary), 0700); err != nil {
 		t.Fatal(err)
 	}
-	info := `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.hotcrossbuns.desktop-fixture</string><key>CFBundleExecutable</key><string>fixture</string><key>CFBundleName</key><string>HCB Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`
+	info := `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.hotcrossbuns.desktop-fixture</string><key>CFBundleExecutable</key><string>fixture</string><key>CFBundleName</key><string>Noids Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(info), 0600); err != nil {
 		t.Fatal(err)
 	}

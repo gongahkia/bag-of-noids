@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
-	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
-	"github.com/gongahkia/hot-cross-buns/internal/worksession"
-	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/actionlog"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/orchestrator"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
+	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
 // closingModel plays its turns, then the app closes during its next request.
@@ -62,7 +62,7 @@ func TestWorkResumesAfterTheAppClosesDuringAModelRequest(t *testing.T) {
 	ctx, stop := context.WithCancelCause(context.Background())
 	first := &closingModel{close: func() { stop(agent.ErrSuspended) }, turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
 		{ID: "list", Name: workactivity.TodoTool, Arguments: json.RawMessage(morningTodo)},
-		{ID: "settings", Name: "hot_cross_buns_app_inspect", Arguments: json.RawMessage(`{"topic":"model"}`)},
+		{ID: "settings", Name: "bag_of_noids_app_inspect", Arguments: json.RawMessage(`{"topic":"model"}`)},
 	}}}}
 	app := &appControllerFixture{}
 	if _, err := (Executor{App: app, Model: first, StateDir: state}).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
@@ -104,8 +104,8 @@ func TestWorkResumesAfterTheAppClosesOnAnUnansweredReview(t *testing.T) {
 	}
 	app := &appControllerFixture{review: true}
 	first := &scriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
-		{ID: "theme", Name: "hot_cross_buns_app_update", Arguments: json.RawMessage(`{"setting":"theme","value":{"theme":"mono"}}`)},
-		{ID: "after", Name: "hot_cross_buns_app_inspect", Arguments: json.RawMessage(`{"topic":"model"}`)},
+		{ID: "theme", Name: "bag_of_noids_app_update", Arguments: json.RawMessage(`{"setting":"theme","value":{"theme":"mono"}}`)},
+		{ID: "after", Name: "bag_of_noids_app_inspect", Arguments: json.RawMessage(`{"topic":"model"}`)},
 	}}}}
 	if _, err := (Executor{App: app, Model: first, StateDir: state}).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestWorkWithAttachmentsAndAFinishedChangeResumes(t *testing.T) {
 	request.MemoryContext = "Prefers tea"
 	ctx, stop := context.WithCancelCause(context.Background())
 	first := &closingModel{close: func() { stop(agent.ErrSuspended) }, turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
-		{ID: "theme", Name: "hot_cross_buns_app_update", Arguments: json.RawMessage(`{"setting":"theme","value":{"theme":"mono"}}`)},
+		{ID: "theme", Name: "bag_of_noids_app_update", Arguments: json.RawMessage(`{"setting":"theme","value":{"theme":"mono"}}`)},
 	}}}}
 	app := &appControllerFixture{}
 	if _, err := (Executor{App: app, Model: first, StateDir: state}).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
@@ -335,7 +335,7 @@ func TestCodingContinuesFromItsLastCheckoutAndPatches(t *testing.T) {
 	}
 
 	state := t.TempDir()
-	candidates := filepath.Join(state, "hot-cross-buns", "candidates", "run")
+	candidates := filepath.Join(state, "bag-of-noids", "candidates", "run")
 	if err := os.MkdirAll(candidates, 0o700); err != nil {
 		t.Fatal(err)
 	}

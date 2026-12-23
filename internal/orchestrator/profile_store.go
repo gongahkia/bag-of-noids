@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/gongahkia/bag-of-noids/internal/names"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/filelock"
-	"github.com/gongahkia/hot-cross-buns/internal/privatefs"
+	"github.com/gongahkia/bag-of-noids/internal/filelock"
+	"github.com/gongahkia/bag-of-noids/internal/privatefs"
 )
 
 var ErrAgentProfileChanged = errors.New("specialist definition changed; inspect it and try again")
@@ -26,7 +27,7 @@ func NewProfileStore(stateDir string) (ProfileStore, error) {
 		return ProfileStore{}, errors.New("specialist profile state directory is required")
 	}
 	root, err := filepath.Abs(stateDir)
-	return ProfileStore{directory: filepath.Join(root, "hot-cross-buns", "agent-profiles")}, err
+	return ProfileStore{directory: filepath.Join(root, names.Data(root), "agent-profiles")}, err
 }
 
 func (s ProfileStore) read() ([]AgentDefinition, error) {

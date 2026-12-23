@@ -3,10 +3,10 @@ package workrun
 import (
 	"context"
 	"encoding/json"
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/model"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/model"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,18 +16,18 @@ import (
 
 // Opt-in live smoke test of actual manager routing, not a statistical benchmark.
 func TestLiveSubagentManager(t *testing.T) {
-	reportPath := os.Getenv("HOT_CROSS_BUNS_LIVE_SUBAGENT_REPORT")
+	reportPath := os.Getenv("BAG_OF_NOIDS_LIVE_SUBAGENT_REPORT")
 	if reportPath == "" {
 		t.Skip("opt-in live evaluation")
 	}
 	if _, err := os.Stat(reportPath); !os.IsNotExist(err) {
 		t.Fatal("report path must be new")
 	}
-	selected := os.Getenv("HOT_CROSS_BUNS_LIVE_MODEL")
+	selected := os.Getenv("BAG_OF_NOIDS_LIVE_MODEL")
 	if selected == "" || os.Getenv("OPENAI_API_KEY") == "" {
 		t.Fatal("live model and credential required")
 	}
-	backend, err := model.New(model.Config{Provider: model.OpenAI, Model: selected, BaseURL: os.Getenv("HOT_CROSS_BUNS_LIVE_ENDPOINT")})
+	backend, err := model.New(model.Config{Provider: model.OpenAI, Model: selected, BaseURL: os.Getenv("BAG_OF_NOIDS_LIVE_ENDPOINT")})
 	if err != nil {
 		t.Fatal(err)
 	}

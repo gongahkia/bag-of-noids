@@ -1,6 +1,6 @@
 # ACP agents as the main assistant
 
-Hot Cross Buns can use installed agent CLIs that speak the
+Bag of Noids can use installed agent CLIs that speak the
 [Agent Client Protocol](https://agentclientprotocol.com) (ACP) as its main
 assistant, alongside Codex and Pi. They appear in the model picker under the
 `acp` provider: `<agent>` for the agent's own default model, or
@@ -11,18 +11,18 @@ here.
 
 ## How it works
 
-`internal/cliagent/acp_model.go` makes HCB an ACP client while HCB's own loop,
+`internal/cliagent/acp_model.go` makes Noids an ACP client while Noids' own loop,
 approvals and permissions stay in charge.
 
-- **Agent process:** HCB starts the agent (for example `opencode acp`) in an
+- **Agent process:** Noids starts the agent (for example `opencode acp`) in an
   empty scratch folder and advertises no file-system or terminal capability.
-- **HCB's tools:** HCB offers its tools to the agent as an MCP server named
-  `hot-cross-buns`. The agent reaches it through a stdio relay, the internal
+- **Noids' tools:** Noids offers its tools to the agent as an MCP server named
+  `bag-of-noids`. The agent reaches it through a stdio relay, the internal
   command `acp-mcp-relay`, which connects to a per-session loopback port with
-  a random token. Tools are listed as `hcb_<tool>`, so they cannot collide with
+  a random token. Tools are listed as `noids_<tool>`, so they cannot collide with
   built-in tools and permission requests for them can be recognised.
-- **Tool calls:** when the agent calls an HCB tool, the ACP turn is suspended
-  and the call goes back to HCB's runner as an ordinary tool call, with the
+- **Tool calls:** when the agent calls a Noids tool, the ACP turn is suspended
+  and the call goes back to Noids' runner as an ordinary tool call, with the
   usual approvals. The next turn delivers the result to the waiting MCP call
   and the agent carries on.
 - **The agent's own tools:** any permission request for a built-in tool is
@@ -42,17 +42,17 @@ approvals and permissions stay in charge.
   `session/new`, fetched in the background and cached for 10 minutes. Models
   are switched with `session/set_config_option`, or `session/set_model` for
   older agents.
-- **Off switch:** `HOT_CROSS_BUNS_ACP=off` hides all agents. Unit tests set it.
+- **Off switch:** `BAG_OF_NOIDS_ACP=off` hides all agents. Unit tests set it.
 
 ## Live check (2026-12-10)
 
 Installed with npm (Gemini CLI, Qwen Code, Copilot CLI, already OpenCode), uv
 (Mistral Vibe) and Homebrew (Goose). Each was probed with `initialize` and
 `session/new`. Signed-in agents also ran
-`TestLiveACPAgentsUseHCBToolsAndShowReasoning`: one HCB tool round trip, then
+`TestLiveACPAgentsUseNoidsToolsAndShowReasoning`: one Noids tool round trip, then
 an answer that uses its result.
 
-| Agent | Command | ACP | Signed in | HCB tool round trip | Reasoning |
+| Agent | Command | ACP | Signed in | Noids tool round trip | Reasoning |
 | --- | --- | --- | --- | --- | --- |
 | OpenCode 1.19.6 | `opencode acp` | yes | yes (free models) | passed | **Shown for reasoning models** (`opencode/deepseek-v4.1-flash-free` streamed thoughts); none from the default `opencode/big-pickle` |
 | GitHub Copilot CLI | `copilot --acp` | yes | yes | passed | **Hidden**: no thought chunks; flagged in the picker |
@@ -68,10 +68,10 @@ The picker's processing note shows each agent's status: "Reasoning hidden",
 To check another agent after signing in to it:
 
 ```sh
-HOT_CROSS_BUNS_LIVE_ACP=gemini,qwen go test -run TestLiveACP -v ./internal/cliagent
+BAG_OF_NOIDS_LIVE_ACP=gemini,qwen go test -run TestLiveACP -v ./internal/cliagent
 ```
 
-Set `HOT_CROSS_BUNS_LIVE_ACP_MODEL_<AGENT>` to pick a model. Then update
+Set `BAG_OF_NOIDS_LIVE_ACP_MODEL_<AGENT>` to pick a model. Then update
 `Reasoning` in `ACPAgents` and this table.
 
 ## In the app
@@ -79,7 +79,7 @@ Set `HOT_CROSS_BUNS_LIVE_ACP_MODEL_<AGENT>` to pick a model. Then update
 Agents appear in the model picker under **Agents**, labelled by agent and
 model ("OpenCode · big-pickle"). Each agent's model list is fetched in the
 background the first time the picker lists it and cached in
-`<state>/hot-cross-buns/acp-models.json` for ten minutes, so the first open
+`<state>/bag-of-noids/acp-models.json` for ten minutes, so the first open
 shows only the agent's default model.
 
 Local Only was removed with local models on 17 December 2026. Codex and every
@@ -88,7 +88,7 @@ from an older profile is ignored.
 
 Live app check (2026-12-10, isolated profile, synthetic notes): with
 `OpenCode · deepseek-v4.1-flash-free`, "when does my Lisbon flight leave?"
-listed and read `notes/trip.md` through HCB's own tools, showed a live
+listed and read `notes/trip.md` through Noids' own tools, showed a live
 **Thinking** row, raised one memory-save review, and answered correctly. A web
 question raised web-access reviews with all three buttons; **Always allow**
 added the exact sites to Settings → Permissions → Allowed, a new site asked
@@ -99,4 +99,4 @@ again, and **Ask again** removed the rule.
 - Images are not sent to ACP agents.
 - Structured output is requested in the prompt; the agent is not forced to
   follow a schema.
-- Context limits are the agent's own; HCB assumes 128k when budgeting.
+- Context limits are the agent's own; Noids assumes 128k when budgeting.

@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gongahkia/hot-cross-buns/internal/action"
-	"github.com/gongahkia/hot-cross-buns/internal/agent"
-	"github.com/gongahkia/hot-cross-buns/internal/artifact"
-	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
-	"github.com/gongahkia/hot-cross-buns/internal/mcp"
-	"github.com/gongahkia/hot-cross-buns/internal/sandbox"
-	"github.com/gongahkia/hot-cross-buns/internal/tools"
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/cliagent"
+	"github.com/gongahkia/bag-of-noids/internal/mcp"
+	"github.com/gongahkia/bag-of-noids/internal/sandbox"
+	"github.com/gongahkia/bag-of-noids/internal/tools"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,7 +49,7 @@ func mcpArgs(tool string) json.RawMessage {
 }
 func TestForegroundMCPReadsAndPollsWithinOneNormalChatSession(t *testing.T) {
 	app := &mcpAppFixture{session: &mcpSessionFixture{}}
-	model := &scriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{{ID: "discover", Name: "hot_cross_buns_mcp", Arguments: json.RawMessage(`{"operation":"discover","server":"sagasu"}`)}}}, {ToolCalls: []agent.ToolCall{{ID: "read", Name: "hot_cross_buns_mcp", Arguments: mcpArgs("list_bookings")}}}, {ToolCalls: []agent.ToolCall{{ID: "poll", Name: "hot_cross_buns_mcp", Arguments: mcpArgs("wait_operation")}}}, {Text: "Live booking result."}}}
+	model := &scriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{{ID: "discover", Name: "bag_of_noids_mcp", Arguments: json.RawMessage(`{"operation":"discover","server":"sagasu"}`)}}}, {ToolCalls: []agent.ToolCall{{ID: "read", Name: "bag_of_noids_mcp", Arguments: mcpArgs("list_bookings")}}}, {ToolCalls: []agent.ToolCall{{ID: "poll", Name: "bag_of_noids_mcp", Arguments: mcpArgs("wait_operation")}}}, {Text: "Live booking result."}}}
 	reviews := 0
 	_, e := (Executor{App: app, Model: model, StateDir: t.TempDir()}).Execute(context.Background(), Request{ForegroundApp: true, SourcePath: t.TempDir(), Mode: action.Inspect, Contract: artifact.InspectionContract(), Objective: "List upcoming bookings", DisableDelegation: true, MaxSteps: 6, ApproveAppChange: func(_ context.Context, preview any) (bool, error) {
 		reviews++
@@ -136,7 +136,7 @@ func TestMCPStartupFailureCanDelegateDiagnosisToConfiguredCodex(t *testing.T) {
 	}
 	t.Setenv("FIXTURE_API_KEY", "synthetic-key")
 	app := &mcpAppFixture{issue: errors.New("MCP interpreter is missing")}
-	model := &scriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{{ID: "discover", Name: "hot_cross_buns_mcp", Arguments: json.RawMessage(`{"operation":"discover","server":"sagasu"}`)}}}, {ToolCalls: []agent.ToolCall{{ID: "repair", Name: "start_agent", Arguments: json.RawMessage(`{"agent":"cli_codex","continue":"","task":"read-only fixture: Diagnose the local MCP setup failure read-only. Do not install, change files, or read credentials."}`)}}}, {ToolCalls: []agent.ToolCall{{ID: "await", Name: "await_agent", Arguments: json.RawMessage(`{"id":"subagent-001"}`)}}}, {Text: "Diagnosis completed."}, {Text: "Diagnosis completed; no uncertain action was replayed."}}}
+	model := &scriptedModel{turns: []agent.Turn{{ToolCalls: []agent.ToolCall{{ID: "discover", Name: "bag_of_noids_mcp", Arguments: json.RawMessage(`{"operation":"discover","server":"sagasu"}`)}}}, {ToolCalls: []agent.ToolCall{{ID: "repair", Name: "start_agent", Arguments: json.RawMessage(`{"agent":"cli_codex","continue":"","task":"read-only fixture: Diagnose the local MCP setup failure read-only. Do not install, change files, or read credentials."}`)}}}, {ToolCalls: []agent.ToolCall{{ID: "await", Name: "await_agent", Arguments: json.RawMessage(`{"id":"subagent-001"}`)}}}, {Text: "Diagnosis completed."}, {Text: "Diagnosis completed; no uncertain action was replayed."}}}
 	out, e := (Executor{App: app, Model: model, StateDir: realTempDir(t)}).Execute(context.Background(), Request{ForegroundApp: true, SourcePath: realTempDir(t), Mode: action.Inspect, Contract: artifact.InspectionContract(), Objective: "Diagnose the MCP connection failure using configured Codex", ExternalAgents: []cliagent.Config{{Kind: "codex", Executable: exe, APIKeyEnv: "FIXTURE_API_KEY", TimeoutSeconds: 10}}, MaxSteps: 8})
 	if e != nil {
 		t.Fatal(e)
@@ -167,7 +167,7 @@ func TestMCPRepairCanSwitchFromBlockedCopilotToConfiguredCodex(t *testing.T) {
 	t.Setenv("FIXTURE_API_KEY", "synthetic-key")
 	app := &mcpAppFixture{issue: errors.New("MCP setup failure")}
 	model := &scriptedModel{turns: []agent.Turn{
-		{ToolCalls: []agent.ToolCall{{ID: "discover", Name: "hot_cross_buns_mcp", Arguments: json.RawMessage(`{"operation":"discover","server":"sagasu"}`)}}},
+		{ToolCalls: []agent.ToolCall{{ID: "discover", Name: "bag_of_noids_mcp", Arguments: json.RawMessage(`{"operation":"discover","server":"sagasu"}`)}}},
 		{ToolCalls: []agent.ToolCall{{ID: "catalog", Name: "list_agents", Arguments: json.RawMessage(`{}`)}}},
 		{ToolCalls: []agent.ToolCall{{ID: "copilot", Name: "start_agent", Arguments: json.RawMessage(`{"agent":"cli_copilot","continue":"","task":"Inspect local MCP setup read-only."}`)}}},
 		{ToolCalls: []agent.ToolCall{{ID: "wait-copilot", Name: "await_agent", Arguments: json.RawMessage(`{"id":"subagent-001"}`)}}},

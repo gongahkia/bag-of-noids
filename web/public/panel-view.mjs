@@ -108,7 +108,7 @@ export function panelNodes(panel, deps) {
     const link = element('button', undefined, 'quiet option');
     link.type = 'button';
     link.dataset.label = 'Share tabs with the browser extension';
-    link.append(icon('globe'), 'Share tabs with the browser extension', element('small', 'Use tabs from your own Chromium through the Hot Cross Buns side panel.'));
+    link.append(icon('globe'), 'Share tabs with the browser extension', element('small', 'Use tabs from your own Chromium through the Bag of Noids side panel.'));
     link.addEventListener('click', sharing.enter);
     nodes.push(element('h3', 'Your browser'), link);
   }

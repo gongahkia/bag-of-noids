@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gongahkia/hot-cross-buns/internal/keychain"
+	"github.com/gongahkia/bag-of-noids/internal/keychain"
 )
 
 type clock struct{ at time.Time }
 
-func bun(t *testing.T, c *clock) *Basket {
+func bag(t *testing.T, c *clock) *Basket {
 	t.Helper()
 	b, err := Open(t.TempDir(), keychain.Directory(t.TempDir()))
 	if err != nil {
@@ -22,9 +22,9 @@ func bun(t *testing.T, c *clock) *Basket {
 	return b
 }
 
-func deliver(t *testing.T, box Mailbox, free Answerer, buns ...*Basket) {
+func deliver(t *testing.T, box Mailbox, free Answerer, bags ...*Basket) {
 	t.Helper()
-	for _, b := range buns {
+	for _, b := range bags {
 		if err := b.Deliver(context.Background(), box, free); err != nil {
 			t.Fatal(err)
 		}
@@ -40,7 +40,7 @@ func view(t *testing.T, b *Basket) View {
 	return v
 }
 
-// pair puts two buns in one basket and returns each one's ID for the other.
+// pair puts two bags in one basket and returns each one's ID for the other.
 func pair(t *testing.T, box Mailbox, a, b *Basket) (bForA, aForB string) {
 	t.Helper()
 	code, err := a.Invite("Ana")
@@ -82,7 +82,7 @@ func mailboxOf(t *testing.T, b *Basket, id string) string {
 
 func TestQuestionWaitsForThePersonAndIsAnsweredOnce(t *testing.T) {
 	c, box := &clock{time.Now()}, &Memory{}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	_, ana := pair(t, box, a, b)
 	if _, err := b.Send(ana, Request{Kind: Question, Text: "Which cafe did you like?"}); err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestQuestionWaitsForThePersonAndIsAnsweredOnce(t *testing.T) {
 
 func TestFreeTimeIsAnsweredOnlyWhenAllowedAndShowsTimesOnly(t *testing.T) {
 	c, box := &clock{time.Now().UTC().Truncate(time.Hour)}, &Memory{}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	ben, ana := pair(t, box, a, b)
 	free := func(_ context.Context, r Request) (Response, error) {
 		start := r.Start
@@ -151,7 +151,7 @@ func TestFreeTimeIsAnsweredOnlyWhenAllowedAndShowsTimesOnly(t *testing.T) {
 
 func TestInviteWorksOnceAndRunsOut(t *testing.T) {
 	c, box := &clock{time.Now()}, &Memory{}
-	a, b, other := bun(t, c), bun(t, c), bun(t, c)
+	a, b, other := bag(t, c), bag(t, c), bag(t, c)
 	code, err := a.Invite("Ana")
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestInviteWorksOnceAndRunsOut(t *testing.T) {
 
 func TestMailboxCannotReadChangeRepeatOrRedirectLetters(t *testing.T) {
 	c, box := &clock{time.Now()}, &Memory{}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	_, ana := pair(t, box, a, b)
 	if _, err := b.Send(ana, Request{Kind: Question, Text: "private words"}); err != nil {
 		t.Fatal(err)
@@ -197,11 +197,11 @@ func TestMailboxCannotReadChangeRepeatOrRedirectLetters(t *testing.T) {
 	if got := view(t, a).Incoming; len(got) != 1 {
 		t.Fatalf("a changed or repeated letter counted: %d", len(got))
 	}
-	stranger := bun(t, c)
+	stranger := bag(t, c)
 	deliver(t, box, nil, stranger)
 	if err := stranger.change(func(me identity, saved *book) error {
 		if _, err := me.open(letter); err == nil {
-			t.Error("another bun opened the letter")
+			t.Error("another bag opened the letter")
 		}
 		return stranger.post(me, saved, view(t, b).Friends[0].Keys, message{Kind: "ask", Request: &Request{Kind: Question, Text: "Hello"}})
 	}); err != nil {
@@ -215,7 +215,7 @@ func TestMailboxCannotReadChangeRepeatOrRedirectLetters(t *testing.T) {
 
 func TestDailyLimitAndRemoval(t *testing.T) {
 	c, box := &clock{time.Now()}, &Memory{}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	ben, ana := pair(t, box, a, b)
 	if err := a.SetRule(ben, Question, Never); err != nil {
 		t.Fatal(err)
@@ -249,7 +249,7 @@ func TestDailyLimitAndRemoval(t *testing.T) {
 
 func TestDefaultsShareLittleAndPlansWaitForThePerson(t *testing.T) {
 	c, box := &clock{time.Now().UTC().Truncate(time.Hour)}, &Memory{}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	ben, ana := pair(t, box, a, b)
 	answer := func(_ context.Context, r Request) (Response, error) {
 		switch r.Kind {
@@ -282,7 +282,7 @@ func TestDefaultsShareLittleAndPlansWaitForThePerson(t *testing.T) {
 
 func TestDeletingQuestionsKeepsTheFriends(t *testing.T) {
 	c, box := &clock{time.Now().UTC()}, &Memory{}
-	a, b := bun(t, c), bun(t, c)
+	a, b := bag(t, c), bag(t, c)
 	_, ana := pair(t, box, a, b)
 	if _, err := b.Send(ana, Request{Kind: Question, Text: "Lunch?"}); err != nil {
 		t.Fatal(err)

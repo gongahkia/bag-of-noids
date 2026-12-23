@@ -2,7 +2,7 @@
 
 Memory synthesis defaults to **Automatic**. Once the profile has at least
 40 eligible saved memories/notes, or 32 KiB of eligible saved text, the existing
-local supervisor can run a background pass. It checks once a minute while HCB
+local supervisor can run a background pass. It checks once a minute while Noids
 is running. This does not create another service or require Claude.
 
 Settings → Memory & privacy offers three modes:

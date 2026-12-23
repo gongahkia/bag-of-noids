@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestParakeetHelperProcess stands in for hcb-parakeet. It is a process
+// TestParakeetHelperProcess stands in for noids-parakeet. It is a process
 // fixture, not a claim that Parakeet recognized speech.
 func TestParakeetHelperProcess(t *testing.T) {
 	args := os.Args
@@ -46,7 +46,7 @@ func TestParakeetDownloadsOnRequestAndTranscribesWithoutCredentials(t *testing.T
 		t.Skip("Unix fixture launcher")
 	}
 	executable, _ := os.Executable()
-	helper := filepath.Join(t.TempDir(), "hcb-parakeet")
+	helper := filepath.Join(t.TempDir(), "noids-parakeet")
 	if err := os.WriteFile(helper, []byte("#!/bin/sh\nexec "+shellTestQuote(executable)+" -test.run=TestParakeetHelperProcess -- \"$@\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -74,16 +74,16 @@ func TestParakeetDownloadsOnRequestAndTranscribesWithoutCredentials(t *testing.T
 	}
 }
 
-// With HCB_TEST_PARAKEET_MODELS naming a folder where v3 was downloaded, this
+// With NOIDS_TEST_PARAKEET_MODELS naming a folder where v3 was downloaded, this
 // transcribes a sentence spoken by the system voice with the real model.
 func TestParakeetTranscribesARealRecordingOnDevice(t *testing.T) {
-	models := os.Getenv("HCB_TEST_PARAKEET_MODELS")
-	helper, _ := filepath.Abs("../../runtime/hcb-parakeet")
+	models := os.Getenv("NOIDS_TEST_PARAKEET_MODELS")
+	helper, _ := filepath.Abs("../../runtime/noids-parakeet")
 	if models == "" {
-		t.Skip("set HCB_TEST_PARAKEET_MODELS to a folder with Parakeet v3 downloaded")
+		t.Skip("set NOIDS_TEST_PARAKEET_MODELS to a folder with Parakeet v3 downloaded")
 	}
 	if _, err := os.Stat(helper); err != nil {
-		t.Skip("hcb-parakeet is not built")
+		t.Skip("noids-parakeet is not built")
 	}
 	wav := filepath.Join(t.TempDir(), "spoken.wav")
 	if err := exec.Command("say", "-o", wav, "--data-format=LEI16@16000", "Book a table for two on Friday.").Run(); err != nil {

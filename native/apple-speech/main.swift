@@ -1,8 +1,8 @@
-// hcb-apple-speech: on-device transcription through macOS 26's SpeechAnalyzer.
+// noids-apple-speech: on-device transcription through macOS 26's SpeechAnalyzer.
 //
-//   hcb-apple-speech status     [--locale en-SG]   → JSON on stdout
-//   hcb-apple-speech install    [--locale en-SG]   → JSON on stdout, after Apple's model is installed
-//   hcb-apple-speech transcribe [--locale en-SG]   < 16 kHz mono WAV → text on stdout
+//   noids-apple-speech status     [--locale en-SG]   → JSON on stdout
+//   noids-apple-speech install    [--locale en-SG]   → JSON on stdout, after Apple's model is installed
+//   noids-apple-speech transcribe [--locale en-SG]   < 16 kHz mono WAV → text on stdout
 //
 // Recordings never leave this Mac. The WAV is written to a private temporary
 // file only because SpeechAnalyzer reads audio files, and it is removed before
@@ -27,7 +27,7 @@ struct AppleSpeech {
   static func main() async {
     do {
       let arguments = Array(CommandLine.arguments.dropFirst())
-      guard let action = arguments.first else { throw Failure(code: 2, message: "usage: hcb-apple-speech status|install|transcribe [--locale tag]") }
+      guard let action = arguments.first else { throw Failure(code: 2, message: "usage: noids-apple-speech status|install|transcribe [--locale tag]") }
       var requested = Locale.current
       if arguments.count == 3, arguments[1] == "--locale" {
         let tag = arguments[2]
@@ -90,7 +90,7 @@ struct AppleSpeech {
       input.append(chunk)
       if input.count > maxInputBytes { throw Failure(code: 6, message: "recording is too large") }
     }
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("hcb-apple-speech-" + UUID().uuidString, isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("noids-apple-speech-" + UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
     defer { try? FileManager.default.removeItem(at: directory) }
     let file = directory.appendingPathComponent("recording.wav")

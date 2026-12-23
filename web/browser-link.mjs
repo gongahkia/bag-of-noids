@@ -34,7 +34,7 @@ function chatView(binding) {
   const messages = [], seen = new Set();
   const add = (role, text, time) => {
     if (!text || typeof text !== 'string') return;
-    const value = safeText(text) + (text.length > 4000 ? '\n… Open the full reply in Hot Cross Buns.' : '');
+    const value = safeText(text) + (text.length > 4000 ? '\n… Open the full reply in Bag of Noids.' : '');
     const at = time || '';
     const key = JSON.stringify([role, value, at]);
     if (seen.has(key)) return;
@@ -46,13 +46,13 @@ function chatView(binding) {
   for (const { type, value: row } of items) {
     if (type === 'talk') {
       add('You', row.text, row.created_at);
-      add('HCB', row.response, row.updated_at || row.created_at);
-      add('HCB', row.task_result, row.updated_at || row.created_at);
-      if (row.issue || row.state === 'failed') add('HCB', 'Message failed. See the original chat for details before retrying.', row.updated_at || row.created_at);
+      add('Noids', row.response, row.updated_at || row.created_at);
+      add('Noids', row.task_result, row.updated_at || row.created_at);
+      if (row.issue || row.state === 'failed') add('Noids', 'Message failed. See the original chat for details before retrying.', row.updated_at || row.created_at);
     } else if (type === 'update') {
       if (row.delivered) add('Update', [row.title, row.summary, row.next_step].filter(Boolean).join('\n'), row.created_at);
-    } else if (row.result?.kind !== 'approval' && ['You', 'Hot Cross Buns', 'Assistant'].includes(row.role)) {
-      add(row.role === 'You' ? 'You' : 'HCB', row.text, row.created_at);
+    } else if (row.result?.kind !== 'approval' && ['You', 'Bag of Noids', 'Assistant'].includes(row.role)) {
+      add(row.role === 'You' ? 'You' : 'Noids', row.text, row.created_at);
     }
   }
   const last = state.running && state.activity?.entries?.at(-1);
@@ -79,7 +79,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
   const bound = binding => binding && binding.owner === host.backend && !binding.owner.closed &&
     binding.context === host.context && !host.sessions.switching;
   const current = () => controller?.session;
-  const env = { ...host.env, HOT_CROSS_BUNS_STATE_DIR: host.backendStateRoot, HOT_CROSS_BUNS_INTERNAL_COMMANDS: '1' };
+  const env = { ...host.env, BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot, BAG_OF_NOIDS_INTERNAL_COMMANDS: '1' };
   const invoke = args => helper(host.binary, ['browser', ...args], {
     cwd: host.workspace, env, maxBytes: 4096, signal: AbortSignal.timeout(25000),
   });
@@ -246,7 +246,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       try { site = new URL(url); } catch { fail('Choose a valid site.'); }
       if (site.origin !== url || !/^tab-[a-z0-9-]{8,60}$/.test(id) ||
           !['https:', 'http:'].includes(site.protocol) || Number(site.port) === port && ['127.0.0.1', '[::1]', 'localhost'].includes(site.hostname)) {
-        fail('Share only site origins outside the HCB control page.');
+        fail('Share only site origins outside the Noids control page.');
       }
       return { id, url };
     });
@@ -431,7 +431,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     return serialized(async () => {
       if (!bound(binding) || binding !== peer) denied();
       if (binding.submitted.has(body.id)) fail('Check the chat before sending this message again.');
-      if (active() || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval) fail('Finish the current review or task in Hot Cross Buns.');
+      if (active() || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval) fail('Finish the current review or task in Bag of Noids.');
       if (body.useTabs && (!current() || controller.blocked || controller.uploading || current().id !== body.session || controller.policy !== body.policy)) {
         fail('Resume sharing and confirm the current tabs and sites.');
       }
@@ -440,7 +440,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       binding.submitted.add(body.id);
       try {
         await binding.owner.submitBrowserTask(frame, body.useTabs ? current().id : '', body.useTabs ? controller.policy : '');
-      } catch { fail('Check the conversation in Hot Cross Buns before sending again.'); }
+      } catch { fail('Check the conversation in Bag of Noids before sending again.'); }
       return { accepted: true };
     });
   }
@@ -451,7 +451,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     return serialized(async () => {
       if (!bound(binding) || binding !== peer) denied();
       if (!current() || controller.blocked || controller.uploading) fail('Resume sharing and confirm the current tabs and sites.');
-      if (active() || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval) fail('Finish the current review or task in Hot Cross Buns.');
+      if (active() || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval) fail('Finish the current review or task in Bag of Noids.');
       const item = binding.owner.state?.queue?.find(entry => entry.id === body.id);
       if (!item?.can_resume || item.needs !== 'browser') fail('This task has already continued or changed.');
       host.mutable();
@@ -532,7 +532,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       expire();
       if (!extensionOrigin(origin)) denied();
       if (body.op === 'request') {
-        if (peer) fail('Hot Cross Buns is already connected to a browser panel.', 409);
+        if (peer) fail('Bag of Noids is already connected to a browser panel.', 409);
         // Never let a second extension take over a request the person may be answering.
         if (asking && asking.origin !== origin && !asking.answer && asking.until > now()) fail('Another browser panel is waiting to connect.');
         if (!asking || asking.origin !== origin || asking.answer || asking.until <= now()) {
@@ -543,7 +543,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       }
       if (body.op === 'claim') {
         if (!asking || asking.origin !== origin || !equal(body.request, asking.id) || asking.until <= now()) denied();
-        if (asking.answer === 'deny') { asking = undefined; changed(); fail('Connection declined in Hot Cross Buns.', 403); }
+        if (asking.answer === 'deny') { asking = undefined; changed(); fail('Connection declined in Bag of Noids.', 403); }
         if (!asking.answer) return { waiting: true };
         const granted = asking.answer;
         asking = undefined;

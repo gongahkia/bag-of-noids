@@ -1,6 +1,6 @@
 # Setup
 
-How Hot Cross Buns gets connected, as of 17 December 2026. It works through
+How Bag of Noids gets connected, as of 17 December 2026. It works through
 a coding subscription you already pay for (Codex on a ChatGPT plan, Claude
 Code on a Claude plan, or Pi), or an API key. There are no local chat models
 (removed 17 December 2026); local Whisper voice stays.
@@ -8,7 +8,7 @@ Code on a Claude plan, or Pi), or an API key. There are no local chat models
 ## Gmail and Google Calendar through the subscription
 
 Gmail and Google Calendar are reached through the signed-in Codex CLI's own
-connected apps, not through a Google Cloud project of yours. HCB never holds
+connected apps, not through a Google Cloud project of yours. Noids never holds
 a Google credential: Codex signs in, and you connect Gmail and Calendar once
 in Codex (`/plugins`, or ChatGPT's connected apps).
 
@@ -21,7 +21,7 @@ in Codex (`/plugins`, or ChatGPT's connected apps).
   `codex_apps` tools (`mcpServerStatus/list`) and calls one directly
   (`mcpServer/tool/call`) in an ephemeral read-only thread. Every connector
   runtime in the app gets the bridge.
-- Connections → "Use your subscription's Gmail and Calendar" (or `hot-cross-buns
+- Connections → "Use your subscription's Gmail and Calendar" (or `bag-of-noids
   setup use-subscription-google`, or asking in the chat) adds the two
   connections. They hold no credential.
 
@@ -33,12 +33,12 @@ real call. So the self-test makes one real read-only call per service
 (`gmail.get_profile` or `gmail.list_labels`; `google_calendar.get_profile`
 or `google_calendar.list_calendars`) and reports only whether it worked and
 how to fix it, never account data (`checkSubscriptionConnectors`). It runs
-from `hot-cross-buns setup check --google --json`, from the setup checklist,
+from `bag-of-noids setup check --google --json`, from the setup checklist,
 and when the assistant is asked whether Gmail or the calendar works
 (inspection topic `setup`).
 
 This is a deliberate deviation from "ask the model to try a read": a fixed
-read by HCB itself is deterministic, costs no model turn, and cannot be
+read by Noids itself is deterministic, costs no model turn, and cannot be
 talked into reporting success.
 
 Open: Claude Code subscriptions are not bridged yet. The plan is to allow
@@ -66,7 +66,7 @@ installed and signed in (`web/coding-clis.mjs`). Detection reads status only,
 never tokens: `codex login status`, `claude auth status`, and whether Pi's
 `~/.pi/agent/auth.json` holds a sign-in. "Sign in" starts the tool's own
 sign-in: Codex opens the browser; Claude Code and Pi open a Terminal window.
-HCB never sees a password. The page re-checks every few seconds while a
+Noids never sees a password. The page re-checks every few seconds while a
 sign-in is under way. Laptop only (op `coding-clis`).
 
 ## Voice without keys
@@ -74,11 +74,11 @@ sign-in is under way. Laptop only (op `coding-clis`).
 Live voice needs no key: a voice conversation uses local Whisper for what you
 say and this computer's own voices for replies. ElevenLabs is optional. Add a
 key (and, optionally, a voice ID) in Settings → Voice; it is stored in the
-macOS Keychain under the service `hot-cross-buns` (`web/secrets.mjs`), written
+macOS Keychain under the service `bag-of-noids` (`web/secrets.mjs`), written
 through `security -i` on standard input so it never appears in a process
 list, a log or a file, and never shown again. `ELEVENLABS_API_KEY` in the
 environment still works. Tests use a private folder
-(`HCB_TEST_SECRETS_DIR`), never the Keychain. Laptop only (op `voice-key`).
+(`NOIDS_TEST_SECRETS_DIR`), never the Keychain. Laptop only (op `voice-key`).
 
 ## The setup checklist
 
@@ -94,7 +94,7 @@ does it:
 A step that becomes true disappears. Dismiss leaves a step alone for as long
 as it stays the same (`followups.mjs`), so you are asked once. The Gmail and
 Calendar read runs at most every six hours, or at once after a setup change.
-`hot-cross-buns setup check --json` reports what the checklist sees.
+`bag-of-noids setup check --json` reports what the checklist sees.
 
 ## Offering the daily brief
 
@@ -123,11 +123,11 @@ Ask in the chat ("connect Linear"). The assistant:
    file as before. An existing connector credential moves to the Keychain
    the next time the file is written. If the Keychain cannot be read, the
    connection reads as signed out; the placeholder is never written over the
-   real secret. Tests use a private folder (`HCB_TEST_SECRETS_DIR`).
+   real secret. Tests use a private folder (`NOIDS_TEST_SECRETS_DIR`).
 4. Proves it works (action `prove`): the tool list, then one real read or
    search with real arguments. The assistant says it works only when
    `verified` is true. Actions through the connection still wait for your
    exact approval.
 
 Tests: `TestConnectorSecretsLeaveTheFileAndComeBack` (internal/auth) and
-`TestConnectorSourcesLookBeforeBuilding` (cmd/hot-cross-buns).
+`TestConnectorSourcesLookBeforeBuilding` (cmd/bag-of-noids).

@@ -1,4 +1,4 @@
-# Hot Cross Buns terminal migration plan
+# Bag of Noids terminal migration plan
 
 > Historical interface record: the Electron and terminal frontends are retired.
 > The implementation and verification below describe their original checkpoint,
@@ -25,14 +25,14 @@ The final menu build passes standalone production-service, PTY/editor and instal
 checks. The full regression run and targeted reruns are distinguished in the ledger.
 
 Implemented checkpoints: neutral shared host and contracts; pinned OpenCode
-frontend slice and Hot Cross Buns adapter; keyboard hubs and file workbench; native-service
+frontend slice and Bag of Noids adapter; keyboard hubs and file workbench; native-service
 adapters; independent package/install tooling. Adapter contract tests now cover
 draft restoration, delayed imports/results, admission ownership and shutdown.
 These checkpoints are implementation progress, not a passed parity gate. The
 remaining behavioral journeys and deferred macOS/Windows runtime checks must pass
 before the terminal becomes primary or Electron is removed.
 Large tables now page bounded row/column windows, file selections resolve
-against the exact saved version chosen for Ask Hot Cross Buns, and exports support guarded
+against the exact saved version chosen for Ask Bag of Noids, and exports support guarded
 replacement review. The editor handoff now restores owned drafts after an
 acknowledged Go completion; account/install and native-platform journeys remain.
 Durable update cards now retain independent visibility/read/done/feedback receipts,
@@ -97,7 +97,7 @@ their clipboard/title commands; native CI includes PTY/editor and install probes
 Conversation information now includes latest-result-only files and proposed
 changes, retained preview/check disclosures and origin navigation. Following
 surfaces unavailable check health instead of implying there are no checks.
-A real Go-generated artifact now has end-to-end editing/restart/Ask Hot Cross Buns evidence;
+A real Go-generated artifact now has end-to-end editing/restart/Ask Bag of Noids evidence;
 its sealed output and manifest remain byte-identical after the edited version sends.
 The fresh standalone artifact passes production services, installed lifecycle and
 PTY/editor/untrusted-file checks; PTY assertions now interpret incremental redraws.
@@ -112,17 +112,17 @@ rejection; mapped sources remain untouched and restored work stays paused.
 Full-file keyboard evidence now covers comparison, restoration as a new version,
 independent draft recovery and stale-save refusal without overwriting newer edits.
 
-Replace the Electron application with Hot Cross Buns's adaptation of **OpenCode's actual
-terminal frontend**, carrying forward Hot Cross Buns's current capabilities. Use an
-OpenCode-derived shell, components, and interaction system, with Hot Cross Buns's identity,
+Replace the Electron application with Bag of Noids' adaptation of **OpenCode's actual
+terminal frontend**, carrying forward Bag of Noids' current capabilities. Use an
+OpenCode-derived shell, components, and interaction system, with Bag of Noids' identity,
 pages, and backend. Keep Electron available during the port as a working
 reference. Remove its frontend, host, dependencies, and packaging only after the
 terminal implementation passes the feature parity gate below.
 
 This is a frontend and application-host migration on top of the current Go
 application. Preserve the current agent engine, tools, data, approval model, and
-recent improvements. Adapt OpenCode's frontend through a Hot Cross Buns-specific application
-adapter. The earlier Hot Cross Buns terminal remains a reference for useful behavior and
+recent improvements. Adapt OpenCode's frontend through a Bag of Noids-specific application
+adapter. The earlier Bag of Noids terminal remains a reference for useful behavior and
 regression cases; it is no longer the frontend implementation to restore.
 
 ## Starting points
@@ -151,29 +151,29 @@ snapshot as the initial source baseline, and record any deliberately selected
 replacement revision before implementation. Keep V1 examples separate from this
 V2 source tree.
 
-| Upstream source at that revision | Implication for Hot Cross Buns |
+| Upstream source at that revision | Implication for Bag of Noids |
 | --- | --- |
 | [`packages/tui/package.json`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/tui/package.json) | The frontend uses Solid and OpenTUI. `@opencode/tui` is a private workspace package with dependencies on other upstream packages, including client/core packages; it is not an assumed standalone npm widget. |
-| [`packages/tui/src/app.tsx`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/tui/src/app.tsx) | The startup input expects an OpenCode server endpoint and constructs an OpenCode client. Adapt this composition root to start Hot Cross Buns's host and consume its adapter. |
+| [`packages/tui/src/app.tsx`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/tui/src/app.tsx) | The startup input expects an OpenCode server endpoint and constructs an OpenCode client. Adapt this composition root to start Bag of Noids' host and consume its adapter. |
 | [`context/client.tsx`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/tui/src/context/client.tsx) and [`context/data.tsx`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/tui/src/context/data.tsx) | Client/event/data contexts depend on OpenCode API shapes. Replace or adapt these boundaries and their callers explicitly; changing a backend URL is insufficient. |
-| [`package.json`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/package.json) and [`packages/cli/package.json`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/cli/package.json) | The inspected workspace pins Bun `1.4.4` and has Bun and Node build paths. Establish Hot Cross Buns's supported build/runtime combination and native dependencies through a working prototype. |
+| [`package.json`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/package.json) and [`packages/cli/package.json`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/packages/cli/package.json) | The inspected workspace pins Bun `1.4.4` and has Bun and Node build paths. Establish Bag of Noids' supported build/runtime combination and native dependencies through a working prototype. |
 | [`LICENSE`](https://github.com/anomalyco/opencode/blob/f669c46c9604ea3d70b8a7ed1f0c10f3a5ac1f61/LICENSE) | Retain the upstream MIT copyright/license and applicable dependency notices with reused code and distributions. |
 
 Maintain a source fork or vendored frontend slice with an `UPSTREAM.md` record of
 the repository, commit, copied packages/files, notices, local patches, and update
 procedure. Reuse the shell, composer, transcript, tabs/sidebar, dialogs, palette,
 theme/keybinding infrastructure, and other suitable frontend components. Add
-Hot Cross Buns-specific views using that same UI system. Using OpenTUI alone to build an
+Bag of Noids-specific views using that same UI system. Using OpenTUI alone to build an
 unrelated imitation would not satisfy the requested frontend adoption.
 
-The adapter owns the translation between frontend views and Hot Cross Buns operations.
-Hot Cross Buns continues to own conversation IDs, durable messages, work state, queue
+The adapter owns the translation between frontend views and Bag of Noids operations.
+Bag of Noids continues to own conversation IDs, durable messages, work state, queue
 admission, approvals, models, tools, and storage. Upstream client caches may become
 view projections; they must not introduce a second authoritative session store.
-Replace upstream agent/server startup and direct execution paths. Hot Cross Buns is not a
+Replace upstream agent/server startup and direct execution paths. Bag of Noids is not a
 model provider plugged into a second OpenCode agent loop.
 
-Prefer adapting the client/data contexts to a typed Hot Cross Buns frontend interface over
+Prefer adapting the client/data contexts to a typed Bag of Noids frontend interface over
 emulating the entire OpenCode server API. Preserve the current private Go stdio
 bridge. If a necessary upstream dependency needs a different transport, document
 and test the smallest local boundary before adopting it; an HTTP server is not
@@ -181,12 +181,12 @@ an implicit requirement of this plan.
 
 ## Architecture and product decisions
 
-- Launch the interactive terminal application with `hot-cross-buns`. Retain appropriate
+- Launch the interactive terminal application with `bag-of-noids`. Retain appropriate
   script commands, help/version output, and internal service entry points. Restoring
   the terminal does not imply reviving unrelated retired products or protocols.
 - Adopt OpenCode's Solid/OpenTUI terminal frontend with a conversation-first
   layout, collapsible navigation, visible session activity, and dedicated views.
-  Keep Hot Cross Buns's identity, palette, bottom composer, slash discovery, searchable
+  Keep Bag of Noids' identity, palette, bottom composer, slash discovery, searchable
   pickers, and focused review forms. Keep ordinary chat visually restrained.
 - Keep Go authoritative for work, permissions, model configuration, approvals,
   admission, accounting, and retained records. Keep one agent loop.
@@ -195,7 +195,7 @@ an implicit requirement of this plan.
   compatibility with the selected terminal runtime; retain an explicit Node host
   process only if needed. The final application must not import or start Electron.
 - Move display/action types out of `desktop/src/` into a shared location. Separate
-  terminal input/rendering, the OpenCode-to-Hot Cross Buns adapter, host operations, and Go
+  terminal input/rendering, the OpenCode-to-Bag of Noids adapter, host operations, and Go
   bridge operations explicitly. Keep the frontend's data requirements separate
   from Go wire types so upstream changes stay localized to the adapter.
 - Keep `internal/workapp` named for its application role. Avoid a second large
@@ -204,7 +204,7 @@ an implicit requirement of this plan.
   selected Bun/Node versions, transforms, native assets, and runtime packaging.
   Choose the distribution after proving the required platform matrix; the old
   React/esbuild/Node bundle is not the assumed build path.
-- Keep upstream code changes focused and distinguish imported files from Hot Cross Buns
+- Keep upstream code changes focused and distinguish imported files from Bag of Noids
   extensions. Record the dependency closure, maintain notices, and run adapter
   and UI regression checks before taking an upstream update.
 - Keep the existing profile identity and storage formats. Introduce neutral names
@@ -215,7 +215,7 @@ The intended dependency flow is:
 ```text
 OpenCode-derived Solid/OpenTUI frontend
           |
-Hot Cross Buns frontend adapter: client, events, data, routes, commands
+Bag of Noids frontend adapter: client, events, data, routes, commands
           |
 Shared application host: sessions, drafts, files, platform adapters
           |
@@ -227,7 +227,7 @@ Current agent engine, tools, stores, scheduler, and providers
 During the port, Electron also calls the shared host. After removal, neither
 development nor installed terminal builds may resolve services from `desktop/`.
 Choose the smallest practical package layout in step 2; `ui/` can hold the adapted
-frontend, its provenance record, and Hot Cross Buns extensions. Import the necessary
+frontend, its provenance record, and Bag of Noids extensions. Import the necessary
 frontend dependency closure without copying the entire upstream monorepo.
 
 ## Proposed terminal navigation
@@ -244,7 +244,7 @@ destinations, with a collapsible rail and session tabs or a switcher as space al
 | Following | `/following` hub | Goals, plans, checks, updates, health, and attention; routes to the existing detailed controls. |
 | Saved | `/saved` hub | Knowledge, conversations, task runs, unsent drafts, and the current conversation's files. |
 | Settings | `/settings` hub | Models, connections, memory/privacy, appearance/keys, usage, data/backups, recovery, and About/updates. |
-| Files and context | Contextual file actions, `/files`, `/context` | Open/edit/version/export/Ask Hot Cross Buns, sources, and selected connection information. |
+| Files and context | Contextual file actions, `/files`, `/context` | Open/edit/version/export/Ask Bag of Noids, sources, and selected connection information. |
 
 Slash discovery and the searchable launcher expose these destinations and their
 actions. Returning from a page restores the chat's draft and reading position.
@@ -254,9 +254,9 @@ Collapse secondary navigation on narrow terminals while preserving command acces
 to every destination. Surface unread updates and pending reviews without filling
 ordinary conversation with a permanent dashboard.
 
-Preserve Hot Cross Buns's distinction between sending, queuing, and guiding active work
+Preserve Bag of Noids' distinction between sending, queuing, and guiding active work
 when adapting the OpenCode composer. Route shell/tool execution and permissions
-through Hot Cross Buns's existing controls. Map undo/redo only to operations Hot Cross Buns can
+through Bag of Noids' existing controls. Map undo/redo only to operations Bag of Noids can
 actually reverse; external actions cannot be presented as undone by transcript
 navigation. Reconcile upstream commands, plugin/config discovery, sharing,
 telemetry, and update routes so imported UI does not activate unrelated OpenCode
@@ -277,7 +277,7 @@ Electron-powered helpers do not count as a completed port.
 Visual file previews, Office editing, clipboard images, and voice need explicit
 terminal or native adapters. An external viewer may be useful where terminal
 graphics are unavailable, but opening a file alone does not establish parity
-for editing, selecting content, versioning, or asking Hot Cross Buns about it. Record helper
+for editing, selecting content, versioning, or asking Bag of Noids about it. Record helper
 requirements and any changed interaction in the verification ledger. A reduced
 capability remains pending unless the user explicitly changes the requirement.
 
@@ -312,7 +312,7 @@ and remaining gap. Add newly discovered workflows to the inventory.
 | P15 | Text and tabular editing | Open full text/Markdown/code/JSON and CSV/TSV; edit supported content/cells, validate where applicable, preserve supported formatting/quoting, and explicitly save/discard. |
 | P16 | Native Office content editing | Inspect/edit the supported DOCX paragraph/table/run content, XLSX sheets/cells/formulas, and PPTX existing text. Preserve package parts and existing protected/signed/macro restrictions and rendering limits. |
 | P17 | Image and PDF previews | Inspect actual images and PDF pages through supported terminal/native adapters, navigate pages, and return to the same chat/draft. Do not replace visual inspection with filenames or extracted text alone. |
-| P18 | File versions and agent handoff | Save immutable working versions, inspect/compare/restore versions, export exact selected bytes, and stage Ask Hot Cross Buns with the saved version and supported selection. Preserve originals and sealed outputs; reject stale saves. |
+| P18 | File versions and agent handoff | Save immutable working versions, inspect/compare/restore versions, export exact selected bytes, and stage Ask Bag of Noids with the saved version and supported selection. Preserve originals and sealed outputs; reject stale saves. |
 | P19 | Provider and local model setup | Configure credentials/endpoints/custom providers; inspect/download/select/rename/remove local models and view installation progress. Preserve masking, readiness checks, and explicit reviews. |
 | P20 | Account and tool integrations | Complete supported browser/device/API-key sign-in, verification, reconnect/disconnect, and reviewed external editor/install/tool handoffs. Preserve current browser, computer-control, connector, and specialist capabilities. |
 | P21 | Voice | Explicitly start/stop/cancel dictation, review text in the original draft, account for provider usage, and optionally speak only new replies. Preserve permission, cancellation, conversation-binding, and transient-audio rules. |
@@ -339,7 +339,7 @@ and remaining gap. Add newly discovered workflows to the inventory.
 - [x] Record the exact OpenCode source revision, package versions, dependency
   closure, licenses, and relevant upstream tests. Inventory imports that reach
   OpenCode client/core/server/config/plugin services and classify each as retained
-  frontend support, an adapter target, or code excluded from the Hot Cross Buns build.
+  frontend support, an adapter target, or code excluded from the Bag of Noids build.
 
 Done when every known capability has a baseline and a proposed acceptance case.
 
@@ -352,9 +352,9 @@ Done when every known capability has a baseline and a proposed acceptance case.
 - [ ] Define new-chat/chat-switch, model/effort, queue, file, and review interactions.
   Choose nonconflicting keybindings supported by real terminals, with fallbacks
   for combinations terminals cannot distinguish and retained readable help.
-- [ ] Prototype the pinned OpenCode shell with a Hot Cross Buns client/data/event adapter.
+- [ ] Prototype the pinned OpenCode shell with a Bag of Noids client/data/event adapter.
   Prove startup, current conversation state, a streamed reply, and an exact
-  approval can use Hot Cross Buns without an OpenCode agent/server. Validate resize, long
+  approval can use Bag of Noids without an OpenCode agent/server. Validate resize, long
   lists, Unicode input, multiline/bracketed paste, and exact slash input.
 - [ ] Prove the Solid/OpenTUI build and native assets on the initial target host;
   select Bun or Node runtime packaging against the full required platform matrix.
@@ -373,7 +373,7 @@ unresolved parity requirement open rather than silently narrowing the product.
   update desktop imports. Account for protocol evolution since the old renderer:
   acknowledgments, approval tokens, upload admission, session requests, receipts,
   memory actions, catalog actions, and current panel field types.
-- [ ] Define a typed Hot Cross Buns frontend interface and adapt OpenCode startup,
+- [ ] Define a typed Bag of Noids frontend interface and adapt OpenCode startup,
   client/data/event contexts, subscriptions, loading, reconnect, and callers.
   Translate stable IDs, message/activity projections, model choices, permissions,
   and paging explicitly; avoid fabricated OpenCode state and unchecked type casts.
@@ -392,17 +392,17 @@ unresolved parity requirement open rather than silently narrowing the product.
   links, audio, notifications, terminal handoffs, and update/lifecycle integration.
   Keep the desktop application working against the extracted services.
 
-Done when shared services run and test without importing Electron, the Hot Cross Buns
+Done when shared services run and test without importing Electron, the Bag of Noids
 adapter satisfies the frontend's required contracts, and the existing desktop
 workflows still pass against the extracted services.
 
-### Step 3 Integrate OpenCode frontend source as the Hot Cross Buns terminal shell
+### Step 3 Integrate OpenCode frontend source as the Bag of Noids terminal shell
 
 - [x] Bring in the pinned OpenCode frontend source and required reusable support
   packages as a maintained fork or vendored slice. Preserve licenses and useful
   tests; document inherited, adapted, and replaced modules in `UPSTREAM.md`.
 - [ ] Wire the shell, composer, transcript, tabs/sidebar, dialogs, command palette,
-  themes, and keybindings to Hot Cross Buns's adapter. Supply Hot Cross Buns branding, routes,
+  themes, and keybindings to Bag of Noids' adapter. Supply Bag of Noids branding, routes,
   settings/profile paths, help, and lifecycle handling. Remove upstream server
   startup and direct execution paths from the production dependency graph.
 - [ ] Add the public console launcher and a development terminal target while
@@ -416,13 +416,13 @@ workflows still pass against the extracted services.
   handling of terminal escape sequences. Paste must never imply send or approval.
 
 Done when a packaged OpenCode-derived terminal build completes that slice against
-Hot Cross Buns with an isolated profile, no Electron process, and no OpenCode agent/server.
+Bag of Noids with an isolated profile, no Electron process, and no OpenCode agent/server.
 
 ### Step 4 Port durable chats and concurrent execution
 
 - [ ] Integrate the shared session host, per-chat ownership and limits, chat
   switching/new chat, current activity, foreground controls, and unread state.
-  Bind OpenCode's session navigation to Hot Cross Buns IDs and lifecycle; do not create a
+  Bind OpenCode's session navigation to Bag of Noids IDs and lifecycle; do not create a
   competing upstream session database.
 - [ ] Port composer model/effort controls, prompt/draft history, attachments,
   text guidance, queue editing/reordering, and per-request captured options.
@@ -439,7 +439,7 @@ Done when P02–P07 and the chat portions of P13 pass, including failure/restart
 - [ ] Implement the modern Following/Saved hubs and all their detail/actions:
   goals/plans, checks, Inbox, attention, task runs, knowledge, conversations, drafts,
   and contextual files. Preserve filters, pagination, guarded organization, and
-  safe navigation while another chat is working. Build these Hot Cross Buns-specific views
+  safe navigation while another chat is working. Build these Bag of Noids-specific views
   within the adapted Solid/OpenTUI shell; OpenCode does not supply their backend.
 - [ ] Implement Settings for models, connections, appearance, memory/privacy,
   usage, private data/backups, recovery, and About/updates. Support current typed
@@ -461,7 +461,7 @@ opening a page must not implicitly acknowledge, approve, or run anything.
   validation, read-only restrictions, cell/formula semantics, and format limits.
 - [ ] Implement image/PDF preview adapters, version history, bounded comparisons,
   stale-save handling, draft recovery, Save/Discard, restoration, and exact export.
-- [ ] Integrate Ask Hot Cross Buns with the exact saved file/version and supported text/cell
+- [ ] Integrate Ask Bag of Noids with the exact saved file/version and supported text/cell
   selection. Verify exported native files independently and confirm original
   uploads and sealed work manifests remain unchanged.
 
@@ -478,8 +478,8 @@ editing, and visual previews are required work, not post-removal enhancements.
   limits, recording cleanup, and no historical-reply playback.
 - [ ] Finish themes, status-line preferences, keybinding configuration, help, and
   app-control integration using the adapted frontend infrastructure. Reconcile
-  Hot Cross Buns and upstream bindings where terminal keys differ; preserve user preferences
-  and Hot Cross Buns's send/queue/guide behavior.
+  Bag of Noids and upstream bindings where terminal keys differ; preserve user preferences
+  and Bag of Noids' send/queue/guide behavior.
 - [ ] Exercise narrow/resized terminals, long transcripts/files, focus return,
   visible busy/error states, reduced animation, and usable text-only fallbacks.
 
@@ -497,7 +497,7 @@ Done when P01, P20, P21, and the remaining P23 controls pass on the claimed plat
 - [ ] Preserve file edit drafts, versions, aliases, admitted request journals,
   conversations/indexes, credentials, memory, and current backup/restore behavior.
   Keep compatibility for old settings/environment names as needed. Point imported
-  UI preferences/caches at Hot Cross Buns-owned paths; do not migrate user content into
+  UI preferences/caches at Bag of Noids-owned paths; do not migrate user content into
   OpenCode's storage or implicitly import its credentials, plugins, or config.
 - [ ] Migrate executable paths for background checks/start-at-login through the
   current reviewed ownership mechanisms. Preserve definitions and paused state;
@@ -510,7 +510,7 @@ be opened by the retained desktop reference during the migration.
 
 - [ ] Package the Go executable, OpenCode-derived frontend, shared host, chosen
   Bun/Node runtime or documented prerequisites, OpenTUI native assets, and notices.
-  Resolve workspace/catalog dependencies into the Hot Cross Buns build and lockfile. Verify
+  Resolve workspace/catalog dependencies into the Bag of Noids build and lockfile. Verify
   launch outside both repositories with development dependencies absent.
 - [ ] Use the Windows console subsystem for the public CLI; retain appropriate
   hidden/background-worker behavior. Preserve architecture checks, native private
@@ -536,8 +536,8 @@ is separate from implementing and testing the local migration.
 - [ ] Run Go tests/vet, shared-host tests, terminal typechecks/tests/build, and real
   pseudo-terminal integration tests. Exercise actual Go state with local scripted
   providers, isolated profiles, restart/crash scenarios, and clean process exits.
-- [ ] Run upstream-derived UI regressions and Hot Cross Buns adapter contract tests. Verify
-  the final package neither starts OpenCode's agent/server nor routes Hot Cross Buns work,
+- [ ] Run upstream-derived UI regressions and Bag of Noids adapter contract tests. Verify
+  the final package neither starts OpenCode's agent/server nor routes Bag of Noids work,
   credentials, storage, sharing, or updates through upstream defaults.
 - [ ] Compare representative workflows with the desktop baseline. Check process
   cleanup, startup, long-chat responsiveness, and complete process-tree memory;
@@ -551,7 +551,7 @@ is separate from implementing and testing the local migration.
 The removal gate passes only when all required parity cases pass, the independent
 CLI build/install path works, existing profiles are preserved, and no runtime or
 build dependency on Electron remains in the terminal product. The frontend must
-use the recorded OpenCode source/components through the verified Hot Cross Buns adapter;
+use the recorded OpenCode source/components through the verified Bag of Noids adapter;
 an old-renderer reskin or an OpenCode backend substitution does not meet the target.
 Any proposed scope reduction needs an explicit user decision; it cannot be
 recorded as a passing test.
@@ -590,10 +590,10 @@ second permission request solely to perform the planned cleanup.
   inline files/versions, memory/privacy, updates/check health, receipts,
   connections, app controls/voice, data/recovery, and current review semantics.
 - Current Go tests in `internal/workapp`, `internal/worksession`, `internal/workrun`,
-  and associated stores/services, plus bridge/assembly tests in `cmd/hot-cross-buns`.
+  and associated stores/services, plus bridge/assembly tests in `cmd/bag-of-noids`.
 - Relevant tests from the pinned OpenCode frontend and support packages, with a
-  record of adapted fixtures and Hot Cross Buns-specific adapter tests. Upstream tests
-  passing against OpenCode's own services do not establish Hot Cross Buns integration.
+  record of adapted fixtures and Bag of Noids-specific adapter tests. Upstream tests
+  passing against OpenCode's own services do not establish Bag of Noids integration.
 - [File editing boundaries](INLINE-FILES-RESEARCH.md),
   [app controls and voice](APP-CONTROL.md),
   [recovery and private data](RECOVERY_USAGE_DATA.md),
@@ -608,12 +608,12 @@ multiple goal turns.
 ## Suggested goal instruction
 
 ```text
-Execute docs/TERMINAL-MIGRATION-PLAN.md. Replace Hot Cross Buns's Electron application
+Execute docs/TERMINAL-MIGRATION-PLAN.md. Replace Bag of Noids' Electron application
 with an adaptation of OpenCode's actual terminal frontend, using its pinned
-Solid/OpenTUI source and components through a Hot Cross Buns-specific frontend adapter.
-Keep Hot Cross Buns's current Go backend authoritative and preserve every required
+Solid/OpenTUI source and components through a Bag of Noids-specific frontend adapter.
+Keep Bag of Noids' current Go backend authoritative and preserve every required
 capability and existing user data. Build a conversation-first terminal workspace
-with Hot Cross Buns's Chats, Following, Saved, Settings, and file workflows. Maintain
+with Bag of Noids' Chats, Following, Saved, Settings, and file workflows. Maintain
 upstream provenance, licenses, and a reproducible runtime/build configuration.
 Keep Electron available as the reference until the documented feature parity
 gate passes, then remove its frontend, host, dependencies, packaging, and obsolete

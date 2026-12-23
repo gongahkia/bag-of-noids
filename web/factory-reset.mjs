@@ -2,15 +2,16 @@
 // Buns keeps on this computer, then main.mjs starts it again, fresh, like a
 // first run.
 //
-// The runtime goes first (`hot-cross-buns factory-reset --yes`): it deletes
+// The runtime goes first (`bag-of-noids factory-reset --yes`): it deletes
 // every chat, memory, scheduled task, connection and setting, and the
 // connection keys in the Keychain, and refuses, deleting nothing, while other
 // work uses the profile or background checks run. Only then does this clear
 // what the web app keeps itself: its keys and saved passwords in the Keychain
 // and its own folder (the bread, drafts, follow-ups, phone pairing, logs and
 // the default workspace). Sign-ins of Codex, Claude Code and other agent tools
-// live in their own folders and stay. Tests use HCB_TEST_SECRETS_DIR and never
+// live in their own folders and stay. Tests use NOIDS_TEST_SECRETS_DIR and never
 // touch the real Keychain.
+import { dataFolder } from '../app-host/src/names.mjs';
 import { execFile } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -44,7 +45,7 @@ async function clearKeychain(service) {
   throw new Error('Could not clear the saved keys.');
 }
 
-// The folder must be Hot Cross Buns's own: never the disk, the home folder or
+// The folder must be Bag of Noids' own: never the disk, the home folder or
 // a folder that holds it.
 export function ownFolder(folder, home = homedir()) {
   const root = resolve(folder), user = resolve(home);
@@ -53,17 +54,17 @@ export function ownFolder(folder, home = homedir()) {
 
 export async function factoryReset({ binary, workspace, userData, env = process.env, platform = process.platform }) {
   const root = resolve(userData);
-  if (!ownFolder(root, env.HOME || homedir())) throw new Error('The data folder is not Hot Cross Buns’s own, so nothing was deleted.');
+  if (!ownFolder(root, env.HOME || homedir())) throw new Error('The data folder is not Bag of Noids’ own, so nothing was deleted.');
   const backendRoot = backendStateDirectory(env, workspace, platform);
-  await run(binary, ['factory-reset', '--yes'], { env: { ...env, HOT_CROSS_BUNS_STATE_DIR: backendRoot }, cwd: parse(root).root });
+  await run(binary, ['factory-reset', '--yes'], { env: { ...env, BAG_OF_NOIDS_STATE_DIR: backendRoot }, cwd: parse(root).root });
   // Uploads and file versions use the launch-relative profile when it differs.
   const uploadsRoot = stateDirectory(env, platform);
   if (resolve(uploadsRoot) !== resolve(backendRoot)) {
-    for (const name of ['uploads', 'files']) await rm(join(uploadsRoot, 'hot-cross-buns', name), { recursive: true, force: true });
+    for (const name of ['uploads', 'files']) await rm(join(uploadsRoot, dataFolder(uploadsRoot), name), { recursive: true, force: true });
   }
-  if (env.HCB_TEST_SECRETS_DIR) {
-    await clearFiles(env.HCB_TEST_SECRETS_DIR);
-    await clearFiles(join(env.HCB_TEST_SECRETS_DIR, 'passwords'));
+  if (env.NOIDS_TEST_SECRETS_DIR) {
+    await clearFiles(env.NOIDS_TEST_SECRETS_DIR);
+    await clearFiles(join(env.NOIDS_TEST_SECRETS_DIR, 'passwords'));
   } else if (platform === 'darwin') {
     for (const service of services) await clearKeychain(service);
   }
