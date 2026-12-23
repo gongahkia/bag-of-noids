@@ -156,7 +156,7 @@ const headers = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
-const routes = new Set(["/routines", "/extensions", "/basket", "/bag-of-noids", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
+const routes = new Set(["/routines", "/extensions", "/basket", "/noids", "/bag-of-noids", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
 const frames = new Set(["conversation", "composer", "panel", "task_plan", "sources", "dialogue_page", "queue", "update", "check"]);
 // Inline update and quiet-check feedback only; other check controls stay in their panels.
 const browserCheckActions = new Set(["quiet_review"]);

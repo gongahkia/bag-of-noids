@@ -1473,4 +1473,4 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 /* A noid's settings page: the noid itself, moving, above its rows. */
 .noid-stage { display: grid; place-items: center; padding: 20px; border-radius: 14px; background: var(--hover, #f7f7f5); }
 .noid-stage > .noid-icon { width: 128px; height: 128px; }
-.settings-row > .noid-icon { width: 32px; height: 32px; }
+.settings-row > .noid-icon { width: 40px; height: 40px; margin: -4px; }

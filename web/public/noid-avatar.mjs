@@ -70,7 +70,8 @@ export function noidAvatar({ button, nameTag, save, onError }) {
         finishedAt,
       });
       noid.setMood(mood);
-      noid.setHelpers((snapshot?.tasks || []).filter(task => task.active && task.parent && ['running', 'queued'].includes(task.state)).length);
+      noid.setHelpers((snapshot?.tasks || []).filter(task => task.active && task.parent && ['running', 'queued'].includes(task.state)).length
+        + (snapshot?.agents || []).filter(helper => helper.active).length);
       label();
     },
   };
