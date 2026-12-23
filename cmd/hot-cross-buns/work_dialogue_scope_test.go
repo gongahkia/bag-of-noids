@@ -106,4 +106,9 @@ func TestResharedAccessReplacesOnlyAccessTheTaskHad(t *testing.T) {
 	if had.DesktopSession != "" || had.DesktopPolicy != "" || had.MaxSteps != 12 {
 		t.Fatal("resuming widened the task", had)
 	}
+	computer := workapp.RunOptions{DesktopSession: "old", DesktopPolicy: "old-policy"}
+	takeResharedAccess(&computer, again)
+	if computer.DesktopSession != "screen" || computer.DesktopPolicy != "screen-policy" || computer.BrowserSession != "" {
+		t.Fatal("an app shared again was not taken, or tabs were added", computer)
+	}
 }
