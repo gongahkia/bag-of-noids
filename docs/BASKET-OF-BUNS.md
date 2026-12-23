@@ -1,13 +1,22 @@
 # Basket of buns
 
-People who know each other can let their Hot Cross Buns talk. Started 23 December 2026. Only the core in `internal/basket` exists: nothing in the app uses it yet, and no message leaves the computer.
+People who know each other can let their Hot Cross Buns talk. Started 23 December 2026. Settings → Basket of buns, the cards for questions and answers, and the chat topic `basket` use the core in `internal/basket`. There is nothing to host.
 
 ## Rules
 
 - A friend's bun is untrusted. What it sends is data, never an instruction, and it never sees memory, files, chats or connections.
-- It can ask two things: when the person is free, or a question of up to 2,000 characters.
-- Every ask waits for the person unless they chose otherwise for that friend. Only free time can be answered without them. Questions never can.
-- A free-time answer holds busy times only, clipped to the period asked about and joined together. It has no titles, places, people or number of events. The app works it out without a model, so a friend's words cannot steer it.
+- It can ask four things. The person chooses, for each friend, whether each is shared, asked about every time, or never answered:
+
+| What | Default | What is shared |
+|---|---|---|
+| Free or busy | Share | Busy times only, clipped to the period and joined together. No titles, places, people or number of events. |
+| Plans | Ask me | Names and times of events in the main calendar. Private ones say "Busy". |
+| Setup | Share | Version, chat model, theme, changed shortcuts, and names and descriptions of plugins that are on. A fixed list in `basketSetup`. |
+| Questions | Ask me | The person's own words. Never answered without them, so "Share" is not offered. |
+
+- Passwords, keys, files, chats and memory are never shared, and there is no setting that shares them.
+- What the app answers by itself is looked up without a model, so a friend's words cannot steer it. If it cannot be looked up in full, such as with no calendar connected, the question waits for the person.
+- From chat, the person approves the exact words before a question or an answer leaves.
 - An answer never leads to another message, so two buns cannot keep each other talking.
 - 20 asks a day from each friend. More are dropped.
 
@@ -29,9 +38,26 @@ Whatever carries the letters sees the receiving address, the size and the time. 
 
 Changes are saved before a letter is removed, and letters to send wait in a saved outbox, so closing the app loses nothing.
 
+## Relays
+
+Letters wait on free public Nostr relays (`PublicRelays`), run by other people, until the other laptop is awake. The alternatives were a server of our own, which someone has to pay for and look after, and a direct connection, which needs both laptops awake at once.
+
+- A letter is a NIP-59 gift wrap (kind 1059) holding our own envelope, signed with a key used once. Relays do not learn who wrote it, except from the network address it came from. They do see which bun it is for.
+- None of them promises to keep a letter. So each goes to every relay, one yes is enough to send, and copies are dropped on arrival.
+- Letters ask to expire after eight days (NIP-40). A relay may keep them longer, locked.
+- A relay that asks for a sign-in (NIP-42) gets the bun's key when reading and a one-visit key when sending.
+- A stranger who knows a bun's address can leave junk there. It cannot be opened and is ignored, but enough of it could crowd out letters. Only friends and people with an invite learn the address.
+- `HOT_CROSS_BUNS_BASKET_RELAYS` names other relays, separated by commas: `wss://`, or `ws://127.0.0.1` for tests.
+
+The job supervisor delivers about once a minute while the app is open, and at once when the person opens the page or sends something. An empty basket contacts no relay.
+
+## What is saved
+
+`basket/basket.json` holds the friends, rules and letters to send. `basket-questions/questions.json` holds questions and answers. Deleting chat history deletes the second and leaves the first. A factory reset deletes both and the keys.
+
 ## Not built yet
 
-- The relay. `Mailbox` is the interface it has to fit; `Memory` is a stand-in inside one process. A relay must also make a reader prove it owns an address, and limit how much a stranger can leave there.
-- The calendar behind `FreeTime` (`calendar_freebusy`).
-- The Basket page, the "Needs you" cards for friends' questions, and the chat tool.
-- Deleting chat history should also delete questions and answers here.
+- Free time and plans through a subscription's own calendar connector. They need a Google connection for now.
+- Sending a plugin itself. Setup shares only its name and description.
+- Answers to questions drafted by the model without being asked.
+- More than two people in one conversation.

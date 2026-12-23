@@ -9,10 +9,14 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"slices"
 	"time"
+
+	"github.com/btcsuite/btcd/btcec/v2"
+	"github.com/btcsuite/btcd/btcec/v2/schnorr"
 
 	"github.com/gongahkia/hot-cross-buns/internal/keychain"
 )
@@ -26,28 +30,35 @@ const (
 
 var errUnreadable = errors.New("this message was not made for this bun, or was changed on the way")
 
-// Keys are a bun's public half: one key proves who wrote a message, the other
-// is what messages to this bun are locked with.
+// Keys are a bun's public half: Sign proves who wrote a message, messages to
+// this bun are locked with Box, and Post is where they are left.
 type Keys struct {
 	Sign []byte `json:"sign"`
 	Box  []byte `json:"box"`
+	Post []byte `json:"post"`
 }
 
-func (k Keys) valid() bool { return len(k.Sign) == ed25519.PublicKeySize && len(k.Box) == 32 }
+func (k Keys) valid() bool {
+	return len(k.Sign) == ed25519.PublicKeySize && len(k.Box) == 32 && len(k.Post) == 32
+}
 
-// Address is where a bun's messages are left. It says nothing about the person.
+// Mailbox is the address letters to this bun are left at.
+func (k Keys) Mailbox() string { return hex.EncodeToString(k.Post) }
+
+// Address names a bun: a digest of all its keys, so none can be swapped.
 func (k Keys) Address() string {
-	sum := sha256.Sum256(append(append([]byte("basket address\x00"), k.Sign...), k.Box...))
+	sum := sha256.Sum256(slices.Concat([]byte("basket address\x00"), k.Sign, k.Box, k.Post))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 type identity struct {
 	sign ed25519.PrivateKey
 	box  *ecdh.PrivateKey
+	post *btcec.PrivateKey
 }
 
 func (i identity) keys() Keys {
-	return Keys{Sign: i.sign.Public().(ed25519.PublicKey), Box: i.box.PublicKey().Bytes()}
+	return Keys{Sign: i.sign.Public().(ed25519.PublicKey), Box: i.box.PublicKey().Bytes(), Post: schnorr.SerializePubKey(i.post.PubKey())}
 }
 
 // loadIdentity reads this bun's keys, making them the first time. The caller
@@ -60,9 +71,9 @@ func loadIdentity(secrets keychain.Backend) (identity, error) {
 	if err != nil {
 		return identity{}, err
 	}
-	seed := make([]byte, 64)
+	seed := make([]byte, 96)
 	if found {
-		if seed, err = base64.StdEncoding.DecodeString(saved); err != nil || len(seed) != 64 {
+		if seed, err = base64.StdEncoding.DecodeString(saved); err != nil || len(seed) != 96 {
 			return identity{}, errors.New("this bun's saved keys are damaged")
 		}
 	} else {
@@ -73,11 +84,12 @@ func loadIdentity(secrets keychain.Backend) (identity, error) {
 			return identity{}, err
 		}
 	}
-	box, err := ecdh.X25519().NewPrivateKey(seed[32:])
+	box, err := ecdh.X25519().NewPrivateKey(seed[32:64])
 	if err != nil {
 		return identity{}, err
 	}
-	return identity{sign: ed25519.NewKeyFromSeed(seed[:32]), box: box}, nil
+	post, _ := btcec.PrivKeyFromBytes(seed[64:])
+	return identity{sign: ed25519.NewKeyFromSeed(seed[:32]), box: box, post: post}, nil
 }
 
 // message is what the two buns see. Everything in it is signed, including who
@@ -153,7 +165,7 @@ func (i identity) seal(to Keys, m message) ([]byte, error) {
 	data := aead.Seal(nil, make([]byte, aead.NonceSize()), plain, []byte(sealInfo))
 	raw, err := json.Marshal(envelope{Version: 1, Key: once.PublicKey().Bytes(), Data: data})
 	if err == nil && len(raw) > maxEnvelope {
-		return nil, fmt.Errorf("the message is too long to send")
+		return nil, errors.New("the message is too long to send")
 	}
 	return raw, err
 }

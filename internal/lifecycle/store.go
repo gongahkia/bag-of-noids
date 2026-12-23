@@ -24,7 +24,7 @@ import (
 // of saved knowledge. Removing the latter alone cannot erase earlier inputs.
 var content = map[string][]string{
 	"knowledge": {"memory", "knowledge", "learnings", "observations", "retrieval", "agent-profiles"},
-	"history":   {"conversations", "cache", "checkpoints", "work-history", "workspaces", "external-actions", "reconciliations", "work-control", "traces", "interactions", "tasks", "candidates", "delivery", "suggestions", "inbox", "pilot", "jobs/history", "observations", "migrations", "files", "plugin-cards"},
+	"history":   {"conversations", "cache", "checkpoints", "work-history", "workspaces", "external-actions", "reconciliations", "work-control", "traces", "interactions", "tasks", "candidates", "delivery", "suggestions", "inbox", "pilot", "jobs/history", "observations", "migrations", "files", "plugin-cards", "basket-questions"},
 	"snapshots": {"snapshots"},
 	"goals":     {"goals", "jobs/definitions", "empty-workspace"},
 }

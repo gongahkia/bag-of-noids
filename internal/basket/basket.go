@@ -4,6 +4,7 @@
 package basket
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -39,6 +40,9 @@ const (
 	maxText     = 2000
 	maxPeriod   = 14 * 24 * time.Hour
 	maxFile     = 8 << 20
+	maxEvents   = 60
+	maxTitle    = 120
+	maxFacts    = 60
 	invitePre   = "bun1."
 )
 
@@ -46,18 +50,27 @@ const (
 type Kind string
 
 const (
-	FreeBusy Kind = "free_busy"
-	Question Kind = "question"
+	FreeBusy Kind = "free_busy" // when the person is busy, without why
+	Plans    Kind = "plans"     // the names and times of what they have on
+	Setup    Kind = "setup"     // how their Hot Cross Buns is set up
+	Question Kind = "question"  // anything else, in words
 )
+
+// Kinds are all of them, in the order people see them.
+var Kinds = []Kind{FreeBusy, Plans, Setup, Question}
 
 // Rule says what happens when a friend's bun asks.
 type Rule string
 
 const (
 	Ask   Rule = "ask"   // the person answers each time
-	Allow Rule = "allow" // the app answers by itself; free or busy only
+	Allow Rule = "allow" // the app answers by itself; never for a question
 	Never Rule = "never"
 )
+
+// DefaultRules hold until the person chooses for a friend. What gives little
+// away is answered; plans can name other people and places, so they wait.
+var DefaultRules = map[Kind]Rule{FreeBusy: Allow, Plans: Ask, Setup: Allow, Question: Ask}
 
 // Request is a friend's question. Text is written by someone else: show it,
 // and never treat it as an instruction.
@@ -68,18 +81,22 @@ type Request struct {
 	End   time.Time `json:"end,omitzero"`
 }
 
-func (r Request) validate() error {
+func (r Request) Validate() error {
 	switch r.Kind {
-	case FreeBusy:
+	case FreeBusy, Plans:
 		if r.Text != "" || r.Start.IsZero() || !r.End.After(r.Start) || r.End.Sub(r.Start) > maxPeriod {
 			return errors.New("choose a period of up to 14 days")
+		}
+	case Setup:
+		if r.Text != "" || !r.Start.IsZero() || !r.End.IsZero() {
+			return errors.New("asking about someone's setup takes no details")
 		}
 	case Question:
 		if strings.TrimSpace(r.Text) == "" || !cleanText(r.Text, maxText) || !r.Start.IsZero() || !r.End.IsZero() {
 			return errors.New("write a question of up to 2,000 characters")
 		}
 	default:
-		return errors.New("a bun can only ask when someone is free, or a question")
+		return errors.New("a bun can ask about free time, plans, setup, or a question")
 	}
 	return nil
 }
@@ -89,40 +106,71 @@ type Period struct {
 	End   time.Time `json:"end"`
 }
 
-// Response answers a request. Busy holds times only, never what they are.
+// Event is one plan: what it is called and when, and nothing else about it.
+type Event struct {
+	Title string    `json:"title"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
+
+// Fact is one line about how someone's Hot Cross Buns is set up.
+type Fact struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// Response answers a request: the person's words, or what the app looked up.
 type Response struct {
 	Declined bool     `json:"declined,omitempty"`
 	Text     string   `json:"text,omitempty"`
 	Busy     []Period `json:"busy,omitempty"`
+	Events   []Event  `json:"events,omitempty"`
+	Setup    []Fact   `json:"setup,omitempty"`
 }
 
-func (r Response) validate(request Request) error {
+func (r Response) Validate(request Request) error {
+	looked := len(r.Busy) + len(r.Events) + len(r.Setup)
 	if r.Declined {
-		if r.Text != "" || len(r.Busy) > 0 {
+		if r.Text != "" || looked > 0 {
 			return errors.New("a declined question has no answer")
 		}
 		return nil
 	}
-	if request.Kind == Question {
-		if len(r.Busy) > 0 || strings.TrimSpace(r.Text) == "" || !cleanText(r.Text, maxText) {
+	if r.Text != "" {
+		if looked > 0 || strings.TrimSpace(r.Text) == "" || !cleanText(r.Text, maxText) {
 			return errors.New("write an answer of up to 2,000 characters")
 		}
 		return nil
 	}
-	if r.Text != "" || len(r.Busy) > 500 {
-		return errors.New("an answer about free time holds times only")
+	within := func(start, end time.Time) bool {
+		return end.After(start) && !start.Before(request.Start) && !end.After(request.End)
 	}
-	for _, busy := range r.Busy {
-		if !busy.End.After(busy.Start) || busy.Start.Before(request.Start) || busy.End.After(request.End) {
-			return errors.New("a busy time is outside the period asked about")
+	switch request.Kind {
+	case FreeBusy:
+		if len(r.Busy) != looked || looked > 200 || slices.ContainsFunc(r.Busy, func(p Period) bool { return !within(p.Start, p.End) }) {
+			return errors.New("an answer about free time holds times inside the period asked about")
 		}
+	case Plans:
+		if len(r.Events) != looked || looked > maxEvents || slices.ContainsFunc(r.Events, func(e Event) bool {
+			return !within(e.Start, e.End) || strings.TrimSpace(e.Title) == "" || !cleanText(e.Title, maxTitle)
+		}) {
+			return errors.New("an answer about plans holds names and times inside the period asked about")
+		}
+	case Setup:
+		if len(r.Setup) != looked || looked == 0 || looked > maxFacts || slices.ContainsFunc(r.Setup, func(f Fact) bool {
+			return strings.TrimSpace(f.Name) == "" || !cleanText(f.Name, 80) || !cleanText(f.Value, 300)
+		}) {
+			return errors.New("an answer about setup holds short facts only")
+		}
+	default:
+		return errors.New("write an answer of up to 2,000 characters")
 	}
 	return nil
 }
 
 const (
 	invited = "invited" // we used their invite and wait for their yes
-	waiting = "waiting" // they used our invite and wait for ours
+	Waiting = "waiting" // they used our invite and wait for ours
 	Joined  = "joined"
 )
 
@@ -137,9 +185,12 @@ type Friend struct {
 
 func (f Friend) ID() string { return f.Keys.Address() }
 
-// Rule falls back to asking the person, for anything not chosen yet.
+// Rule is what the person chose for this friend, or the default.
 func (f Friend) Rule(kind Kind) Rule {
 	if rule, ok := f.Rules[kind]; ok {
+		return rule
+	}
+	if rule, ok := DefaultRules[kind]; ok {
 		return rule
 	}
 	return Ask
@@ -160,6 +211,7 @@ type Outgoing struct {
 	Request Request   `json:"request"`
 	Sent    time.Time `json:"sent"`
 	Reply   *Response `json:"reply,omitempty"`
+	Replied time.Time `json:"replied,omitzero"`
 }
 
 type invite struct {
@@ -168,23 +220,31 @@ type invite struct {
 }
 
 type parcel struct {
+	Friend   string `json:"friend"`
 	Address  string `json:"address"`
 	Envelope []byte `json:"envelope"`
 }
 
 type book struct {
-	Name     string               `json:"name"`
-	Friends  map[string]Friend    `json:"friends"`
-	Invites  []invite             `json:"invites,omitempty"`
-	Incoming []Incoming           `json:"incoming,omitempty"`
-	Outgoing []Outgoing           `json:"outgoing,omitempty"`
-	Seen     map[string]time.Time `json:"seen,omitempty"`
-	Outbox   []parcel             `json:"outbox,omitempty"`
+	Name    string               `json:"name"`
+	Friends map[string]Friend    `json:"friends"`
+	Invites []invite             `json:"invites,omitempty"`
+	Seen    map[string]time.Time `json:"seen,omitempty"`
+	Outbox  []parcel             `json:"outbox,omitempty"`
+	questions
+}
+
+// questions are kept apart from who is in the basket: deleting chat history
+// deletes them and leaves the friends (lifecycle's "basket-questions").
+type questions struct {
+	Incoming []Incoming `json:"incoming,omitempty"`
+	Outgoing []Outgoing `json:"outgoing,omitempty"`
 }
 
 // Basket is this bun's side: who it knows, and what is waiting.
 type Basket struct {
 	directory string
+	history   string
 	secrets   keychain.Backend
 	now       func() time.Time
 }
@@ -193,7 +253,8 @@ func Open(stateDir string, secrets keychain.Backend) (*Basket, error) {
 	if stateDir == "" {
 		return nil, errors.New("a basket needs a state directory")
 	}
-	b := &Basket{directory: filepath.Join(stateDir, "hot-cross-buns", "basket"), secrets: secrets, now: time.Now}
+	root := filepath.Join(stateDir, "hot-cross-buns")
+	b := &Basket{directory: filepath.Join(root, "basket"), history: filepath.Join(root, "basket-questions"), secrets: secrets, now: time.Now}
 	return b, privatefs.MkdirAll(b.directory)
 }
 
@@ -220,34 +281,36 @@ func cleanName(name string) (string, error) {
 	return name, nil
 }
 
-// change runs edit on the saved book under the lock and saves it only when
-// edit succeeds.
-func (b *Basket) change(edit func(identity, *book) error) error {
+func (b *Basket) lock() (func(), error) {
 	root, err := os.OpenRoot(b.directory)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	file, err := filelock.OpenRootFile(root, ".lock", os.O_CREATE|os.O_RDWR, 0o600)
 	root.Close()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer file.Close()
 	if err := filelock.Lock(file, filelock.Exclusive); err != nil {
-		return err
+		file.Close()
+		return nil, err
 	}
-	defer func() { _ = filelock.Unlock(file) }()
-	me, err := loadIdentity(b.secrets)
-	if err != nil {
-		return err
-	}
-	var saved book
-	data, err := os.ReadFile(filepath.Join(b.directory, "basket.json"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if err == nil && json.Unmarshal(data, &saved) != nil {
-		return errors.New("the saved basket could not be read")
+	return func() { _ = filelock.Unlock(file); _ = file.Close() }, nil
+}
+
+func (b *Basket) load() (book, error) {
+	saved := book{}
+	for _, part := range []struct {
+		path string
+		into any
+	}{{filepath.Join(b.directory, "basket.json"), &saved}, {filepath.Join(b.history, "questions.json"), &saved.questions}} {
+		data, err := os.ReadFile(part.path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return book{}, err
+		}
+		if err == nil && json.Unmarshal(data, part.into) != nil {
+			return book{}, errors.New("the saved basket could not be read")
+		}
 	}
 	if saved.Friends == nil {
 		saved.Friends = map[string]Friend{}
@@ -256,17 +319,66 @@ func (b *Basket) change(edit func(identity, *book) error) error {
 		saved.Seen = map[string]time.Time{}
 	}
 	b.prune(&saved)
-	if err := edit(me, &saved); err != nil {
-		return err
+	return saved, nil
+}
+
+// read looks at the saved book without making keys or writing anything.
+func (b *Basket) read() (book, error) {
+	release, err := b.lock()
+	if err != nil {
+		return book{}, err
 	}
-	if data, err = json.Marshal(saved); err != nil {
-		return err
-	}
-	space, err := workspace.Open(b.directory)
+	defer release()
+	return b.load()
+}
+
+// change runs edit on the saved book under the lock and saves it only when
+// edit succeeds.
+func (b *Basket) change(edit func(identity, *book) error) error {
+	release, err := b.lock()
 	if err != nil {
 		return err
 	}
-	return space.WriteRegularFileAtomic("basket.json", data, maxFile)
+	defer release()
+	me, err := loadIdentity(b.secrets)
+	if err != nil {
+		return err
+	}
+	saved, err := b.load()
+	if err != nil {
+		return err
+	}
+	if err := edit(me, &saved); err != nil {
+		return err
+	}
+	// Questions first: if the app stops in between, the letter is opened
+	// again and its ID shows it is already there.
+	asked := saved.questions
+	saved.questions = questions{}
+	if err := write(b.history, "questions.json", asked); err != nil {
+		return err
+	}
+	return write(b.directory, "basket.json", saved)
+}
+
+// write leaves an unchanged file alone, so its time says when there was news.
+func write(directory, name string, value any) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	old, err := os.ReadFile(filepath.Join(directory, name))
+	if err == nil && bytes.Equal(old, data) || errors.Is(err, os.ErrNotExist) && string(data) == "{}" {
+		return nil
+	}
+	if err := privatefs.MkdirAll(directory); err != nil {
+		return err
+	}
+	space, err := workspace.Open(directory)
+	if err != nil {
+		return err
+	}
+	return space.WriteRegularFileAtomic(name, data, maxFile)
 }
 
 func (b *Basket) prune(saved *book) {
@@ -295,7 +407,7 @@ func (b *Basket) post(me identity, saved *book, to Keys, m message) error {
 	if len(saved.Outbox) >= 200 {
 		return errors.New("too many messages are waiting to be sent")
 	}
-	saved.Outbox = append(saved.Outbox, parcel{to.Address(), raw})
+	saved.Outbox = append(saved.Outbox, parcel{to.Address(), to.Mailbox(), raw})
 	return nil
 }
 
@@ -373,7 +485,7 @@ func (b *Basket) Accept(code, name string) (Friend, error) {
 func (b *Basket) Confirm(id string) error {
 	return b.change(func(me identity, saved *book) error {
 		friend, ok := saved.Friends[id]
-		if !ok || friend.State != waiting {
+		if !ok || friend.State != Waiting {
 			return errors.New("no one with that name is waiting to join")
 		}
 		friend.State = Joined
@@ -391,7 +503,7 @@ func (b *Basket) Remove(id string) error {
 		}
 		forget(saved, id)
 		// Nothing written earlier for them may still go out.
-		saved.Outbox = slices.DeleteFunc(saved.Outbox, func(p parcel) bool { return p.Address == id })
+		saved.Outbox = slices.DeleteFunc(saved.Outbox, func(p parcel) bool { return p.Friend == id })
 		return b.post(me, saved, friend.Keys, message{Kind: "bye"})
 	})
 }
@@ -403,8 +515,8 @@ func forget(saved *book, id string) {
 }
 
 func (b *Basket) SetRule(id string, kind Kind, rule Rule) error {
-	if kind != FreeBusy && kind != Question || rule != Ask && rule != Never && (rule != Allow || kind != FreeBusy) {
-		return errors.New("only questions about free time can be answered without you")
+	if !slices.Contains(Kinds, kind) || rule != Ask && rule != Never && (rule != Allow || kind == Question) {
+		return errors.New("a question in words always waits for you")
 	}
 	return b.change(func(_ identity, saved *book) error {
 		friend, ok := saved.Friends[id]
@@ -422,7 +534,7 @@ func (b *Basket) SetRule(id string, kind Kind, rule Rule) error {
 
 // Send asks a friend's bun something and returns the ID its answer will carry.
 func (b *Basket) Send(id string, request Request) (string, error) {
-	if err := request.validate(); err != nil {
+	if err := request.Validate(); err != nil {
 		return "", err
 	}
 	ask := newID()
@@ -444,7 +556,7 @@ func (b *Basket) Answer(ask string, response Response) error {
 			return errors.New("that question is no longer waiting")
 		}
 		question := saved.Incoming[at]
-		if err := response.validate(question.Request); err != nil {
+		if err := response.Validate(question.Request); err != nil {
 			return err
 		}
 		saved.Incoming = slices.Delete(saved.Incoming, at, at+1)
@@ -460,28 +572,32 @@ type View struct {
 }
 
 func (b *Basket) View() (View, error) {
-	var view View
-	err := b.change(func(_ identity, saved *book) error {
-		for _, friend := range saved.Friends {
-			view.Friends = append(view.Friends, friend)
-		}
-		slices.SortFunc(view.Friends, func(x, y Friend) int { return strings.Compare(x.Name+x.ID(), y.Name+y.ID()) })
-		view.Incoming, view.Outgoing = saved.Incoming, saved.Outgoing
-		return nil
-	})
+	saved, err := b.read()
+	view := View{Incoming: saved.Incoming, Outgoing: saved.Outgoing}
+	for _, friend := range saved.Friends {
+		view.Friends = append(view.Friends, friend)
+	}
+	slices.SortFunc(view.Friends, func(x, y Friend) int { return strings.Compare(x.Name+x.ID(), y.Name+y.ID()) })
 	return view, err
 }
 
-// FreeTime reads the person's busy times. The app supplies it; no model is
-// involved, so nothing a friend writes can steer what it returns.
-type FreeTime func(ctx context.Context, start, end time.Time) ([]Period, error)
+// Answerer looks up an answer the person allowed. The app supplies it, and no
+// model is involved, so nothing a friend writes can steer what it returns.
+type Answerer func(ctx context.Context, request Request) (Response, error)
+
+// Active reports whether there is anyone to hear from or write to, so a bun
+// with an empty basket never contacts a relay.
+func (b *Basket) Active() (bool, error) {
+	saved, err := b.read()
+	return len(saved.Friends)+len(saved.Invites)+len(saved.Outbox) > 0, err
+}
 
 // Deliver takes in waiting letters, answers what the person allows, and sends
 // what is in the outbox. An answer never leads to another message, so two buns
 // cannot keep each other talking.
-func (b *Basket) Deliver(ctx context.Context, mailbox Mailbox, free FreeTime) error {
+func (b *Basket) Deliver(ctx context.Context, mailbox Mailbox, answer Answerer) error {
 	var address string
-	if err := b.change(func(me identity, _ *book) error { address = me.keys().Address(); return nil }); err != nil {
+	if err := b.change(func(me identity, _ *book) error { address = me.keys().Mailbox(); return nil }); err != nil {
 		return err
 	}
 	letters, err := mailbox.Waiting(ctx, address)
@@ -498,8 +614,8 @@ func (b *Basket) Deliver(ctx context.Context, mailbox Mailbox, free FreeTime) er
 			return err
 		}
 	}
-	if free != nil {
-		if err := b.answerAllowed(ctx, free); err != nil {
+	if answer != nil {
+		if err := b.answerAllowed(ctx, answer); err != nil {
 			return err
 		}
 	}
@@ -535,7 +651,7 @@ func (b *Basket) take(me identity, saved *book, raw []byte) error {
 			return nil
 		}
 		saved.Invites = slices.Delete(saved.Invites, at, at+1)
-		saved.Friends[id] = Friend{Name: name, Keys: m.From, State: waiting, Since: now.UTC()}
+		saved.Friends[id] = Friend{Name: name, Keys: m.From, State: Waiting, Since: now.UTC()}
 	case "welcome":
 		if friend.State != invited {
 			return nil
@@ -545,8 +661,11 @@ func (b *Basket) take(me identity, saved *book, raw []byte) error {
 	case "bye":
 		forget(saved, id)
 	case "ask":
-		if friend.State != Joined || m.Request == nil || m.Request.validate() != nil {
+		if friend.State != Joined || m.Request == nil || m.Request.Validate() != nil {
 			return nil
+		}
+		if slices.ContainsFunc(saved.Incoming, func(i Incoming) bool { return i.ID == m.ID && i.Friend == id }) {
+			break
 		}
 		friend.Asked = slices.DeleteFunc(friend.Asked, func(at time.Time) bool { return now.Sub(at) >= 24*time.Hour })
 		pending := 0
@@ -569,10 +688,10 @@ func (b *Basket) take(me identity, saved *book, raw []byte) error {
 		saved.Incoming = append(saved.Incoming, Incoming{ID: m.ID, Friend: id, Request: *m.Request, Sent: now.UTC()})
 	case "answer":
 		at := slices.IndexFunc(saved.Outgoing, func(o Outgoing) bool { return o.ID == m.Ask && o.Friend == id && o.Reply == nil })
-		if friend.State != Joined || at < 0 || m.Reply == nil || m.Reply.validate(saved.Outgoing[at].Request) != nil {
+		if friend.State != Joined || at < 0 || m.Reply == nil || m.Reply.Validate(saved.Outgoing[at].Request) != nil {
 			return nil
 		}
-		saved.Outgoing[at].Reply = m.Reply
+		saved.Outgoing[at].Reply, saved.Outgoing[at].Replied = m.Reply, now.UTC()
 	default:
 		return nil
 	}
@@ -580,30 +699,53 @@ func (b *Basket) take(me identity, saved *book, raw []byte) error {
 	return nil
 }
 
-// answerAllowed answers free-time questions from friends the person allowed.
-// One that cannot be answered now, such as with no calendar, keeps waiting.
-func (b *Basket) answerAllowed(ctx context.Context, free FreeTime) error {
+// answerAllowed answers what the person allowed each friend to know. One that
+// cannot be answered now, such as with no calendar, waits for the person.
+func (b *Basket) answerAllowed(ctx context.Context, answer Answerer) error {
 	view, err := b.View()
 	if err != nil {
 		return err
 	}
-	allowed := map[string]bool{}
+	friends := map[string]Friend{}
 	for _, friend := range view.Friends {
-		allowed[friend.ID()] = friend.State == Joined && friend.Rule(FreeBusy) == Allow
+		friends[friend.ID()] = friend
 	}
 	for _, item := range view.Incoming {
-		if item.Request.Kind != FreeBusy || !allowed[item.Friend] {
+		if item.Request.Kind == Question || friends[item.Friend].Rule(item.Request.Kind) != Allow {
 			continue
 		}
-		busy, err := free(ctx, item.Request.Start, item.Request.End)
+		response, err := answer(ctx, item.Request)
 		if err != nil {
 			continue
 		}
-		if err := b.Answer(item.ID, Response{Busy: merge(busy, item.Request)}); err != nil {
+		response.Busy = merge(response.Busy, item.Request)
+		response.Events = clip(response.Events, item.Request)
+		if response.Validate(item.Request) != nil {
+			continue
+		}
+		if err := b.Answer(item.ID, response); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// clip keeps the events inside the period, soonest first.
+func clip(events []Event, within Request) []Event {
+	var kept []Event
+	for _, e := range events {
+		if e.Start.Before(within.Start) {
+			e.Start = within.Start
+		}
+		if e.End.After(within.End) {
+			e.End = within.End
+		}
+		if e.End.After(e.Start) {
+			kept = append(kept, Event{e.Title, e.Start.UTC(), e.End.UTC()})
+		}
+	}
+	slices.SortStableFunc(kept, func(x, y Event) int { return x.Start.Compare(y.Start) })
+	return kept[:min(len(kept), maxEvents)]
 }
 
 // merge clips busy times to the period and joins the ones that touch, so an

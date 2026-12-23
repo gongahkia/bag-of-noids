@@ -3,6 +3,7 @@ package basket
 import (
 	"bytes"
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func bun(t *testing.T, c *clock) *Basket {
 	return b
 }
 
-func deliver(t *testing.T, box Mailbox, free FreeTime, buns ...*Basket) {
+func deliver(t *testing.T, box Mailbox, free Answerer, buns ...*Basket) {
 	t.Helper()
 	for _, b := range buns {
 		if err := b.Deliver(context.Background(), box, free); err != nil {
@@ -52,7 +53,7 @@ func pair(t *testing.T, box Mailbox, a, b *Basket) (bForA, aForB string) {
 	}
 	deliver(t, box, nil, b, a)
 	waitingFriends := view(t, a).Friends
-	if len(waitingFriends) != 1 || waitingFriends[0].State != waiting || waitingFriends[0].Name != "Ben" {
+	if len(waitingFriends) != 1 || waitingFriends[0].State != Waiting || waitingFriends[0].Name != "Ben" {
 		t.Fatalf("the invite was not used: %+v", waitingFriends)
 	}
 	if _, err := b.Send(ana.ID(), Request{Kind: Question, Text: "Hi"}); err == nil {
@@ -66,6 +67,17 @@ func pair(t *testing.T, box Mailbox, a, b *Basket) (bForA, aForB string) {
 		t.Fatalf("the yes did not arrive: %+v", got)
 	}
 	return waitingFriends[0].ID(), ana.ID()
+}
+
+func mailboxOf(t *testing.T, b *Basket, id string) string {
+	t.Helper()
+	for _, friend := range view(t, b).Friends {
+		if friend.ID() == id {
+			return friend.Keys.Mailbox()
+		}
+	}
+	t.Fatal("no such friend")
+	return ""
 }
 
 func TestQuestionWaitsForThePersonAndIsAnsweredOnce(t *testing.T) {
@@ -90,7 +102,7 @@ func TestQuestionWaitsForThePersonAndIsAnsweredOnce(t *testing.T) {
 	if reply := view(t, b).Outgoing[0].Reply; reply == nil || reply.Text != "The one by the river" {
 		t.Fatalf("the answer did not arrive: %+v", reply)
 	}
-	if len(view(t, a).Incoming) != 0 || len(box.letters[ana]) != 0 {
+	if len(view(t, a).Incoming) != 0 || len(box.letters[mailboxOf(t, b, ana)]) != 0 {
 		t.Fatal("an answer led to another message")
 	}
 }
@@ -99,8 +111,12 @@ func TestFreeTimeIsAnsweredOnlyWhenAllowedAndShowsTimesOnly(t *testing.T) {
 	c, box := &clock{time.Now().UTC().Truncate(time.Hour)}, &Memory{}
 	a, b := bun(t, c), bun(t, c)
 	ben, ana := pair(t, box, a, b)
-	free := func(_ context.Context, start, _ time.Time) ([]Period, error) {
-		return []Period{{start.Add(2 * time.Hour), start.Add(3 * time.Hour)}, {start.Add(-time.Hour), start.Add(time.Hour)}, {start.Add(3 * time.Hour), start.Add(4 * time.Hour)}}, nil
+	free := func(_ context.Context, r Request) (Response, error) {
+		start := r.Start
+		return Response{Busy: []Period{{start.Add(2 * time.Hour), start.Add(3 * time.Hour)}, {start.Add(-time.Hour), start.Add(time.Hour)}, {start.Add(3 * time.Hour), start.Add(4 * time.Hour)}}}, nil
+	}
+	if err := a.SetRule(ben, FreeBusy, Ask); err != nil {
+		t.Fatal(err)
 	}
 	request := Request{Kind: FreeBusy, Start: c.at.Add(time.Hour), End: c.at.Add(9 * time.Hour)}
 	if _, err := b.Send(ana, request); err != nil {
@@ -108,7 +124,7 @@ func TestFreeTimeIsAnsweredOnlyWhenAllowedAndShowsTimesOnly(t *testing.T) {
 	}
 	deliver(t, box, free, b, a, b)
 	if view(t, b).Outgoing[0].Reply != nil {
-		t.Fatal("free time was shared before the person chose to")
+		t.Fatal("free time was shared although the person wants to be asked")
 	}
 	if a.SetRule(ben, Question, Allow) == nil {
 		t.Fatal("questions could be answered without the person")
@@ -170,13 +186,13 @@ func TestMailboxCannotReadChangeRepeatOrRedirectLetters(t *testing.T) {
 		t.Fatal(err)
 	}
 	deliver(t, box, nil, b)
-	letter := box.letters[ana][0].Envelope
+	letter := box.letters[mailboxOf(t, b, ana)][0].Envelope
 	if bytes.Contains(letter, []byte("private")) || bytes.Contains(letter, []byte("Ben")) {
 		t.Fatal("the mailbox can read a letter")
 	}
 	changed := bytes.Replace(letter, []byte(`"data":"`), []byte(`"data":"AAAA`), 1)
-	_ = box.Send(context.Background(), ana, changed)
-	_ = box.Send(context.Background(), ana, letter)
+	_ = box.Send(context.Background(), mailboxOf(t, b, ana), changed)
+	_ = box.Send(context.Background(), mailboxOf(t, b, ana), letter)
 	deliver(t, box, nil, a, a)
 	if got := view(t, a).Incoming; len(got) != 1 {
 		t.Fatalf("a changed or repeated letter counted: %d", len(got))
@@ -228,5 +244,59 @@ func TestDailyLimitAndRemoval(t *testing.T) {
 	deliver(t, box, nil, b, a, b)
 	if len(view(t, a).Friends) != 0 || len(view(t, a).Incoming) != 0 || len(view(t, b).Friends) != 0 {
 		t.Fatal("someone removed is still in the basket")
+	}
+}
+
+func TestDefaultsShareLittleAndPlansWaitForThePerson(t *testing.T) {
+	c, box := &clock{time.Now().UTC().Truncate(time.Hour)}, &Memory{}
+	a, b := bun(t, c), bun(t, c)
+	ben, ana := pair(t, box, a, b)
+	answer := func(_ context.Context, r Request) (Response, error) {
+		switch r.Kind {
+		case Setup:
+			return Response{Setup: []Fact{{"Theme", "light"}}}, nil
+		case Plans:
+			return Response{Events: []Event{{"Dinner", r.Start.Add(-time.Hour), r.Start.Add(time.Hour)}}}, nil
+		}
+		return Response{}, nil
+	}
+	end := c.at.Add(5 * time.Hour)
+	for _, request := range []Request{{Kind: Setup}, {Kind: FreeBusy, Start: c.at, End: end}, {Kind: Plans, Start: c.at, End: end}} {
+		if _, err := b.Send(ana, request); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deliver(t, box, answer, b, a, b)
+	got := view(t, b).Outgoing
+	if got[0].Reply == nil || got[0].Reply.Setup[0].Value != "light" || got[1].Reply == nil || got[2].Reply != nil {
+		t.Fatalf("wrong defaults: %+v", got)
+	}
+	if err := a.SetRule(ben, Plans, Allow); err != nil {
+		t.Fatal(err)
+	}
+	deliver(t, box, answer, a, b)
+	if reply := view(t, b).Outgoing[2].Reply; reply == nil || reply.Events[0].Title != "Dinner" || !reply.Events[0].Start.Equal(c.at) {
+		t.Fatalf("allowed plans were not shared: %+v", reply)
+	}
+}
+
+func TestDeletingQuestionsKeepsTheFriends(t *testing.T) {
+	c, box := &clock{time.Now().UTC()}, &Memory{}
+	a, b := bun(t, c), bun(t, c)
+	_, ana := pair(t, box, a, b)
+	if _, err := b.Send(ana, Request{Kind: Question, Text: "Lunch?"}); err != nil {
+		t.Fatal(err)
+	}
+	deliver(t, box, nil, b, a)
+	if len(view(t, a).Incoming) != 1 || len(view(t, b).Outgoing) != 1 {
+		t.Fatal("the question was not saved")
+	}
+	for _, one := range []*Basket{a, b} {
+		if err := os.RemoveAll(one.history); err != nil {
+			t.Fatal(err)
+		}
+		if got := view(t, one); len(got.Friends) != 1 || len(got.Incoming)+len(got.Outgoing) != 0 {
+			t.Fatalf("deleting history left %+v", got)
+		}
 	}
 }
