@@ -171,7 +171,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       record('stop', undefined, 'stopped');
     }
     changed();
-    if (id) return owner.controlRun({ request_id: randomUUID(), id, action: 'stop' }).catch(() => {});
+    if (id && !quitting) return owner.controlRun({ request_id: randomUUID(), id, action: 'stop' }).catch(() => {});
   }
   function revoke(reason = '') {
     picture = undefined;
@@ -185,6 +185,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     if (asking && asking.until <= now()) { asking = undefined; changed(); }
     if (peer && (!bound(peer) || peer.last + 30000 <= now() || peer.until <= now())) revoke(disconnected);
   }
+  let quitting = false;
   const watch = setInterval(expire, 3000);
   watch.unref();
   function hostChanged() {
@@ -600,9 +601,15 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       }
       return control(body, binding);
     },
-    async close() {
+    // Quitting is not a stop: the tasks are put aside first, still holding their
+    // tabs, so each can be resumed. Only then does close() end the sharing.
+    closing() {
+      quitting = true;
       clearInterval(watch);
       host.off('change', hostChanged);
+    },
+    async close() {
+      this.closing();
       revoke();
       await Promise.allSettled([...children]);
     },

@@ -1478,7 +1478,14 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	var result agent.Result
 	var runErr error
 	if request.workerProvider != "" {
-		result, runErr = runWorkWorker(ctx, request, policySHA256, now, emit, run, func(record orchestrator.Record) {
+		// The worker's record keeps the policy the task started with, which
+		// validateSavedHistory has matched: which tabs are shared, and what is
+		// remembered, may have changed since.
+		workerPolicy := policySHA256
+		if request.Resume {
+			workerPolicy = savedWork.Policy
+		}
+		result, runErr = runWorkWorker(ctx, request, workerPolicy, now, emit, run, func(record orchestrator.Record) {
 			stateMu.Lock()
 			defer stateMu.Unlock()
 			subagents = append(subagents, subagentEvidence(record))

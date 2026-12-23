@@ -351,3 +351,28 @@ func TestCodingContinuesFromItsLastCheckoutAndPatches(t *testing.T) {
 		t.Fatalf("patches were lost in the restart: %+v", integration)
 	}
 }
+
+func TestAWorkersTaskResumesThoughMemoryChanged(t *testing.T) {
+	state := t.TempDir()
+	request := resumableRequest(t, state)
+	request.MemoryContext = "Likes tea."
+	ctx, stop := context.WithCancelCause(context.Background())
+	first := &closingModel{close: func() { stop(agent.ErrSuspended) }, turns: []agent.Turn{{ToolCalls: []agent.ToolCall{
+		{ID: "list", Name: workactivity.TodoTool, Arguments: json.RawMessage(morningTodo)},
+	}}}}
+	executor := func(model agent.Model) Executor {
+		return Executor{Model: model, StateDir: state, WorkerModels: []WorkerModel{{Provider: "fixture/worker", Model: model}}}
+	}
+	if _, err := executor(first).Execute(ctx, request); !errors.Is(err, agent.ErrSuspended) {
+		t.Fatal("closing the app did not suspend the task", err)
+	}
+	saved, _, err := ReadSavedWork(state, request.ConversationID, request.UserRequestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Resume, request.RunID, request.MemoryContext = true, saved.Run, "Likes coffee."
+	outcome, err := executor(&scriptedModel{turns: []agent.Turn{{Text: "Planned."}}}).Execute(context.Background(), request)
+	if err != nil || outcome.Result.FinalText != "Planned." {
+		t.Fatal("the worker's own record refused the resumed task", outcome.Result.FinalText, err)
+	}
+}

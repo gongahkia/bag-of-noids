@@ -1499,7 +1499,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     async close() {
       closing = true;
       host.closing();
-      await link.close();
+      link.closing();
       // keep the port until the last in-flight update has a saved cursor.
       await phoneOutbox?.stop();
       voice.close();
@@ -1513,7 +1513,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await finished;
       clearTimeout(grace);
       await tail;
-      await host.close();
+      try { await host.close(); } finally { await link.close(); }
     },
   };
 }

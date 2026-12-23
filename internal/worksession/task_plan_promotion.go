@@ -28,6 +28,13 @@ func (r *Request) RebindOptions() error {
 	return nil
 }
 
+// ResumesWith reports whether this running request is bound to exactly these
+// options, as it is once RebindOptions has recorded newly reviewed access.
+func (r Request) ResumesWith(options json.RawMessage) bool {
+	return r.State == "running" && r.Plan == nil && !r.StopRequested && r.ExecutionBoundary != nil &&
+		r.ExecutionBoundary.OptionsSHA256 == optionsHash(options)
+}
+
 func promotePlanOptions(before json.RawMessage) (json.RawMessage, error) {
 	validated, _, _, err := mergePlanInputs(before, nil, nil)
 	if err != nil {

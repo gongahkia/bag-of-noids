@@ -433,11 +433,23 @@ func resolveDialogueExecutionScope(stateDir, source, conversation, text string, 
 		input.RunOptions.PlanFirst = true
 	}
 	expected.DialogueParent, expected.DialogueTurn = options.DialogueParent, options.DialogueTurn
-	a, err := json.Marshal(expected)
+	b, err := json.Marshal(options)
 	if err != nil {
 		return nil, goal.Record{}, err
 	}
-	b, err := json.Marshal(options)
+	if options.ResumeCheckpoint {
+		journal, err := store.LoadRequests(conversation)
+		if err != nil {
+			return nil, goal.Record{}, err
+		}
+		for _, retained := range journal.Requests {
+			if retained.ClientID == turn.ID && retained.Text == text && retained.ResumesWith(b) {
+				takeResharedAccess(&expected, options)
+				takeResharedAccess(&input.RunOptions, options)
+			}
+		}
+	}
+	a, err := json.Marshal(expected)
 	if err != nil {
 		return nil, goal.Record{}, err
 	}
@@ -509,6 +521,18 @@ func resolveDialogueExecutionScope(stateDir, source, conversation, text string, 
 		}
 	}
 	return &input, record, nil
+}
+
+// takeResharedAccess swaps the browser tabs or computer access a task started
+// with, which ended with the app, for what the person has just shared again. A
+// task that started without either gains nothing.
+func takeResharedAccess(original *workapp.RunOptions, resumed workapp.RunOptions) {
+	if original.BrowserSession != "" && resumed.BrowserSession != "" {
+		original.BrowserSession, original.BrowserPolicy = resumed.BrowserSession, resumed.BrowserPolicy
+	}
+	if original.DesktopSession != "" && resumed.DesktopSession != "" {
+		original.DesktopSession, original.DesktopPolicy = resumed.DesktopSession, resumed.DesktopPolicy
+	}
 }
 
 // historyWithheldContext is the context for a turn whose past messages could

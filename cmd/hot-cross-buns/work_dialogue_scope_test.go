@@ -95,3 +95,15 @@ func TestDialogueExecutionScopeInlineAndContinuation(t *testing.T) {
 		t.Fatal("continuation inherited new settings")
 	}
 }
+
+func TestResharedAccessReplacesOnlyAccessTheTaskHad(t *testing.T) {
+	again := workapp.RunOptions{MaxSteps: 48, BrowserSession: "new", BrowserPolicy: "new-policy", DesktopSession: "screen", DesktopPolicy: "screen-policy"}
+	had := workapp.RunOptions{MaxSteps: 12, BrowserSession: "old", BrowserPolicy: "old-policy"}
+	takeResharedAccess(&had, again)
+	if had.BrowserSession != "new" || had.BrowserPolicy != "new-policy" {
+		t.Fatal("tabs shared again were not taken", had)
+	}
+	if had.DesktopSession != "" || had.DesktopPolicy != "" || had.MaxSteps != 12 {
+		t.Fatal("resuming widened the task", had)
+	}
+}
