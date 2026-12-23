@@ -34,7 +34,17 @@ const { outputFiles } = await build({
   } }],
 });
 const { prose } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
-const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+// Long enough for nothing more to happen, however busy the computer is: the
+// page has to stay unchanged for a while, not just 30 ms to pass.
+const settle = async () => {
+  for (let quiet = 0, last; quiet < 5;) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const now = globalThis.renders.length + document.body.innerHTML;
+    const drawing = document.querySelector('body > [id^="ddiagram-"]');
+    quiet = now === last && !drawing && globalThis.renders.length ? quiet + 1 : 0;
+    last = now;
+  }
+};
 
 test("a diagram is drawn once off-screen and reused when the chat is rebuilt", async () => {
   const markdown = "```mermaid\nflowchart LR\n  A --> B\n```";
