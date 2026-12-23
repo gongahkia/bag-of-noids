@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,4 +142,29 @@ func TestPrepareNeverCallsModelAndCloseIsIdempotent(t *testing.T) {
 	}
 	prepared.Close()
 	prepared.Close()
+}
+
+func TestCompletionAcceptsTheRequiredCommandRunThroughTheShell(t *testing.T) {
+	run := func(script string, exit int) agent.Message {
+		content, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"argv": []string{"/bin/bash", "-lc", script}, "exit_code": exit}})
+		return agent.Message{Role: agent.RoleTool, ToolName: "run_command", Content: string(content)}
+	}
+	looked := []agent.Message{{Role: agent.RoleTool, ToolName: "git_status", Content: `{"ok":true}`}, {Role: agent.RoleTool, ToolName: "git_diff", Content: `{"ok":true}`}}
+	check := completionCheck([][]string{{"git", "diff", "--check"}})
+	if err := check(append(slices.Clone(looked), run("git diff --check", 0))); err != nil {
+		t.Fatal(err)
+	}
+	for _, other := range []agent.Message{
+		run("git diff --check", 1),
+		run("git diff --check || true", 0),
+		run("touch x; git diff --check", 0),
+		run("git diff --check\ntouch x", 0),
+	} {
+		if check(append(slices.Clone(looked), other)) == nil {
+			t.Fatalf("accepted %s", other.Content)
+		}
+	}
+	if completionCheck([][]string{{"test", "$HOME"}})(append(slices.Clone(looked), run("test $HOME", 0))) == nil {
+		t.Fatal("accepted a word the shell expands")
+	}
 }

@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -608,10 +611,12 @@ func completionCheck(verification [][]string) func([]agent.Message) error {
 			}
 			if message.ToolName == "run_command" {
 				argv, exitCode, ok := commandResult(message.Content)
-				key := strings.Join(argv, "\x00")
-				required := false
+				key, required := "", false
 				for _, command := range verification {
-					required = required || key == strings.Join(command, "\x00")
+					if runsExactly(argv, command) {
+						key, required = strings.Join(command, "\x00"), true
+						break
+					}
 				}
 				if !ok || !required {
 					seen = map[string]bool{}
@@ -636,6 +641,27 @@ func completionCheck(verification [][]string) func([]agent.Message) error {
 		return nil
 	}
 }
+
+// runsExactly reports whether argv ran command and nothing else, either
+// directly or as the whole script of the shell that run_command's command
+// string uses. Only plain words are compared: anything the shell would expand
+// or split has to be run as argv.
+func runsExactly(argv, command []string) bool {
+	if slices.Equal(argv, command) {
+		return true
+	}
+	if len(argv) != 3 || argv[1] != "-lc" || filepath.Base(argv[0]) != "bash" {
+		return false
+	}
+	for _, word := range command {
+		if !plainWord.MatchString(word) {
+			return false
+		}
+	}
+	return strings.TrimSpace(argv[2]) == strings.Join(command, " ")
+}
+
+var plainWord = regexp.MustCompile(`^[A-Za-z0-9_./:@%+,-]+$`)
 
 func commandResult(content string) ([]string, int, bool) {
 	var payload struct {
