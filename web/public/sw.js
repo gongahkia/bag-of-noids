@@ -3,9 +3,11 @@
 // (never /api/ data), fetched fresh when the laptop answers, so the app can
 // open and show its last saved state while the laptop sleeps.
 const SHELL = 'noids-shell-v1';
+// The copy kept under the app's former name must not be opened again.
+const FORMER_SHELL = 'hcb-shell-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => event.waitUntil(Promise.all([self.clients.claim(), caches.delete(FORMER_SHELL)])));
 
 // Sharing from another app (the manifest's share_target) posts here. The
 // share is kept in this browser's own storage, never sent anywhere, and the

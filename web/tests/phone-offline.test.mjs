@@ -42,6 +42,12 @@ async function chromium(t) {
   return context;
 }
 
+// waitForFunction does not reliably wait for an async check.
+async function until(page, check) {
+  for (let i = 0; i < 100; i++) { if (await page.evaluate(check)) return; await new Promise(done => setTimeout(done, 50)); }
+  assert.fail('waited too long for ' + check);
+}
+
 test('the phone keeps its last state and forgets it when unpaired', options, async t => {
   const app = await laptop(t);
   const page = (await chromium(t)).pages()[0];
@@ -61,18 +67,20 @@ test('the page and its files open from the copy while the laptop is down', optio
   const page = (await chromium(t)).pages()[0];
   await page.goto(app.url);
   await page.evaluate(async () => {
+    await caches.open('hcb-shell-v1');
     await navigator.serviceWorker.register('/sw.js');
     const worker = await navigator.serviceWorker.ready;
     worker.active.postMessage({ type: 'keep', urls: ['/', '/offline.mjs', '/api/state'] });
   });
-  await page.waitForFunction(async () => (await (await caches.open('noids-shell-v1')).keys()).length >= 2);
+  await until(page, async () => (await (await caches.open('noids-shell-v1')).keys()).length >= 2);
   const kept = await page.evaluate(async () => (await (await caches.open('noids-shell-v1')).keys()).map(r => new URL(r.url).pathname).sort());
   assert.deepEqual(kept, ['/', '/offline.mjs'], 'API data is never kept');
+  await until(page, async () => !(await caches.has('hcb-shell-v1')));
   app.state.up = false;
   await page.reload();
   assert.equal(await page.textContent('#page'), 'Live page');
   assert.equal(await page.evaluate(async () => typeof (await import('/offline.mjs')).offlineStore), 'function');
   // Forgetting removes the copy.
   await page.evaluate(() => navigator.serviceWorker.controller.postMessage({ type: 'forget' }));
-  await page.waitForFunction(async () => !(await caches.has('noids-shell-v1')));
+  await until(page, async () => !(await caches.has('noids-shell-v1')));
 });
