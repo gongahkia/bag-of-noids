@@ -202,7 +202,7 @@ const progress = composerProgress({ approval: approvalReview.element, proposals:
 } });
 document.querySelector('.composer-wrap').prepend(progress.element);
 // Messages waiting behind the running reply sit directly above the message box.
-const queued = queuePanel({ act: (item, action, extra) => frame({ type: 'queue', queue: { id: item.id, request_id: crypto.randomUUID(), action, ...extra } }) });
+const queued = queuePanel({ act: (item, action, extra) => action === 'resume' && item.needs === 'browser' && sharing ? sharing.resume(item) : frame({ type: 'queue', queue: { id: item.id, request_id: crypto.randomUUID(), action, ...extra } }) });
 $('composer').before(queued.element);
 const inspector = technicalActivity({ request: () => call({ op: 'technical-activity' }), openChat: openTaskConversation,
   openOutput: (task, trigger) => browser.openTerminal(task, { context: snapshot.context, trigger }),

@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
 	"github.com/gongahkia/hot-cross-buns/internal/patch"
 	"github.com/gongahkia/hot-cross-buns/internal/workspace"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -24,6 +26,46 @@ type codeIntegration struct {
 	accepted map[string]string
 	records  []patch.Candidate
 	next     int
+}
+
+// restore brings back what a restart dropped from memory. Digests come only
+// from host records; every use reads the patch file again and compares.
+func (c *codeIntegration) restore(patches map[string]string, tasks []orchestrator.Task) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maps.Copy(c.patches, patches)
+	for _, task := range tasks {
+		if task.Result.ArtifactPath != "" && task.Status == "completed" {
+			c.patches[task.Result.ArtifactPath] = task.Result.ArtifactSHA256
+		}
+	}
+	directory := filepath.Join(c.request.StateDir, "hot-cross-buns", "candidates", c.request.RunID)
+	entries, err := os.ReadDir(directory)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(directory, entry.Name()))
+		if err != nil {
+			return err
+		}
+		var candidate patch.Candidate
+		if json.Unmarshal(data, &candidate) != nil || candidate.ID+".json" != entry.Name() {
+			return errors.New("retained code candidate is invalid")
+		}
+		c.records = append(c.records, candidate)
+		if candidate.Status == "verified" && candidate.PatchPath != "" {
+			c.accepted[candidate.PatchPath] = candidate.SHA256
+		}
+	}
+	c.next = numberedFiles(c.work.Scratch.Path(), "integration-", "")
+	return nil
+}
+
+func (c *codeIntegration) retained() map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return maps.Clone(c.patches)
 }
 
 func (c *codeIntegration) Definition() agent.ToolDefinition {

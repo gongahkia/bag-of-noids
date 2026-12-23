@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// processGroupAlive reports whether any process of the group still exists. A
+// reused ID reads as alive, which only delays recovery.
+func processGroupAlive(group int) bool {
+	return syscall.Kill(-group, 0) != syscall.ESRCH
+}
+
 // Own the process group so cancellation also stops CLI-spawned commands.
 func ownProcess(cmd *exec.Cmd) func() {
 	if cmd.SysProcAttr == nil {

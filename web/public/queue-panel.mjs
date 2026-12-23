@@ -13,6 +13,13 @@ export function queuedLabel(item) {
 }
 export function queuedCount(count) { return count === 1 ? '1 message queued' : count + ' messages queued'; }
 
+function interruptedNote(item) {
+  if (!item.can_resume) return 'Interrupted · no safe checkpoint, so sending starts it again';
+  if (item.needs === 'browser') return 'Paused · share its browser tabs again, then resume';
+  if (item.needs === 'desktop') return 'Paused · allow computer access again, then resume';
+  return 'Interrupted · can resume from its checkpoint';
+}
+
 function iconButton(name, label, className) {
   const node = element('button', undefined, className);
   node.type = 'button'; node.setAttribute('aria-label', label); node.title = label;
@@ -125,7 +132,7 @@ export function queuePanel({ act }) {
     const node = element('li', undefined, 'queue-item'); node.dataset.id = item.id;
     const body = element('div', undefined, 'queue-body');
     body.append(element('span', queuedLabel(item), 'queue-text'));
-    if (item.interrupted) body.append(element('span', item.can_resume ? 'Interrupted · can resume from its checkpoint' : 'Interrupted · no safe checkpoint, so sending starts it again', 'queue-note'));
+    if (item.interrupted) body.append(element('span', interruptedNote(item), 'queue-note'));
     const handle = iconButton('menu', 'Reorder. Drag, or use the arrow keys', 'queue-handle');
     const more = iconButton('ellipsis', 'Message actions', 'queue-more'); more.setAttribute('aria-haspopup', 'menu');
     more.addEventListener('click', () => openMenu(item, index, more));
@@ -178,7 +185,7 @@ export function queuePanel({ act }) {
   });
 
   function draw(force) {
-    const next = JSON.stringify([items.map(item => [item.id, item.text, item.inputs, item.interrupted, item.can_resume]), idle, editing?.id]);
+    const next = JSON.stringify([items.map(item => [item.id, item.text, item.inputs, item.interrupted, item.can_resume, item.needs]), idle, editing?.id]);
     if (!force && (next === key || drag)) return;
     key = next;
     const menuFor = menu?.dataset.item;

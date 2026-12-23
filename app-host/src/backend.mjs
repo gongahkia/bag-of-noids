@@ -135,6 +135,16 @@ export class Backend extends EventEmitter {
     return this.state.queue_result;
   }
 
+  // Continues an interrupted task with the tabs shared now. Like
+  // submitBrowserTask, only the paired local panel supplies them.
+  async resumeBrowserTask(id, session, policy) {
+    if (!/^[a-f0-9]{64}$/.test(id) || !/^[a-z0-9-]{8,80}$/.test(session) || !/^[a-f0-9]{64}$/.test(policy)) {
+      throw new Error('Review the shared tabs again.');
+    }
+    const result = await this.controlRun({ request_id: randomUUID(), id, action: 'resume', browser_review: { session_id: session, policy } });
+    if (result.error) throw new Error(result.error);
+  }
+
   async reviewQueue(action) {
     await this.#waitForState(state => state.review_queue_result?.request_id === action.request_id,
       () => this.#write({ version: 1, type: "review_queue", review_queue: action }), 30000);

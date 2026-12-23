@@ -12,6 +12,7 @@ import (
 
 type nativeProcess struct {
 	client *nativeClient
+	group  int // process group ID, owned by this process
 	stop   context.CancelFunc
 	done   chan struct{}
 	once   sync.Once
@@ -112,7 +113,7 @@ func openNativeProcess(ctx context.Context, cfg Config, directory, home, threadI
 		return nil, err
 	}
 	wire := newProtocolWire(out, in, cfg.Kind == "pi", cfg.Kind == "claude")
-	p := &nativeProcess{stop: cancel, done: make(chan struct{})}
+	p := &nativeProcess{group: cmd.Process.Pid, stop: cancel, done: make(chan struct{})}
 	var waitErr error
 	go func() {
 		<-wire.done

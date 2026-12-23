@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/cliagent"
 )
 
@@ -379,5 +380,50 @@ func TestToolBrandResolvesOnlyActualHostedSpecialists(t *testing.T) {
 		if got := (taskTool{s: s, name: fixture.name}).DisplayBrand(json.RawMessage(fixture.raw)); got != fixture.want {
 			t.Errorf("%s %s: %q", fixture.name, fixture.raw, got)
 		}
+	}
+}
+
+func TestInterruptedCodingAgentContinuesItsOwnSession(t *testing.T) {
+	started := make(chan struct{})
+	var continued Invocation
+	role := Specialist{Name: "coder", Description: "Codes", Backend: BackendHosted, Sessions: true, Run: func(ctx context.Context, i Invocation) (Result, error) {
+		if i.SessionID != "" {
+			continued = i
+			return Result{Summary: "done", SessionID: i.SessionID}, nil
+		}
+		if err := i.OnState("cli-one", cliagent.NativeState{Status: "running"}); err != nil {
+			return Result{}, err
+		}
+		close(started)
+		<-ctx.Done()
+		return Result{}, ctx.Err()
+	}}
+	options := Options{StatePath: t.TempDir(), ParentRun: "run", Source: "source", PolicySHA256: "policy"}
+	ctx, stop := context.WithCancelCause(context.Background())
+	first, err := NewSupervisor(ctx, []Specialist{role}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := first.Start(StartRequest{Agent: "coder", Task: "Fix it"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	stop(agent.ErrSuspended)
+	first.Close()
+	second, err := NewSupervisor(context.Background(), []Specialist{role}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	if cut, err := second.Inspect(task.ID); err != nil || cut.Status != "interrupted" {
+		t.Fatalf("closing the app reads as a stop: %+v %v", cut, err)
+	}
+	next, err := second.Start(StartRequest{Agent: "coder", Task: "Go on", Continue: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done, err := second.Await(context.Background(), next.ID); err != nil || done.Status != "completed" || continued.SessionID != "cli-one" || !continued.Recover {
+		t.Fatalf("the coding session was not continued: %+v %+v %v", done, continued, err)
 	}
 }

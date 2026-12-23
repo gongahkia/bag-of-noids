@@ -276,11 +276,14 @@ type Outcome struct {
 // frozen source selected by a Work run. The implementation must isolate all
 // writes and return a reviewable patch rather than mutate SourcePath.
 type CodeRequest struct {
-	Changes     workchange.Recorder
-	Filesystem  *fileaccess.Task
-	OnEvent     agent.EventSink
-	Budget      *agent.Budget
-	Baseline    []byte
+	Changes    workchange.Recorder
+	Filesystem *fileaccess.Task
+	OnEvent    agent.EventSink
+	Budget     *agent.Budget
+	Baseline   []byte
+	// Recover names an earlier checkout of this run, cut off by a restart,
+	// whose current files become the baseline of the new one.
+	Recover     string
 	Project     *projectcapture.Bundle
 	ID          string
 	SourcePath  string

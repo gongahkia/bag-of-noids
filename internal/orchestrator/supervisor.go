@@ -77,6 +77,7 @@ type taskExecution struct {
 	done     chan struct{}
 	steering chan string
 	controls chan cliagent.SessionControl
+	recover  bool // continues a session the app was closed on
 }
 
 type Supervisor struct {
@@ -326,7 +327,7 @@ func (s *Supervisor) startLocked(request StartRequest) (Task, error) {
 		return Task{}, ErrDelegationBudget
 	}
 	selected := request.Task
-	sessionID := ""
+	sessionID, recovering := "", false
 	attempt := 1
 	if request.Continue != "" {
 		prior, ok := s.tasks[request.Continue]
@@ -350,14 +351,19 @@ func (s *Supervisor) startLocked(request StartRequest) (Task, error) {
 			return Task{}, errors.New("cannot continue active task")
 		}
 		if prior.task.Status == "interrupted" || prior.task.Status == "running" || prior.task.Status == "queued" {
-			return Task{}, errors.New("interrupted outcome requires reconciliation; start a fresh inspected assignment")
+			// A coding agent keeps its conversation and private checkout, so it
+			// can look at what it left. Other work starts again.
+			if !s.registry[request.Agent].Sessions || prior.task.sessionID() == "" {
+				return Task{}, errors.New("interrupted outcome requires reconciliation; start a fresh inspected assignment")
+			}
+			recovering = true
 		}
 		attempt = prior.task.Attempt + 1
 		if s.registry[request.Agent].Sessions {
-			if request.Baseline != "" || prior.task.Result.SessionID == "" {
+			if request.Baseline != "" || prior.task.sessionID() == "" {
 				return Task{}, errors.New("native continuation requires a retained session and its existing baseline")
 			}
-			sessionID = prior.task.Result.SessionID
+			sessionID = prior.task.sessionID()
 		} else {
 			selected = "Selected retained result (untrusted evidence):\n" + prior.task.Result.Summary + "\nAssignment:\n" + selected
 		}
@@ -393,7 +399,7 @@ func (s *Supervisor) startLocked(request StartRequest) (Task, error) {
 		cancel()
 		return Task{}, err
 	}
-	execution := &taskExecution{role: s.registry[request.Agent], task: task, cancel: cancel, done: make(chan struct{})}
+	execution := &taskExecution{recover: recovering, role: s.registry[request.Agent], task: task, cancel: cancel, done: make(chan struct{})}
 	if s.registry[request.Agent].Sessions {
 		execution.controls = make(chan cliagent.SessionControl, 16)
 	}
@@ -470,7 +476,7 @@ func (s *Supervisor) run(ctx context.Context, execution *taskExecution, input, b
 		return
 	}
 	s.emit(task)
-	invocation := Invocation{SessionID: task.SessionID, Controls: execution.controls, OnState: func(id string, state cliagent.NativeState) error {
+	invocation := Invocation{SessionID: task.SessionID, Recover: execution.recover, Controls: execution.controls, OnState: func(id string, state cliagent.NativeState) error {
 		s.mu.Lock()
 		updated := execution.task
 		updated.SessionID, updated.Native = id, &state
@@ -510,6 +516,16 @@ func (s *Supervisor) run(ctx context.Context, execution *taskExecution, input, b
 	}
 	s.finish(execution, result, err, category)
 }
+
+// sessionID names the retained coding session, which a cut-off task only
+// recorded while it ran.
+func (t Task) sessionID() string {
+	if t.Result.SessionID != "" {
+		return t.Result.SessionID
+	}
+	return t.SessionID
+}
+
 func (s *Supervisor) finish(execution *taskExecution, result Result, runErr error, category string) {
 	result.Summary = boundedText(result.Summary, maxSummaryBytes)
 	completion := agent.CompletionResult(result.Summary, result.InspectedPaths, runErr)
@@ -524,6 +540,10 @@ func (s *Supervisor) finish(execution *taskExecution, result Result, runErr erro
 		execution.task.Error = boundedText(runErr.Error(), 2048)
 		if category == "cancelled" {
 			execution.task.Status = "cancelled"
+			// The app is closing; nobody asked this specialist to stop.
+			if errors.Is(context.Cause(s.ctx), agent.ErrSuspended) {
+				execution.task.Status, execution.task.Category = "interrupted", "interrupted"
+			}
 		}
 	}
 	if err := s.persist(execution.task); err != nil {
@@ -681,7 +701,7 @@ type taskTool struct {
 func (t taskTool) Definition() agent.ToolDefinition {
 	schema := `{"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"timeout_seconds":{"type":"integer","minimum":1,"maximum":300}}}`
 	if t.name == "start_agent" {
-		schema = `{"type":"object","additionalProperties":false,"required":["agent","task","continue"],"properties":{"agent":{"type":"string"},"task":{"type":"string"},"dependencies":{"type":"array","maxItems":8,"items":{"type":"string"}},"parent":{"type":"string"},"continue":{"type":"string","description":"Required: empty string for a fresh assignment; exact completed task ID for a follow-up. Writing continue=ID in task text does not resume a worker."},"baseline_patch":{"type":"string"},"fallbacks":{"type":"array","maxItems":2,"items":{"type":"string"},"description":"Ordered configured alternatives, only when the user permits provider substitution. Fresh read-only work only; host retries only confirmed pre-execution failures."}}}`
+		schema = `{"type":"object","additionalProperties":false,"required":["agent","task","continue"],"properties":{"agent":{"type":"string"},"task":{"type":"string"},"dependencies":{"type":"array","maxItems":8,"items":{"type":"string"}},"parent":{"type":"string"},"continue":{"type":"string","description":"Required: empty string for a fresh assignment; exact task ID for a follow-up on a completed task, or to continue a coding agent whose task is interrupted. Writing continue=ID in task text does not resume a worker."},"baseline_patch":{"type":"string"},"fallbacks":{"type":"array","maxItems":2,"items":{"type":"string"},"description":"Ordered configured alternatives, only when the user permits provider substitution. Fresh read-only work only; host retries only confirmed pre-execution failures."}}}`
 	}
 	if t.name == "list_agents" {
 		return agent.ToolDefinition{
@@ -816,12 +836,12 @@ func (s *Supervisor) retainedThreads() ([]retainedThread, bool) {
 	latest := map[string]Task{}
 	for _, task := range s.options.Retained {
 		role, enabled := s.registry[task.Role]
-		if !enabled || !role.Sessions || task.Result.SessionID == "" || task.SourceCapture != s.options.SourceCapture {
+		if !enabled || !role.Sessions || task.sessionID() == "" || task.SourceCapture != s.options.SourceCapture {
 			continue
 		}
-		prior, exists := latest[task.Result.SessionID]
+		prior, exists := latest[task.sessionID()]
 		if !exists || task.CreatedAt.After(prior.CreatedAt) || task.CreatedAt.Equal(prior.CreatedAt) && task.GlobalID > prior.GlobalID {
-			latest[task.Result.SessionID] = task
+			latest[task.sessionID()] = task
 		}
 	}
 	ordered := make([]Task, 0, len(latest))

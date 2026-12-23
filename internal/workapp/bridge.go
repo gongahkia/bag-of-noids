@@ -330,7 +330,7 @@ func (m Model) BridgeState() BridgeState {
 		}
 	}
 	for _, item := range m.queue {
-		state.Queue = append(state.Queue, BridgeQueuedRun{ReplyToUpdateID: item.options.ReplyToUpdateID, Interrupted: item.interrupted, CanResume: item.resume, AutoResume: item.autoResume, Inputs: uploadNames(item.options.Uploads), ID: bridgeQueuedRunID(item), Text: item.prompt})
+		state.Queue = append(state.Queue, BridgeQueuedRun{ReplyToUpdateID: item.options.ReplyToUpdateID, Interrupted: item.interrupted, CanResume: item.resume, AutoResume: item.autoResume, Needs: item.needs, Inputs: uploadNames(item.options.Uploads), ID: bridgeQueuedRunID(item), Text: item.prompt})
 	}
 	state.GuidanceID = m.bridgeGuidanceID()
 	state.StopID = m.bridgeStopID()

@@ -42,8 +42,8 @@ type SavedWork struct {
 	WorkerProvider                                                  string
 	Contract                                                        artifact.Contract
 	Project                                                         *projectcapture.Bundle
-	// ResumePolicy is Policy without the remembered facts, notes and goal text,
-	// which the task itself or the person may change in between.
+	// ResumePolicy is Policy without the remembered facts, notes, goal text and
+	// exact browser or computer grant, which may change in between.
 	ResumePolicy string `json:",omitempty"`
 }
 
@@ -51,6 +51,14 @@ func resumePolicyDigest(request Request) (string, error) { return PolicyDigest(w
 
 func withoutRecall(request Request) Request {
 	request.MemoryContext, request.NoteContext, request.GoalContext, request.GoalPlanContext = "", "", "", ""
+	// Sharing ends with the app, so the person may grant the same kind of
+	// access anew. The new grant is checked on its own before the task runs.
+	if request.BrowserSession != "" {
+		request.BrowserSession, request.BrowserPolicy = "shared", ""
+	}
+	if request.DesktopSession != "" {
+		request.DesktopSession, request.DesktopPolicy = "shared", ""
+	}
 	return request
 }
 
@@ -126,7 +134,7 @@ func resumeEligible(request Request, team bool) bool {
 	return request.ForegroundApp && validRequestIdentity(request.UserRequestID) && request.ResumeScope != "" &&
 		(request.Mode == action.Inspect || request.Mode == action.Draft || request.Mode == action.Act) &&
 		!team && request.Budget.Parent == nil && request.TaskPlan == nil && !request.RequireCode && request.ScheduledJobID == "" &&
-		request.BrowserSession == "" && request.DesktopSession == "" && request.ReplyToUpdateID == ""
+		request.ReplyToUpdateID == ""
 }
 
 func saveWorkBoundary(request Request, work workspace.Work, source snapshot.Manifest, policy, resumePolicy string, sourceRefreshRequired bool) error {
@@ -195,6 +203,17 @@ type resumeEvidence struct {
 	Queued     []string  `json:",omitempty"`
 	FilePolicy *uint64   `json:",omitempty"`
 	LiveEdit   *liveEdit `json:",omitempty"`
+	Live       liveState
+}
+
+// liveState is what a task knows about things outside its own files.
+type liveState struct {
+	Browser      string            `json:",omitempty"` // the grant the tabs below belong to
+	Desktop      string            `json:",omitempty"`
+	Tabs         []string          `json:",omitempty"` // tabs that need a fresh look
+	DesktopCheck bool              `json:",omitempty"` // the computer needs a fresh look
+	Unstaged     bool              `json:",omitempty"` // the coding checkout has changes not yet staged
+	Patches      map[string]string `json:",omitempty"` // patches made by the host, by digest
 }
 
 // liveEdit is what a live file edit has settled so far.
@@ -206,6 +225,8 @@ type workResumeBoundary struct {
 	receipts  func() ([]actionlog.Entry, error)
 	queued    func() []string
 	edit      func() liveEdit
+	live      func() liveState
+	coding    bool // code/ in the output may change while a call runs
 	restored  resumeEvidence
 	tools     map[string]agent.Tool
 	readOnly  *bool
@@ -233,6 +254,9 @@ const (
 	resumeDraft                      // writes one named file in the staged output
 	resumeOutput                     // writes staged output, but which files is only known once it returns
 	resumeHost                       // may change files, settings or memory: check, never repeat blindly
+	resumeScreen                     // acts in a shared browser tab or on the computer: look before going on
+	resumeAgents                     // starts or waits for specialists, which kept what they finished
+	resumeCode                       // changes the task's own coding checkout or its staged patches
 	resumeSend                       // acts on a connected account after approval; the receipt journal knows more
 )
 
@@ -259,14 +283,32 @@ func (b *workResumeBoundary) effect(call agent.ToolCall) resumeEffect {
 			return resumeOutput
 		}
 		return resumeDraft
-	case "hot_cross_buns_request_access", "skill_prepare", "delegate_agents":
-		return resumeNever // they hold setup needs, prepared files or running specialists
+	case "hot_cross_buns_request_access", "skill_prepare":
+		return resumeNever // they hold setup needs or prepared files
+	case "browser_tabs", "browser_snapshot", "browser_screenshot", "desktop_snapshot", "desktop_window", "desktop_screenshot":
+		return resumeRead
+	case "list_agents", "inspect_agent":
+		return resumeRead
+	case "start_agent", "await_agent", "steer_agent", "answer_agent", "cancel_agent", "create_agent", "delegate_agents", "complete_code":
+		return resumeAgents
+	case "code_open", "code_read_file", "code_list_files", "code_search_files", "code_git_status", "code_git_diff":
+		return resumeRead
+	case "code_use_integration":
+		return resumeHost
+	case "integrate_code":
+		return resumeCode
 	}
 	if strings.HasPrefix(call.Name, "extension_") {
 		return resumeHost // its own short-lived process; the outcome is in the tool result
 	}
-	if strings.HasPrefix(call.Name, "browser_") || strings.HasPrefix(call.Name, "desktop_") || strings.HasPrefix(call.Name, "computer_") {
-		return resumeNever
+	if strings.HasPrefix(call.Name, "computer_") {
+		return resumeNever // the provider holds the screen's state
+	}
+	if strings.HasPrefix(call.Name, "browser_") || strings.HasPrefix(call.Name, "desktop_") {
+		return resumeScreen
+	}
+	if strings.HasPrefix(call.Name, "code_") {
+		return resumeCode
 	}
 	tool, known := b.tools[call.Name]
 	if !known {
@@ -296,7 +338,7 @@ func (b *workResumeBoundary) repeatable(call agent.ToolCall) bool {
 
 func (b *workResumeBoundary) observe(call agent.ToolCall) {
 	switch b.effect(call) {
-	case resumeRead, resumeHost, resumeSend:
+	case resumeRead, resumeHost, resumeSend, resumeScreen, resumeAgents, resumeCode:
 		// Finished changes are in the transcript and on disk. The model is
 		// never asked to make them again.
 	case resumeDraft, resumeOutput:
@@ -313,16 +355,16 @@ func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 	acted, staged := b.readOnly != nil && !*b.readOnly, b.staged
 	if pending != nil {
 		switch b.effect(*pending) {
-		case resumeRead:
+		case resumeRead, resumeCode:
 		case resumeDraft:
 			staged = true
-		case resumeHost, resumeSend:
+		case resumeHost, resumeSend, resumeScreen, resumeAgents:
 			acted = true
 		default:
 			return nil
 		}
 	}
-	if b.dirty {
+	if b.dirty || b.coding { // specialists write patches while other calls run
 		output, err := fileHashes(context.Background(), b.catalog.work.Output, 512, b.contract.MaxTotalBytes)
 		if err != nil {
 			b.safe = false
@@ -359,6 +401,10 @@ func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 		value := b.edit()
 		edit = &value
 	}
+	var live liveState
+	if b.live != nil {
+		live = b.live()
+	}
 	var filePolicy *uint64
 	if b.files != nil {
 		revision := b.files.PolicyRevision()
@@ -367,7 +413,7 @@ func (b *workResumeBoundary) capture(pending *agent.ToolCall) json.RawMessage {
 	b.catalog.mu.Lock()
 	defer b.catalog.mu.Unlock()
 	raw, _ := json.Marshal(resumeEvidence{Entries: entries, Used: b.catalog.used, Output: b.output, Spans: b.trace.CheckpointSpans(), Staged: staged, Renderers: renderers, Acted: acted, Connected: connected, Research: b.research.usage(),
-		Actions: actions, Queued: queued, FilePolicy: filePolicy, LiveEdit: edit})
+		Actions: actions, Queued: queued, FilePolicy: filePolicy, LiveEdit: edit, Live: live})
 	if len(raw) > 256<<10 {
 		return nil
 	}
@@ -398,6 +444,15 @@ func (b *workResumeBoundary) restore(ctx context.Context, source snapshot.Manife
 		var input struct{ Path string }
 		if json.Unmarshal(call.Arguments, &input) == nil && input.Path != "" {
 			drafting = filepath.ToSlash(filepath.Clean(input.Path))
+		}
+	}
+	if b.coding {
+		// A patch written after the last save is kept, but only a host record
+		// can make it usable.
+		for name := range actual {
+			if _, saved := state.Output[name]; !saved && strings.HasPrefix(name, "code/") {
+				state.Output[name] = actual[name]
+			}
 		}
 	}
 	if !sameFilesExcept(actual, state.Output, drafting) {
@@ -494,10 +549,23 @@ func (b *workResumeBoundary) recoverReceipts() error {
 
 // outcome says what the receipts prove about a cut-off outside action.
 func (b *workResumeBoundary) outcome(call agent.ToolCall) string {
-	if b.effect(call) != resumeSend || b.receipts == nil {
-		return ""
+	switch b.effect(call) {
+	case resumeSend:
+		if b.receipts != nil {
+			return b.sendOutcome()
+		}
+	case resumeScreen:
+		look := "browser_snapshot"
+		if strings.HasPrefix(call.Name, "desktop_") {
+			look = "desktop_snapshot"
+		}
+		return "interrupted: the app restarted during this action, so it may or may not have happened. Look with " + look + " first. Do not repeat it unless what you see shows that it did not happen."
+	case resumeAgents:
+		return "interrupted: the app restarted while this call was running. Specialists that had finished kept their results; the others stopped. Call list_agents to see each one. Continue an interrupted coding agent with start_agent and its task ID in continue. Start other interrupted work again only if you still need it."
+	case resumeCode:
+		return "interrupted: the app restarted during this coding step, so it may be half done. Your checkout and staged patches were kept; running commands were stopped. Check code_git_status and code_git_diff before you go on."
 	}
-	return b.sendOutcome()
+	return ""
 }
 
 func (b *workResumeBoundary) sendOutcome() string {
@@ -515,6 +583,20 @@ func (b *workResumeBoundary) notice(saved agent.RunCheckpoint, now time.Time) st
 	var parts []string
 	if away := now.Sub(saved.SavedAt); !saved.SavedAt.IsZero() && away >= 10*time.Minute {
 		parts = append(parts, "The app was closed for "+away.Round(time.Minute).String()+". It is now "+now.Format("Monday 2 January 2006, 15:04 MST")+". Read again anything that may have changed, and do not do anything that is now too late without saying so.")
+	}
+	if b.live != nil {
+		now, before := b.live(), b.restored.Live
+		if now.Browser != "" && before.Browser != now.Browser {
+			parts = append(parts, "The person shared browser tabs again, and they may be different ones. Earlier tab IDs and page contents no longer apply: call browser_tabs first, and stop and ask if the page you need is not there.")
+		} else if now.Browser != "" {
+			parts = append(parts, "Browser pages may have changed: take a new browser_snapshot before you act.")
+		}
+		if now.Desktop != "" {
+			parts = append(parts, "Earlier views of the computer no longer apply: take a new desktop_snapshot before you act.")
+		}
+	}
+	if b.restored.Live.Unstaged {
+		parts = append(parts, "Your coding checkout was reopened with the changes you had not staged. code_git_diff now shows only what you change from here; read the files to review the earlier part. code_stage still includes everything.")
 	}
 	if len(b.restored.Queued) > 0 {
 		parts = append(parts, "These changes were accepted for after the reply and were not applied: "+strings.Join(b.restored.Queued, "; ")+". Make them again if they are still wanted.")

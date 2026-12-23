@@ -205,6 +205,7 @@ type Config struct {
 	PersonalMemory           func(personalization.CatalogAction) personalization.CatalogResult
 	NativeProviders          func(modelcatalog.NativeProviderAction) modelcatalog.NativeProviderResult
 	CanResumeWork            func(source, conversation, id, text string) bool
+	ResumeNeeds              func(RunOptions) string
 	ReviewRequestAccess      func(worksession.Request, []string) (RequestAccessReview, error)
 	CaptureConversationInput func(ConversationInput) (ConversationInput, error)
 	RouteConversation        func(context.Context, workrun.ConversationRequest, ConversationInput) (workrun.ConversationDecision, error)
@@ -394,6 +395,9 @@ type queuedRun struct {
 	interrupted bool
 	resume      bool
 	autoResume  bool
+	// needs is access the task had that ended with the app: "browser",
+	// "desktop" or "". It waits until the person grants it again.
+	needs string
 	// recovered marks a message restored after the app restarted. The queue
 	// waits for the user while any such message remains; one they sent,
 	// resumed, edited or removed no longer holds it.

@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -32,6 +35,47 @@ type conversationCode struct {
 	closed      bool
 }
 
+// ErrCodeCheckoutLost reports that a checkout from before a restart could not
+// be read again.
+var ErrCodeCheckoutLost = errors.New("the coding checkout from before the restart could not be recovered")
+
+const conversationCodeID = "conversation-code"
+
+// resume continues after a restart: the next coding call opens a new checkout
+// holding what the last one held. dirty says it had changes not yet staged.
+func (c *conversationCode) resume(dirty bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	last := conversationCodeID
+	for n := 1; ; n++ {
+		if _, err := os.Lstat(filepath.Join(c.request.ScratchPath, last+"-source")); err != nil {
+			if n == 1 {
+				return // no coding call ever ran
+			}
+			break
+		}
+		c.request.Recover = last
+		last = fmt.Sprintf("%s-%d", conversationCodeID, n+1)
+	}
+	c.request.ID, c.dirty = last, dirty
+	c.staged = numberedFiles(filepath.Join(c.work.Output.Path(), "code"), c.request.ParentRunID+"-conversation-", ".patch")
+}
+
+// numberedFiles returns the highest number among names like prefix007suffix.
+func numberedFiles(directory, prefix, suffix string) int {
+	entries, _ := os.ReadDir(directory)
+	highest := 0
+	for _, entry := range entries {
+		middle, ok := strings.CutPrefix(entry.Name(), prefix)
+		if middle, found := strings.CutSuffix(middle, suffix); ok && found {
+			if n, err := strconv.Atoi(middle); err == nil && n > highest {
+				highest = n
+			}
+		}
+	}
+	return highest
+}
+
 type conversationCodeTool struct {
 	owner      *conversationCode
 	definition agent.ToolDefinition
@@ -42,7 +86,7 @@ func (t conversationCodeTool) Definition() agent.ToolDefinition { return t.defin
 
 func newConversationCode(factory CodeSessionFactory, request Request, work workspace.Work, emit agent.EventSink) *conversationCode {
 	return &conversationCode{factory: factory, work: work, integration: request.integration, request: CodeRequest{
-		Changes: request.changes.Actor("Hot Cross Buns", "Staged code"), Filesystem: request.files, ID: "conversation-code", SourcePath: work.Source.Path(), ScratchPath: work.Scratch.Path(), Task: request.Objective,
+		Changes: request.changes.Actor("Hot Cross Buns", "Staged code"), Filesystem: request.files, ID: conversationCodeID, SourcePath: work.Source.Path(), ScratchPath: work.Scratch.Path(), Task: request.Objective,
 		ParentRunID: request.RunID, MaxSteps: request.MaxSteps, Project: request.Project, Policy: request.Code,
 		Budget: request.Budget, Approve: request.ApproveCodeCommand, OnEvent: emit,
 	}}
@@ -79,6 +123,9 @@ func (c *conversationCode) open(ctx context.Context, baseline string) error {
 		}
 		return nil
 	}
+	if c.request.Recover != "" && baseline != "" {
+		return errors.New("the checkout from before the restart continues; call code_open without a baseline")
+	}
 	payload, err := c.integration.baseline(baseline)
 	if err != nil {
 		return err
@@ -86,13 +133,18 @@ func (c *conversationCode) open(ctx context.Context, baseline string) error {
 	request := c.request
 	request.Baseline = payload
 	session, err := c.factory(ctx, request)
+	if errors.Is(err, ErrCodeCheckoutLost) && ctx.Err() == nil {
+		// Nothing is left to stage. Verified patches are still in the output.
+		c.request.Recover, c.dirty = "", false
+		return fmt.Errorf("%w. Open a new checkout, from your last verified patch if you staged one, and tell the person if work was lost", err)
+	}
 	if err != nil {
 		return err
 	}
 	if session == nil || session.Harness == nil || session.Finish == nil {
 		return errors.New("coding factory returned an invalid session")
 	}
-	c.session = session
+	c.session, c.request.Recover = session, ""
 	return nil
 }
 
@@ -243,6 +295,11 @@ func (c *conversationCode) Check() error {
 		return errors.New("direct coding changed the private checkout: inspect, verify and call code_stage before completing")
 	}
 	return nil
+}
+func (c *conversationCode) unstaged() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.dirty
 }
 func (c *conversationCode) Close() {
 	c.mu.Lock()

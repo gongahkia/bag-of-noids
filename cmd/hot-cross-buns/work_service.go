@@ -29,6 +29,7 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
 	"github.com/gongahkia/hot-cross-buns/internal/state"
 	sharedusage "github.com/gongahkia/hot-cross-buns/internal/usage"
+	"github.com/gongahkia/hot-cross-buns/internal/workapp"
 	"github.com/gongahkia/hot-cross-buns/internal/workhistory"
 	"github.com/gongahkia/hot-cross-buns/internal/workrun"
 )
@@ -131,46 +132,15 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 		}
 	}
 	if request.BrowserSession != "" {
-		store, err := browser.Open(stateDir)
+		client, err := openBrowserGrant(stateDir, request.BrowserSession, request.BrowserPolicy)
 		if err != nil {
 			return workrun.Service{}, err
-		}
-		client, err := browser.NewClient(store, request.BrowserSession)
-		if err != nil {
-			return workrun.Service{}, err
-		}
-		if request.BrowserPolicy != "" {
-			client = client.Reviewed(request.BrowserPolicy)
-		}
-		session, err := client.Session(context.Background(), request.BrowserSession)
-		if err != nil {
-			return workrun.Service{}, err
-		}
-		if session.State != browser.StateRunning {
-			return workrun.Service{}, browser.ErrStopped
-		}
-		if session.Paused {
-			return workrun.Service{}, browser.ErrPaused
-		}
-		if len(session.SelectedTabs) == 0 {
-			return workrun.Service{}, errors.New("Work browser session has no developer-selected tabs")
 		}
 		executor.Browser = client
 	}
 	if request.DesktopSession != "" {
-		if request.DesktopPolicy == "" {
-			return workrun.Service{}, errors.New("computer access needs a reviewed next-task grant")
-		}
-		store, err := desktop.Open(stateDir)
+		controller, err := openDesktopGrant(stateDir, request.DesktopSession, request.DesktopPolicy)
 		if err != nil {
-			return workrun.Service{}, err
-		}
-		controller, err := desktop.NewController(store, desktop.DefaultRuntime())
-		if err != nil {
-			return workrun.Service{}, err
-		}
-		controller = controller.Reviewed(request.DesktopPolicy)
-		if _, err = controller.Session(context.Background(), request.DesktopSession); err != nil {
 			return workrun.Service{}, err
 		}
 		executor.Desktop = controller
@@ -183,6 +153,71 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 		return workrun.Service{}, err
 	}
 	return workrun.Service{Executor: executor, Defaults: request}, nil
+}
+
+// openBrowserGrant opens a reviewed browser session only while it is running,
+// unchanged and still has tabs the person chose.
+func openBrowserGrant(stateDir, id, policy string) (*browser.Client, error) {
+	store, err := browser.Open(stateDir)
+	if err != nil {
+		return nil, err
+	}
+	client, err := browser.NewClient(store, id)
+	if err != nil {
+		return nil, err
+	}
+	if policy != "" {
+		client = client.Reviewed(policy)
+	}
+	session, err := client.Session(context.Background(), id)
+	if err != nil {
+		return nil, err
+	}
+	if session.State != browser.StateRunning {
+		return nil, browser.ErrStopped
+	}
+	if session.Paused {
+		return nil, browser.ErrPaused
+	}
+	if len(session.SelectedTabs) == 0 {
+		return nil, errors.New("Work browser session has no developer-selected tabs")
+	}
+	return client, nil
+}
+
+func openDesktopGrant(stateDir, id, policy string) (*desktop.Controller, error) {
+	if policy == "" {
+		return nil, errors.New("computer access needs a reviewed next-task grant")
+	}
+	store, err := desktop.Open(stateDir)
+	if err != nil {
+		return nil, err
+	}
+	controller, err := desktop.NewController(store, desktop.DefaultRuntime())
+	if err != nil {
+		return nil, err
+	}
+	controller = controller.Reviewed(policy)
+	if _, err := controller.Session(context.Background(), id); err != nil {
+		return nil, err
+	}
+	return controller, nil
+}
+
+// interruptedTaskNeeds names access an interrupted task had that ended with
+// the app, so it waits for the person instead of failing.
+func interruptedTaskNeeds(stateDir string, options workapp.RunOptions) string {
+	if options.BrowserSession != "" {
+		if _, err := openBrowserGrant(stateDir, options.BrowserSession, options.BrowserPolicy); err != nil {
+			return "browser"
+		}
+	}
+	if options.DesktopSession != "" {
+		if _, err := openDesktopGrant(stateDir, options.DesktopSession, options.DesktopPolicy); err != nil {
+			return "desktop"
+		}
+	}
+	return ""
 }
 
 func configuredWorkWorkers(store config.Store, stateDir, selected string, fallback agent.Model, pinned bool) []workrun.WorkerModel {

@@ -13,6 +13,7 @@ type BridgeQueuedRun struct {
 	Interrupted     bool     `json:"interrupted,omitempty"`
 	CanResume       bool     `json:"can_resume,omitempty"`
 	AutoResume      bool     `json:"auto_resume,omitempty"`
+	Needs           string   `json:"needs,omitempty"`
 	Inputs          []string `json:"inputs,omitempty"`
 	ID              string   `json:"id"`
 	Text            string   `json:"text"`
@@ -25,6 +26,8 @@ type BridgeQueueAction struct {
 	Text      string `json:"text,omitempty"`
 	TargetID  string `json:"target_id,omitempty"`
 	Placement string `json:"placement,omitempty"`
+	// BrowserReview comes only from the paired browser panel on this computer.
+	BrowserReview *BridgeBrowserReview `json:"browser_review,omitempty"`
 }
 
 // Acknowledgements let the desktop retain an edit or guidance draft until Go
@@ -180,6 +183,17 @@ func (m Model) ApplyBridgeQueue(action BridgeQueueAction) (tea.Model, tea.Cmd) {
 		if action.Action == "resume" {
 			if !m.queue[index].interrupted || !m.queue[index].resume {
 				return fail("This message has no safe checkpoint to resume.")
+			}
+			if m.resumeNeeds(m.queue[index].options) != "" {
+				if err := m.regrant(index, action.BrowserReview); err != nil {
+					m.queue = priorQueue
+					return fail(err.Error())
+				}
+				m.queue[index].needs = ""
+				if err := m.persistQueue(m.queue); err != nil {
+					m.queue = priorQueue
+					return fail(err.Error())
+				}
 			}
 		}
 		m.queue[index].options.ResumeCheckpoint = action.Action == "resume"

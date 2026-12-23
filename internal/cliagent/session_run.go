@@ -32,7 +32,11 @@ type SessionRequest struct {
 	Steering                         <-chan string
 	Controls                         <-chan SessionControl
 	OnState                          func(string, NativeState) error
+	// Recover continues a session that was cut off when the app closed.
+	Recover bool
 }
+
+const recoveredTask = "Hot Cross Buns restarted while you were working, so your last turn was cut off. Your checkout is as you left it and may hold half-finished edits. Inspect its current state before you change anything, then continue.\n\n"
 
 // RunSession performs one assignment in a retained native conversation. The
 // native process stays live for steering/questions, then stops before trusted
@@ -48,6 +52,9 @@ func RunSession(ctx context.Context, r SessionRequest) (result Result, err error
 			}
 		}
 	}()
+	if r.Recover {
+		r.Task = recoveredTask + r.Task
+	}
 	if err := nativeText(r.Task); err != nil {
 		return result, err
 	}
@@ -66,7 +73,7 @@ func RunSession(ctx context.Context, r SessionRequest) (result Result, err error
 			err = redactedSessionError{cause: err, text: strings.ReplaceAll(err.Error(), key, "[redacted]")}
 		}
 	}()
-	s, err := openSession(r.Store, r.SessionID, SessionBinding{Owner: r.Owner, Capture: r.Capture, Config: r.Config, Edit: r.Edit, Scopes: r.Scopes})
+	s, err := openSession(r.Store, r.SessionID, SessionBinding{Owner: r.Owner, Capture: r.Capture, Config: r.Config, Edit: r.Edit, Scopes: r.Scopes, Recover: r.Recover})
 	if err != nil {
 		return result, err
 	}
@@ -113,11 +120,11 @@ func RunSession(ctx context.Context, r SessionRequest) (result Result, err error
 	// Unacknowledged/unfinished commands remain in the journal for reconciliation.
 	defer func() {
 		p.Close()
-		s.record.ProcessOpen = false
+		s.record.ProcessOpen, s.record.ProcessGroup = false, 0
 		s.record.Native = p.client.State()
 		err = errors.Join(err, s.saveLocked())
 	}()
-	s.record.Native = p.client.State()
+	s.record.Native, s.record.ProcessGroup = p.client.State(), p.group
 	if err := s.saveLocked(); err != nil {
 		return result, err
 	}

@@ -1,6 +1,7 @@
 package workapp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -115,7 +116,7 @@ func (m *Model) restoreRequests() {
 			return
 		}
 		item := m.restoredRequest(*r, options)
-		item.autoResume = wasRunning && recent && item.resume
+		item.autoResume = wasRunning && recent && item.resume && item.needs == ""
 		item.recovered = true
 		m.queue = append(m.queue, item)
 		m.queueSequence = max(m.queueSequence, r.Edit)
@@ -152,8 +153,52 @@ func (m Model) recoveryPending() bool {
 }
 
 func (m Model) restoredRequest(r worksession.Request, options RunOptions) queuedRun {
-	return queuedRun{id: r.Edit, prompt: r.Text, options: retainedRunOptions(options), requestID: r.ID, interrupted: r.State == "interrupted",
+	item := queuedRun{id: r.Edit, prompt: r.Text, options: retainedRunOptions(options), requestID: r.ID, interrupted: r.State == "interrupted",
 		resume: r.State == "interrupted" && !r.StopRequested && r.ExecutionBoundary != nil && m.config.CanResumeWork != nil && m.config.CanResumeWork(m.source, m.conversation, r.ID, r.Text)}
+	if item.resume {
+		item.needs = m.resumeNeeds(item.options)
+	}
+	return item
+}
+
+func (m Model) resumeNeeds(options RunOptions) string {
+	if m.config.ResumeNeeds == nil {
+		return ""
+	}
+	return m.config.ResumeNeeds(options)
+}
+
+// regrant gives an interrupted task the browser tabs or computer access the
+// person has just reviewed, in place of the access that ended with the app.
+func (m *Model) regrant(index int, review *BridgeBrowserReview) error {
+	options := &m.queue[index].options
+	if m.resumeNeeds(*options) == "browser" {
+		if review == nil && m.options.BrowserSession != "" {
+			review = &BridgeBrowserReview{SessionID: m.options.BrowserSession, Policy: m.options.BrowserPolicy}
+		}
+		if review == nil || m.config.Controls == nil {
+			return errors.New("The browser tabs this task used are no longer shared. Share them again in Browser, then resume.")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		screen, err := m.config.Controls(ctx, "browser", "grant", []string{review.SessionID, review.Policy})
+		if err != nil || screen.BrowserGrant == nil || screen.BrowserGrant.SessionID != review.SessionID || screen.BrowserGrant.Policy != review.Policy {
+			return errors.New("Browser access changed. Review the current tabs and sites, then resume.")
+		}
+		options.BrowserSession, options.BrowserPolicy = review.SessionID, review.Policy
+		m.options.BrowserSession, m.options.BrowserPolicy = "", ""
+	}
+	if m.resumeNeeds(*options) == "desktop" {
+		if m.options.DesktopSession == "" {
+			return errors.New("The computer access this task used has ended. Grant it again in Computer, then resume.")
+		}
+		options.DesktopSession, options.DesktopPolicy = m.options.DesktopSession, m.options.DesktopPolicy
+		m.options.DesktopSession, m.options.DesktopPolicy = "", ""
+	}
+	if m.resumeNeeds(*options) != "" {
+		return errors.New("The access this task needs is not ready. Review it again, then resume.")
+	}
+	return nil
 }
 
 func (m *Model) retainStopRequest() {
@@ -404,7 +449,7 @@ func (m *Model) finishRequest(value runDone, stopped bool) {
 			var options RunOptions
 			if json.Unmarshal(r.Options, &options) == nil {
 				item := m.restoredRequest(*r, options)
-				item.resume = false
+				item.resume = item.needs != ""
 				m.queue = append([]queuedRun{item}, m.queue...)
 			}
 			break

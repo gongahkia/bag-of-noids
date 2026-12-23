@@ -102,6 +102,15 @@ test('the menu offers what Go allows: send only when idle, resume only with a ch
   assert.equal(root.querySelector('.queue-menu'), null, 'a second click closes the menu');
 });
 
+test('a task whose shared tabs ended says what it waits for and still offers to resume', () => {
+  const { panel, root } = mount();
+  panel.render([{ id: id(3), text: 'Compare the two pages', interrupted: true, can_resume: true, needs: 'browser' }], { idle: true, recovered: true });
+  root.querySelector('.queue-bar').click();
+  assert.match(root.querySelector('.queue-note').textContent, /share its browser tabs again/);
+  rows(root)[0].querySelector('.queue-more').click();
+  assert.ok(menuItems(root).includes('Resume from checkpoint'));
+});
+
 test('menu actions send the matching queue action for that message', async () => {
   const { panel, root, calls } = mount();
   panel.render(queue, { idle: true });

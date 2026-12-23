@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -60,6 +61,13 @@ func (b *nativeWorkBackend) codeSession(stateDir string) workrun.CodeSessionFact
 			return nil, err
 		}
 		ctx = sandbox.WithEnvelope(ctx, policy)
+		if request.Recover != "" {
+			recovered, err := exportCodeCheckout(ctx, request)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %v", workrun.ErrCodeCheckoutLost, err)
+			}
+			request.Baseline = recovered
+		}
 		repository, err := prepareCodeSnapshotRepository(ctx, request.SourcePath, request.ScratchPath, request.ID, request.Project)
 		if err != nil {
 			return nil, err
@@ -96,8 +104,7 @@ func (b *nativeWorkBackend) codeSession(stateDir string) workrun.CodeSessionFact
 		if steps <= 0 || steps > maxCodeSubagentSteps {
 			steps = maxCodeSubagentSteps
 		}
-		digest := sha256.Sum256([]byte(request.ParentRunID + "\x00" + request.ID))
-		runID := "code-" + hex.EncodeToString(digest[:8])
+		runID := codeCheckoutID(request.ParentRunID, request.ID)
 		code := b.code
 		if request.Policy.BrowserSession != "" {
 			if !request.Policy.HasCapability(workrun.CodeCapabilityBrowser) || request.Policy.Sandbox.Normalize().Network != sandbox.AllowNetwork {
@@ -191,19 +198,8 @@ func (b *nativeWorkBackend) codeSession(stateDir string) workrun.CodeSessionFact
 				}
 			}
 
-			if len(request.Policy.Scopes) > 0 {
-				for _, path := range result.ChangedPaths {
-					allowed := false
-					for _, scope := range request.Policy.Scopes {
-						scope = strings.TrimSuffix(filepath.ToSlash(filepath.Clean(scope)), "/")
-						if path == scope || strings.HasPrefix(path, scope+"/") {
-							allowed = true
-						}
-					}
-					if !allowed {
-						runErr = fmt.Errorf("Code changed path %q outside the assigned path envelope", path)
-					}
-				}
+			if path := outsideCodeScopes(result.ChangedPaths, request.Policy.Scopes); path != "" {
+				runErr = fmt.Errorf("Code changed path %q outside the assigned path envelope", path)
 			}
 			if err != nil {
 				return result, fmt.Errorf("export coding patch: %w", err)
@@ -236,6 +232,57 @@ func cloneCodeCommands(commands [][]string) [][]string {
 		result = append(result, append([]string(nil), command...))
 	}
 	return result
+}
+
+func codeCheckoutID(parent, id string) string {
+	digest := sha256.Sum256([]byte(parent + "\x00" + id))
+	return "code-" + hex.EncodeToString(digest[:8])
+}
+
+// exportCodeCheckout reads what a checkout cut off by a restart holds now, as
+// one patch against the frozen source. The old checkout is left untouched.
+func exportCodeCheckout(ctx context.Context, request workrun.CodeRequest) ([]byte, error) {
+	if request.Recover != filepath.Base(request.Recover) || request.Recover == request.ID {
+		return nil, errors.New("invalid earlier checkout")
+	}
+	repository := filepath.Join(request.ScratchPath, request.Recover+"-source")
+	checkout := filepath.Join(repository+"-hot-cross-buns-runs", codeCheckoutID(request.ParentRunID, request.Recover))
+	for _, path := range []string{repository, checkout} {
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return nil, errors.New("the earlier checkout is gone")
+		}
+	}
+	command := hostproc.CommandContext(ctx, "git", "rev-list", "--max-parents=0", "HEAD")
+	command.Dir = repository
+	output, err := command.Output()
+	if err != nil {
+		return nil, err
+	}
+	frozen := strings.TrimSpace(string(output))
+	changed, err := patch.Paths(ctx, checkout, frozen)
+	if err != nil {
+		return nil, err
+	}
+	if path := outsideCodeScopes(changed, request.Policy.Scopes); path != "" {
+		return nil, fmt.Errorf("it changed %q outside the assigned paths", path)
+	}
+	return patch.Export(ctx, checkout, frozen)
+}
+
+// outsideCodeScopes returns the first path that no scope covers.
+func outsideCodeScopes(paths, scopes []string) string {
+	if len(scopes) == 0 {
+		return ""
+	}
+	for _, path := range paths {
+		if !slices.ContainsFunc(scopes, func(scope string) bool {
+			scope = strings.TrimSuffix(filepath.ToSlash(filepath.Clean(scope)), "/")
+			return path == scope || strings.HasPrefix(path, scope+"/")
+		}) {
+			return path
+		}
+	}
+	return ""
 }
 
 func prepareCodeSnapshotRepository(ctx context.Context, source, scratch, id string, configuration ...*projectcapture.Bundle) (string, error) {

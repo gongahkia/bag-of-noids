@@ -1306,6 +1306,14 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 			eventMu.Lock()
 			defer eventMu.Unlock()
 			return liveFileEdit.settled()
+		},
+		coding: request.Mode != action.Inspect && (request.codeEnabled() || request.externalEditsEnabled()),
+		live: func() liveState {
+			state := liveState{Browser: request.BrowserSession, Desktop: request.DesktopSession, Tabs: browserRecovery.Pending(), DesktopCheck: desktopNeedsVerification, Patches: integration.retained()}
+			if directCode != nil {
+				state.Unstaged = directCode.unstaged()
+			}
+			return state
 		}}
 	if canResume {
 		checkpointConfig.Resume = request.Resume
@@ -1317,6 +1325,39 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		checkpointConfig.Revalidate = func(ctx context.Context, saved agent.RunCheckpoint) error {
 			if err := boundary.restore(ctx, sourceSnapshot, saved); err != nil {
 				return err
+			}
+			live := boundary.restored.Live
+			if live.Browser == request.BrowserSession {
+				for _, tab := range live.Tabs {
+					browserRecovery.Require(tab)
+				}
+			}
+			desktopNeedsVerification = live.DesktopCheck
+			unstaged := live.Unstaged
+			if call := saved.PendingCall; call != nil {
+				switch boundary.effect(*call) {
+				case resumeScreen:
+					if strings.HasPrefix(call.Name, "desktop_") {
+						desktopNeedsVerification = true
+					} else if live.Browser == request.BrowserSession {
+						browserRecovery.RequireAfter(*call)
+					}
+				case resumeCode:
+					unstaged = unstaged || codingMutation(strings.TrimPrefix(call.Name, "code_"))
+				}
+			}
+			tasks, err := orchestrator.ReadTasks(filepath.Join(request.StateDir, "hot-cross-buns", "tasks", request.RunID))
+			if err != nil {
+				return err
+			}
+			if err := integration.restore(live.Patches, tasks); err != nil {
+				return err
+			}
+			stateMu.Lock()
+			subagents = append(subagents, finishedSubagents(tasks)...)
+			stateMu.Unlock()
+			if directCode != nil {
+				directCode.resume(unstaged)
 			}
 			eventMu.Lock()
 			liveFileEdit.restore(boundary.restored.LiveEdit)

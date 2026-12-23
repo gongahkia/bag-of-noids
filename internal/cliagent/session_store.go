@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -33,6 +34,9 @@ type SessionBinding struct {
 	Config     Config   `json:"config"`
 	Edit       bool     `json:"edit"`
 	Scopes     []string `json:"scopes,omitempty"`
+	// Recover accepts a session the app was closed on, once its process is
+	// proven to have stopped. It is not part of the session's identity.
+	Recover bool `json:"-"`
 }
 
 type SessionCommand struct {
@@ -44,17 +48,27 @@ type SessionCommand struct {
 }
 
 type SessionRecord struct {
-	Version        int              `json:"version"`
-	ID             string           `json:"id"`
-	BindingSHA256  string           `json:"binding_sha256"`
-	Initialized    bool             `json:"initialized"`
-	ProcessOpen    bool             `json:"process_open"`
+	Version       int    `json:"version"`
+	ID            string `json:"id"`
+	BindingSHA256 string `json:"binding_sha256"`
+	Initialized   bool   `json:"initialized"`
+	ProcessOpen   bool   `json:"process_open"`
+	// ProcessGroup lets a later start prove that an orphaned worker stopped.
+	ProcessGroup   int              `json:"process_group,omitempty"`
 	Native         NativeState      `json:"native"`
 	Commands       []SessionCommand `json:"commands,omitempty"`
 	Base           string           `json:"base,omitempty"`
 	SelectedBase   string           `json:"selected_base,omitempty"`
 	BaselineSHA256 string           `json:"baseline_sha256,omitempty"`
 	Updated        time.Time        `json:"updated"`
+}
+
+func (c SessionCommand) settled() bool {
+	return c.Status == "completed" || c.Status == "rejected" || c.Status == "interrupted"
+}
+
+func (r SessionRecord) uncertain() bool {
+	return r.ProcessOpen || slices.ContainsFunc(r.Commands, func(c SessionCommand) bool { return !c.settled() })
 }
 
 // sessionLease is held for the entire native process lifetime, including child
@@ -184,12 +198,23 @@ func openSession(directory, id string, binding SessionBinding) (*sessionLease, e
 		if s.record.BindingSHA256 != digest {
 			return fail(errors.New("CLI session owner, source or permission policy differs"))
 		}
-		if !s.record.Initialized || s.record.ProcessOpen {
+		if !s.record.Initialized {
 			return fail(ErrSessionReconciliation)
 		}
-		for _, command := range s.record.Commands {
-			if command.Status != "completed" && command.Status != "rejected" {
+		if s.record.uncertain() {
+			// Edits live in this session's private checkout, so an unknown
+			// outcome is safe to inspect once nothing is still writing there.
+			if !binding.Recover || s.record.ProcessOpen && (s.record.ProcessGroup <= 1 || processGroupAlive(s.record.ProcessGroup)) {
 				return fail(ErrSessionReconciliation)
+			}
+			for i := range s.record.Commands {
+				if !s.record.Commands[i].settled() {
+					s.record.Commands[i].Status = "interrupted"
+				}
+			}
+			s.record.ProcessOpen, s.record.ProcessGroup = false, 0
+			if err := s.saveLocked(); err != nil {
+				return fail(err)
 			}
 		}
 	}

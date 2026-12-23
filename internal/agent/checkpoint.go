@@ -24,6 +24,9 @@ var ErrPaused = errors.New("agent paused at a durable turn boundary")
 // than the person stopping the task: its checkpoint stays open for a resume.
 var ErrSuspended = errors.New("the app closed while this task was running")
 
+// observationOmitted replaces a picture of the screen in a saved task.
+const observationOmitted = "\n[The picture was not kept when the app restarted. Look again before you rely on it.]"
+
 const checkpointLimit = 16 * 1024 * 1024
 
 // CheckpointConfig is host-only. Scope must cover resource identities, account
@@ -197,8 +200,8 @@ func (s *checkpointSession) save(ctx context.Context, snapshot RunCheckpoint) er
 	snapshot.Messages = cloneMessages(snapshot.Messages)
 	snapshot.Archived = cloneMessages(snapshot.Archived)
 	// Visual bytes and opaque visual continuations are ephemeral. The person's
-	// own files are named by digest and supplied again; anything seen on a
-	// screen requires a fresh observation.
+	// own files are named by digest and supplied again. A picture of a screen is
+	// dropped with a note, so the resumed task has to look again.
 	for list, messages := range [][]Message{snapshot.Messages, snapshot.Archived} {
 		for i := range messages {
 			if digest := mediaDigest(messages[i]); digest != "" && !messages[i].IsObservation {
@@ -208,7 +211,14 @@ func (s *checkpointSession) save(ctx context.Context, snapshot RunCheckpoint) er
 					continue
 				}
 			}
-			visual := len(messages[i].Images) > 0 || len(messages[i].Attachments) > 0 || messages[i].IsObservation
+			if messages[i].IsObservation {
+				if len(messages[i].Images)+len(messages[i].Attachments) > 0 {
+					messages[i].Images, messages[i].Attachments = nil, nil
+					messages[i].Content += observationOmitted
+				}
+				continue
+			}
+			visual := len(messages[i].Images) > 0 || len(messages[i].Attachments) > 0
 			for _, call := range messages[i].ToolCalls {
 				visual = visual || call.Kind == ToolCallComputer
 			}

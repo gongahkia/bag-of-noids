@@ -186,7 +186,9 @@ func (e Executor) subagentTools(ctx context.Context, request Request, work works
 	if len(specialists) == 0 {
 		return nil, func() {}, nil
 	}
-	digest, err := PolicyDigest(request)
+	// A task that continues after a restart keeps its specialists, though
+	// remembered facts or the shared browser tabs may have changed since.
+	digest, err := resumePolicyDigest(request)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -367,6 +369,19 @@ func subagentEvidence(record orchestrator.Record) artifact.SubagentEvidence {
 		Status: record.Status, Steps: record.Steps, ArtifactPath: record.ArtifactPath, ArtifactSHA256: record.ArtifactSHA256,
 		StartedAt: record.StartedAt, FinishedAt: record.FinishedAt,
 	}
+}
+
+// finishedSubagents rebuilds the evidence of specialists that ended before a
+// restart, which this process never saw finish.
+func finishedSubagents(tasks []orchestrator.Task) []artifact.SubagentEvidence {
+	var result []artifact.SubagentEvidence
+	for _, task := range tasks {
+		output := sha256.Sum256([]byte(task.Result.Summary))
+		result = append(result, subagentEvidence(orchestrator.Record{BaselineSHA256: task.Result.BaselineSHA256, Usage: task.Result.Usage, ID: task.ID, Agent: task.Role,
+			TaskSHA256: task.InputSHA256, OutputSHA256: hex.EncodeToString(output[:]), Status: task.Status, Steps: task.Result.Steps,
+			ArtifactPath: task.Result.ArtifactPath, ArtifactSHA256: task.Result.ArtifactSHA256, StartedAt: task.StartedAt, FinishedAt: task.FinishedAt}))
+	}
+	return result
 }
 
 func sortSubagentEvidence(records []artifact.SubagentEvidence) {

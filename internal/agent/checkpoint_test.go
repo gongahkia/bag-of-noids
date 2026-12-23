@@ -253,3 +253,26 @@ func TestCheckpointNamesTheTasksOwnFilesWithoutStoringThem(t *testing.T) {
 		t.Fatal("a missing file was ignored", err)
 	}
 }
+
+func TestCheckpointDropsScreenPicturesButStaysResumable(t *testing.T) {
+	config := CheckpointConfig{Directory: t.TempDir(), ID: "run", Scope: "scope"}
+	session, err := openCheckpoint(config, "binding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.close()
+	seen := Message{Role: RoleUser, IsObservation: true, Content: "The page", Images: []Image{{Name: "screen.png", MediaType: "image/png", Data: []byte("private-pixels")}}}
+	if err := session.save(context.Background(), RunCheckpoint{State: "ready", NextStep: 2, Messages: []Message{{Role: RoleUser, Content: "Look"}, seen}}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := ReadCheckpointCandidate(config.Directory, config.ID, true)
+	if err != nil {
+		t.Fatal("a screenshot stops the task from resuming", err)
+	}
+	if got := saved.Messages[1]; len(got.Images) != 0 || !strings.Contains(got.Content, "Look again") {
+		t.Fatalf("the picture was kept, or its loss was not said: %+v", got)
+	}
+	if len(seen.Images) != 1 {
+		t.Fatal("saving changed the running task")
+	}
+}

@@ -354,3 +354,53 @@ func TestQueueResumesSendingOnceEveryRestoredMessageIsHandled(t *testing.T) {
 		t.Fatalf("prompts=%q queue=%d", prompts, len(restored.queue))
 	}
 }
+
+func TestInterruptedBrowserTaskWaitsForTabsAndContinuesWithThem(t *testing.T) {
+	config, store := requestConfig(t, func(_, _, _ string, _ RunOptions) RunResult { return RunResult{FinalText: "done"} })
+	config.Live = true
+	config.CanResumeWork = func(_, _, _, _ string) bool { return true }
+	config.ResumeNeeds = func(options RunOptions) string {
+		if options.BrowserSession == "session-old" {
+			return "browser"
+		}
+		return ""
+	}
+	config.Controls = func(_ context.Context, family, action string, args []string) (ControlScreen, error) {
+		if family != "browser" || action != "grant" {
+			t.Errorf("unexpected control %s %s", family, action)
+		}
+		return ControlScreen{BrowserGrant: &BrowserGrant{SessionID: args[0], Policy: args[1]}}, nil
+	}
+	original := New(config)
+	options, _ := json.Marshal(RunOptions{Mode: "draft", BrowserSession: "session-old", BrowserPolicy: "old"})
+	retained, err := worksession.NewRequest("Compare the two pages", options, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundary, err := store.ExecutionBoundary(original.conversation, retained)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retained.ExecutionBoundary, retained.State = &boundary, "running"
+	if err := original.saveRequests(worksession.RequestJournal{Version: 1, Requests: []worksession.Request{retained}}); err != nil {
+		t.Fatal(err)
+	}
+	config.StartConversationID = original.conversation
+	reopened := New(config)
+	queue := reopened.BridgeState().Queue
+	if len(queue) != 1 || !queue[0].CanResume || queue[0].AutoResume || queue[0].Needs != "browser" {
+		t.Fatalf("a task without its tabs does not wait: %+v", queue)
+	}
+	refused, _ := reopened.ApplyBridgeQueue(BridgeQueueAction{RequestID: "one", ID: queue[0].ID, Action: "resume"})
+	if result := refused.(Model).bridgeQueueResult; result.Error == "" || len(refused.(Model).queue) != 1 {
+		t.Fatal("resumed without the tabs")
+	}
+	next, command := reopened.ApplyBridgeQueue(BridgeQueueAction{RequestID: "two", ID: queue[0].ID, Action: "resume", BrowserReview: &BridgeBrowserReview{SessionID: "session-new", Policy: "new"}})
+	if result := next.(Model).bridgeQueueResult; result.Error != "" || command == nil {
+		t.Fatal(result.Error)
+	}
+	var saved RunOptions
+	if err := json.Unmarshal(next.(Model).requests.Requests[0].Options, &saved); err != nil || saved.BrowserSession != "session-new" || saved.BrowserPolicy != "new" {
+		t.Fatal("the new tabs were not saved with the task", saved.BrowserSession, err)
+	}
+}

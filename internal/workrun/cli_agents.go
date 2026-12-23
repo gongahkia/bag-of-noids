@@ -149,7 +149,7 @@ func (e Executor) externalCLISpecialist(request Request, work workspace.Work, cf
 			if pathErr != nil {
 				return orchestrator.Result{}, pathErr
 			}
-			value, err = cliagent.RunSession(ctx, cliagent.SessionRequest{Request: assignment, Store: filepath.Join(store, "hot-cross-buns", "cli-sessions"), Owner: owner, Capture: capture, SessionID: i.SessionID, Steering: i.Steering, Controls: i.Controls, OnState: i.OnState})
+			value, err = cliagent.RunSession(ctx, cliagent.SessionRequest{Request: assignment, Store: filepath.Join(store, "hot-cross-buns", "cli-sessions"), Owner: owner, Capture: capture, SessionID: i.SessionID, Recover: i.Recover, Steering: i.Steering, Controls: i.Controls, OnState: i.OnState})
 		} else {
 			value, err = cliagent.Run(ctx, assignment)
 		}

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
@@ -37,6 +39,25 @@ func (r *BrowserRecovery) After(call agent.ToolCall, err error) {
 		delete(r.pending, browserRecoveryTab(call))
 	}
 }
+
+// Require makes the next step in a tab a fresh look at it.
+func (r *BrowserRecovery) Require(tab string) {
+	if tab == "" {
+		return
+	}
+	if r.pending == nil {
+		r.pending = make(map[string]bool)
+	}
+	r.pending[tab] = true
+}
+
+// Pending lists the tabs that still need a fresh look.
+func (r *BrowserRecovery) Pending() []string {
+	return slices.Sorted(maps.Keys(r.pending))
+}
+
+// RequireAfter is Require for the tab a cut-off call was working in.
+func (r *BrowserRecovery) RequireAfter(call agent.ToolCall) { r.Require(browserRecoveryTab(call)) }
 
 func (r *BrowserRecovery) Before(call agent.ToolCall) error {
 	switch call.Name {

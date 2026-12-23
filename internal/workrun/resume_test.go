@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -13,8 +15,10 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/actionlog"
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/artifact"
+	"github.com/gongahkia/hot-cross-buns/internal/orchestrator"
 	"github.com/gongahkia/hot-cross-buns/internal/workactivity"
 	"github.com/gongahkia/hot-cross-buns/internal/worksession"
+	"github.com/gongahkia/hot-cross-buns/internal/workspace"
 )
 
 // closingModel plays its turns, then the app closes during its next request.
@@ -160,8 +164,15 @@ func TestResumeEffectsNeverTreatOutsideActionsAsRepeatable(t *testing.T) {
 		{"extension_x_send", `{}`, resumeHost},
 		{"work_edit_document", `{}`, resumeOutput},
 		{"unknown_effect", `{}`, resumeNever},
-		{"browser_click", `{}`, resumeNever},
-		{"delegate_agents", `{}`, resumeNever},
+		{"browser_click", `{}`, resumeScreen},
+		{"browser_snapshot", `{}`, resumeRead},
+		{"desktop_action", `{}`, resumeScreen},
+		{"computer_action", `{}`, resumeNever},
+		{"delegate_agents", `{}`, resumeAgents},
+		{"start_agent", `{}`, resumeAgents},
+		{"list_agents", `{}`, resumeRead},
+		{"code_apply_patch", `{}`, resumeCode},
+		{"code_git_diff", `{}`, resumeRead},
 		{"read_file", `{"path":"previous/a.md"}`, resumeNever},
 	} {
 		if got := boundary.effect(agent.ToolCall{Name: test.name, Arguments: json.RawMessage(test.arguments)}); got != test.want {
@@ -260,5 +271,83 @@ func TestResumeNoticeSaysWhatTheRestartLost(t *testing.T) {
 	}
 	if got := (&workResumeBoundary{}).notice(agent.RunCheckpoint{SavedAt: now.Add(-time.Minute)}, now); got != "" {
 		t.Fatal("a quick restart needs no note", got)
+	}
+}
+
+func TestResumePolicyIgnoresOnlyWhichBrowserGrantIsUsed(t *testing.T) {
+	digest := func(request Request) string {
+		value, err := resumePolicyDigest(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	shared := digest(Request{BrowserSession: "first", BrowserPolicy: "a"})
+	if shared != digest(Request{BrowserSession: "second", BrowserPolicy: "b"}) {
+		t.Fatal("tabs shared again cannot continue the task")
+	}
+	if shared == digest(Request{}) || shared == digest(Request{DesktopSession: "first"}) {
+		t.Fatal("a resume could gain or lose a kind of access")
+	}
+}
+
+func TestResumeTellsTheModelToLookBeforeItRepeatsAnAction(t *testing.T) {
+	boundary := workResumeBoundary{live: func() liveState { return liveState{Browser: "new"} }}
+	boundary.restored.Live.Browser = "old"
+	for name, want := range map[string]string{"browser_click": "browser_snapshot", "desktop_action": "desktop_snapshot", "await_agent": "list_agents", "code_apply_patch": "code_git_diff"} {
+		if got := boundary.outcome(agent.ToolCall{Name: name}); !strings.Contains(got, want) {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if notice := boundary.notice(agent.RunCheckpoint{}, time.Now()); !strings.Contains(notice, "browser_tabs") {
+		t.Fatal("the model may use tab IDs that no longer exist", notice)
+	}
+}
+
+func TestCodingContinuesFromItsLastCheckoutAndPatches(t *testing.T) {
+	work, err := workspace.CreateWork(t.TempDir(), t.TempDir(), "work-resume", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"conversation-code-source", "conversation-code-2-source", "integration-004"} {
+		if err := os.Mkdir(filepath.Join(work.Scratch.Path(), name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var opened CodeRequest
+	code := &conversationCode{work: work, integration: &codeIntegration{}, request: CodeRequest{ID: conversationCodeID, ScratchPath: work.Scratch.Path(), ParentRunID: "run"},
+		factory: func(_ context.Context, request CodeRequest) (*CodeSession, error) {
+			opened = request
+			return nil, ErrCodeCheckoutLost
+		}}
+	code.resume(true)
+	if code.Check() == nil {
+		t.Fatal("unstaged work could be forgotten after a restart")
+	}
+	if err := code.open(context.Background(), ""); !errors.Is(err, ErrCodeCheckoutLost) {
+		t.Fatal(err)
+	}
+	if opened.Recover != "conversation-code-2" || opened.ID != "conversation-code-3" {
+		t.Fatal("wrong checkout continued", opened.Recover, opened.ID)
+	}
+	if code.Check() != nil || code.request.Recover != "" {
+		t.Fatal("a lost checkout blocks the task for good")
+	}
+
+	state := t.TempDir()
+	candidates := filepath.Join(state, "hot-cross-buns", "candidates", "run")
+	if err := os.MkdirAll(candidates, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(candidates, "one.json"), []byte(`{"id":"one","status":"verified","patch_path":"code/one.patch","sha256":"aa"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	integration := &codeIntegration{request: Request{StateDir: state, RunID: "run"}, work: work, patches: map[string]string{}, accepted: map[string]string{}}
+	tasks := []orchestrator.Task{{Status: "completed", Result: orchestrator.Result{ArtifactPath: "code/two.patch", ArtifactSHA256: "bb"}}}
+	if err := integration.restore(map[string]string{"code/three.patch": "cc"}, tasks); err != nil {
+		t.Fatal(err)
+	}
+	if integration.accepted["code/one.patch"] != "aa" || integration.patches["code/two.patch"] != "bb" || integration.patches["code/three.patch"] != "cc" || integration.next != 4 || len(integration.records) != 1 {
+		t.Fatalf("patches were lost in the restart: %+v", integration)
 	}
 }

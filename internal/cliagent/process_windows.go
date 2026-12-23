@@ -2,6 +2,9 @@ package cliagent
 
 import "os/exec"
 
+// Process groups cannot be checked here, so recovery is refused.
+func processGroupAlive(int) bool { return true }
+
 // Production execution fails closed in sandbox.Prepare on Windows. No unsafe
 // host-process fallback is introduced by this adapter.
 func ownProcess(cmd *exec.Cmd) func() {

@@ -191,6 +191,7 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 			saved, _, err := workrun.ReadSavedWork(stateDir, conversation, id)
 			return err == nil && workrun.SameSource(source, saved.Source) && saved.Objective == strings.TrimSpace(text)
 		},
+		ResumeNeeds:       func(options workapp.RunOptions) string { return interruptedTaskNeeds(stateDir, options) },
 		RouteConversation: routeInteractiveConversation(stateDir),
 		BindConversationTask: func(parent, turn, source string, revision uint64) (worksession.DialogueTurn, worksession.Conversation, bool, error) {
 			release, err := state.Guard(stateDir, false)
@@ -932,7 +933,8 @@ func runInteractiveWorkGoal(source, conversationID, prompt, stateDir string, opt
 	}
 	service, err := configuredWorkService(options.ModelProvider, options.ModelName, stateDir, &request)
 	if err != nil {
-		return workapp.RunResult{Error: err.Error()}
+		// Nothing ran, so an interrupted task goes back to waiting.
+		return workapp.RunResult{ResumeRejected: options.ResumeCheckpoint, Error: err.Error()}
 	}
 	if dialogue != nil {
 		context, err := prepareDialogueContinuity(ctx, stateDir, service.Executor.Model, prompt, *dialogue)

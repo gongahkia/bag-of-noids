@@ -50,6 +50,7 @@ type Invocation struct {
 	Controls     <-chan cliagent.SessionControl
 	OnState      func(string, cliagent.NativeState) error
 	SessionID    string
+	Recover      bool // SessionID was cut off when the app closed
 	Baseline     string
 	OnEvent      agent.EventSink
 	ID           string

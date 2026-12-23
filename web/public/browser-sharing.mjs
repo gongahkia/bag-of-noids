@@ -195,5 +195,13 @@ export function browserSharing({ context, events, open, dialog }) {
   countdown();
   // The current connection, for the Devices page.
   const status = () => request({ op: 'status' });
-  return { enter, route, status };
+  // Continues a task whose shared tabs ended when the app closed.
+  async function resume(item) {
+    if (!state.session) {
+      enter();
+      throw new Error('Share the tabs this task needs, then resume it.');
+    }
+    await request({ op: 'resume-task', id: item.id });
+  }
+  return { enter, route, resume, status };
 }

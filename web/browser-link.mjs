@@ -444,6 +444,21 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
     });
   }
 
+  // Sharing ends with the app. The person shares tabs again and resumes the
+  // task from its chat, so it continues with exactly those tabs.
+  async function resume(binding, body) {
+    return serialized(async () => {
+      if (!bound(binding) || binding !== peer) denied();
+      if (!current() || controller.blocked || controller.uploading) fail('Resume sharing and confirm the current tabs and sites.');
+      if (active() || binding.owner.state?.dialogue_busy || binding.owner.state?.pending_approval) fail('Finish the current review or task in Hot Cross Buns.');
+      const item = binding.owner.state?.queue?.find(entry => entry.id === body.id);
+      if (!item?.can_resume || item.needs !== 'browser') fail('This task has already continued or changed.');
+      host.mutable();
+      await binding.owner.resumeBrowserTask(item.id, current().id, controller.policy);
+      return { accepted: true };
+    });
+  }
+
   // A code or a one-click answer from the chat both end here.
   function bind(grant, origin) {
     // Identify legacy drafts for a user-initiated import without revealing a path.
@@ -505,6 +520,10 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       if (body.op === 'send') {
         if (!peer || body.context !== peer.context) denied();
         return send(peer, body);
+      }
+      if (body.op === 'resume-task') {
+        if (!peer || body.context !== peer.context) fail('Connect the browser extension to this chat and share the tabs again, then resume.');
+        return resume(peer, body);
       }
       return control(body, peer);
     },
