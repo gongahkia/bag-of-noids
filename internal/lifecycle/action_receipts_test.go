@@ -58,10 +58,10 @@ func TestExternalReceiptsParticipateInBackupDeletionAndUncertainRetention(t *tes
 	}
 	found := false
 	for path := range backup.Files {
-		if strings.HasPrefix(path, "bag-of-noids/external-actions/") && strings.HasSuffix(path, ".json") {
+		if strings.HasPrefix(path, "hot-cross-buns/external-actions/") && strings.HasSuffix(path, ".json") {
 			found = true
 		}
-		if strings.HasPrefix(path, "bag-of-noids/external-actions/") && strings.HasSuffix(path, ".lock") {
+		if strings.HasPrefix(path, "hot-cross-buns/external-actions/") && strings.HasSuffix(path, ".lock") {
 			t.Fatal("backup retained a live capability lease", path)
 		}
 	}

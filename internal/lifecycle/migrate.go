@@ -91,6 +91,20 @@ func replaceRoot(value, from, to string) string {
 	return filepath.Join(to, rel)
 }
 
+// moved is where a path in the backed-up profile is after the restore. Its app
+// folder may have had the former name there.
+func (p RestorePlan) moved(value string) string {
+	if !filepath.IsAbs(value) || !withinPath(p.Origin, value) {
+		return value
+	}
+	rel, _ := filepath.Rel(p.Origin, value)
+	first, rest, _ := strings.Cut(filepath.ToSlash(rel), "/")
+	if first+"/" == archiveFolder {
+		rel = filepath.Join(names.Data(p.Target), filepath.FromSlash(rest))
+	}
+	return filepath.Join(p.Target, rel)
+}
+
 // Only host-owned navigation metadata is rewritten. Frozen data, artifact
 // manifests, patches, excerpts, project bundles, and replay messages stay exact.
 func migrationMetadata(rel string) bool {
@@ -141,9 +155,9 @@ func migrateProfile(ctx context.Context, profile string, p RestorePlan, apply bo
 	}
 	mapSource := func(value string) string {
 		comparable := canonicalSourcePath(value)
-		destination := replaceRoot(value, p.Origin, p.Target)
+		destination := p.moved(value)
 		if destination == value {
-			destination = replaceRoot(comparable, p.Origin, p.Target)
+			destination = p.moved(comparable)
 		}
 		if destination == comparable || destination == value {
 			for _, mapping := range p.Mappings {
@@ -186,7 +200,7 @@ func migrateProfile(ctx context.Context, profile string, p RestorePlan, apply bo
 				if json.Unmarshal(raw, &value) == nil {
 					switch key {
 					case "bundle_path", "artifact_manifest_path", "trace_path", "interactions_path", "tasks_path", "candidates_path", "deliveries_path", "workspace_path", "worktree_path":
-						o[key], _ = json.Marshal(replaceRoot(value, p.Origin, p.Target))
+						o[key], _ = json.Marshal(p.moved(value))
 					}
 					continue
 				}
@@ -251,7 +265,7 @@ func migrateProfile(ctx context.Context, profile string, p RestorePlan, apply bo
 		if sourceKey != "" {
 			value := stringField(object, sourceKey)
 			if value != "" {
-				destination := replaceRoot(value, p.Origin, p.Target)
+				destination := p.moved(value)
 				// Empty private goal sources have no archived files, but remain usable.
 				private := replaceRoot(destination, p.Target, profile)
 				if destination != value && (strings.Contains(filepath.ToSlash(private), "/"+names.Data(profile)+"/goals/sources/") || filepath.Base(private) == "empty-workspace") {
@@ -308,7 +322,10 @@ func migrateProfile(ctx context.Context, profile string, p RestorePlan, apply bo
 	return out, checks, runs, nil
 }
 
-func validateRestoredProfile(ctx context.Context, profile, final string) error {
+// validateRestoredProfile checks a staged profile whose records name paths
+// below recorded, which is where it came from or where it is going.
+func validateRestoredProfile(ctx context.Context, profile, recorded string) error {
+	staged := RestorePlan{Origin: recorded, Target: profile}
 	goals, err := goal.Open(profile)
 	if err != nil {
 		return err
@@ -349,10 +366,10 @@ func validateRestoredProfile(ctx context.Context, profile, final string) error {
 			}
 		}
 		for _, r := range revisions {
-			if !withinPath(filepath.Join(final, names.Data(final), "workspaces"), r.BundlePath) {
+			bundle := staged.moved(r.BundlePath)
+			if !withinPath(filepath.Join(profile, names.Data(profile), "workspaces"), bundle) {
 				return errors.New("restored revision points outside private Work")
 			}
-			bundle := replaceRoot(r.BundlePath, final, profile)
 			opened, openErr := artifact.OpenBundle(bundle)
 			if openErr != nil {
 				return fmt.Errorf("restored revision %s: %w", r.ID, openErr)

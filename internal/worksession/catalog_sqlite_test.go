@@ -24,7 +24,7 @@ func indexedPage(t *testing.T, s Store, query ConversationQuery) ConversationPag
 }
 
 func TestCatalogFileURIPreservesUnixAndWindowsPaths(t *testing.T) {
-	for _, test := range []struct{ path, want string }{{"/tmp/a file?#.sqlite", "file:///tmp/a%20file%3F%23.sqlite"}, {"C:/Users/Ada Lovelace/Bag of Noids/cache.sqlite", "file:///C:/Users/Ada%20Lovelace/Hot%20Cross%20Buns/cache.sqlite"}} {
+	for _, test := range []struct{ path, want string }{{"/tmp/a file?#.sqlite", "file:///tmp/a%20file%3F%23.sqlite"}, {"C:/Users/Ada Lovelace/Bag of Noids/cache.sqlite", "file:///C:/Users/Ada%20Lovelace/Bag%20of%20Noids/cache.sqlite"}} {
 		uri := catalogURL(test.path)
 		if uri.String() != test.want || uri.Host != "" || uri.RawQuery != "" {
 			t.Fatal("cache path became an authority or query", uri.String(), test.want)

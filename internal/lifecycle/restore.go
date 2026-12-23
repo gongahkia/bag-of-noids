@@ -138,7 +138,7 @@ func (s Store) PreviewRestore(ctx context.Context, archive, target string, mappi
 		return RestorePlan{}, fmt.Errorf("backup cannot be restored: %w", err)
 	}
 	for _, name := range sortedManifestFiles(manifest.Files) {
-		info, err := os.Stat(filepath.Join(stage, "profile", filepath.FromSlash(name)))
+		info, err := os.Stat(filepath.Join(stage, "profile", names.Data(filepath.Join(stage, "profile")), filepath.FromSlash(strings.TrimPrefix(name, archiveFolder))))
 		if err != nil {
 			return RestorePlan{}, err
 		}
@@ -295,11 +295,13 @@ func stageBackup(ctx context.Context, archive, parent string) (stage string, man
 		return
 	}
 	defer root.Close()
-	if err = root.MkdirAll("hot-cross-buns", 0700); err != nil {
+	// A restored profile is a new one, so its folder has the current name.
+	folder := names.Data(profile)
+	if err = root.MkdirAll(folder, 0700); err != nil {
 		return
 	}
 	manifest, err = readBackup(ctx, copyPath, func(header *tar.Header, reader io.Reader) error {
-		name := filepath.FromSlash(header.Name)
+		name := filepath.Join(folder, filepath.FromSlash(strings.TrimPrefix(header.Name, archiveFolder)))
 		if err := root.MkdirAll(filepath.Dir(name), 0700); err != nil {
 			return err
 		}

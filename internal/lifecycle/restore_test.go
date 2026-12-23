@@ -97,9 +97,14 @@ func (m *restoreDraftModel) Complete(context.Context, agent.TurnRequest) (agent.
 	}
 	return agent.Turn{Text: "Prepared the decision draft for review."}, nil
 }
-func restoreFixture(t *testing.T) (Store, string, string, workrun.Outcome, string) {
+func restoreFixture(t *testing.T, folder ...string) (Store, string, string, workrun.Outcome, string) {
 	t.Helper()
 	root, source := t.TempDir(), t.TempDir()
+	if len(folder) != 0 {
+		if err := os.Mkdir(filepath.Join(root, folder[0]), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(source, "notes.md"), []byte("Choose by Friday."), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +148,13 @@ func restoreFixture(t *testing.T) (Store, string, string, workrun.Outcome, strin
 	return s, archive, source, outcome, g.ID
 }
 func TestRestoreMigratesUsableHistoryAndKnowledgeIntoFreshProfile(t *testing.T) {
-	s, archive, source, outcome, goalID := restoreFixture(t)
+	for _, folder := range []string{"bag-of-noids", "hot-cross-buns"} {
+		t.Run(folder, func(t *testing.T) { restoresIntoFreshProfile(t, folder) })
+	}
+}
+
+func restoresIntoFreshProfile(t *testing.T, folder string) {
+	s, archive, source, outcome, goalID := restoreFixture(t, folder)
 	destination := filepath.Join(t.TempDir(), "fresh-profile")
 	newSource := t.TempDir()
 	newSource, _ = filepath.EvalSymlinks(newSource)
@@ -333,13 +344,13 @@ func TestRestoreRejectsTraversalLinksAndRuntimeCapabilities(t *testing.T) {
 	s, _ := Open(t.TempDir())
 	for _, header := range []*tar.Header{
 		{Name: "../escaped", Typeflag: tar.TypeReg},
-		{Name: "bag-of-noids/memory/link", Typeflag: tar.TypeSymlink, Linkname: "/tmp"},
-		{Name: "bag-of-noids/memory/link", Typeflag: tar.TypeLink, Linkname: "bag-of-noids/auth.json"},
-		{Name: "bag-of-noids/auth.json", Typeflag: tar.TypeReg},
-		{Name: "bag-of-noids/work-control/access.json", Typeflag: tar.TypeReg},
+		{Name: "hot-cross-buns/memory/link", Typeflag: tar.TypeSymlink, Linkname: "/tmp"},
+		{Name: "hot-cross-buns/memory/link", Typeflag: tar.TypeLink, Linkname: "hot-cross-buns/auth.json"},
+		{Name: "hot-cross-buns/auth.json", Typeflag: tar.TypeReg},
+		{Name: "hot-cross-buns/work-control/access.json", Typeflag: tar.TypeReg},
 	} {
 		t.Run(header.Name+strconv.Itoa(int(header.Typeflag)), func(t *testing.T) {
-			archive := hostileBackup(t, map[string][]byte{"bag-of-noids/memory/one.json": []byte("{}")}, header)
+			archive := hostileBackup(t, map[string][]byte{"hot-cross-buns/memory/one.json": []byte("{}")}, header)
 			target := filepath.Join(t.TempDir(), "fresh")
 			if _, err := s.PreviewRestore(context.Background(), archive, target, nil); err == nil {
 				t.Fatal("unsafe archive accepted")

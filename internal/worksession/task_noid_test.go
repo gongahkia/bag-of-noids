@@ -1,7 +1,6 @@
 package worksession
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -19,11 +18,7 @@ func TestATaskKeepsTheNoidItWasGivenTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	parent, _ := s.CreateChat(t.TempDir(), time.Now())
-	turn := readyTask(t, s, parent.ID)
-	turn.Decision = json.RawMessage(`{"kind":"task","noid":"` + scout.ID + `"}`)
-	if turn, err = s.UpdateDialogue(turn, turn.Revision); err != nil {
-		t.Fatal(err)
-	}
+	turn := readyTaskAs(t, s, parent.ID, `{"kind":"task","noid":"`+scout.ID+`"}`)
 	_, child, _, err := s.BindDialogueTask(parent.ID, turn.ID, parent.SourcePath, turn.Revision, time.Now())
 	if err != nil {
 		t.Fatal(err)

@@ -154,7 +154,7 @@ func TestPrivateBackupVerifiesAndExcludesCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Files) != 1 || m.Files["bag-of-noids/auth.json"] != "" || m.Files["bag-of-noids/jobs/supervisor.token"] != "" {
+	if len(m.Files) != 1 || m.Files["hot-cross-buns/auth.json"] != "" || m.Files["hot-cross-buns/jobs/supervisor.token"] != "" {
 		t.Fatalf("unexpected archive scope: %#v", m.Files)
 	}
 	verified, err := VerifyBackup(context.Background(), output)

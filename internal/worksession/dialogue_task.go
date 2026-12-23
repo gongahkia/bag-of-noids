@@ -80,15 +80,18 @@ func (s Store) ReadDialogue(conversation, id string) (DialogueTurn, error) {
 
 func dialogueTaskDecision(data json.RawMessage) bool {
 	var value map[string]json.RawMessage
-	if json.Unmarshal(data, &value) != nil || len(value) < 1 || len(value) > 2 {
+	if json.Unmarshal(data, &value) != nil || len(value) < 1 || len(value) > 3 {
 		return false
 	}
 	for key := range value {
-		if key != "kind" && key != "title" {
+		if key != "kind" && key != "title" && key != "noid" {
 			return false
 		}
 	}
-	var kind, title string
+	var kind, title, noid string
+	if raw, ok := value["noid"]; ok && (json.Unmarshal(raw, &noid) != nil || validID(noid) != nil) {
+		return false
+	}
 	if raw, ok := value["title"]; ok && (json.Unmarshal(raw, &title) != nil || !ValidTaskTitle(title)) {
 		return false
 	}

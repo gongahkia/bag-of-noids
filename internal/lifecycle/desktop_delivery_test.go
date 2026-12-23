@@ -28,11 +28,11 @@ func TestDesktopDeliveryBackupRetainsOutcomeWithoutProcessLocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := report.Files["bag-of-noids/inbox/"+e.ID+".json"]; !ok {
+	if _, ok := report.Files["hot-cross-buns/inbox/"+e.ID+".json"]; !ok {
 		t.Fatal("delivery outcome absent from backup")
 	}
 	for path := range report.Files {
-		if strings.HasPrefix(path, "bag-of-noids/inbox/") && strings.HasSuffix(path, ".lock") {
+		if strings.HasPrefix(path, "hot-cross-buns/inbox/") && strings.HasSuffix(path, ".lock") {
 			t.Fatal("process lease exported", path)
 		}
 	}

@@ -187,7 +187,7 @@ func TestTheAppsOwnFeaturesCanBeRewrittenAndSwitchedOff(t *testing.T) {
 	if _, err := CleanTweak("someone-elses", Tweak{Added: "x"}); err == nil {
 		t.Error("an added plugin was rewritten in place")
 	}
-	if _, err := pluginManifest(t, `"covers":["*"]`); err == nil {
+	if _, err := pluginManifest(t, `,"covers":["*"]`); err == nil {
 		t.Error("an added plugin claims the app's tools")
 	}
 }

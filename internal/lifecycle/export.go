@@ -100,7 +100,7 @@ func (s Store) Export(ctx context.Context, destination string) (BackupManifest, 
 		if err = ctx.Err(); err != nil {
 			return manifest, err
 		}
-		if item.Directory || !backupContent("hot-cross-buns/"+filepath.ToSlash(item.Path)) {
+		if item.Directory || !backupContent(archiveFolder+filepath.ToSlash(item.Path)) {
 			continue
 		}
 		if item.Bytes > 1<<30 {
@@ -114,7 +114,7 @@ func (s Store) Export(ctx context.Context, destination string) (BackupManifest, 
 		if openErr != nil {
 			return manifest, openErr
 		}
-		header := &tar.Header{Name: "hot-cross-buns/" + filepath.ToSlash(item.Path), Mode: 0600, Size: item.Bytes, ModTime: time.Unix(0, item.Modified), Typeflag: tar.TypeReg}
+		header := &tar.Header{Name: archiveFolder + filepath.ToSlash(item.Path), Mode: 0600, Size: item.Bytes, ModTime: time.Unix(0, item.Modified), Typeflag: tar.TypeReg}
 		if err = tw.WriteHeader(header); err != nil {
 			file.Close()
 			return manifest, err
@@ -257,11 +257,15 @@ func readBackup(ctx context.Context, filename string, sink func(*tar.Header, io.
 	return manifest, nil
 }
 
+// archiveFolder holds everything in a backup, whatever the folder on disk is
+// called, so that older backups stay readable.
+const archiveFolder = "hot-cross-buns/"
+
 func backupContent(name string) bool {
-	if !strings.HasPrefix(name, "hot-cross-buns/") {
+	if !strings.HasPrefix(name, archiveFolder) {
 		return false
 	}
-	rel := strings.TrimPrefix(name, "hot-cross-buns/")
+	rel := strings.TrimPrefix(name, archiveFolder)
 	if rel == "memory/.write-lock" {
 		return false
 	}

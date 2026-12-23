@@ -76,10 +76,10 @@ export function pose(look, mood = 'idle', phase = 0, { helpers = 0 } = {}) {
   } else if (mood === 'browsing') {
     const side = smooth(.5 + wave(1) * .9) * 2 - 1;
     x = 4.5 * side; tilt = 7 * side; eyeX = 8.5 * side; eyeY = -3; open = blink(p, .25, .75); wide = 1.02; ripple = .012;
-    ring = .5 * (1 - (2 * p) % 1); ringSize = 1.02 + .32 * ((2 * p) % 1);
+    ring = 2 * ((2 * p) % 1) * (1 - (2 * p) % 1); ringSize = 1.02 + .32 * ((2 * p) % 1);
   } else if (mood === 'waiting') {
     const lift = Math.max(0, wave(2)); y = 2 - 7.5 * lift; wide = 1 + .06 * (1 - lift) ** 6; tall = 1 - .06 * (1 - lift) ** 6;
-    eyeY = -4; open = 1.18 * blink(p, .06); ring = .75 * (1 - (2 * p) % 1); ringSize = 1.04 + .3 * ((2 * p) % 1);
+    eyeY = -4; open = 1.18 * blink(p, .06); ring = 3 * ((2 * p) % 1) * (1 - (2 * p) % 1); ringSize = 1.04 + .3 * ((2 * p) % 1);
   } else if (mood === 'happy') {
     shapes = [look.shape, 'burst', 'star', 'flower']; turn = TAU * p; y = 1.5 - 7 * Math.abs(wave(2)); tilt = 5 * wave(2); smile = 1; dots = 8; scatter = 1; dotSize = 2.6; dotRadius = 44;
   } else if (mood === 'sleeping') {
@@ -98,9 +98,9 @@ export function pose(look, mood = 'idle', phase = 0, { helpers = 0 } = {}) {
   const satellites = Array.from({ length: 9 }, (_, i) => {
     const angle = TAU * (dotTurns * p + i / Math.max(1, dots)), burst = scatter ? ((2 * p + i % 2 / 2) % 1) : 0;
     const reach = dotRadius * (scatter ? .86 + .24 * burst : 1);
-    return { x: reach * Math.sin(angle), y: -reach * Math.cos(angle) * (scatter || helpers ? 1 : .86), size: i < dots ? dotSize * (scatter ? 1 - burst : .82 + .18 * Math.sin(angle)) : 0 };
+    return { x: reach * Math.sin(angle), y: -reach * Math.cos(angle) * (scatter || helpers ? 1 : .86), size: i < dots ? dotSize * (scatter ? 4 * burst * (1 - burst) : .82 + .18 * Math.sin(angle)) : 0 };
   });
-  const puffs = Array.from({ length: 3 }, (_, i) => { const at = (p + i / 3) % 1; return { x: 17 + 11 * at + 2 * Math.sin(TAU * at), y: -20 - 21 * at, size: i < bubbles ? 1 + 3.4 * at : 0, fade: 1 - at }; });
+  const puffs = Array.from({ length: 3 }, (_, i) => { const at = (p + i / 3) % 1; return { x: 17 + 11 * at + 2 * Math.sin(TAU * at), y: -20 - 21 * at, size: i < bubbles ? 4.4 * at : 0, fade: 1 - at }; });
   return { radii, x, y, tilt, wide, tall, eyeX, eyeY, open, smile, ring, ringSize, fade, satellites, puffs };
 }
 

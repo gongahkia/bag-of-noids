@@ -25,12 +25,12 @@ func TestAgentProfilesFollowKnowledgeBackupAndDeletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"bag-of-noids/agent-profiles/profiles.json", "bag-of-noids/tasks/old-run/roles/profiles.json"} {
+	for _, path := range []string{"hot-cross-buns/agent-profiles/profiles.json", "hot-cross-buns/tasks/old-run/roles/profiles.json"} {
 		if _, ok := manifest.Files[path]; !ok {
 			t.Fatal("profile missing from backup", path)
 		}
 	}
-	for _, path := range []string{"bag-of-noids/agent-profiles/.profiles.lock", "bag-of-noids/agent-profiles/.profiles-orphan.tmp", "bag-of-noids/tasks/old-run/roles/.profiles.lock"} {
+	for _, path := range []string{"hot-cross-buns/agent-profiles/.profiles.lock", "hot-cross-buns/agent-profiles/.profiles-orphan.tmp", "hot-cross-buns/tasks/old-run/roles/.profiles.lock"} {
 		if _, ok := manifest.Files[path]; ok {
 			t.Fatal("runtime profile file exported", path)
 		}

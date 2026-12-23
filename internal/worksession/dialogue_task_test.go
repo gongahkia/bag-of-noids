@@ -11,6 +11,11 @@ import (
 
 func readyTask(t *testing.T, s Store, conversation string) DialogueTurn {
 	t.Helper()
+	return readyTaskAs(t, s, conversation, `{ "kind": "task" }`)
+}
+
+func readyTaskAs(t *testing.T, s Store, conversation, decision string) DialogueTurn {
+	t.Helper()
 	turn, err := s.AdmitDialogue(conversation, "client-independent-task-0001", "Prepare a separate brief", json.RawMessage(`{"Uploads":["private-file"],"ConnectorIDs":["selected-mail"],"ModelName":"A&B"}`), time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -20,7 +25,7 @@ func readyTask(t *testing.T, s Store, conversation string) DialogueTurn {
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn.State, turn.Decision = "ready", json.RawMessage(`{ "kind": "task" }`)
+	turn.State, turn.Decision = "ready", json.RawMessage(decision)
 	turn, err = s.UpdateDialogue(turn, turn.Revision)
 	if err != nil {
 		t.Fatal(err)

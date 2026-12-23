@@ -96,7 +96,11 @@ func TestChatMakesANoidAfterItsWordsAreReviewed(t *testing.T) {
 	if scout == nil || scout.Look["shape"] != "star" || scout.Look["color"] == "" {
 		t.Fatalf("scout = %+v", scout)
 	}
-	mutation, err = prepare(`{"action":"update","id":"noid_scout","expected_digest":"` + scout.Digest() + `","look":{"color":"#3d6bff"}}`)
+	color := "#3d6bff"
+	if scout.Look["color"] == color {
+		color = "#ff6a3d"
+	}
+	mutation, err = prepare(`{"action":"update","id":"noid_scout","expected_digest":"` + scout.Digest() + `","look":{"color":"` + color + `"}}`)
 	if err != nil || mutation.Review {
 		t.Fatalf("a look needs no review: %+v %v", mutation, err)
 	}

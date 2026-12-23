@@ -8,7 +8,7 @@ import (
 func TestCheckpointsAreDeviceLocalHistoryAndRemovedWithHistory(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "checkpoints/run.json", "private checkpoint")
-	if backupContent("bag-of-noids/checkpoints/run.json") || backupContent("bag-of-noids/checkpoints/run.lock") {
+	if backupContent("hot-cross-buns/checkpoints/run.json") || backupContent("hot-cross-buns/checkpoints/run.lock") {
 		t.Fatal("device-bound checkpoint exported")
 	}
 	store, err := Open(root)

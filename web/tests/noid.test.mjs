@@ -30,11 +30,13 @@ test('the same task always gets the same noid, and tasks differ', () => {
   assert.ok(new Set(Array.from({ length: 40 }, (_, i) => lookKey(lookFor('work-' + i)))).size > 35);
 });
 
-const flat = value => typeof value === 'number' ? [value] : Object.values(value).flatMap(flat);
+const still = at => flat({ ...at, ringSize: at.ring < .001 ? 0 : at.ringSize });
+// Where a dot that can't be seen is doesn't matter.
+const flat = value => typeof value === 'number' ? [value] : 'size' in value && value.size * (value.fade ?? 1) < .001 ? [0, 0, 0, 0].slice(0, Object.keys(value).length) : Object.values(value).flatMap(flat);
 test('every mood of every shape and way of moving loops without a jump and stays in view', () => {
   for (const [shape] of CHOICES.shape) for (const mood of MOODS) for (const [move] of mood === 'idle' ? CHOICES.move : [['float']]) {
     const look = { ...DEFAULT_LOOK, shape, move };
-    const start = flat(pose(look, mood, 0)), end = flat(pose(look, mood, 1 - 1e-9));
+    const start = still(pose(look, mood, 0)), end = still(pose(look, mood, 1 - 1e-9));
     start.forEach((value, i) => { assert.ok(Number.isFinite(value)); assert.ok(Math.abs(value - end[i]) < .01, `${shape} ${mood} ${move} jumps`); });
     for (let p = 0; p < 1; p += .05) { const at = pose(look, mood, p); assert.ok(Math.max(...at.radii) * Math.max(at.wide, at.tall) + Math.hypot(at.x, at.y) < 55, `${shape} ${mood} leaves the frame`); }
   }
