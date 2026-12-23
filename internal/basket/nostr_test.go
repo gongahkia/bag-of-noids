@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,8 @@ type relay struct {
 	mu     sync.Mutex
 	events []event
 	guard  bool
+	forget bool // says yes to a letter and throws it away
+	visits int
 }
 
 func verified(e event) bool {
@@ -41,6 +44,9 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	defer conn.CloseNow()
+	r.mu.Lock()
+	r.visits++
+	r.mu.Unlock()
 	ctx := req.Context()
 	say := func(parts ...any) {
 		raw, _ := json.Marshal(parts)
@@ -70,7 +76,7 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				say("OK", e.ID, false, "auth-required: sign in")
 				continue
 			}
-			if verified(e) {
+			if verified(e) && !r.forget {
 				r.mu.Lock()
 				r.events = append(r.events, e)
 				r.mu.Unlock()
@@ -79,15 +85,16 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		case "REQ":
 			var filter map[string]json.RawMessage
 			_ = json.Unmarshal(parts[2], &filter)
-			var to []string
+			var to, ids []string
 			_ = json.Unmarshal(filter["#p"], &to)
-			if r.guard && reader != to[0] {
+			_ = json.Unmarshal(filter["ids"], &ids)
+			if r.guard && (len(to) == 0 || reader != to[0]) {
 				say("CLOSED", text(parts, 1), "auth-required: sign in")
 				continue
 			}
 			r.mu.Lock()
 			for _, e := range r.events {
-				if e.Tags[0][1] == to[0] {
+				if slices.Contains(to, e.Tags[0][1]) || slices.Contains(ids, e.ID) {
 					say("EVENT", text(parts, 1), e)
 				}
 			}
@@ -144,6 +151,9 @@ func TestBunsTalkOverRelaysThatNoneOfThemHost(t *testing.T) {
 	if got := view(t, a).Incoming; len(got) != 1 {
 		t.Fatalf("the same letter from two relays counted %d times", len(got))
 	}
+	if open.visits > 4 || guarded.visits > 4 {
+		t.Fatalf("connected %d and %d times", open.visits, guarded.visits)
+	}
 	if len(open.events) != 3 || len(guarded.events) != 3 {
 		t.Fatalf("letters did not reach both relays: %d, %d", len(open.events), len(guarded.events))
 	}
@@ -158,3 +168,15 @@ func TestBunsTalkOverRelaysThatNoneOfThemHost(t *testing.T) {
 }
 
 func (n *Nostr) address() string { return publicHex(n.key) }
+
+func TestARelayThatThrowsLettersAwayDoesNotCount(t *testing.T) {
+	server := httptest.NewServer(&relay{forget: true})
+	t.Cleanup(server.Close)
+	box, err := bun(t, &clock{time.Now()}).Nostr([]string{"ws" + strings.TrimPrefix(server.URL, "http")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := box.Send(context.Background(), box.address(), []byte("letter")); err == nil {
+		t.Fatal("a thrown away letter counted as sent")
+	}
+}

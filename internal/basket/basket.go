@@ -723,7 +723,9 @@ func (b *Basket) answerAllowed(ctx context.Context, answer Answerer) error {
 		if response.Validate(item.Request) != nil {
 			continue
 		}
-		if err := b.Answer(item.ID, response); err != nil {
+		if err := b.Answer(item.ID, response); errors.Is(err, errTooLong) {
+			continue
+		} else if err != nil {
 			return err
 		}
 	}
@@ -745,7 +747,7 @@ func clip(events []Event, within Request) []Event {
 		}
 	}
 	slices.SortStableFunc(kept, func(x, y Event) int { return x.Start.Compare(y.Start) })
-	return kept[:min(len(kept), maxEvents)]
+	return kept
 }
 
 // merge clips busy times to the period and joins the ones that touch, so an

@@ -79,6 +79,7 @@ func (r *basketRounds) round(ctx context.Context, stateDir string) error {
 			return err
 		}
 	}
+	defer r.box.Close()
 	return mine.Deliver(ctx, r.box, basketAnswer)
 }
 
@@ -211,11 +212,13 @@ func basketSetup() ([]basket.Fact, error) {
 		return nil, err
 	}
 	facts := []basket.Fact{{Name: "Hot Cross Buns", Value: version}}
+	size := 0 // it all has to fit in one letter
 	add := func(name, value string) {
-		if value = strings.TrimSpace(value); value != "" && len(facts) < 60 {
+		if value = strings.TrimSpace(value); value != "" && len(facts) < 60 && size < 8000 {
 			if runes := []rune(value); len(runes) > 300 {
 				value = string(runes[:299]) + "…"
 			}
+			size += len(name) + len(value)
 			facts = append(facts, basket.Fact{Name: name, Value: value})
 		}
 	}

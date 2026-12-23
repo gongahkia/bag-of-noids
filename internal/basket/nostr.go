@@ -22,7 +22,7 @@ import (
 // PublicRelays are free Nostr relays run by other people. They keep a letter
 // until the other laptop wakes up, so nobody has to host anything. Letters go
 // to all of them, because any one may be down, full or drop old events.
-var PublicRelays = []string{"wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom"}
+var PublicRelays = []string{"wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom", "wss://offchain.pub"}
 
 const (
 	letterKind  = 1059 // NIP-59 gift wrap: relays keep these for one reader
@@ -40,6 +40,66 @@ type Nostr struct {
 
 	mu   sync.Mutex
 	done map[string]time.Time
+
+	// Open connections, reused until Close: relays limit how often one
+	// computer may connect. Writing has its own, so that proving who reads
+	// here never says who wrote a letter.
+	open sync.Map // relay + purpose → *line
+}
+
+type line struct {
+	sync.Mutex
+	conn *relayConn
+	down error // it failed since the last Close, so it is not waited for again
+}
+
+// Close hangs up. The next call connects again.
+func (n *Nostr) Close() {
+	n.open.Range(func(_, value any) bool {
+		l := value.(*line)
+		l.Lock()
+		defer l.Unlock()
+		l.down = nil
+		if l.conn != nil {
+			l.conn.close()
+			l.conn = nil
+		}
+		return true
+	})
+}
+
+// with runs call on the connection for this purpose, making one if needed. A
+// kept connection may have been dropped by the relay, so it gets a second go.
+func (n *Nostr) with(ctx context.Context, relay, purpose string, call func(*relayConn) error) error {
+	value, _ := n.open.LoadOrStore(relay+" "+purpose, &line{})
+	l := value.(*line)
+	l.Lock()
+	defer l.Unlock()
+	if l.down != nil {
+		return l.down
+	}
+	for {
+		reused := l.conn != nil
+		if !reused {
+			conn, err := n.dial(ctx, relay)
+			if err != nil {
+				l.down = err
+				return err
+			}
+			l.conn = conn
+		}
+		err := call(l.conn)
+		var refused refusal
+		if err == nil || errors.As(err, &refused) {
+			return err
+		}
+		l.conn.close()
+		l.conn = nil
+		if !reused || ctx.Err() != nil {
+			l.down = err
+			return err
+		}
+	}
 }
 
 // Nostr opens this bun's mailbox on relays, or on the public ones if none are
@@ -190,7 +250,6 @@ func (n *Nostr) each(ctx context.Context, call func(context.Context, string) err
 type relayConn struct {
 	conn      *websocket.Conn
 	relay     string
-	key       *btcec.PrivateKey
 	challenge string
 	signIn    string
 }
@@ -201,7 +260,7 @@ func (n *Nostr) dial(ctx context.Context, relay string) (*relayConn, error) {
 		return nil, err
 	}
 	conn.SetReadLimit(maxRelayMsg)
-	return &relayConn{conn: conn, relay: relay, key: n.key}, nil
+	return &relayConn{conn: conn, relay: relay}, nil
 }
 
 func (c *relayConn) close() { _ = c.conn.CloseNow() }
@@ -286,15 +345,19 @@ func (r refusal) Error() string { return "the relay refused" }
 func (r refusal) wantsSignIn() bool { return strings.HasPrefix(string(r), "auth-required:") }
 
 func (n *Nostr) publish(ctx context.Context, relay string, letter event) error {
-	c, err := n.dial(ctx, relay)
-	if err != nil {
-		return err
-	}
-	defer c.close()
+	return n.with(ctx, relay, "write", func(c *relayConn) error {
+		if err := c.offer(ctx, letter); err != nil {
+			return err
+		}
+		return c.kept(ctx, letter.ID)
+	})
+}
+
+func (c *relayConn) offer(ctx context.Context, letter event) error {
 	if err := c.write(ctx, "EVENT", letter); err != nil {
 		return err
 	}
-	err = c.accepted(ctx, letter.ID)
+	err := c.accepted(ctx, letter.ID)
 	var refused refusal
 	if !errors.As(err, &refused) || !refused.wantsSignIn() {
 		return err
@@ -314,16 +377,50 @@ func (n *Nostr) publish(ctx context.Context, relay string, letter event) error {
 	return c.accepted(ctx, letter.ID)
 }
 
-func (n *Nostr) fetch(ctx context.Context, relay, address string) ([]string, error) {
-	c, err := n.dial(ctx, relay)
-	if err != nil {
-		return nil, err
+// kept reads the letter back. Some relays say yes and throw it away, and one
+// that did would lose a message if it were the only one reached. A relay that
+// shows letters only to their reader cannot be checked, so its yes counts.
+func (c *relayConn) kept(ctx context.Context, id string) error {
+	found, err := c.request(ctx, map[string]any{"ids": []string{id}, "limit": 1})
+	var refused refusal
+	if errors.As(err, &refused) {
+		if refused.wantsSignIn() || strings.HasPrefix(string(refused), "restricted:") {
+			return nil
+		}
 	}
-	defer c.close()
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 {
+		return refusal("the letter was not kept")
+	}
+	return nil
+}
+
+func (n *Nostr) fetch(ctx context.Context, relay, address string) (found []string, err error) {
+	filter := map[string]any{"kinds": []int{letterKind}, "#p": []string{address}, "since": time.Now().Add(-letterLasts - clockSkew).Unix(), "limit": maxLetters}
+	err = n.with(ctx, relay, "read", func(c *relayConn) error {
+		var err error
+		found, err = c.request(ctx, filter)
+		var refused refusal
+		if !errors.As(err, &refused) || !refused.wantsSignIn() {
+			return err
+		}
+		if err := c.authenticate(ctx, n.key); err != nil {
+			return err
+		}
+		found, err = c.request(ctx, filter)
+		return err
+	})
+	return found, err
+}
+
+// request returns the contents of the letters that match, once the relay has
+// sent all it holds.
+func (c *relayConn) request(ctx context.Context, filter map[string]any) ([]string, error) {
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
 	name := hex.EncodeToString(id)
-	filter := map[string]any{"kinds": []int{letterKind}, "#p": []string{address}, "since": time.Now().Add(-letterLasts - clockSkew).Unix(), "limit": maxLetters}
 	if err := c.write(ctx, "REQ", name, filter); err != nil {
 		return nil, err
 	}
@@ -343,18 +440,9 @@ func (n *Nostr) fetch(ctx context.Context, relay, address string) ([]string, err
 				found = append(found, e.Content)
 			}
 		case "EOSE":
-			return found, nil
+			return found, c.write(ctx, "CLOSE", name)
 		case "CLOSED":
-			refused := refusal(text(parts, 1))
-			if !refused.wantsSignIn() {
-				return found, refused
-			}
-			if err := c.authenticate(ctx, c.key); err != nil {
-				return found, err
-			}
-			if err := c.write(ctx, "REQ", name, filter); err != nil {
-				return found, err
-			}
+			return found, refusal(text(parts, 1))
 		}
 	}
 }

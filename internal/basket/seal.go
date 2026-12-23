@@ -21,8 +21,10 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/keychain"
 )
 
+var errTooLong = errors.New("the message is too long to send")
+
 const (
-	maxEnvelope = 32 << 10
+	maxEnvelope = 23 << 10 // relays take events up to 32 KiB, after base64
 	sealInfo    = "hot-cross-buns basket seal v1"
 	signContext = "hot-cross-buns basket message v1\x00"
 	keyName     = "basket-identity-v1"
@@ -165,7 +167,7 @@ func (i identity) seal(to Keys, m message) ([]byte, error) {
 	data := aead.Seal(nil, make([]byte, aead.NonceSize()), plain, []byte(sealInfo))
 	raw, err := json.Marshal(envelope{Version: 1, Key: once.PublicKey().Bytes(), Data: data})
 	if err == nil && len(raw) > maxEnvelope {
-		return nil, errors.New("the message is too long to send")
+		return nil, errTooLong
 	}
 	return raw, err
 }

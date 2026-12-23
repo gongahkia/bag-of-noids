@@ -43,7 +43,9 @@ Changes are saved before a letter is removed, and letters to send wait in a save
 Letters wait on free public Nostr relays (`PublicRelays`), run by other people, until the other laptop is awake. The alternatives were a server of our own, which someone has to pay for and look after, and a direct connection, which needs both laptops awake at once.
 
 - A letter is a NIP-59 gift wrap (kind 1059) holding our own envelope, signed with a key used once. Relays do not learn who wrote it, except from the network address it came from. They do see which bun it is for.
-- None of them promises to keep a letter. So each goes to every relay, one yes is enough to send, and copies are dropped on arrival.
+- None of them promises to keep a letter. So each goes to every relay, and copies are dropped on arrival. A letter counts as sent once one relay shows it back: in a trial on 23 December 2026, relay.damus.io said yes and kept nothing, so it is not used.
+- They limit how often one computer connects. A round uses one connection to read and one to write for each relay, and a relay that fails is skipped until the next round.
+- They take events of up to 32 KiB, so a sealed letter is at most 23 KiB (`maxEnvelope`). An answer too long for that waits for the person.
 - Letters ask to expire after eight days (NIP-40). A relay may keep them longer, locked.
 - A relay that asks for a sign-in (NIP-42) gets the bun's key when reading and a one-visit key when sending.
 - A stranger who knows a bun's address can leave junk there. It cannot be opened and is ignored, but enough of it could crowd out letters. Only friends and people with an invite learn the address.
