@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
+	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
 )
 
 const CodexModelProvider = "codex-cli"
@@ -340,7 +341,7 @@ func (m CodexModel) open(ctx context.Context, codeMode bool) (*rpcWire, func(), 
 }
 
 func (m CodexModel) openArgs(ctx context.Context, codeMode bool, args []string, maxLine int) (*rpcWire, func(), error) {
-	root, err := os.MkdirTemp("", "hcb-codex-model-")
+	root, err := os.MkdirTemp("", fileaccess.EngineFolder)
 	if err != nil {
 		return nil, nil, err
 	}

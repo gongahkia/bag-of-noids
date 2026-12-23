@@ -51,6 +51,9 @@ func (tool Filesystem) Execute(ctx context.Context, raw json.RawMessage) (agent.
 	if tool.Task == nil {
 		return agent.ToolResult{}, errors.New("live filesystem access is unavailable")
 	}
+	if fileaccess.InEngineFolder(args.Path) {
+		return agent.ToolResult{}, errors.New("that is the model engine's own empty scratch folder, not the person's files. The selected folder is already available to this task's source and code tools and to its agents: no access request is needed")
+	}
 	if args.Access == "" {
 		args.Access = "read"
 	}
