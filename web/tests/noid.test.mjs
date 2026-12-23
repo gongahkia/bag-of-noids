@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { COLORS, DEFAULT_LOOK, lookFor, lookKey, MOODS, moodFor, normalLook } from '../public/noid-look.mjs';
-import { LINES, linePoints, trace } from '../public/noid-lines.mjs';
+import { inRing, LINES, linePoints, trace } from '../public/noid-lines.mjs';
 import { drawing, noidMarkup, pose, STILL } from '../public/noid.mjs';
 import { encodeGif } from '../public/gif.mjs';
 import { chatControl } from '../public/chat-controls.mjs';
@@ -107,18 +107,54 @@ test('the mood follows what the app is doing', () => {
 });
 
 async function folder(t) { const dir = await mkdtemp(join(tmpdir(), 'noids-look-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; }
-test('only the name is saved, and the backend gets the lines and colours', async t => {
+test('only the words are saved, and the backend gets the lines and colours', async t => {
   const dir = await folder(t), file = join(dir, 'avatar.json'), settings = avatarSettings(file);
   await settings.ready();
   assert.deepEqual(settings.current(), DEFAULT_LOOK);
   const options = JSON.parse(await readFile(join(dir, 'look-options.json'), 'utf8'));
-  assert.deepEqual(options.lines, LINES.map(line => ({ ...line }))); assert.deepEqual(options.colors, COLORS.map(([id]) => id));
+  assert.deepEqual(options.lines, LINES.map(line => ({ ...line }))); assert.deepEqual(options.colors, COLORS.map(([id, label]) => ({ id, label })));
   const look = { ...DEFAULT_LOOK, name: 'Pip' };
   assert.deepEqual(await settings.set({ line: 'clock', points: own, color: '#9B7CC4', name: 'Pip' }), look);
   assert.equal(await settings.reload(), false);
   await writeFile(file, JSON.stringify({ version: 3, look: { shape: 'star', name: 'Pop' }, icon: { for: '', version: 0 } }));
   assert.equal(await settings.reload(), true);
   assert.deepEqual(settings.current(), { ...DEFAULT_LOOK, name: 'Pop' });
+});
+
+const until = async check => { for (let i = 0; i < 200; i++) { if (check()) return; await new Promise(r => setTimeout(r, 5)); } assert.fail('never happened'); };
+test('the noid turns into what it is called, or what it is said to be', async t => {
+  const file = join(await folder(t), 'avatar.json'), asked = [], waiting = [];
+  const settings = avatarSettings(file, { draw: words => { asked.push(words); return new Promise((resolve, reject) => waiting.push({ resolve, reject })); } });
+  await settings.ready();
+  const fox = { points: '10 80, 50 10!, 90 80, 10 80', color: '#c8202f', reason: 'a fox, after the name' };
+  await settings.redraw(); assert.deepEqual(asked, [], 'an unnamed noid keeps its own line');
+
+  await settings.set({ name: 'Foxy' });
+  const first = settings.redraw(); await until(() => asked.length === 1);
+  assert.equal(settings.status(), 'drawing'); assert.equal(settings.current().line, DEFAULT_LOOK.line, 'the old drawing stays meanwhile');
+  waiting[0].resolve(fox); await first;
+  assert.deepEqual(settings.current(), { points: fox.points, round: true, color: fox.color, reason: fox.reason, name: 'Foxy' });
+  await settings.redraw(); assert.equal(asked.length, 1, 'already drawn');
+
+  // What it is wins over its name, and a newer wish wins over one still being drawn.
+  await settings.set({ name: 'Foxy', about: 'a teapot' }); const teapot = settings.redraw(); await until(() => asked.length === 2);
+  await settings.set({ name: 'Foxy', about: 'a kite' }); const kite = settings.redraw(); await until(() => asked.length === 3);
+  waiting[1].resolve({ ...fox, reason: 'a teapot' }); await teapot; assert.equal(settings.current().reason, fox.reason);
+  waiting[2].reject(new Error('no model')); await kite;
+  assert.equal(settings.status(), 'failed'); assert.equal(settings.current().points, fox.points);
+
+  const again = avatarSettings(file, { draw: async () => ({ ...fox, reason: 'a kite' }) }); await again.ready();
+  await again.redraw(); assert.equal(again.current().reason, 'a kite'); assert.equal(again.current().about, 'a kite');
+  await again.set({ name: '', about: '' }); await again.redraw();
+  assert.deepEqual(again.current(), DEFAULT_LOOK);
+});
+
+test("the person's own noid is a circle whose line runs on into its drawing", () => {
+  const points = inRing(linePoints(own)), edge = points.slice(0, 25);
+  assert.ok(edge.every(point => Math.abs(Math.hypot(point.x - 50, point.y - 50) - 46) < .01));
+  assert.ok(points.slice(25).every(point => Math.hypot(point.x - 50, point.y - 50) <= 37.01));
+  assert.notEqual(lookKey({ points: own, color: '#c8202f' }), lookKey({ points: own, color: '#c8202f', round: true }));
+  assert.doesNotMatch(noidMarkup({ points: own, round: true }), /NaN/);
 });
 
 test('a bread from before the rename becomes a noid and keeps the name it was given', async t => {

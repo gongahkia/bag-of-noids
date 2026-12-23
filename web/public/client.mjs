@@ -1293,7 +1293,7 @@ const chips = sourceChips({ call, current: () => snapshot.context, browser,
 const avatar = noidAvatar({
   button: $('noid-avatar'),
   nameTag: $('noid-name'),
-  save: async look => (await call({ op: 'avatar', look })).look,
+  save: async (look, draw) => (await call({ op: 'avatar', look, draw })).look,
   onError: error => { issue = error.message; status(); },
 });
 

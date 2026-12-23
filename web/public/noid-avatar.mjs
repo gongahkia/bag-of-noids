@@ -29,7 +29,7 @@ function showIconVersion(version) {
 
 export function noidAvatar({ button, nameTag, save, onError }) {
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let look = { ...DEFAULT_LOOK }, mood = 'idle', busy = false, finishedAt = 0, settle, iconTried = '';
+  let look = { ...DEFAULT_LOOK }, mood = 'idle', busy = false, finishedAt = 0, settle, iconTried = '', watching;
   const svg = noidElement();
   button.replaceChildren(svg);
   const noid = mountNoid(svg, { look, mood, motion });
@@ -43,7 +43,7 @@ export function noidAvatar({ button, nameTag, save, onError }) {
   button.addEventListener('click', async () => {
     noid.nudge();
     const show = saved => { look = normalLook(saved); noid.setLook(look); label(); };
-    try { await openNoidDialog({ look, mood, motion, save: async next => { const saved = await save(next) ?? next; show(saved); return saved; } }); }
+    try { await openNoidDialog({ look, mood, motion, watch: next => { watching = next; }, save: async (next, draw) => { const saved = await save(next, draw) ?? next; show(saved); return saved; } }); }
     catch (error) { onError?.(error); }
   });
   return {
@@ -53,6 +53,7 @@ export function noidAvatar({ button, nameTag, save, onError }) {
     update(snapshot, { online = true } = {}) {
       const next = normalLook(snapshot?.avatar);
       if (JSON.stringify(next) !== JSON.stringify(look)) { look = next; noid.setLook(look); }
+      watching?.(look, snapshot?.avatarStatus);
       const icon = snapshot?.avatarIcon;
       if (icon) showIconVersion(icon.version);
       if (icon && !icon.current && icon.want !== iconTried && online && snapshot.connection === 'connected') {

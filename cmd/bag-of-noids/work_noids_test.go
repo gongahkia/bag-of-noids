@@ -178,3 +178,21 @@ func TestALineIsCheckedBeforeItIsKept(t *testing.T) {
 		}
 	}
 }
+
+func TestThePersonsNoidBecomesWhatItIsCalled(t *testing.T) {
+	var options lookOptions
+	if err := json.Unmarshal([]byte(lookOptionsFixture), &options); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ answer, points string }{
+		{`{"line":"","points":"10 80, 50 10!, 90 80, 10 80","reason":"a loaf","color":"#c4460b"}`, "10 80, 50 10!, 90 80, 10 80"},
+		{`{"line":"clock","points":"","reason":"a clock","color":"#c4460b"}`, "10 10, 90 90, 10 90"},
+		{`{"line":"clock","points":"","reason":"a clock","color":"#ffffff"}`, ""},
+	} {
+		model := &eval.ScriptedModel{Turns: []agent.Turn{{Text: test.answer}, {Text: test.answer}}}
+		line, err := completeOwnLine(t.Context(), model, options, "Loafy", "")
+		if (err == nil) != (test.points != "") || line.Points != test.points || line.Line != "" {
+			t.Errorf("%s = %+v %v", test.answer, line, err)
+		}
+	}
+}

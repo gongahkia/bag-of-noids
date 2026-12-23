@@ -596,7 +596,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       // A new look for the noid, chosen in the side panel.
       if (body.op === 'avatar') {
         if (peer !== binding || !bound(binding) || !setAvatar) denied();
-        await setAvatar(body.look);
+        await setAvatar(body.look, body.draw === true);
         return {};
       }
       return control(body, binding);

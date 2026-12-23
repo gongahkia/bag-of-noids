@@ -14,7 +14,7 @@ import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
-import { pluginScreens } from "./plugin-screens.mjs";
+import { drawNoid, pluginScreens } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -241,6 +241,7 @@ function projection(host, corrections, raised, avatar) {
     responses: responseReferences(state),
     avatar: avatar?.current(),
     avatarIcon: avatar?.icon(),
+    avatarStatus: avatar?.status(),
     // Follow-ups Bag of Noids raises itself, shown in the main chat only.
     followups: state?.primary ? raised?.current() : undefined,
     state: state && {
@@ -291,7 +292,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   }
   const phone = phoneAccess(options.userData);
   // The noid's look, shared by every screen (avatar-settings.mjs).
-  const avatar = avatarSettings(options.userData ? join(options.userData, 'avatar.json') : undefined);
+  const avatar = avatarSettings(options.userData ? join(options.userData, 'avatar.json') : undefined, {
+    draw: words => (options.drawNoid ?? drawNoid)(host, words), changed() { if (!closing) { link.avatarChanged(); broadcast(); } } });
   // Follow-ups raised in the main chat (followups.mjs): read when a page
   // connects and every few minutes on their own, so a new one shows in an
   // open page at once and a paired phone hears about it (one notification
@@ -409,13 +411,15 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       lookWatch = watch(dirname(avatar.file), (event, name) => {
         if (name && name !== basename(avatar.file)) return;
         clearTimeout(lookTimer);
-        lookTimer = setTimeout(() => void avatar.reload().then(changed => { if (changed && !closing) { link.avatarChanged(); broadcast(); } }, () => {}), 80);
+        lookTimer = setTimeout(() => void avatar.reload().then(changed => { if (changed && !closing) { link.avatarChanged(); broadcast(); void avatar.redraw(); } }, () => {}), 80);
       });
       lookWatch.on('error', () => {});
       // Never the reason the process stays up.
       lookWatch.unref();
     } catch {}
   }
+  // One named or described while no model could draw it is drawn now.
+  if (avatar.file) setTimeout(() => { if (!closing) void avatar.redraw(); }, options.drawNoidAfter ?? 3000).unref();
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
   // Friends' buns write to the basket in the background, and a cancelled task
@@ -439,7 +443,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return result;
   };
   const localStreams = new WeakSet();
-  const link = browserLink({ host, reviewFor, serialized, credentials, avatar: () => avatar.current(), setAvatar: async look => { await avatar.set(look); link.avatarChanged(); broadcast(); }, onChange() {
+  const link = browserLink({ host, reviewFor, serialized, credentials, avatar: () => avatar.current(), setAvatar: async (look, draw) => { await avatar.set(look); link.avatarChanged(); broadcast(); if (draw) void avatar.redraw(); }, onChange() {
     for (const stream of streams) {
       if (localStreams.has(stream) && stream.writableLength < 1024 * 1024) stream.write('event: browser-link\ndata: {}\n\n');
     }
@@ -691,6 +695,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await avatar.set(body.look);
       link.avatarChanged();
       broadcast();
+      if (body.draw === true) void avatar.redraw(); // not waited for: it asks the model
       return { look: avatar.current() };
     }
     if (op === 'credentials') return manageCredentials(body);

@@ -90,6 +90,22 @@ export function linePoints(text) {
   return Math.max(span('x'), span('y')) >= 30 ? points : undefined;
 }
 
+// The person's own noid is always a circle: the line goes round once and runs on
+// into its drawing, from whichever place of the drawing is nearest the ring.
+export function inRing(points) {
+  const xs = points.map(point => point.x), ys = points.map(point => point.y), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const far = point => Math.hypot(point.x - x, point.y - y), scale = 37 / Math.max(...points.map(far)), last = points.length - 1;
+  let inside = points;
+  if (Math.hypot(points[0].x - points[last].x, points[0].y - points[last].y) < 2) {
+    const loop = points.slice(0, last), start = loop.reduce((best, point, i) => far(point) > far(loop[best]) ? i : best, 0);
+    inside = [...loop.slice(start), ...loop.slice(0, start + 1)];
+  } else if (far(points[last]) > far(points[0])) inside = [...points].reverse();
+  inside = inside.map(point => ({ x: 50 + (point.x - x) * scale, y: 50 + (point.y - y) * scale, sharp: point.sharp }));
+  const from = Math.atan2(inside[0].y - 50, inside[0].x - 50);
+  const ring = Array.from({ length: 25 }, (_, i) => ({ x: 50 + 46 * Math.cos(from + i / 24 * Math.PI * 2), y: 50 + 46 * Math.sin(from + i / 24 * Math.PI * 2), sharp: i === 24 }));
+  return [...ring, { ...inside[0], sharp: true }, ...inside.slice(1)];
+}
+
 // The stroke as `count` evenly spaced places, [x0, y0, x1, y1, …], centred on
 // 0 0 and reaching at most `reach` from it.
 export function trace(points, count, reach) {

@@ -1,8 +1,8 @@
-// The window for a noid: a large live preview, why its line looks the way it
-// does, its name, and a button that saves the preview as a GIF. Pressing the
-// preview shows its next mood. How it is drawn is not a setting. Used by the app
+// The window for a noid: a large live preview, its name, what it is, and a
+// button that saves the preview as a GIF. The noid turns into what it is called or
+// said to be. Pressing the preview shows its next mood. Used by the app
 // and the browser extension's side panel, so it brings its own small stylesheet.
-import { DEFAULT_LOOK, MOODS, MOOD_LABELS, NAME_LENGTH, normalLook } from './noid-look.mjs';
+import { ABOUT_LENGTH, DEFAULT_LOOK, MOODS, MOOD_LABELS, NAME_LENGTH, normalLook } from './noid-look.mjs';
 import { mountNoid, noidElement, noidGif } from './noid.mjs';
 
 const STYLE = `
@@ -40,9 +40,11 @@ const make = (doc, tag, props = {}, ...children) => { const node = Object.assign
 
 // Every change is saved as it is made: the name shortly after typing stops,
 // and anything still unsaved when the window closes.
-// `save(look)` stores a look and may throw a readable error. Resolves with the
+// `save(look, draw)` stores the words, and with `draw` starts turning the noid into
+// them; it may throw a readable error. `watch(show)` is given a function to call
+// with each new look and whether one is being drawn. Resolves with the
 // last saved look, or undefined if nothing was saved.
-export function openNoidDialog({ look, save, title = 'Your noid', doc = globalThis.document, motion = true }) {
+export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = globalThis.document, motion = true }) {
   if (!doc.getElementById('noid-dialog-style')) doc.head.append(make(doc, 'style', { id: 'noid-dialog-style', textContent: STYLE }));
   let chosen = normalLook(look), mood = 'idle';
   const dialog = make(doc, 'dialog', { className: 'noid-dialog' });
@@ -53,6 +55,12 @@ export function openNoidDialog({ look, save, title = 'Your noid', doc = globalTh
   const issue = make(doc, 'p', { className: 'noid-issue' });
   issue.setAttribute('role', 'alert');
   const nameField = make(doc, 'input', { type: 'text', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
+  const aboutField = make(doc, 'input', { type: 'text', value: chosen.about || '', maxLength: ABOUT_LENGTH, placeholder: 'Whatever its name suggests', autocomplete: 'off' });
+  const hint = make(doc, 'p', { className: 'noid-hint' });
+  hint.setAttribute('aria-live', 'polite');
+  const explain = status => { hint.textContent = status === 'drawing' ? 'Turning into it…' : status === 'failed' ? 'It could not be drawn just now, so it stays as it was. Change a word to try again.' :
+    chosen.reason ? chosen.reason[0].toUpperCase() + chosen.reason.slice(1) + '.' : 'Every noid is one line.'; };
+  explain();
   const tool = (label, innerHTML) => { const node = make(doc, 'button', { type: 'button', className: 'noid-tool', title: label, innerHTML }); node.setAttribute('aria-label', label); return node; };
   const closeButton = tool('Close', CLOSE);
   const gif = make(doc, 'button', { type: 'button', className: 'noid-gif', textContent: 'Save as GIF' });
@@ -60,27 +68,39 @@ export function openNoidDialog({ look, save, title = 'Your noid', doc = globalTh
     make(doc, 'header', {}, make(doc, 'h2', { id: 'noid-dialog-title', textContent: title }), closeButton),
     stage,
     make(doc, 'label', { className: 'noid-name-field' }, 'Name', nameField),
-    make(doc, 'p', { className: 'noid-hint', textContent: (chosen.reason ? chosen.reason[0].toUpperCase() + chosen.reason.slice(1) + '. ' : '') + 'Every noid is one line, drawn from what it is for.' }),
-    gif, issue);
+    make(doc, 'label', { className: 'noid-name-field' }, 'What it is', aboutField),
+    hint, gif, issue);
   dialog.append(form);
   doc.body.append(dialog);
 
   return new Promise(resolve => {
     let result, stored = JSON.stringify(chosen), saving = Promise.resolve(), timer;
-    // Saves run one at a time, and only when the look differs from the last one stored.
-    const persist = () => {
+    // Saves run one at a time, and only when the words differ from the last ones
+    // stored, or the noid is to be drawn from them.
+    const persist = draw => {
       clearTimeout(timer);
       saving = saving.then(async () => {
         const next = chosen, key = JSON.stringify(next);
-        if (key === stored) return;
-        try { result = normalLook(await save(next) ?? next); stored = key; issue.textContent = ''; }
+        if (key === stored && draw !== true) return;
+        try { result = normalLook(await save(next, draw === true) ?? next); stored = key; issue.textContent = ''; }
         catch (error) { issue.textContent = error?.message || 'Your noid was not saved. Try again.'; }
       });
       return saving;
     };
-    nameField.addEventListener('input', () => {
-      chosen = normalLook({ ...chosen, name: nameField.value });
-      clearTimeout(timer); timer = setTimeout(persist, 600);
+    const words = () => [nameField.value, aboutField.value].join('\n');
+    let drawn = words();
+    // Drawing waits until the person has finished with a field.
+    const settle = () => { if (drawn === words()) return persist(); drawn = words(); return persist(true); };
+    for (const field of [nameField, aboutField]) {
+      field.addEventListener('input', () => {
+        chosen = normalLook({ ...chosen, name: nameField.value, about: aboutField.value });
+        clearTimeout(timer); timer = setTimeout(persist, 600);
+      });
+      field.addEventListener('change', () => void settle());
+    }
+    watch?.((next, status) => {
+      chosen = normalLook({ ...next, name: nameField.value, about: aboutField.value });
+      preview.setLook(chosen); explain(status);
     });
     stage.addEventListener('click', () => { mood = MOODS[(MOODS.indexOf(mood) + 1) % MOODS.length]; caption.textContent = MOOD_LABELS[mood]; preview.setMood(mood); preview.nudge(.5); });
     gif.addEventListener('click', async () => {
@@ -91,10 +111,10 @@ export function openNoidDialog({ look, save, title = 'Your noid', doc = globalTh
       } catch { issue.textContent = 'The GIF could not be drawn. Try again.'; }
       gif.disabled = false; gif.textContent = 'Save as GIF';
     });
-    // Enter in the name field saves it now rather than closing the window.
-    form.addEventListener('submit', event => { event.preventDefault(); void persist(); });
+    // Enter in a field is done with it rather than closing the window.
+    form.addEventListener('submit', event => { event.preventDefault(); void settle(); });
     let closing = false;
-    const finish = async () => { if (closing) return; closing = true; await persist(); preview.dispose(); dialog.remove(); resolve(result); };
+    const finish = async () => { if (closing) return; closing = true; watch?.(undefined); await settle(); preview.dispose(); dialog.remove(); resolve(result); };
     closeButton.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => void finish());
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });

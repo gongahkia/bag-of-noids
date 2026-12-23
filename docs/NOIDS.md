@@ -5,15 +5,31 @@ paper. Yours floats at the top centre of the conversation with its name under
 it, on the desktop page, a paired phone and the extension's side panel, and acts
 out what the app is doing.
 
+## Yours becomes what you call it
+
+The noid over the chat turns into whatever its name brings to mind: call it
+Breadsworth and it becomes a loaf. Clicking it opens **Your noid**, where **What
+it is** says so outright ("a red fox"); that wins over the name. The chat can set
+both. It is always a circle: the line goes round once and runs on inside, into
+the drawing (`inRing` in `web/public/noid-lines.mjs`).
+
+The chat model draws it and picks the colour from the app's own, which takes up
+to a minute. The old drawing stays until then, and for as long as no model
+answers; it is tried again when the app starts or the words change.
+`web/avatar-settings.mjs` keeps the words and the drawing, and
+`bag-of-noids noid-line` makes it.
+
 ## What is fixed
 
-How noids are drawn is part of the app, not a setting. There are no pickers for
-it, no plugin or setting changes it, and when someone asks for another look in
-the chat, the chat says it cannot be changed (`lookFixed` in
-`cmd/bag-of-noids/work_noid_line.go`). A person can change a noid's name,
-purpose and instructions. Clicking the noid over the chat opens **Your noid**: a
-live preview, why its line looks as it does, its name and **Save as GIF**.
-Pressing the preview shows its next mood.
+One line, one of eleven colours, the circle round yours and how they move are part of
+the app, not settings. There are no pickers for them, no plugin changes them,
+and when someone asks for more in the chat, the chat says it cannot be done
+(`ownLook` and `lookFixed` in `cmd/bag-of-noids/work_noid_line.go`). The noids a
+person makes are drawn from their purpose; name, purpose and instructions can
+be changed.
+
+**Your noid** also has a live preview and **Save as GIF**. Pressing the preview
+shows its next mood.
 
 ## Which line a noid gets
 
@@ -23,7 +39,7 @@ that stand for nothing in particular, and 24 objects.
 
 | Noid | Its line |
 | --- | --- |
-| The one over the chat | A looping knot: many threads, one helper |
+| The one over the chat | A looping knot until it is named, then what it is called |
 | Research, Audit, Schedule | A magnifier, a checked circle, a clock |
 | One a person makes | Whatever stands for its job, decided by their chat model |
 | A task without a noid | One of the nine plain lines, worked out from its id |
@@ -34,12 +50,12 @@ and gives the reason, which is shown on the noid's page. The backend checks that
 the points can be drawn before keeping them. The same happens again when the
 purpose changes, or with **Draw again**. If no model answers, the noid keeps the
 line it has; a new one starts with a plain line, so it is never lost. The colour
-comes from ten that read well on the page and avoids those already in use.
+comes from eleven that read well on the page and avoids those already in use.
 
 ## How it is drawn
 
 `web/public/noid.mjs` draws plain SVG; there is no model file and no library.
-`trace()` turns the points into 140 evenly spaced places along the stroke, and
+`trace()` turns the points into 180 evenly spaced places along the stroke, and
 `pose()` works out where they are at one instant of a mood. Everything in it
 repeats exactly every four seconds, so any mood is also a seamless GIF
 (`web/public/gif.mjs`). A live noid eases from each pose to the next, so it
@@ -64,7 +80,7 @@ the background. With **Reduce motion** it is drawn still.
 The noid is also the Home Screen icon, tab icon, notification icon and toolbar
 icon, in white on a tile of its colour: the first page that can draw it sends
 PNGs to `POST /api/avatar-icon`, and the bundled icons are used until then. The
-name is in `<web user data>/avatar.json`; the lines and colours are written
+name and drawing are in `<web user data>/avatar.json`; the lines and colours are written
 beside it for the backend in `look-options.json`.
 
 The side panel runs its own copy, `browser-extension/vendor/noid.js`, written by

@@ -1,7 +1,7 @@
 // The noid over the chat, saved once on the laptop so the desktop page, a paired
-// phone and the browser extension all show the same one. Only its name is the
-// person's to change; how it is drawn is part of the app. Stored in
-// <web user data>/avatar.json.
+// phone and the browser extension all show the same one. The person gives it a
+// name and may say what it is; the backend draws it as that
+// (cmd/bag-of-noids/work_noid_line.go). Stored in <web user data>/avatar.json.
 //
 // The app's icons (Home Screen, browser tab, phone notifications) are the
 // noid too. A page that can draw it uploads PNGs for the current look
@@ -9,7 +9,7 @@
 // served.
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { COLORS, DEFAULT_LOOK, lookKey, NAME_LENGTH, normalName } from './public/noid-look.mjs';
+import { ABOUT_LENGTH, COLORS, DEFAULT_LOOK, lookKey, NAME_LENGTH, normalLook, normalName } from './public/noid-look.mjs';
 import { LINES, MOST_POINTS, POINTS_LENGTH, REASON_LENGTH } from './public/noid-lines.mjs';
 
 export { lookKey };
@@ -32,20 +32,26 @@ async function writeAtomic(file, data, mode = 0o600) {
 // What the backend needs to give a noid its line (work_noid_line.go): the lines
 // there are, the colours, and the limits on a new one.
 export function lookOptions() {
-  return { lines: LINES.map(line => ({ ...line })), colors: COLORS.map(([color]) => color), most_points: MOST_POINTS, points_length: POINTS_LENGTH, reason_length: REASON_LENGTH, name_length: NAME_LENGTH };
+  return { lines: LINES.map(line => ({ ...line })), colors: COLORS.map(([id, label]) => ({ id, label })), most_points: MOST_POINTS, points_length: POINTS_LENGTH, reason_length: REASON_LENGTH, name_length: NAME_LENGTH, about_length: ABOUT_LENGTH };
 }
 // Before the app was renamed the character was a bread with a name of its own.
-const named = look => ({ ...DEFAULT_LOOK, name: normalName(look?.name === 'Hot Cross Buns' ? undefined : look?.name) });
+const named = look => {
+  const name = normalName(look?.name === 'Hot Cross Buns' ? undefined : look?.name);
+  return normalLook(look?.points ? { ...look, name, round: true } : { name, about: look?.about });
+};
+// What its drawing is made from: what the person said it is, or else its name.
+const subject = look => look.about || (look.name === DEFAULT_LOOK.name ? '' : look.name);
 
-export function avatarSettings(file) {
-  let look = { ...DEFAULT_LOOK }, icon = { for: '', version: 0 }, ready;
+// `draw({ name, about })` asks the backend for { points, color, reason }.
+export function avatarSettings(file, { draw, changed = () => {} } = {}) {
+  let look = { ...DEFAULT_LOOK }, drawn = '', drawing = '', failed = false, icon = { for: '', version: 0 }, ready;
   const iconFile = size => join(dirname(file), `avatar-${size}.png`);
-  const persist = () => file ? writeAtomic(file, JSON.stringify({ version: 3, look, icon })) : Promise.resolve();
+  const persist = () => file ? writeAtomic(file, JSON.stringify({ version: 3, look, drawn, icon })) : Promise.resolve();
   const load = async () => {
     if (!file) return;
     try {
       const saved = JSON.parse(await readFile(file, 'utf8'));
-      look = named(saved?.look);
+      look = named(saved?.look); drawn = look.points && typeof saved.drawn === 'string' ? saved.drawn : '';
       if (typeof saved?.icon?.for === 'string' && Number.isSafeInteger(saved.icon.version)) icon = { for: saved.icon.for.slice(0, 80), version: saved.icon.version };
     } catch {}
   };
@@ -56,9 +62,9 @@ export function avatarSettings(file) {
     // changed.
     async reload() {
       await (ready ||= load());
-      const before = lookKey(look) + '\n' + look.name;
+      const words = () => [lookKey(look), look.name, look.about].join('\n'), before = words();
       await load();
-      return before !== lookKey(look) + '\n' + look.name;
+      return before !== words();
     },
     current() { return look; },
     // What the page needs to know: whether the icons show this look, and a
@@ -66,9 +72,31 @@ export function avatarSettings(file) {
     icon() { return { current: !!file && icon.for === lookKey(look), want: lookKey(look), version: icon.version }; },
     async set(next) {
       await (ready ||= load());
-      look = named(next);
+      // The drawing it has stays until there is a new one.
+      look = named({ ...look, name: next?.name, about: next?.about });
       await persist();
       return look;
+    },
+    status() { return drawing ? 'drawing' : failed ? 'failed' : ''; },
+    // Draws the noid as what it is now called or said to be, unless it already
+    // is. It takes some seconds; `changed` is told when it starts and ends.
+    async redraw() {
+      await (ready ||= load());
+      const wanted = subject(look);
+      if (wanted === drawn && !drawing || wanted && wanted === drawing) return;
+      failed = false;
+      if (!wanted) { drawing = ''; look = normalLook({ name: look.name }); drawn = ''; await persist(); changed(); return; }
+      if (!draw) return;
+      drawing = wanted; changed();
+      try {
+        const line = await draw({ name: look.name, about: look.about || '' });
+        // Something else was asked for meanwhile.
+        if (drawing !== wanted || subject(look) !== wanted) return;
+        look = named({ ...look, points: line.points, color: line.color, reason: line.reason });
+        if (!look.points) throw new Error('The drawing could not be read.');
+        drawn = wanted; await persist();
+      } catch { if (drawing === wanted) failed = true; }
+      finally { if (drawing === wanted) drawing = ''; changed(); }
     },
     async setIcons(key, images) {
       await (ready ||= load());

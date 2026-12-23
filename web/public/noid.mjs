@@ -4,7 +4,7 @@
 // seamless GIF. A live noid eases from one pose to the next, which is why it
 // melts between moods, and from an old line into a new one.
 import { hashText, normalLook, pointsOf } from './noid-look.mjs';
-import { linePoints, trace } from './noid-lines.mjs';
+import { inRing, linePoints, trace } from './noid-lines.mjs';
 
 export const LOOP = 4;
 // The moment shown when a noid does not move; every way of moving has its whole
@@ -12,7 +12,7 @@ export const LOOP = 4;
 export const STILL = .6;
 // How thick the stroke is, of 100 across. Thin lines vanish at the size of text.
 export const SMALL = 8;
-const WEIGHT = 4.6, COUNT = 140, REACH = 38, TAU = Math.PI * 2;
+const WEIGHT = 4.6, COUNT = 180, REACH = 38, TAU = Math.PI * 2;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const smooth = value => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const mix = (from, to, amount) => from + (to - from) * amount;
@@ -21,11 +21,11 @@ const mix = (from, to, amount) => from + (to - from) * amount;
 // it calls from, how many petals it opens when done and which way it turns.
 const kept = new Map(), GAITS = ['float', 'sway', 'pulse', 'ripple', 'draw'];
 function lineOf(look) {
-  const text = pointsOf(look);
+  const text = pointsOf(look) + (look.round ? 'o' : '');
   if (!kept.has(text)) {
     if (kept.size > 200) kept.clear();
-    const hash = hashText(text);
-    kept.set(text, { places: trace(linePoints(text), COUNT, REACH), gait: GAITS[hash % GAITS.length], sides: 3 + (hash >>> 4) % 6, petals: 3 + (hash >>> 9) % 7, turns: hash >>> 14 & 1 ? 1 : -1 });
+    const hash = hashText(text), points = linePoints(pointsOf(look));
+    kept.set(text, { places: trace(look.round ? inRing(points) : points, COUNT, REACH), gait: GAITS[hash % GAITS.length], sides: 3 + (hash >>> 4) % 6, petals: 3 + (hash >>> 9) % 7, turns: hash >>> 14 & 1 ? 1 : -1 });
   }
   return kept.get(text);
 }
@@ -94,7 +94,8 @@ export function blend(from, to, amount) {
 
 // One instant as a plain tree of [tag, attributes, children], for both the live
 // SVG and the text of a still. `ink` draws it in another colour, on a tile.
-export function drawing(look, at, { weight = WEIGHT, ink = look.color } = {}) {
+export function drawing(look, at, { weight: wanted = WEIGHT, ink = look.color } = {}) {
+  const weight = look.round ? wanted * .8 : wanted; // a circle and a drawing inside it need the room
   const color = blend(ink, '#a9a6a0', ink === look.color ? at.fade : 0);
   let path = '';
   for (let i = 0; i < at.points.length; i += 2) path += (i ? 'L' : 'M') + n(at.points[i]) + ' ' + n(at.points[i + 1]);

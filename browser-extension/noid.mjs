@@ -7,7 +7,7 @@ export function sidePanelNoid({ slot, send }) {
   button.type = 'button'; button.className = 'noid-avatar';
   slot.replaceWith(button);
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let module, noid, look, mood = 'idle', paired = false, busy = false, finishedAt = 0, settle, lastView;
+  let module, noid, look, mood = 'idle', paired = false, busy = false, finishedAt = 0, settle, lastView, watching;
   // The toolbar icon follows the noid (worker.mjs shows what is stored).
   async function keepToolbarIcon(current) {
     const key = JSON.stringify(current);
@@ -35,9 +35,10 @@ export function sidePanelNoid({ slot, send }) {
     noid.nudge();
     await module.openNoidDialog({
       look: look || module.DEFAULT_LOOK, motion,
-      save: async next => {
+      watch: next => { watching = next; },
+      save: async (next, draw) => {
         if (!paired) throw new Error('Connect to Bag of Noids to change your noid.');
-        if (!await send({ op: 'avatar', look: next })) throw new Error('Your noid was not saved. Check Bag of Noids and try again.');
+        if (!await send({ op: 'avatar', look: next, draw })) throw new Error('Your noid was not saved. Check Bag of Noids and try again.');
         return next;
       },
     }).catch(() => {});
@@ -47,7 +48,7 @@ export function sidePanelNoid({ slot, send }) {
     if (!module) { label(); return; }
     const next = module.normalLook(view.avatar);
     if (JSON.stringify(next) !== JSON.stringify(look)) {
-      look = next; noid.setLook(look);
+      look = next; noid.setLook(look); watching?.(look);
       if (paired && view.avatar) void keepToolbarIcon(look).catch(() => {});
     }
     const working = !!(view.chatBusy || view.running);
