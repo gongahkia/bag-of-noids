@@ -2,7 +2,7 @@ import { responseReferences, selectedResponse, quoteResponse, checkQuote } from 
 import { chatControl } from './public/chat-controls.mjs';
 import { validResponseQuote, quotedRequest } from "../app-host/src/response-reference.mjs";
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, readFile, readdir } from "node:fs/promises";
+import { appendFile, readFile, readdir, stat } from "node:fs/promises";
 import { statSync, watch } from "node:fs";
 import { dirname, join, isAbsolute, resolve, basename } from 'node:path';
 import { createServer } from "node:http";
@@ -153,7 +153,7 @@ const headers = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
-const routes = new Set(["/routines", "/extensions", "/hot-cross-buns", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
+const routes = new Set(["/routines", "/extensions", "/basket", "/hot-cross-buns", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
 const frames = new Set(["conversation", "composer", "panel", "task_plan", "sources", "dialogue_page", "queue", "update", "check"]);
 // Inline update and quiet-check feedback only; other check controls stay in their panels.
 const browserCheckActions = new Set(["quiet_review"]);
@@ -413,6 +413,18 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   }
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
+  // Friends' buns write to the basket in the background: a new question or
+  // answer shows as a card within seconds, not at the next check.
+  let basketNews;
+  const basketTimer = setInterval(async () => {
+    if (closing || !host.backendStateRoot) return;
+    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json'].map(name =>
+      stat(join(host.backendStateRoot, 'hot-cross-buns', name)).then(file => file.mtimeMs, () => 0)));
+    const news = times.join();
+    if (basketNews !== undefined && news !== basketNews) void raised.refresh(true);
+    basketNews = news;
+  }, 5000);
+  basketTimer.unref?.();
   const admissions = new Map();
   const chatSelections = new Map();
   const transientDraftRefs = new WeakMap();
@@ -1492,7 +1504,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await phoneOutbox?.stop();
       voice.close();
       host.off("change", broadcast);
-      clearInterval(ping); clearInterval(followupTimer); breadWatch?.close(); clearTimeout(breadTimer); clearTimeout(frameTimer);
+      clearInterval(ping); clearInterval(followupTimer); clearInterval(basketTimer); breadWatch?.close(); clearTimeout(breadTimer); clearTimeout(frameTimer);
       const finished = new Promise(resolve => server.close(resolve));
       if (phoneServer) { phoneServer.closeAllConnections?.(); await new Promise(resolve => phoneServer.close(resolve)); }
       for (const stream of streams) stream.end();

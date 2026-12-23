@@ -1117,6 +1117,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	}
 	var pluginRounds pluginChecks
 	pluginRounds.start(ctx, stateDir, time.Now())
+	basketMail.start(ctx, stateDir, time.Now(), false)
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -1131,6 +1132,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 			writeSupervisorHeartbeat(heartbeat, now)
 			_, _ = lifecycle.Maintain(ctx, stateDir, now)
 			pluginRounds.start(ctx, stateDir, now)
+			basketMail.start(ctx, stateDir, now, false)
 			runScheduledJobs(ctx, store, stateDir, notifications, now, runJobProcessContext)
 			runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
 			if _, err := runDueMemoryMaintenance(ctx, stateDir, now); err != nil {

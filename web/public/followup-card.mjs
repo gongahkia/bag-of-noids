@@ -20,12 +20,20 @@ export function followupCorrection(item, correction) {
 // through here; only the data differs. A setup step (setup-checklist.mjs)
 // has a button that does the step; any other item can be asked about,
 // dismissed, or corrected.
-export function followupView(item, { ask, act, drop, correct } = {}) {
+export function followupView(item, { ask, act, drop, correct, basket } = {}) {
   const step = item.action?.label;
   if (step) {
     return { kind: item.kind || 'setup', eyebrow: item.section, title: item.title, body: item.body || item.detail, image: item.image,
       actions: [
         { label: step, ariaLabel: step.replace(/…$/, '') + ': ' + item.title, onClick: () => act?.(item) },
+        { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
+      ] };
+  }
+  // Something from a friend's bun is answered on its page, or in the chat.
+  if (item.kind === 'basket') {
+    return { kind: item.kind, eyebrow: item.section, title: item.title, body: item.body || item.detail, image: item.image,
+      actions: [
+        { label: 'Open basket', ariaLabel: 'Open basket: ' + item.title, onClick: () => basket?.(item) },
         { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
       ] };
   }
@@ -56,7 +64,7 @@ export function followupView(item, { ask, act, drop, correct } = {}) {
     ] };
 }
 
-export function followupCard(followups, { ask, act, dismiss, drop, correct, overview, disabled = false } = {}) {
+export function followupCard(followups, { ask, act, dismiss, drop, correct, basket, overview, disabled = false } = {}) {
   const items = followups?.items || [];
   if (!items.length) return;
   const wrapper = element('article', undefined, 'turn assistant followup-card');
@@ -65,7 +73,7 @@ export function followupCard(followups, { ask, act, dismiss, drop, correct, over
   wrapper.append(element('p', items.length === 1 ? 'One thing to follow up on while you’re here:' : `${items.length} things to follow up on while you’re here:`, 'followup-lead'));
   const list = element('ul', undefined, 'followup-list');
   for (const item of items) {
-    const node = card(followupView(item, { ask, act, drop, correct }), { tag: 'li', disabled });
+    const node = card(followupView(item, { ask, act, drop, correct, basket }), { tag: 'li', disabled });
     node.classList.add('followup-item');
     node.dataset.followup = item.id;
     list.append(node);

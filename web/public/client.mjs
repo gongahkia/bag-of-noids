@@ -1445,6 +1445,10 @@ function renderFollowups() {
       }
       input.focus();
     },
+    basket: item => {
+      void call({ op: 'followups-acted', id: item.id, context: snapshot.context }).catch(() => {});
+      void execute(() => backendRoute('/basket'));
+    },
     dismiss: ids => void execute(() => call({ op: 'followups-dismiss', ids, context: snapshot.context })),
     drop: item => void execute(() => call({ op: 'followups-drop', id: item.id, context: snapshot.context })),
     // A correction goes to the chat so the assistant can fix what the item

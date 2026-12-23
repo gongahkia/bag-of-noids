@@ -22,6 +22,7 @@ const overview = (extra = []) => ({ sections: [
 test('follow-ups take what needs you, is due, or is blocked, most pressing first', () => {
   assert.deepEqual(followupItems(overview(), now).map(item => [item.id, item.section]), [
     ['needs:decision-a-1', 'Needs you'], ['next:check-due', 'Due now'], ['blocked:interrupted-b', 'Blocked']]);
+  assert.deepEqual(followupItems({ sections: [{ id: 'next', items: [{ id: 'running-a', kind: 'work', title: 'Now', detail: 'Work is running', at: '2026-12-16T08:59:00Z' }] }] }, now), []);
   assert.deepEqual(followupItems(undefined, now), []);
   assert.deepEqual(followupItems({ sections: [{ id: 'needs', items: [{ id: 3 }, null] }] }, now), []);
 });

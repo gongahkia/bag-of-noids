@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/gongahkia/hot-cross-buns/internal/basket"
 	"github.com/gongahkia/hot-cross-buns/internal/branding"
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
@@ -355,6 +356,29 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 				item.Kind, item.Title = "clash", "Calendar clash: "+card.Title
 			}
 			add(1, item)
+		}
+	}
+	// Questions from friends' buns wait for the person.
+	if mine, err := basket.Open(stateDir, nil); err == nil {
+		asked, readErr := mine.View()
+		if readErr != nil {
+			issue("basket of buns", readErr)
+		}
+		names := map[string]string{}
+		for _, friend := range asked.Friends {
+			names[friend.ID()] = friend.Name
+			if friend.State == basket.Waiting {
+				add(1, OverviewItem{ID: "basket-" + friend.ID(), Kind: "basket", Title: friend.Name + " wants to join your basket", Detail: "Say yes or no in Settings → Basket of buns.", At: friend.Since})
+			}
+		}
+		for _, item := range asked.Incoming {
+			add(1, OverviewItem{ID: "basket-" + item.ID, Kind: "basket", Title: names[item.Friend] + " asks", Detail: item.Request.Words(), At: item.Sent})
+		}
+		// An answer is news for a day.
+		for _, item := range asked.Outgoing {
+			if item.Reply != nil && now.Sub(item.Replied) < 24*time.Hour {
+				add(1, OverviewItem{ID: "basket-" + item.ID, Kind: "basket", Title: names[item.Friend] + " answered", Detail: strings.Join(item.Answer(), " · "), At: item.Replied})
+			}
 		}
 	}
 	steerOverview(&view, stateDir)

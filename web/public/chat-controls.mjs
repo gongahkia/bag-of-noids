@@ -15,6 +15,7 @@ const pages = new Map([
   ['skills and routines', ['Skills and routines', '/routines']],
   ['extensions', ['Plugins', '/extensions']],
   ['plugins', ['Plugins', '/extensions']],
+  ['basket of buns', ['Basket of buns', '/basket']],
   ['web search', ['Web search', '/search']],
   ['browser access', ['Browser access', '/browser']],
   ['computer access', ['Computer access', '/computer']],

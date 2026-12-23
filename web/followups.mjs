@@ -48,6 +48,8 @@ export function followupItems(overview, now = Date.now()) {
       if (typeof item?.id !== 'string' || typeof item.title !== 'string') continue;
       // "What happens next" counts only once it is due.
       if (id === 'next' && (!item.at || Date.parse(item.at) > now)) continue;
+      // Work under way shows its own progress in its chat.
+      if (id === 'next' && item.id.startsWith('running-')) continue;
       if (item.steered === 'muted') continue;
       (item.steered === 'raised' ? raised : items).push({ id: id + ':' + item.id, section: SECTIONS[id], kind: String(item.kind || ''),
         title: item.title.slice(0, 200), detail: String(item.detail || '').slice(0, 240),

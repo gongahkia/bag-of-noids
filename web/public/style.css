@@ -1474,3 +1474,6 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .plugin-notice[hidden] { display: none; }
 .compose-actions > .plugin-button { margin-left: -.35rem; }
 .compose-actions > .compose-trailing { margin-left: auto; }
+.basket-answer { display: grid; gap: .1rem; }
+.basket-answer small { white-space: pre-wrap; overflow-wrap: anywhere; }
+.basket-invite { font-family: ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }

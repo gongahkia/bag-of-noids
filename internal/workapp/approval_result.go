@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gongahkia/hot-cross-buns/internal/basket"
 	"github.com/gongahkia/hot-cross-buns/internal/fileaccess"
 	"github.com/gongahkia/hot-cross-buns/internal/mcpaccess"
 	"github.com/gongahkia/hot-cross-buns/internal/scheduleaccess"
@@ -255,6 +256,16 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Folder", Value: review.Folder}, uisnapshot.Field{Label: "Access", Value: review.Access})
 		result.result.Lines = []string{review.Reason, review.FullAccessNotice}
 		result.result.Footer = "Allow once: /approve once · Save folder: /approve always · Full filesystem: /approve full · Deny: /deny"
+	}
+	if review, ok := interaction.Preview.(basket.Review); ok {
+		result.result.Title = review.Title
+		result.result.Summary = review.Text
+		result.result.Preview = nil
+		result.result.Fields = []uisnapshot.Field{{Label: "Request", Value: fmt.Sprint(interaction.ID)}}
+		if review.Asked != "" {
+			result.result.Lines = []string{review.Asked}
+		}
+		result.result.Footer = "Only this is sent, word for word."
 	}
 	if review, ok := interaction.Preview.(scheduleaccess.Review); ok && interaction.Kind == "schedule_change" && review.Action != "" {
 		result.result.Title = "Allow schedule change"

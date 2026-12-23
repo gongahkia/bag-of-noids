@@ -134,6 +134,8 @@ func (c hotCrossBunsAppController) Inspect(ctx context.Context, query workrun.Ap
 	case "voice":
 		_, status, err := voiceConfiguration(settings, c.stateDir)
 		return status, err
+	case "basket":
+		return c.inspectBasket(ctx)
 	case "bread":
 		return c.inspectBread()
 	default:
@@ -182,6 +184,9 @@ func (c hotCrossBunsAppController) inspectOutputs(id string) (any, error) {
 func (c hotCrossBunsAppController) Prepare(ctx context.Context, change workrun.AppChange) (workrun.AppMutation, error) {
 	if change.Setting == "snooze_update" {
 		return c.prepareSnooze(change)
+	}
+	if change.Setting == "basket" {
+		return c.prepareBasket(change)
 	}
 	if change.Setting == "bread" {
 		return c.prepareBread(change)

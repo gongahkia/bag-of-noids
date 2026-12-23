@@ -124,4 +124,10 @@ test('the card actions do what each kind needs', () => {
   // At most three actions, whatever the data asks for.
   assert.equal(card({ title: 'x', actions: Array.from({ length: 5 }, (_, i) => ({ label: 'A' + i })) }).querySelectorAll('button').length, 3);
   assert.equal(followupView(items[0]).actions.length, 2);
+  // A friend's question opens the basket instead of starting a chat about it.
+  let opened;
+  const asked = followupView({ kind: 'basket', title: 'Ben asks', detail: 'Lunch?' }, { basket: item => { opened = item.title; } });
+  assert.deepEqual(asked.actions.map(action => action.label), ['Open basket', 'Dismiss']);
+  asked.actions[0].onClick();
+  assert.equal(opened, 'Ben asks');
 });

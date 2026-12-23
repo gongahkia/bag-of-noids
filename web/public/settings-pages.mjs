@@ -251,3 +251,61 @@ export function pluginsPage(panel, run) {
   if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove plugin', 'trash-2')]);
   return root;
 }
+
+// Basket of buns: everyone, or one friend's page with what they may find out.
+export function basketPage(panel, run) {
+  const { take, one, lines, rest } = rowsOf(panel);
+  const back = one('Everyone');
+  const root = page(panel, [tool(back || one('Refresh'), run)]);
+  if (back) {
+    const rules = new Map();
+    for (const row of take(row => row.group === 'Sharing')) rules.set(row.identity, [...(rules.get(row.identity) || []), row]);
+    settingsSection(root, 'What they may find out', [...rules.values()].map(rows => {
+      const title = rows[0].label.slice(0, rows[0].label.lastIndexOf(': '));
+      const chosen = rows.find(row => row.state === 'chosen') || rows[0];
+      return settingsRow({ title, detail: rows[0].detail, label: title,
+        trail: rowSelect(title, rows.map(row => [String(row.index), row.label.slice(title.length + 2)]), String(chosen.index),
+          value => run(rows.find(row => String(row.index) === value))) });
+    }));
+    const asked = (panel.blocks || []).map(block => {
+      const answer = element('span', undefined, 'basket-answer');
+      answer.append(...block.lines.map(line => element('small', line)));
+      return settingsRow({ glyph: 'message-circle', title: block.title, detail: answer });
+    });
+    settingsSection(root, 'What you asked', [...asked, linkRow(one('Ask a question'), run, 'Ask a question', 'plus')], 'You can also ask in chat, such as “ask when they’re free on Saturday”.');
+    const remove = one('Remove from basket');
+    leftovers(root, rest(), run);
+    if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove from basket', 'trash-2')]);
+    return root;
+  }
+
+  const [invite] = lines('Your invite');
+  if (invite) {
+    const copy = rowAction('Copy', 'Copy the invite', () => navigator.clipboard.writeText(invite).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; }));
+    settingsSection(root, 'Your invite', [settingsRow({ glyph: 'link', title: 'Send this to one person', detail: element('small', invite, 'basket-invite'), trail: copy })],
+      'It works once, for a day. You say yes after they use it.');
+  }
+  // Two rows about one person or question become one row with both answers.
+  const pairs = (group, yes, no) => {
+    const items = take(row => row.group === group);
+    const main = items.filter(row => !row.label.startsWith(no[0]));
+    if (main.length) settingsSection(root, group, main.map(row => {
+      const other = items.find(item => item !== row && item.identity === row.identity);
+      const trail = element('span', undefined, 'settings-trail');
+      trail.append(rowAction(yes[1], row.label, () => run(row)));
+      if (other) trail.append(rowAction(no[1], other.label, () => run(other), 'danger'));
+      return settingsRow({ glyph: 'message-circle', title: row.label.slice(yes[0].length), detail: row.detail, trail, label: row.label });
+    }));
+  };
+  pairs('Waiting for your answer', ['Answer ', 'Answer'], ['Decline ', 'Decline']);
+  pairs('Wants to join', ['Say yes to ', 'Say yes'], ['Say no to ', 'No']);
+  pairs('Waiting for their yes', ['Cancel ', 'Cancel'], ['\0', '']);
+  const friends = take(row => row.group === 'In your basket');
+  settingsSection(root, 'In your basket', [
+    ...friends.map(row => settingsRow({ glyph: 'message-circle', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
+    linkRow(one('Invite someone'), run, 'Invite someone', 'plus'),
+    linkRow(one('Use an invite'), run, 'Use an invite', 'link'),
+  ], note(undefined, lines('About')));
+  leftovers(root, rest(), run);
+  return root;
+}
