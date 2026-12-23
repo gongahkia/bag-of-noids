@@ -292,3 +292,71 @@ func TestOverviewKeepsAnActiveGoalReachableWithoutAPlan(t *testing.T) {
 		t.Fatal("an active goal without scheduled steps became unreachable", err)
 	}
 }
+
+func TestOverviewDropsUnreadResultsOfCancelledTasksOnly(t *testing.T) {
+	root, now := t.TempDir(), time.Now()
+	schedules, err := jobs.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mailbox, err := inbox.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := map[string]string{}
+	ids := map[string]string{}
+	for _, name := range []string{"kept", "cancelled"} {
+		task, err := schedules.Save(jobs.Definition{Name: name, Enabled: true, Schedule: "0 9 * * *", Timezone: "UTC", Missed: "skip", SourcePath: t.TempDir(), RefreshSnapshot: true, Objective: "Check", Mode: action.Inspect, Contract: artifact.InspectionContract()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry, err := mailbox.Add(inbox.Entry{Kind: "job", Title: name, Summary: "Needs a look", Status: "failed", JobID: task.ID, CreatedAt: now.Add(-time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		results[name], ids[name] = entry.ID, task.ID
+	}
+	needs := func() OverviewSection {
+		view, err := ReadOverview(context.Background(), root, true, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return findSection(t, view, "needs")
+	}
+	if section := needs(); !hasOverviewItem(section, "inbox", results["kept"]) || !hasOverviewItem(section, "inbox", results["cancelled"]) {
+		t.Fatalf("an unread result is missing: %+v", section.Items)
+	}
+	if err := schedules.Remove(ids["cancelled"]); err != nil {
+		t.Fatal(err)
+	}
+	if section := needs(); !hasOverviewItem(section, "inbox", results["kept"]) || hasOverviewItem(section, "inbox", results["cancelled"]) {
+		t.Fatalf("wrong results after cancelling: %+v", section.Items)
+	}
+	if entry, err := mailbox.Load(results["cancelled"]); err != nil || !entry.ReadAt.IsZero() {
+		t.Fatal("the result itself was changed", err)
+	}
+}
+
+func TestOverviewSendsNoDateForAnUndatedStep(t *testing.T) {
+	root := t.TempDir()
+	goals, err := goal.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := goals.Add("Offsite", "Choose a venue", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goals.InitializePlan(g.ID, "Choose a venue", []string{"Compare quotes"}); err != nil {
+		t.Fatal(err)
+	}
+	view, err := ReadOverview(context.Background(), root, true, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := findSection(t, view, "next")
+	data, err := json.Marshal(next)
+	if err != nil || !hasOverviewItem(next, "plan", g.ID) || strings.Contains(string(data), "0001-01-01") {
+		t.Fatalf("an undated step is sent as overdue: %s %v", data, err)
+	}
+}

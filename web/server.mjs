@@ -413,12 +413,12 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   }
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
-  // Friends' buns write to the basket in the background: a new question or
-  // answer shows as a card within seconds, not at the next check.
+  // Friends' buns write to the basket in the background, and a cancelled task
+  // takes its cards with it: both show within seconds, not at the next check.
   let basketNews;
   const basketTimer = setInterval(async () => {
     if (closing || !host.backendStateRoot) return;
-    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json'].map(name =>
+    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json', 'jobs/definitions'].map(name =>
       stat(join(host.backendStateRoot, 'hot-cross-buns', name)).then(file => file.mtimeMs, () => 0)));
     const news = times.join();
     if (basketNews !== undefined && news !== basketNews) void raised.refresh(true);

@@ -17,6 +17,7 @@ import (
 	"github.com/gongahkia/hot-cross-buns/internal/filelock"
 	"github.com/gongahkia/hot-cross-buns/internal/goal"
 	"github.com/gongahkia/hot-cross-buns/internal/inbox"
+	"github.com/gongahkia/hot-cross-buns/internal/jobs"
 	"github.com/gongahkia/hot-cross-buns/internal/plugins"
 	"github.com/gongahkia/hot-cross-buns/internal/steering"
 	"github.com/gongahkia/hot-cross-buns/internal/suggestion"
@@ -26,15 +27,16 @@ import (
 )
 
 type OverviewItem struct {
-	ID         string    `json:"id"`
-	Kind       string    `json:"kind"`
-	Target     string    `json:"target,omitempty"`
-	GoalID     string    `json:"goal_id,omitempty"`
-	SourcePath string    `json:"source_path,omitempty"`
-	DecisionID int       `json:"decision_id,omitempty"`
-	Title      string    `json:"title"`
-	Detail     string    `json:"detail"`
-	At         time.Time `json:"at,omitempty"`
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Target     string `json:"target,omitempty"`
+	GoalID     string `json:"goal_id,omitempty"`
+	SourcePath string `json:"source_path,omitempty"`
+	DecisionID int    `json:"decision_id,omitempty"`
+	Title      string `json:"title"`
+	Detail     string `json:"detail"`
+	// omitzero, not omitempty: a date in the year 1 reads as long overdue.
+	At time.Time `json:"at,omitzero"`
 	// Steered is "muted" or "raised" when the person's saved preferences
 	// (internal/steering) plainly cover this item. Lists without a model,
 	// such as the follow-up card, hide muted items and show raised ones first.
@@ -201,6 +203,16 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 	if err != nil {
 		issue("follow-up results", err)
 	}
+	schedules, schedulesErr := jobs.Open(stateDir)
+	// Cancelling a task deletes its schedule; finishing one keeps it. What a
+	// cancelled task left unread stays in the inbox but no longer needs anyone.
+	cancelled := func(entry inbox.Entry) bool {
+		if entry.JobID == "" || schedulesErr != nil {
+			return false
+		}
+		_, err := schedules.Load(entry.JobID)
+		return errors.Is(err, os.ErrNotExist)
+	}
 	for _, entry := range entries {
 		item := OverviewItem{ID: "inbox-" + entry.ID, Kind: "inbox", Target: entry.ID, GoalID: entry.GoalID, Title: entry.Title, Detail: entry.Summary, At: entry.CreatedAt, Image: inbox.ImageRef(entry.Image)}
 		if next := strings.TrimSpace(entry.NextStep); next != "" {
@@ -215,7 +227,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		if entry.CreatedAt.After(view.Since) {
 			add(0, item)
 		}
-		if entry.Kind != "attention_digest" && entry.NeedsAttention(now) {
+		if entry.Kind != "attention_digest" && entry.NeedsAttention(now) && !cancelled(entry) {
 			if !entry.SnoozedUntil.IsZero() {
 				item.Detail = "Snooze ended · " + item.Detail
 			} else {
