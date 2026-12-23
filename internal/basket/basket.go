@@ -282,8 +282,10 @@ func cleanName(name string) (string, error) {
 	return name, nil
 }
 
-func (b *Basket) lock() (func(), error) {
-	root, err := os.OpenRoot(b.directory)
+func (b *Basket) lock() (func(), error) { return lockDirectory(b.directory) }
+
+func lockDirectory(directory string) (func(), error) {
+	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return nil, err
 	}
@@ -780,24 +782,30 @@ func merge(busy []Period, within Request) []Period {
 }
 
 func (b *Basket) flush(ctx context.Context, mailbox Mailbox) error {
+	return flush(ctx, mailbox, func(edit func(*[]parcel)) error {
+		return b.change(func(_ identity, saved *book) error { edit(&saved.Outbox); return nil })
+	})
+}
+
+// flush sends what waits in an outbox, oldest first, and takes each letter out
+// only once it was sent.
+func flush(ctx context.Context, mailbox Mailbox, change func(func(*[]parcel)) error) error {
 	for {
 		var next *parcel
-		if err := b.change(func(_ identity, saved *book) error {
-			if len(saved.Outbox) > 0 {
-				next = &saved.Outbox[0]
+		if err := change(func(outbox *[]parcel) {
+			if len(*outbox) > 0 {
+				next = &(*outbox)[0]
 			}
-			return nil
 		}); err != nil || next == nil {
 			return err
 		}
 		if err := mailbox.Send(ctx, next.Address, next.Envelope); err != nil {
 			return err
 		}
-		if err := b.change(func(_ identity, saved *book) error {
-			saved.Outbox = slices.DeleteFunc(saved.Outbox, func(p parcel) bool {
-				return p.Address == next.Address && string(p.Envelope) == string(next.Envelope)
+		if err := change(func(outbox *[]parcel) {
+			*outbox = slices.DeleteFunc(*outbox, func(p parcel) bool {
+				return p.Address == next.Address && bytes.Equal(p.Envelope, next.Envelope)
 			})
-			return nil
 		}); err != nil {
 			return err
 		}

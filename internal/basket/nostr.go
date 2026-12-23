@@ -105,6 +105,12 @@ func (n *Nostr) with(ctx context.Context, relay, purpose string, call func(*rela
 // Nostr opens this bag's mailbox on relays, or on the public ones if none are
 // given. Only wss:// is allowed, or ws:// to this computer for tests.
 func (b *Basket) Nostr(relays []string) (*Nostr, error) {
+	return openNostr(relays, func(box *Nostr) error {
+		return b.change(func(me identity, _ *book) error { box.key = me.post; return nil })
+	})
+}
+
+func openNostr(relays []string, key func(*Nostr) error) (*Nostr, error) {
 	if len(relays) == 0 {
 		relays = PublicRelays
 	}
@@ -115,7 +121,7 @@ func (b *Basket) Nostr(relays []string) (*Nostr, error) {
 		}
 	}
 	box := &Nostr{relays: relays, done: map[string]time.Time{}}
-	return box, b.change(func(me identity, _ *book) error { box.key = me.post; return nil })
+	return box, key(box)
 }
 
 type event struct {

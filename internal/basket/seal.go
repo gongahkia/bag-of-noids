@@ -57,6 +57,9 @@ type identity struct {
 	sign ed25519.PrivateKey
 	box  *ecdh.PrivateKey
 	post *btcec.PrivateKey
+	// context is part of every signature, so a letter between friends can
+	// never be read as one between a person's own laptops, or the reverse.
+	context string
 }
 
 func (i identity) keys() Keys {
@@ -66,6 +69,10 @@ func (i identity) keys() Keys {
 // loadIdentity reads this bag's keys, making them the first time. The caller
 // holds the basket lock, so two processes cannot each make a different one.
 func loadIdentity(secrets keychain.Backend) (identity, error) {
+	return loadIdentityAs(secrets, keyName, signContext)
+}
+
+func loadIdentityAs(secrets keychain.Backend, keyName, context string) (identity, error) {
 	if secrets == nil {
 		return identity{}, errors.New("a basket needs a place to keep its keys, and this computer has none")
 	}
@@ -91,7 +98,7 @@ func loadIdentity(secrets keychain.Backend) (identity, error) {
 		return identity{}, err
 	}
 	post, _ := btcec.PrivKeyFromBytes(seed[64:])
-	return identity{sign: ed25519.NewKeyFromSeed(seed[:32]), box: box, post: post}, nil
+	return identity{sign: ed25519.NewKeyFromSeed(seed[:32]), box: box, post: post, context: context}, nil
 }
 
 // message is what the two bags see. Everything in it is signed, including who
@@ -108,6 +115,7 @@ type message struct {
 	Ask     string    `json:"ask,omitempty"`
 	Request *Request  `json:"request,omitempty"`
 	Reply   *Response `json:"reply,omitempty"`
+	Errand  *errand   `json:"errand,omitempty"` // between a person's own laptops
 }
 
 type signed struct {
@@ -143,7 +151,7 @@ func (i identity) seal(to Keys, m message) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	plain, err := json.Marshal(signed{Body: body, Signature: ed25519.Sign(i.sign, append([]byte(signContext), body...))})
+	plain, err := json.Marshal(signed{Body: body, Signature: ed25519.Sign(i.sign, append([]byte(i.context), body...))})
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +204,7 @@ func (i identity) open(raw []byte) (message, error) {
 	var outer signed
 	var m message
 	if json.Unmarshal(plain, &outer) != nil || json.Unmarshal(outer.Body, &m) != nil || !m.From.valid() ||
-		!ed25519.Verify(m.From.Sign, append([]byte(signContext), outer.Body...), outer.Signature) ||
+		!ed25519.Verify(m.From.Sign, append([]byte(i.context), outer.Body...), outer.Signature) ||
 		m.To != i.keys().Address() || m.ID == "" || len(m.ID) > 64 {
 		return message{}, errUnreadable
 	}
