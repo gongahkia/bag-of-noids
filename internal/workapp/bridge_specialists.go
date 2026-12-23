@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/noids"
 )
 
 // This projection deliberately excludes worker prompts, source captures,
@@ -29,8 +30,10 @@ type BridgeSpecialist struct {
 	Status      string `json:"status"`
 	CanGuide    bool   `json:"can_guide"`
 	CanStop     bool   `json:"can_stop"`
-	parentRun   string
-	steerable   bool
+	// Noid is set when the helper is one of the person's own noids.
+	Noid      *noids.Badge `json:"noid,omitempty"`
+	parentRun string
+	steerable bool
 }
 
 type BridgeSpecialistAction struct {
@@ -77,7 +80,15 @@ func (m *Model) recordBridgeSpecialist(event agent.Event) {
 	if output == "" {
 		output = task.Native.Summary
 	}
-	m.specialists[task.ID] = BridgeSpecialist{Output: cardText(output, 16384), Error: cardText(task.Error, 4096), Engine: cardText(task.Configuration.Provider, 256), StartedAt: task.StartedAt, FinishedAt: task.FinishedAt, ID: task.ID, Name: task.Role, Description: cardText(task.Description, 1024), Assignment: cardText(task.Assignment, 2048), Status: task.Status, parentRun: task.ParentRun, steerable: task.Steerable}
+	var noid *noids.Badge
+	if m.config.SessionStore != nil {
+		if store, err := m.config.SessionStore.Noids(); err == nil {
+			if saved := store.Find(task.Role); saved != nil {
+				noid = saved.Badge()
+			}
+		}
+	}
+	m.specialists[task.ID] = BridgeSpecialist{Noid: noid, Output: cardText(output, 16384), Error: cardText(task.Error, 4096), Engine: cardText(task.Configuration.Provider, 256), StartedAt: task.StartedAt, FinishedAt: task.FinishedAt, ID: task.ID, Name: task.Role, Description: cardText(task.Description, 1024), Assignment: cardText(task.Assignment, 2048), Status: task.Status, parentRun: task.ParentRun, steerable: task.Steerable}
 }
 
 func cardText(text string, limit int) string {

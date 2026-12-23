@@ -894,6 +894,7 @@ func runInteractiveWorkGoal(source, conversationID, prompt, stateDir string, opt
 	}
 	if dialogue != nil {
 		request.ToolHint = dialogue.WorkToolHint
+		request.NoidID = dialogue.Noid
 		request.OriginConversationID = options.DialogueParent
 		request.TraceWorkflow = options.DialogueParent + "\x00" + options.DialogueTurn
 		request.TraceParent = telemetry.ID(request.TraceWorkflow, 32)

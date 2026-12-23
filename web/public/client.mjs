@@ -1522,7 +1522,7 @@ function renderTranscript(state) {
         const peer = (state.peers || []).find(item => item.conversation_id === value.task_chat && item.turn_id === value.id);
         const card=element('article',undefined,'turn assistant-task');card.setAttribute('aria-label','Task update');
         const title = value.task_title || (snapshot.tasks || []).find(task => task.id === value.task_chat)?.title || value.text;
-        card.append(taskHandoff({ id: value.task_chat, title, look: value.look, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued, request: value.text,
+        card.append(taskHandoff({ id: value.task_chat, title, look: value.noid?.look, noid: value.noid?.name, state: peer?.state || (value.task_result ? 'completed' : ''), continuing: !!value.task_continued, request: value.text,
           open: () => void execute(() => openTaskConversation(value.task_chat)) }));
         if (value.task_result || peer?.summary) { const result = element('div', undefined, 'response-content'); result.append(prose(value.task_result || peer.summary)); filePreviews.decorate(result, peer?.run_id); card.append(result); }
         // The task's answer takes Reply and React, as a direct reply would.
@@ -1737,7 +1737,7 @@ function applyFrame(next, fromSaved = false) {
     else { pending = undefined; remember(":pending", null); issue = receipt.error; }
   }
   $("title").textContent = state.primary ? "Bag of Noids" : state.title && !["Bag of Noids","New chat"].includes(state.title) ? state.title : "Task details";
-  if (!state.primary && state.task_thread && state.conversation_id) $('title').prepend(taskNoid(state.conversation_id, { look: state.look }), document.createTextNode(' '));
+  if (!state.primary && state.task_thread && state.conversation_id) $('title').prepend(taskNoid(state.conversation_id, { look: state.noid?.look }), document.createTextNode(' '));
   input.placeholder = state.primary ? "Message Bag of Noids…" : "Reply about this task…";
   $('title').classList.toggle('sr-only',!!state.primary);
   document.title = !state.primary && state.conversation_id ? $("title").textContent + " · Bag of Noids" : "Bag of Noids";

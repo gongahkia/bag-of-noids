@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/gongahkia/bag-of-noids/internal/noids"
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
@@ -39,10 +40,12 @@ type DialogueMessage struct {
 	ReplyToUpdateID string            `json:"reply_to_update_id,omitempty"`
 	CreatedAt       time.Time         `json:"created_at"`
 	UpdatedAt       time.Time         `json:"updated_at"`
+	Noid            *noids.Badge      `json:"noid,omitempty"`
 }
 type DialogueTaskState struct {
 	DialoguePeer
-	ParentID string `json:"parent_id"`
+	ParentID string       `json:"parent_id"`
+	Noid     *noids.Badge `json:"noid,omitempty"`
 }
 
 func (m Model) dialogueMessages() []DialogueMessage {
@@ -66,7 +69,11 @@ func (m Model) dialogueMessages() []DialogueMessage {
 				taskResult = peer.Summary
 			}
 		}
-		messages = append(messages, DialogueMessage{TaskTitle: taskTitle, TaskContinued: decision.Kind == "continue", TaskResult: taskResult, Revision: turn.Revision, Reaction: retainedReaction(turn, input), ID: turn.ID, Sequence: turn.Sequence, Text: turn.Text, Response: turn.Response, State: turn.State, Issue: turn.Issue, TaskChat: turn.TaskChat, InputIDs: append([]string(nil), input.RunOptions.Uploads...), ReplyToUpdateID: input.RunOptions.ReplyToUpdateID, CreatedAt: turn.CreatedAt, UpdatedAt: turn.UpdatedAt})
+		var noid *noids.Badge
+		if turn.TaskChat != "" {
+			noid = m.config.SessionStore.TaskBadge(turn.TaskChat)
+		}
+		messages = append(messages, DialogueMessage{Noid: noid, TaskTitle: taskTitle, TaskContinued: decision.Kind == "continue", TaskResult: taskResult, Revision: turn.Revision, Reaction: retainedReaction(turn, input), ID: turn.ID, Sequence: turn.Sequence, Text: turn.Text, Response: turn.Response, State: turn.State, Issue: turn.Issue, TaskChat: turn.TaskChat, InputIDs: append([]string(nil), input.RunOptions.Uploads...), ReplyToUpdateID: input.RunOptions.ReplyToUpdateID, CreatedAt: turn.CreatedAt, UpdatedAt: turn.UpdatedAt})
 	}
 	return messages
 }
@@ -79,7 +86,7 @@ func (m Model) dialogueTaskState() *DialogueTaskState {
 	if err != nil || origin == nil {
 		return nil
 	}
-	result := &DialogueTaskState{ParentID: origin.ParentConversationID, DialoguePeer: DialoguePeer{ConversationID: m.conversation, TurnID: origin.TurnID, State: "unconfirmed", NeedsInspection: m.acknowledgementBlocked()}}
+	result := &DialogueTaskState{ParentID: origin.ParentConversationID, Noid: m.config.SessionStore.TaskBadge(m.conversation), DialoguePeer: DialoguePeer{ConversationID: m.conversation, TurnID: origin.TurnID, State: "unconfirmed", NeedsInspection: m.acknowledgementBlocked()}}
 	for i := len(m.requests.Requests) - 1; i >= 0; i-- {
 		r := m.requests.Requests[i]
 		if !m.config.SessionStore.DialogueTaskTurn(m.conversation, origin.ParentConversationID, r.ClientID) {

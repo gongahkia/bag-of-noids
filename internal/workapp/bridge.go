@@ -515,7 +515,7 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch command {
-	case "/bag-of-noids", "/chat", "/knowledge", "/new", "/overview", "/goals", "/conversations", "/inbox", "/followup", "/history", "/memory", "/context", "/usage", "/data", "/data plan chats", "/recovery", "/connections", "/browser", "/computer", "/permissions", "/model", "/settings", "/help", "/search", "/routines", "/extensions", "/basket":
+	case "/bag-of-noids", "/chat", "/knowledge", "/new", "/overview", "/goals", "/conversations", "/inbox", "/followup", "/history", "/memory", "/context", "/usage", "/data", "/data plan chats", "/recovery", "/connections", "/browser", "/computer", "/permissions", "/model", "/settings", "/help", "/search", "/routines", "/extensions", "/basket", "/noids":
 	default:
 		known := scopedContext
 		for _, entry := range m.availableCommandEntries() {

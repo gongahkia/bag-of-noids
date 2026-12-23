@@ -412,6 +412,7 @@ func resolveDialogueExecutionScope(stateDir, source, conversation, text string, 
 	if inline && (decision.Kind != "work" || input.RunOptions.PlanFirst) {
 		return nil, goal.Record{}, errors.New("invalid inline execution decision")
 	}
+	input.Noid = decision.Noid
 	if inline && workrun.ValidWorkToolHint(decision.Tool) {
 		input.WorkToolHint = decision.Tool
 	}

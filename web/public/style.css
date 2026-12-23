@@ -1469,3 +1469,8 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .basket-answer { display: grid; gap: .1rem; }
 .basket-answer small { white-space: pre-wrap; overflow-wrap: anywhere; }
 .basket-invite { font-family: ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+
+/* A noid's settings page: the noid itself, moving, above its rows. */
+.noid-stage { display: grid; place-items: center; padding: 20px; border-radius: 14px; background: var(--hover, #f7f7f5); }
+.noid-stage > .noid-icon { width: 128px; height: 128px; }
+.settings-row > .noid-icon { width: 32px; height: 32px; }

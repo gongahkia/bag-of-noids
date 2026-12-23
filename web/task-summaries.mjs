@@ -28,7 +28,7 @@ export function taskSummaries(host) {
     const status = owner.closed ? 'disconnected' : state.cancelling ? 'stopping' : waiting ? 'waiting' : active ? 'running' : state.queued ? 'queued' : trace?.state || 'idle';
     tasks.push({
       id: state.conversation_id, title: String(state.title || 'Your request').slice(0, 180),
-      context: state.composer?.context,
+      context: state.composer?.context, noid: state.dialogue_task?.noid,
       open: !owner.closed, current: owner === host.backend, state: status, active: !owner.closed && (active || waiting),
       canOpen: owner === host.backend || host.sessions.canOpen(state.conversation_id),
       parent: state.dialogue_task?.parent_id && (state.dialogue_task.parent_id === host.backend?.state?.conversation_id || host.sessions.canOpen(state.dialogue_task.parent_id)) ? state.dialogue_task.parent_id : undefined,
@@ -74,6 +74,10 @@ function agentModelLabel(card, models = []) {
   return model?.processing === 'cloud' ? 'Cloud model' : 'Model';
 }
 
+// A helper's plain name: "noid_deep_audit" is Deep audit, "claim_verifier" is
+// Claim verifier. Coding agents keep their own names and logos.
+const helperName = name => { const words = String(name).replace(/^noid_/, '').replaceAll('_', ' '); return words.charAt(0).toUpperCase() + words.slice(1); };
+
 export function agentSummaries(host) {
   const names = { cli_codex: 'Codex', cli_pi: 'Pi', cli_copilot: 'GitHub Copilot', cli_gemini: 'Gemini CLI', cli_claude: 'Claude Code', cli_opencode: 'OpenCode' };
   const tasks = [];
@@ -82,7 +86,7 @@ export function agentSummaries(host) {
     if (!state?.conversation_id || owner !== host.backend && !host.sessions.canOpen(state.conversation_id)) continue;
     for (const card of state.agent_activity || state.specialists || []) tasks.push({
       id: state.conversation_id + ':' + card.id, conversation: state.conversation_id,
-      title: card.name, engine: names[card.name] || 'Bag of Noids', model: agentModelLabel(card, state.composer?.models) + (card.engine ? ' · ' + card.engine : ''),
+      title: names[card.name] ? card.name : card.noid?.name || helperName(card.name), noid: card.noid, engine: names[card.name], helper: names[card.name] ? undefined : card.name, model: agentModelLabel(card, state.composer?.models) + (card.engine ? ' · ' + card.engine : ''),
       state: owner.closed ? 'disconnected' : ({awaiting_input:'waiting', answering:'running', cancelled:'stopped'}[card.status] || card.status),
       active: !owner.closed && ['running','queued','answering','awaiting_input'].includes(card.status),
       assignment: card.assignment, output: card.output, error: card.error,

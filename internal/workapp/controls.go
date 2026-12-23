@@ -41,6 +41,8 @@ type ControlAction struct {
 	// Identity ties rows about one thing together, and State says how a
 	// switch stands ("on" or "off"), so a page can lay them out as one row.
 	Identity, State string
+	// Look draws the row with a noid instead of an icon.
+	Look map[string]string
 }
 type SourceMove struct{ From, To string }
 
@@ -414,7 +416,7 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 		return p
 	}
 	for _, a := range m.controlScreen.Actions {
-		row := uisnapshot.Row{Label: a.Label, Detail: a.Detail, Icon: a.Icon, Brand: branding.Service(a.Icon), Group: a.Group, Identity: a.Identity, State: a.State}
+		row := uisnapshot.Row{Label: a.Label, Detail: a.Detail, Icon: a.Icon, Brand: branding.Service(a.Icon), Group: a.Group, Identity: a.Identity, State: a.State, Look: a.Look}
 		if a.Action == "seen" || a.Action == "start" || a.Action == "retry" {
 			row.Affordance = "action"
 		}

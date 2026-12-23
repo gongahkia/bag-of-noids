@@ -4,6 +4,7 @@
 // place is drawn under its own group at the end.
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { taskNoid } from './task-identity.mjs';
 import { settingsRow, settingsSection, rowAction, rowSelect, rowSwitch, statusDot } from './settings-list.mjs';
 
 function rowsOf(panel) {
@@ -249,6 +250,43 @@ export function pluginsPage(panel, run) {
     root.append(fold);
   }
   if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove plugin', 'trash-2')]);
+  return root;
+}
+
+// Noids: everyone in the bag, or one noid's page with its words and its look.
+export function noidsPage(panel, run) {
+  const { take, one, lines, rest } = rowsOf(panel);
+  const back = one('All noids');
+  const root = page(panel, [tool(back || one('Refresh'), run)]);
+  if (!back) {
+    const mine = take(row => row.group === 'Your noids'), ideas = take(row => row.group === 'Ideas');
+    settingsSection(root, 'Your noids', [
+      ...mine.map(row => settingsRow({ mark: taskNoid(row.identity, { look: row.look }), title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
+      linkRow(one('Make a noid'), run, 'Make a noid', 'plus'),
+    ], 'You can also ask in chat, such as “make me a noid that keeps an eye on my deadlines”.');
+    if (ideas.length) settingsSection(root, 'Ideas', ideas.map(row => settingsRow({ mark: taskNoid(row.identity, { look: row.look }),
+      title: row.label.slice('Add '.length), detail: row.detail, trail: rowAction('Add', row.label, () => run(row)), label: row.label })));
+    root.append(note('', lines('About')));
+    leftovers(root, rest(), run);
+    return root;
+  }
+  const stage = element('div', undefined, 'noid-stage');
+  stage.append(taskNoid(back.identity, { look: back.look, state: 'running' }));
+  root.append(stage);
+  settingsSection(root, 'About', take(row => row.group === 'About').map(row => settingsRow({ title: row.label, detail: row.detail, run: () => run(row), label: row.label })));
+  // One row per part of the look, with its choices in a menu.
+  const parts = new Map();
+  for (const row of take(row => row.group === 'Look')) parts.set(row.identity, [...(parts.get(row.identity) || []), row]);
+  if (parts.size) settingsSection(root, 'Look', [...parts.values()].map(rows => {
+    const [title] = rows[0].label.split(': ', 1), chosen = rows.find(row => row.state === 'chosen');
+    // A colour chosen in chat may be one the menu does not list.
+    const options = [...(chosen ? [] : [['', 'Its own']]), ...rows.map(row => [String(row.index), row.label.slice(title.length + 2)])];
+    return settingsRow({ title, label: title, trail: rowSelect(title, options, chosen ? String(chosen.index) : '',
+      value => { const row = rows.find(item => String(item.index) === value); if (row) run(row); }) });
+  }));
+  const remove = one('Remove noid');
+  leftovers(root, rest(), run);
+  if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove noid', 'trash-2')]);
   return root;
 }
 

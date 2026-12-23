@@ -7,7 +7,7 @@ import { brandIcon } from './brands.mjs';
 import { panelField } from './fields.mjs';
 import { usageView, usageLimits } from './usage.mjs';
 import { memorySyncView } from './memory-sync.mjs';
-import { permissionsPage, browserPage, pluginsPage, basketPage } from './settings-pages.mjs';
+import { permissionsPage, browserPage, pluginsPage, basketPage, noidsPage } from './settings-pages.mjs';
 
 function button(label, action, className = "quiet") {
   const node = element("button", label, className);
@@ -19,7 +19,7 @@ function button(label, action, className = "quiet") {
 // Settings pages drawn from the backend panel use the same grouped lists as
 // Settings: rows gather into rounded groups under their headings, with the
 // row's state or next step on the right.
-const settingsPanels = new Set(['connections', 'permissions', 'browser', 'computer', 'data', 'search', 'extensions', 'basket', 'recovery']);
+const settingsPanels = new Set(['connections', 'permissions', 'browser', 'computer', 'data', 'search', 'extensions', 'basket', 'noids', 'recovery']);
 const rowAction = { Connected: 'View', Available: 'Connect' };
 export function settingsPanel(nodes, panel) {
   const root = element('div', undefined, 'settings-view settings-panel');
@@ -234,7 +234,8 @@ export function panelNodes(panel, deps) {
   const layout = panel.kind === 'permissions' ? permissionsPage(panel, activate)
     : panel.kind === 'browser' && panel.title === 'Browser' ? browserPage(panel, activate, sharing)
     : panel.kind === 'extensions' ? pluginsPage(panel, activate)
-    : panel.kind === 'basket' ? basketPage(panel, activate) : undefined;
+    : panel.kind === 'basket' ? basketPage(panel, activate)
+    : panel.kind === 'noids' ? noidsPage(panel, activate) : undefined;
   if (layout) nodes.splice(0, nodes.length, layout, ...nodes.slice(controlsFrom));
   else if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
   const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled tasks' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;

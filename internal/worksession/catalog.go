@@ -18,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gongahkia/bag-of-noids/internal/noids"
 	"github.com/gongahkia/bag-of-noids/internal/workspace"
 )
 
@@ -56,6 +57,8 @@ type ConversationItem struct {
 	Version   string    `json:"version"`
 	Match     string    `json:"match,omitempty"`
 	Snippet   string    `json:"snippet,omitempty"`
+	// Noid is set for a task that one of the person's noids is doing.
+	Noid *noids.Badge `json:"noid,omitempty"`
 }
 type catalogCursor struct {
 	Query  string    `json:"query"`
@@ -197,6 +200,7 @@ func (s Store) pageConversationFiles(query ConversationQuery) (ConversationPage,
 	for _, c := range records {
 		item := ConversationItem{ID: c.ID, Title: c.Title, Source: c.SourcePath, UpdatedAt: c.UpdatedAt, Pinned: c.Pinned, Archived: c.Archived, Version: ConversationDisplayVersion(c)}
 		if q.TaskParent != "" {
+			item.Noid = s.TaskBadge(c.ID)
 		}
 		if term != "" {
 			if strings.Contains(strings.ToLower(c.Title), term) {

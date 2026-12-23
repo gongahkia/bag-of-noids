@@ -136,6 +136,8 @@ func (c appController) Inspect(ctx context.Context, query workrun.AppQuery) (any
 		return status, err
 	case "basket":
 		return c.inspectBasket(ctx)
+	case "noids":
+		return c.inspectNoids()
 	case "look":
 		return c.inspectLook()
 	default:
@@ -187,6 +189,9 @@ func (c appController) Prepare(ctx context.Context, change workrun.AppChange) (w
 	}
 	if change.Setting == "basket" {
 		return c.prepareBasket(change)
+	}
+	if change.Setting == "noid" {
+		return c.prepareNoid(change)
 	}
 	if change.Setting == "look" {
 		return c.prepareLook(change)

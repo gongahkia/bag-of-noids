@@ -100,7 +100,7 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
         row = { node, name, status, time, body, key: '' }; rows.set(task.id, row); list.append(node);
       }
       row.name.textContent = task.engine ? task.engine + ' · ' + task.title : task.title;
-      if (task.parent && !task.engine) row.name.prepend(taskNoid(task.id, { look: task.look, state: task.state }), document.createTextNode(' '));
+      if ((task.parent || task.helper) && !task.engine) row.name.prepend(taskNoid(task.helper || task.id, { look: task.noid?.look, state: task.state }), document.createTextNode(' '));
       if (task.brand) row.name.prepend(brandIcon(task.brand, 'workflow'));
       row.status.textContent = (!connected ? 'Updates paused' : labels[task.state] || 'Waiting') + (task.current ? ' · This task' : ' · In the background');
       row.node.dataset.state = !connected ? 'disconnected' : task.state;
@@ -115,7 +115,7 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
           steps.append(observedStep(step, state, stepRows, task.id));
         }
         if (steps.childNodes.length) nodes.push(steps);
-        if (task.engine) nodes.push(element('p', task.assignment || 'Working independently on your request.', 'hint'));
+        if (task.engine || task.helper) nodes.push(element('p', task.assignment || 'Working independently on your request.', 'hint'));
         else if (task.active && connected && task.state === 'running' && !(task.steps || []).some(step => step.state === 'running')) nodes.push(element('p', 'Thinking it through…', 'task-thinking hint'));
         else if (!steps.childNodes.length) nodes.push(element('p', 'No steps recorded yet.', 'hint'));
         if (task.model) nodes.push(element('p', task.model, 'hint'));

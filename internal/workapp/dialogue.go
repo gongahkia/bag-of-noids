@@ -21,6 +21,7 @@ import (
 // conversation text is context, never replay, tool results or approval grants.
 type ConversationInput struct {
 	WorkToolHint     string                        `json:"-"`
+	Noid             string                        `json:"-"` // who does the work, from the routing decision
 	TurnID           string                        `json:"-"`
 	PreferSteering   bool                          `json:"prefer_steering,omitempty"`
 	ConversationID   string                        `json:"conversation_id,omitempty"`
@@ -456,6 +457,7 @@ func (m Model) startConversationRoute() (tea.Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.dialogueCancel = cancel
 	request := workrun.ConversationRequest{ReplyToTaskID: input.RunOptions.ReplyToTaskID, Text: turn.Text, Recent: input.Recent, Tasks: m.conversationTasks(), HasFiles: len(input.RunOptions.Uploads) > 0 || len(input.RunOptions.Attachments) > 0 || input.RunOptions.ReplyToUpdateID != "", PlanFirst: input.RunOptions.PlanFirst, CanStart: m.dialogueCanStart, CanWork: m.config.Run != nil && (m.dialogueCanStart || m.running) && len(m.queue) < 16}
+	request.Noids = m.conversationNoids()
 	request.AcknowledgementBlocked = input.RunOptions.RefreshSource || m.acknowledgementBlocked() || !workrun.AcknowledgementContextSafe(input.TaskContext, input.Recent)
 	input.ConversationID, input.BeforeSequence, input.BeforeTime = m.conversation, turn.Sequence, turn.CreatedAt
 	if request.ReplyToTaskID != "" {
@@ -705,6 +707,23 @@ func (m Model) canQuickAcknowledge(request BridgeUploadSubmission, text string) 
 	options := m.submissionOptions()
 	_, ok := workrun.QuickAcknowledgement(workrun.ConversationRequest{Text: text, Recent: m.conversationRecent(), Tasks: m.conversationTasks(), HasFiles: len(request.Files) > 0 || len(options.Attachments) > 0 || request.ReplyToUpdateID != "" || request.ReplyToTaskID != "", PlanFirst: request.PlanFirst, AcknowledgementBlocked: options.RefreshSource || m.acknowledgementBlocked()})
 	return m.conversationAvailable() && ok
+}
+
+// The person's noids, read afresh so one made a moment ago can take work.
+func (m Model) conversationNoids() []workrun.ConversationNoid {
+	if m.config.SessionStore == nil {
+		return nil
+	}
+	store, err := m.config.SessionStore.Noids()
+	if err != nil {
+		return nil
+	}
+	list, _ := store.List()
+	var result []workrun.ConversationNoid
+	for _, noid := range list {
+		result = append(result, workrun.ConversationNoid{ID: noid.ID, Name: noid.Name, Purpose: noid.Purpose})
+	}
+	return result
 }
 
 func (m Model) taskDisplayTitle(id, fallback string) string {

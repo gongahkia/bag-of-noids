@@ -1,0 +1,28 @@
+# More than one noid
+
+The noid above the main chat is still the assistant, and that chat is still the
+one place to talk. A person can also make noids of their own: a name, what it is
+for, optional standing instructions and a look (`internal/noids`, saved in
+`noids.json` in the private data folder, at most 24).
+
+**Making one.** Settings → Noids lists them, with Research, Audit and Schedule
+as ideas to add with one press. Everything on a noid's page saves as it is
+changed. In chat, "make me a noid that…" uses topic `noids` and setting `noid`;
+words the model wrote are shown for review first, a change of look is not.
+
+**Giving it work.** When there are noids, the model that routes each message is
+told their names and purposes and may answer with one of their ids for new work.
+Nothing matches wording. A noid it invents, or one on a plain reply, is ignored
+and the request goes ahead without one. The choice is kept in the message's
+saved decision, so the task, its follow-ups and a task resumed after a restart
+stay with the same noid. Removing a noid leaves its past tasks in place.
+
+**Sub-noids.** A task can start helpers (`start_agent`, `delegate_agents`), and
+the person's other noids are among them. As a helper a noid only reads and
+reports back. A task can also make a helper for one job with `create_agent`.
+Helpers do not start helpers of their own, and a task's limits (eight in all,
+three at once) and token budget cover them together. Each has a noid of its own
+in the activity list.
+
+**What a noid cannot do.** Its words are guidance added to the task's prompt.
+They never add tools, accounts, permission or approvals.

@@ -1378,9 +1378,9 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	var system string
 	var initialTools []string
 	if len(team) > 0 {
-		system = teamSynthesisSystem + knowledgeStatus.prompt()
+		system = teamSynthesisSystem + knowledgeStatus.prompt() + noidPrompt(request)
 	} else {
-		system, initialTools = workBootstrap(request, initial, surface, agent.ContextFor(e.Model), e.DeferredTools, knowledgeStatus.prompt()+sourceNotice)
+		system, initialTools = workBootstrap(request, initial, surface, agent.ContextFor(e.Model), e.DeferredTools, knowledgeStatus.prompt()+noidPrompt(request)+sourceNotice)
 	}
 	if request.FollowLiveFileEdit && len(retainedFiles.refs) == 1 {
 		system += retainedFiles.prompt()

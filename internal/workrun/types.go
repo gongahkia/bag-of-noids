@@ -84,6 +84,7 @@ type Request struct {
 	OriginConversationID string `json:"-"`
 	ConversationContext  string
 	ToolHint             string             `json:",omitempty"` // advisory startup ordering
+	NoidID               string             `json:"-"`          // one of the person's noids; guidance only
 	TaskPlan             *TaskPlanReference `json:",omitempty"`
 	reviewedPlan         *worksession.TaskPlan
 	ExternalAgents       []cliagent.Config

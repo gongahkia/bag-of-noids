@@ -65,9 +65,10 @@ export function chatMenu({ request, open, rename, tasksOnly = false, inactiveOnl
       const wrapper = element('div', undefined, 'chat-item');
       wrapper.dataset.chat = item.id;
       const row = element('button', undefined, 'quiet chat-row'); row.type = 'button';
-      if (tasksOnly) row.append(taskNoid(item.id, { look: item.look }));
+      if (tasksOnly) row.append(taskNoid(item.id, { look: item.noid?.look }));
       if (item.pinned) row.append(icon('bookmark'));
       const text = element('span'); text.append(element('span', item.title || 'Retained work', 'chat-title'));
+      if (tasksOnly && item.noid) text.append(element('small', item.noid.name, 'hint'));
       if (query && item.snippet) text.append(element('small', item.snippet, 'chat-snippet hint'));
       row.append(text);
       if (item.archived) row.append(element('small', 'Archived', 'hint'));

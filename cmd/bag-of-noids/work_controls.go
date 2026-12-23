@@ -30,6 +30,8 @@ func workControlsWithConnections(stateDir string, connections *connectionControl
 			return routineControl(ctx, stateDir, action, args)
 		case "extensions":
 			return extensionControl(ctx, stateDir, action, args)
+		case "noids":
+			return noidsControl(ctx, stateDir, action, args)
 		case "basket":
 			return basketControl(ctx, stateDir, action, args)
 		case "check-timing":

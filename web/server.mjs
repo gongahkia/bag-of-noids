@@ -243,7 +243,7 @@ function projection(host, corrections, raised, avatar) {
     followups: state?.primary ? raised?.current() : undefined,
     state: state && {
       conversation_id: state.conversation_id, title: state.title, recent: state.recent_conversations,
-      primary: state.primary, primary_conversation_id: state.primary_conversation_id, task_thread: !!state.dialogue_task?.parent_id,
+      primary: state.primary, primary_conversation_id: state.primary_conversation_id, task_thread: !!state.dialogue_task?.parent_id, noid: state.dialogue_task?.noid,
       source: state.source,
       recentId: state.recent_id, recentIssue: state.recent_issue, provider: state.provider, model: state.model,
       messages: state.messages, dialogue: state.dialogue, peers: state.dialogue_peers,
@@ -867,7 +867,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         const items = (result.page?.items || []).map(item => {
           const selection = randomUUID();
           chatSelections.set(selection, { owner, context, id: item.id, version: item.version, query, tasksOnly: body.tasksOnly === true, after: body.after || '' });
-          return { id: item.id, title: item.title, snippet: item.snippet, match: item.match, pinned: item.pinned, archived: item.archived, updated_at: item.updated_at, selection };
+          return { id: item.id, title: item.title, snippet: item.snippet, match: item.match, pinned: item.pinned, archived: item.archived, updated_at: item.updated_at, noid: item.noid, selection };
         });
         while (chatSelections.size > 10000) chatSelections.delete(chatSelections.keys().next().value);
         return { items, next: result.page?.next || '', incomplete: !!result.page?.incomplete, skipped: result.page?.skipped || 0 };

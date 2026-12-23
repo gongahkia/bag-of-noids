@@ -204,6 +204,7 @@ func (e Executor) subagentTools(ctx context.Context, request Request, work works
 		options.ProfileIssue = "Saved specialist profiles could not be loaded; built-in and task-specific agents remain available."
 		options.Profiles = nil
 	}
+	options.Profiles = append(options.Profiles, noidHelpers(request, options.Profiles)...)
 	options.ListProfiles = profileStore.List
 	if request.ForegroundApp {
 		if request.ApproveAppChange != nil && request.ScheduledJobID == "" {

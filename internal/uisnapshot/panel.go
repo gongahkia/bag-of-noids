@@ -86,6 +86,8 @@ type Row struct {
 	Input      *Input  `json:"input,omitempty"`
 	Pinned     bool    `json:"pinned,omitempty"`
 	Archived   bool    `json:"archived,omitempty"`
+	// Look draws the row's noid (web/public/noid-look.mjs).
+	Look map[string]string `json:"look,omitempty"`
 }
 
 // Input describes an editable field without exposing secrets. Value is empty
