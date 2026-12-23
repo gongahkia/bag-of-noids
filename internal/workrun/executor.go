@@ -349,6 +349,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	refreshProject := request.RefreshSource
 	var conversation worksession.Conversation
 	var sourceSnapshot, previousSnapshot snapshot.Manifest
+	var staleSource string
 	if request.ConversationID != "" {
 		conversation, err = sessions.Load(request.ConversationID)
 		if err != nil {
@@ -412,6 +413,17 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 				}
 			}
 			sourceSnapshot, err = snapshot.Open(request.StateDir, snapshotID)
+			// A follow-up reads the folder as it is now, not as the last reply
+			// saw it. An older reply picked as the parent, an approved plan and
+			// a resumed task keep the files they were made with.
+			if err == nil && request.SnapshotID == "" && request.reviewedPlan == nil && request.ParentRevisionID == conversation.HeadRevision {
+				var fresh snapshot.Manifest
+				fresh, staleSource = refreshIfChanged(sourceSnapshot, request.StateDir, request.SnapshotOptions, now)
+				if fresh.ID != "" {
+					previousSnapshot, sourceSnapshot = sourceSnapshot, fresh
+					request.RefreshSource = true
+				}
+			}
 		}
 	} else if request.SnapshotID != "" {
 		sourceSnapshot, err = snapshot.Open(request.StateDir, request.SnapshotID)
@@ -504,7 +516,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if len(request.OriginalFiles) > 0 {
 		surface = append(surface, tools.ListInputFiles{Files: selectedInputs.Files()})
 	}
-	var sourceNotice string
+	sourceNotice := staleSource
 	if request.reviewedPlan == nil && len(team) == 0 && parent.SnapshotID != "" && parent.SnapshotID != sourceSnapshot.ID {
 		if previousSnapshot.ID == "" {
 			// A resumed turn reopens its own capture instead of taking a new one.

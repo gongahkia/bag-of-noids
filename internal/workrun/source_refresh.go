@@ -2,11 +2,30 @@ package workrun
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/gongahkia/hot-cross-buns/internal/agent"
 	"github.com/gongahkia/hot-cross-buns/internal/snapshot"
 	"github.com/gongahkia/hot-cross-buns/internal/tools"
 )
+
+// refreshIfChanged takes a new copy of a chat's folder when the folder changed
+// since the last copy. When it can't, the earlier copy stays in use and the
+// notice says so, so an old reading is never passed off as current.
+func refreshIfChanged(current snapshot.Manifest, stateDir string, options snapshot.Options, now func() time.Time) (snapshot.Manifest, string) {
+	changed, err := snapshot.Changed(current, options)
+	if err == nil && !changed {
+		return snapshot.Manifest{}, ""
+	}
+	if err == nil {
+		options.Now = now
+		var fresh snapshot.Manifest
+		if fresh, err = snapshot.Create(current.SourcePath, stateDir, options); err == nil {
+			return fresh, ""
+		}
+	}
+	return snapshot.Manifest{}, "\nThe source folder could not be read again, so source/ holds the copy from " + current.CreatedAt.UTC().Format(time.RFC3339) + ". It may be out of date; say so if the answer depends on it."
+}
 
 // Compare frozen bytes at the revision boundary. Only a scoped list_files
 // result can reveal a path. A missing entry might now be excluded.

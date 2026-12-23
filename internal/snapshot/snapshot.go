@@ -228,6 +228,62 @@ func Create(source, stateDir string, options Options) (Manifest, error) {
 	return manifest, nil
 }
 
+// Changed reports whether the folder a snapshot was taken from now differs from
+// it: a file added, removed, or with another size or modification time. It
+// reads no file contents, so it is cheap enough to ask before every reply.
+func Changed(manifest Manifest, options Options) (bool, error) {
+	root := manifest.SourcePath
+	if info, err := os.Stat(root); err != nil {
+		return false, fmt.Errorf("check snapshot source: %w", err)
+	} else if !info.IsDir() {
+		return false, errors.New("snapshot source must be a directory")
+	}
+	patterns := append([]string(nil), options.Excludes...)
+	patterns = append(patterns, readIgnoreFile(filepath.Join(root, ".hot-cross-bunsignore"))...)
+	known := make(map[string]Entry, len(manifest.Entries))
+	for _, entry := range manifest.Entries {
+		known[entry.Path] = entry
+	}
+	errChanged := errors.New("changed")
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		relative, err := filepath.Rel(root, path)
+		if err != nil || relative == "." {
+			return err
+		}
+		slash := filepath.ToSlash(relative)
+		if entry.IsDir() {
+			if _, excluded := excludedDirectories[entry.Name()]; excluded || matches(patterns, slash, true) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		// The same omissions as Create.
+		if !entry.Type().IsRegular() || secretName(entry.Name()) || matches(patterns, slash, false) {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		before, found := known[slash]
+		if !found || before.Bytes != info.Size() || !before.SourceModified.Equal(info.ModTime()) {
+			return errChanged
+		}
+		delete(known, slash)
+		return nil
+	})
+	if errors.Is(err, errChanged) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check snapshot source: %w", err)
+	}
+	return len(known) > 0, nil
+}
+
 // Open validates a retained snapshot and returns its materialized read-only tree.
 func Open(stateDir, id string) (Manifest, error) {
 	if !strings.HasPrefix(id, "snap-") || strings.ContainsAny(id, `/\\`) {

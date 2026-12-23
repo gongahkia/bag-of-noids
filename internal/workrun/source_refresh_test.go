@@ -127,3 +127,53 @@ func TestSourceRefreshKeepsOldPathsAndChangedFoldersOutOfInstructions(t *testing
 		t.Errorf("missing or overdisclosing removal notice: %q", hint)
 	}
 }
+
+// A follow-up reads the folder as it is now without being asked to refresh,
+// and keeps the same copy when nothing changed.
+func TestFollowUpReadsEditedFiles(t *testing.T) {
+	state, source := t.TempDir(), t.TempDir()
+	path := filepath.Join(source, "news.txt")
+	if err := os.WriteFile(path, []byte("Friday"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(conversation string) (Outcome, *scriptedModel) {
+		t.Helper()
+		model := &scriptedModel{turns: []agent.Turn{
+			{ToolCalls: []agent.ToolCall{{ID: "read", Name: "read_file", Arguments: json.RawMessage(`{"path":"source/news.txt"}`)}}},
+			{Text: "Done."},
+		}}
+		outcome, err := (Service{Executor: Executor{StateDir: state, Model: model}}).Execute(t.Context(), Request{SourcePath: source, ConversationID: conversation,
+			Objective: "What does the notice say?", Mode: action.Inspect, Contract: artifact.InspectionContract(), MaxSteps: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return outcome, model
+	}
+	first, _ := ask("")
+	same, _ := ask(first.ConversationID)
+	if same.SnapshotID != first.SnapshotID {
+		t.Fatal("an unchanged folder was copied again")
+	}
+	if err := os.WriteFile(path, []byte("Moved to Monday"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	edited, model := ask(first.ConversationID)
+	if edited.SnapshotID == first.SnapshotID {
+		t.Fatal("the follow-up kept the old copy")
+	}
+	last := model.requests[len(model.requests)-1].Messages
+	if !strings.Contains(last[len(last)-1].Content, "Moved to Monday") {
+		t.Fatalf("the follow-up read an old file: %s", last[len(last)-1].Content)
+	}
+	if !strings.Contains(model.requests[0].System, "1 changed") {
+		t.Fatal("the model was not told the folder changed")
+	}
+	// The folder is gone: the last copy still answers, and says it may be old.
+	if err := os.RemoveAll(source); err != nil {
+		t.Fatal(err)
+	}
+	gone, model := ask(first.ConversationID)
+	if gone.SnapshotID != edited.SnapshotID || !strings.Contains(model.requests[0].System, "may be out of date") {
+		t.Fatal("a missing folder was not reported")
+	}
+}
