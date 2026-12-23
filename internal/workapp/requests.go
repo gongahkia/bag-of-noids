@@ -201,6 +201,24 @@ func (m *Model) regrant(index int, review *BridgeBrowserReview) error {
 	return nil
 }
 
+// rebindAccess lets the task run with the access regrant saved; without it the
+// store refuses a task whose settings differ from the ones it started with.
+func (m *Model) rebindAccess(id string) error {
+	if !m.retainsRequests() {
+		return nil
+	}
+	j := copyRequests(m.requests)
+	for i := range j.Requests {
+		if j.Requests[i].ID == id {
+			if err := j.Requests[i].RebindOptions(); err != nil {
+				return err
+			}
+			return m.saveRequests(j)
+		}
+	}
+	return errors.New("the interrupted request is no longer saved")
+}
+
 func (m *Model) retainStopRequest() {
 	if m.activeRequest == "" || !m.retainsRequests() {
 		return

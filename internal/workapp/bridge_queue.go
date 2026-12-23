@@ -194,6 +194,10 @@ func (m Model) ApplyBridgeQueue(action BridgeQueueAction) (tea.Model, tea.Cmd) {
 					m.queue = priorQueue
 					return fail(err.Error())
 				}
+				if err := m.rebindAccess(m.queue[index].requestID); err != nil {
+					m.queue = priorQueue
+					return fail(err.Error())
+				}
 			}
 		}
 		m.queue[index].options.ResumeCheckpoint = action.Action == "resume"

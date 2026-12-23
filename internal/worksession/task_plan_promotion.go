@@ -14,6 +14,20 @@ func (s Store) ExecutionBoundary(id string, r Request) (PlanBinding, error) {
 	}
 	return newTaskPlan(c, r, nil, PlanBudget{}).Binding, nil
 }
+
+// RebindOptions records that the person has just reviewed new browser or
+// computer access for an interrupted request. Where the task started, and its
+// text, stay bound as they were.
+func (r *Request) RebindOptions() error {
+	if r.State != "interrupted" || r.Plan != nil || r.ExecutionBoundary == nil {
+		return errors.New("only an interrupted request can take new access")
+	}
+	boundary := *r.ExecutionBoundary
+	boundary.OptionsSHA256 = optionsHash(r.Options)
+	r.ExecutionBoundary = &boundary
+	return nil
+}
+
 func promotePlanOptions(before json.RawMessage) (json.RawMessage, error) {
 	validated, _, _, err := mergePlanInputs(before, nil, nil)
 	if err != nil {
