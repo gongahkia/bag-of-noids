@@ -24,6 +24,8 @@ import { taskConversations, composerProgress, composerTask } from "./task-inspec
 import { scheduledPane } from './scheduled.mjs';
 import { pluginScreens } from './plugin-screens.mjs';
 import { applyWindowLook } from './window-look.mjs';
+import { shineOnCopy } from './copy-shine.mjs';
+shineOnCopy();
 import { reviewQueue } from './review-queue.mjs';
 import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';

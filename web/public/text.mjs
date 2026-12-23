@@ -1,5 +1,6 @@
 import { marked, DOMPurify, highlight } from "/vendor/render-deps.mjs";
 import { icon } from './icons.mjs';
+import { shineOver } from './copy-shine.mjs';
 import { localAppURL } from './local-url.mjs';
 
 export function element(tag, text, className) {
@@ -105,7 +106,7 @@ export function copyTextButton(label, readSource, showSource) {
         navigator.clipboard.writeText(code.textContent),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Clipboard unavailable")), 1200); }),
       ]);
-      copyState('check', 'Copied');
+      copyState('check', 'Copied'); shineOver(code);
     } catch {
       if (readSource() !== code) { copyState('copy', 'Copy'); return; }
       showSource?.();
@@ -352,7 +353,7 @@ export function responseCopy(read) {
   tools.append(copy, status);
   copy.addEventListener('click', async () => {
     const text = read(); copy.disabled = true;
-    try { await navigator.clipboard.writeText(text); copy.replaceChildren(icon('check')); copy.title = 'Copied'; status.textContent = 'Response copied'; tools.querySelector('textarea')?.remove(); }
+    try { await navigator.clipboard.writeText(text); copy.replaceChildren(icon('check')); copy.title = 'Copied'; status.textContent = 'Response copied'; shineOver(tools.previousElementSibling); tools.querySelector('textarea')?.remove(); }
     catch {
       let fallback = tools.querySelector('textarea');
       if (!fallback) { fallback = element('textarea'); fallback.readOnly = true; fallback.setAttribute('aria-label', 'Response source to copy'); tools.append(fallback); }

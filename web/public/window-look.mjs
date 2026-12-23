@@ -10,4 +10,5 @@ export function applyWindowLook(settings = {}, root = document.documentElement) 
   set('font-size', SIZES[chosen.text_size]);
   set('--measure', WIDTHS[chosen.width]);
   root.toggleAttribute('data-still-send', chosen.send_motion === false);
+  root.toggleAttribute('data-still-copy', chosen.copy_shine === false);
 }

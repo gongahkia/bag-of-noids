@@ -24,6 +24,7 @@ export function sidePanelNoid({ slot, send }) {
   };
   const ready = import('./vendor/noid.js').then(loaded => {
     module = loaded;
+    module.shineOnCopy();
     const svg = module.noidElement();
     button.replaceChildren(svg);
     noid = module.mountNoid(svg, { look: look || module.DEFAULT_LOOK, mood, motion });
