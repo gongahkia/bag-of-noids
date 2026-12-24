@@ -4,9 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { COLORS, DEFAULT_LOOK, lookFor, lookKey, MOODS, moodFor, normalLook } from '../public/noid-look.mjs';
-import { inRing, LINES, linePoints, trace } from '../public/noid-lines.mjs';
+import { LINES, linePoints, trace } from '../public/noid-lines.mjs';
 import { drawing, noidMarkup, pose, STILL } from '../public/noid.mjs';
-import { encodeGif } from '../public/gif.mjs';
 import { chatControl } from '../public/chat-controls.mjs';
 import { avatarSettings, ICON_SIZES, validIcon } from '../avatar-settings.mjs';
 
@@ -62,36 +61,6 @@ test('noids differ in every mood, and helpers circle the noid', () => {
   assert.deepEqual([0, 1, 3, 20].map(dots), [0, 1, 3, 9]);
 });
 
-// Reads a GIF back, so the writer is checked against the format and not itself.
-function decodeGif(bytes) {
-  let at = 13 + 768; const palette = bytes.slice(13, at), frames = [];
-  while (bytes[at] !== 0x3b) {
-    if (bytes[at] === 0x21) { at += 2; while (bytes[at]) at += bytes[at] + 1; at++; continue; }
-    assert.equal(bytes[at], 0x2c); at += 10; assert.equal(bytes[at++], 8);
-    const data = []; while (bytes[at]) { data.push(...bytes.slice(at + 1, at + 1 + bytes[at])); at += bytes[at] + 1; } at++;
-    let codes, width, previous, bit = 0; const pixels = [], reset = () => { codes = Array.from({ length: 258 }, (_, i) => [i]); width = 9; previous = undefined; }; reset();
-    for (;;) {
-      let code = 0; for (let i = 0; i < width; i++, bit++) code |= (data[bit >> 3] >> (bit & 7) & 1) << i;
-      if (code === 256) { reset(); continue; } if (code === 257) break;
-      const entry = codes[code] || [...previous, previous[0]];
-      pixels.push(...entry); if (previous && codes.length < 4096) codes.push([...previous, entry[0]]);
-      previous = entry; if (codes.length === 1 << width && width < 12) width++;
-    }
-    frames.push(pixels);
-  }
-  return { frames, palette };
-}
-test('a GIF holds the frames it was given', () => {
-  const size = 90, colours = [[250, 100, 60], [20, 20, 30], [255, 255, 255], [60, 110, 250]];
-  // Enough change from pixel to pixel to fill the code table more than once.
-  const make = seed => { const data = new Uint8ClampedArray(size * size * 4); let state = seed; for (let i = 0; i < size * size; i++) { state = Math.imul(state, 1103515245) + 12345 >>> 0; data.set([...colours[state >>> 16 & 3], 255], i * 4); } return data; };
-  const images = [make(1), make(2)], bytes = encodeGif(images, size, size, 8);
-  assert.equal(Buffer.from(bytes.slice(0, 6)).toString(), 'GIF89a');
-  const { frames, palette } = decodeGif(bytes);
-  assert.equal(frames.length, 2);
-  frames.forEach((pixels, f) => { assert.equal(pixels.length, size * size); for (let i = 0; i < pixels.length; i++) for (let c = 0; c < 3; c++) if (palette[pixels[i] * 3 + c] !== images[f][i * 4 + c]) assert.fail(`frame ${f} pixel ${i}`); });
-});
-
 test('the mood follows what the app is doing', () => {
   const tool = (name, state = 'running') => ({ entries: [{ kind: 'tool', tool: name, state }] });
   assert.equal(moodFor({}), 'idle');
@@ -133,7 +102,7 @@ test('the noid turns into what it is called, or what it is said to be', async t 
   const first = settings.redraw(); await until(() => asked.length === 1);
   assert.equal(settings.status(), 'drawing'); assert.equal(settings.current().line, DEFAULT_LOOK.line, 'the old drawing stays meanwhile');
   waiting[0].resolve(fox); await first;
-  assert.deepEqual(settings.current(), { points: fox.points, round: true, color: fox.color, reason: fox.reason, name: 'Foxy' });
+  assert.deepEqual(settings.current(), { points: fox.points, color: fox.color, reason: fox.reason, name: 'Foxy' });
   await settings.redraw(); assert.equal(asked.length, 1, 'already drawn');
 
   // What it is wins over its name, and a newer wish wins over one still being drawn.
@@ -149,12 +118,14 @@ test('the noid turns into what it is called, or what it is said to be', async t 
   assert.deepEqual(again.current(), DEFAULT_LOOK);
 });
 
-test("the person's own noid is a circle whose line runs on into its drawing", () => {
-  const points = inRing(linePoints(own)), edge = points.slice(0, 25);
-  assert.ok(edge.every(point => Math.abs(Math.hypot(point.x - 50, point.y - 50) - 46) < .01));
-  assert.ok(points.slice(25).every(point => Math.hypot(point.x - 50, point.y - 50) <= 37.01));
-  assert.notEqual(lookKey({ points: own, color: '#c8202f' }), lookKey({ points: own, color: '#c8202f', round: true }));
-  assert.doesNotMatch(noidMarkup({ points: own, round: true }), /NaN/);
+test('a noid drawn when there was a circle round it is drawn again', async t => {
+  const file = join(await folder(t), 'avatar.json'), asked = [];
+  await writeFile(file, JSON.stringify({ version: 3, look: { points: own, round: true, color: '#c8202f', reason: 'a ball', name: 'Ball' }, drawn: 'Ball', icon: { for: '', version: 0 } }));
+  const settings = avatarSettings(file, { draw: async words => { asked.push(words); return { points: '10 80, 50 10!, 90 80, 10 80', color: '#c4460b', reason: 'a ball' }; } });
+  await settings.ready();
+  assert.deepEqual(settings.current(), { points: own, color: '#c8202f', reason: 'a ball', name: 'Ball' });
+  await settings.redraw(); await settings.redraw();
+  assert.deepEqual(asked, [{ name: 'Ball', about: '' }]); assert.equal(settings.current().color, '#c4460b');
 });
 
 test('a bread from before the rename becomes a noid and keeps the name it was given', async t => {

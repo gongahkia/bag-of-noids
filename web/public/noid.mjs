@@ -4,7 +4,7 @@
 // seamless GIF. A live noid eases from one pose to the next, which is why it
 // melts between moods, and from an old line into a new one.
 import { hashText, normalLook, pointsOf } from './noid-look.mjs';
-import { inRing, linePoints, trace } from './noid-lines.mjs';
+import { linePoints, trace } from './noid-lines.mjs';
 
 export const LOOP = 4;
 // The moment shown when a noid does not move; every way of moving has its whole
@@ -21,11 +21,11 @@ const mix = (from, to, amount) => from + (to - from) * amount;
 // it calls from, how many petals it opens when done and which way it turns.
 const kept = new Map(), GAITS = ['float', 'sway', 'pulse', 'ripple', 'draw'];
 function lineOf(look) {
-  const text = pointsOf(look) + (look.round ? 'o' : '');
+  const text = pointsOf(look);
   if (!kept.has(text)) {
     if (kept.size > 200) kept.clear();
     const hash = hashText(text), points = linePoints(pointsOf(look));
-    kept.set(text, { places: trace(look.round ? inRing(points) : points, COUNT, REACH), gait: GAITS[hash % GAITS.length], sides: 3 + (hash >>> 4) % 6, petals: 3 + (hash >>> 9) % 7, turns: hash >>> 14 & 1 ? 1 : -1 });
+    kept.set(text, { places: trace(points, COUNT, REACH), gait: GAITS[hash % GAITS.length], sides: 3 + (hash >>> 4) % 6, petals: 3 + (hash >>> 9) % 7, turns: hash >>> 14 & 1 ? 1 : -1 });
   }
   return kept.get(text);
 }
@@ -94,8 +94,7 @@ export function blend(from, to, amount) {
 
 // One instant as a plain tree of [tag, attributes, children], for both the live
 // SVG and the text of a still. `ink` draws it in another colour, on a tile.
-export function drawing(look, at, { weight: wanted = WEIGHT, ink = look.color } = {}) {
-  const weight = look.round ? wanted * .8 : wanted; // a circle and a drawing inside it need the room
+export function drawing(look, at, { weight = WEIGHT, ink = look.color } = {}) {
   const color = blend(ink, '#a9a6a0', ink === look.color ? at.fade : 0);
   let path = '';
   for (let i = 0; i < at.points.length; i += 2) path += (i ? 'L' : 'M') + n(at.points[i]) + ' ' + n(at.points[i + 1]);
@@ -216,25 +215,15 @@ async function paintInto(context, markup, size) {
   await image.decode();
   context.clearRect(0, 0, size, size); context.drawImage(image, 0, 0, size, size);
 }
-const canvasOf = (size, options) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = size; return { canvas, context: canvas.getContext('2d', options) }; };
 // The noid in white on a tile of its colour: big icons keep inside the part
 // phones leave when they crop, small ones have rounded corners and a thick line.
 export async function noidIcons(look, sizes = [512, 192, 32]) {
   const icons = {};
   for (const size of sizes) {
-    const { canvas, context } = canvasOf(size), big = size >= 100;
+    const canvas = document.createElement('canvas'), context = canvas.getContext('2d'), big = size >= 100;
+    canvas.width = canvas.height = size;
     await paintInto(context, noidMarkup(look, { size, tile: true, round: big ? 0 : 24, scale: big ? .8 : .94, weight: big ? 5.4 : 9 }), size);
     icons[size] = await new Promise((done, fail) => canvas.toBlob(blob => blob ? done(blob) : fail(new Error('The icon could not be drawn.')), 'image/png'));
   }
   return icons;
-}
-// One loop of a mood as a GIF.
-export async function noidGif(look, { mood = 'idle', size = 320, frames = 50, helpers = 0 } = {}) {
-  const { encodeGif } = await import('./gif.mjs');
-  const { context } = canvasOf(size, { willReadFrequently: true }), images = [];
-  for (let i = 0; i < frames; i++) {
-    await paintInto(context, noidMarkup(look, { mood, phase: i / frames, size, tile: true, scale: .86, helpers }), size);
-    images.push(context.getImageData(0, 0, size, size).data);
-  }
-  return new Blob([encodeGif(images, size, size, Math.round(LOOP * 100 / frames))], { type: 'image/gif' });
 }

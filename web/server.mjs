@@ -68,7 +68,6 @@ const assets = new Map([
   ['/noid-lines.mjs', ['noid-lines.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-avatar.mjs', ['noid-avatar.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-dialog.mjs', ['noid-dialog.mjs', 'text/javascript; charset=utf-8']],
-  ['/gif.mjs', ['gif.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.mjs', ['../../browser-extension/activity.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],

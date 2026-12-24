@@ -8,10 +8,10 @@ out what the app is doing.
 ## Yours becomes what you call it
 
 The noid over the chat turns into whatever its name brings to mind: call it
-Breadsworth and it becomes a loaf. Clicking it opens **Your noid**, where **What
-it is** says so outright ("a red fox"); that wins over the name. The chat can set
-both. It is always a circle: the line goes round once and runs on inside, into
-the drawing (`inRing` in `web/public/noid-lines.mjs`).
+Breadsworth and it becomes a loaf. Clicking it opens **Your noid**, where it can be
+renamed. In the chat a person can also say outright what it is ("a red fox");
+that wins until they rename it. It takes the shape of the thing: a loaf is
+loaf-shaped, and only something round is round.
 
 The chat model draws it and picks the colour from the app's own, which takes up
 to a minute. The old drawing stays until then, and for as long as no model
@@ -21,15 +21,14 @@ answers; it is tried again when the app starts or the words change.
 
 ## What is fixed
 
-One line, one of eleven colours, the circle round yours and how they move are part of
+One line, one of eleven colours and how they move are part of
 the app, not settings. There are no pickers for them, no plugin changes them,
 and when someone asks for more in the chat, the chat says it cannot be done
 (`ownLook` and `lookFixed` in `cmd/bag-of-noids/work_noid_line.go`). The noids a
 person makes are drawn from their purpose; name, purpose and instructions can
 be changed.
 
-**Your noid** also has a live preview and **Save as GIF**. Pressing the preview
-shows its next mood.
+**Your noid** also has a live preview. Pressing it shows the next mood.
 
 ## Which line a noid gets
 
@@ -57,8 +56,8 @@ comes from eleven that read well on the page and avoids those already in use.
 `web/public/noid.mjs` draws plain SVG; there is no model file and no library.
 `trace()` turns the points into 180 evenly spaced places along the stroke, and
 `pose()` works out where they are at one instant of a mood. Everything in it
-repeats exactly every four seconds, so any mood is also a seamless GIF
-(`web/public/gif.mjs`). A live noid eases from each pose to the next, so it
+repeats exactly every four seconds, so any mood
+loops without a seam. A live noid eases from each pose to the next, so it
 melts between moods.
 
 | Mood | When | What the line does |

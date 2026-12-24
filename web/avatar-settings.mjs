@@ -37,7 +37,7 @@ export function lookOptions() {
 // Before the app was renamed the character was a bread with a name of its own.
 const named = look => {
   const name = normalName(look?.name === 'Hot Cross Buns' ? undefined : look?.name);
-  return normalLook(look?.points ? { ...look, name, round: true } : { name, about: look?.about });
+  return normalLook(look?.points ? { ...look, name } : { name, about: look?.about });
 };
 // What its drawing is made from: what the person said it is, or else its name.
 const subject = look => look.about || (look.name === DEFAULT_LOOK.name ? '' : look.name);
@@ -46,12 +46,15 @@ const subject = look => look.about || (look.name === DEFAULT_LOOK.name ? '' : lo
 export function avatarSettings(file, { draw, changed = () => {} } = {}) {
   let look = { ...DEFAULT_LOOK }, drawn = '', drawing = '', failed = false, icon = { for: '', version: 0 }, ready;
   const iconFile = size => join(dirname(file), `avatar-${size}.png`);
-  const persist = () => file ? writeAtomic(file, JSON.stringify({ version: 3, look, drawn, icon })) : Promise.resolve();
+  const persist = () => file ? writeAtomic(file, JSON.stringify({ version: 4, look, drawn, icon })) : Promise.resolve();
   const load = async () => {
     if (!file) return;
     try {
       const saved = JSON.parse(await readFile(file, 'utf8'));
-      look = named(saved?.look); drawn = look.points && typeof saved.drawn === 'string' ? saved.drawn : '';
+      look = named(saved?.look);
+      // Before version 4 the app put a circle round the drawing, which was made
+      // without an outline of its own: it is drawn again.
+      drawn = look.points && saved.version >= 4 && typeof saved.drawn === 'string' ? saved.drawn : '';
       if (typeof saved?.icon?.for === 'string' && Number.isSafeInteger(saved.icon.version)) icon = { for: saved.icon.for.slice(0, 80), version: saved.icon.version };
     } catch {}
   };

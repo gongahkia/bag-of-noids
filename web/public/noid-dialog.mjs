@@ -1,9 +1,8 @@
-// The window for a noid: a large live preview, its name, what it is, and a
-// button that saves the preview as a GIF. The noid turns into what it is called or
-// said to be. Pressing the preview shows its next mood. Used by the app
+// The window for a noid: a large live preview and its name. The noid turns into
+// what it is called. Saying what it is instead is done in the chat. Pressing the preview shows its next mood. Used by the app
 // and the browser extension's side panel, so it brings its own small stylesheet.
-import { ABOUT_LENGTH, DEFAULT_LOOK, MOODS, MOOD_LABELS, NAME_LENGTH, normalLook } from './noid-look.mjs';
-import { mountNoid, noidElement, noidGif } from './noid.mjs';
+import { DEFAULT_LOOK, MOODS, MOOD_LABELS, NAME_LENGTH, normalLook } from './noid-look.mjs';
+import { mountNoid, noidElement } from './noid.mjs';
 
 const STYLE = `
 .noid-dialog { border: 0; border-radius: 1rem; padding: 0; width: min(26rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem);
@@ -17,15 +16,11 @@ const STYLE = `
 .noid-dialog .noid-stage span { font-size: .82rem; }
 .noid-dialog .noid-name-field { display: grid; gap: .35rem; font-size: .82rem; color: var(--muted, #706f6b); }
 .noid-dialog .noid-name-field input { font: inherit; font-size: .95rem; color: inherit; padding: .5rem .75rem; border-radius: .6rem; border: 1px solid var(--line, #ddd); background: var(--paper, #fff); }
-.noid-dialog :is(.noid-tool, .noid-gif) { display: inline-grid; place-items: center; height: 2.2rem; padding: 0 .75rem; border-radius: .6rem; cursor: pointer; font: inherit; font-size: .85rem;
+.noid-dialog .noid-tool { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: .6rem; cursor: pointer; font: inherit; font-size: .85rem;
   border: 1px solid var(--line, #ddd); background: var(--wash, #f7f7f5); color: inherit; }
-.noid-dialog .noid-tool { width: 2.2rem; padding: 0; }
 .noid-dialog .noid-tool svg { width: 1.1rem; height: 1.1rem; }
-.noid-dialog .noid-gif { justify-self: start; }
-.noid-dialog :is(.noid-tool, .noid-gif):hover:not(:disabled) { background: var(--paper, #fff); }
-.noid-dialog button:disabled { opacity: .5; cursor: default; }
+.noid-dialog .noid-tool:hover { background: var(--paper, #fff); }
 .noid-dialog button:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
-.noid-dialog .noid-hint { margin: 0; font-size: .82rem; color: var(--muted, #706f6b); }
 .noid-dialog .noid-issue { margin: 0; color: #a2422e; font-size: .85rem; }
 .noid-dialog .noid-issue:empty { display: none; }
 @media (max-width: 34rem) {
@@ -55,21 +50,17 @@ export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = g
   const issue = make(doc, 'p', { className: 'noid-issue' });
   issue.setAttribute('role', 'alert');
   const nameField = make(doc, 'input', { type: 'text', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
-  const aboutField = make(doc, 'input', { type: 'text', value: chosen.about || '', maxLength: ABOUT_LENGTH, placeholder: 'Whatever its name suggests', autocomplete: 'off' });
-  const hint = make(doc, 'p', { className: 'noid-hint' });
-  hint.setAttribute('aria-live', 'polite');
-  const explain = status => { hint.textContent = status === 'drawing' ? 'Turning into it…' : status === 'failed' ? 'It could not be drawn just now, so it stays as it was. Change a word to try again.' :
-    chosen.reason ? chosen.reason[0].toUpperCase() + chosen.reason.slice(1) + '.' : 'Every noid is one line.'; };
-  explain();
+  // Under the preview: its mood, or that it is being drawn.
+  let drawing = '';
+  const explain = () => { caption.textContent = drawing === 'drawing' ? 'Turning into it…' : drawing === 'failed' ? 'It could not be drawn just now' : MOOD_LABELS[mood]; };
+  caption.setAttribute('aria-live', 'polite');
   const tool = (label, innerHTML) => { const node = make(doc, 'button', { type: 'button', className: 'noid-tool', title: label, innerHTML }); node.setAttribute('aria-label', label); return node; };
   const closeButton = tool('Close', CLOSE);
-  const gif = make(doc, 'button', { type: 'button', className: 'noid-gif', textContent: 'Save as GIF' });
   const form = make(doc, 'form', { method: 'dialog' },
     make(doc, 'header', {}, make(doc, 'h2', { id: 'noid-dialog-title', textContent: title }), closeButton),
     stage,
     make(doc, 'label', { className: 'noid-name-field' }, 'Name', nameField),
-    make(doc, 'label', { className: 'noid-name-field' }, 'What it is', aboutField),
-    hint, gif, issue);
+    issue);
   dialog.append(form);
   doc.body.append(dialog);
 
@@ -87,31 +78,23 @@ export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = g
       });
       return saving;
     };
-    const words = () => [nameField.value, aboutField.value].join('\n');
-    let drawn = words();
-    // Drawing waits until the person has finished with a field.
-    const settle = () => { if (drawn === words()) return persist(); drawn = words(); return persist(true); };
-    for (const field of [nameField, aboutField]) {
-      field.addEventListener('input', () => {
-        chosen = normalLook({ ...chosen, name: nameField.value, about: aboutField.value });
-        clearTimeout(timer); timer = setTimeout(persist, 600);
-      });
-      field.addEventListener('change', () => void settle());
-    }
+    let drawn = nameField.value, about = chosen.about;
+    const words = () => ({ name: nameField.value, about: nameField.value === drawn ? about : '' });
+    // Drawing waits until the person has finished with the name.
+    const settle = () => { if (drawn === nameField.value) return persist(); drawn = nameField.value; about = ''; return persist(true); };
+    nameField.addEventListener('input', () => {
+      // A new name is what it becomes, whatever the chat was told it is.
+      chosen = normalLook({ ...chosen, ...words() });
+      clearTimeout(timer); timer = setTimeout(persist, 600);
+    });
+    nameField.addEventListener('change', () => void settle());
     watch?.((next, status) => {
-      chosen = normalLook({ ...next, name: nameField.value, about: aboutField.value });
-      preview.setLook(chosen); explain(status);
+      if (nameField.value === drawn) about = next.about;
+      chosen = normalLook({ ...next, ...words() });
+      preview.setLook(chosen); drawing = status; explain();
     });
-    stage.addEventListener('click', () => { mood = MOODS[(MOODS.indexOf(mood) + 1) % MOODS.length]; caption.textContent = MOOD_LABELS[mood]; preview.setMood(mood); preview.nudge(.5); });
-    gif.addEventListener('click', async () => {
-      gif.disabled = true; gif.textContent = 'Drawing…';
-      try {
-        const link = make(doc, 'a', { href: URL.createObjectURL(await noidGif(chosen, { mood })), download: `${chosen.name.replace(/[^\p{L}\p{N}]+/gu, '-') || 'noid'}-${mood}.gif` });
-        link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000); issue.textContent = '';
-      } catch { issue.textContent = 'The GIF could not be drawn. Try again.'; }
-      gif.disabled = false; gif.textContent = 'Save as GIF';
-    });
-    // Enter in a field is done with it rather than closing the window.
+    stage.addEventListener('click', () => { mood = MOODS[(MOODS.indexOf(mood) + 1) % MOODS.length]; explain(); preview.setMood(mood); preview.nudge(.5); });
+    // Enter in the field is done with it rather than closing the window.
     form.addEventListener('submit', event => { event.preventDefault(); void settle(); });
     let closing = false;
     const finish = async () => { if (closing) return; closing = true; watch?.(undefined); await settle(); preview.dispose(); dialog.remove(); resolve(result); };

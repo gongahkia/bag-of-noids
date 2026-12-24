@@ -10,7 +10,6 @@ on:
       - "browser-extension/**"
       - "web/browser-link.mjs"
       - "web/public/noid*.mjs"
-      - "web/public/gif.mjs"
       - "web/tests/browser-extension*.mjs"
       - ".github/workflows/extension-smoke.yml"
   pull_request:
@@ -18,7 +17,6 @@ on:
       - "browser-extension/**"
       - "web/browser-link.mjs"
       - "web/public/noid*.mjs"
-      - "web/public/gif.mjs"
       - "web/tests/browser-extension*.mjs"
       - ".github/workflows/extension-smoke.yml"
   workflow_dispatch:

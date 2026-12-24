@@ -2,7 +2,7 @@
 // stroke in one colour, moved by noid.mjs. That is the same for everyone and is
 // not a setting. What differs is which line: one of noid-lines.mjs, or one drawn
 // for the noid's job (cmd/bag-of-noids/work_noid_line.go). The noid over the chat
-// becomes what the person names it or says it is, inside a circle.
+// becomes what the person names it or says it is.
 import { LINES, linePoints, REASON_LENGTH } from './noid-lines.mjs';
 
 export const NAME_LENGTH = 24, ABOUT_LENGTH = 200;
@@ -23,7 +23,7 @@ const plain = (value, most) => typeof value === 'string' ? [...value.replace(/[<
 export function normalLook(look) {
   const value = look && typeof look === 'object' ? look : {}, own = linePoints(value.points) ? value.points : '';
   const preset = presets.get(value.line) || presets.get(DEFAULT_LOOK.line);
-  return { ...(own ? { points: own, ...(value.round === true ? { round: true } : {}) } : { line: preset.id }), color: typeof value.color === 'string' && hex.test(value.color) ? value.color.toLowerCase() : DEFAULT_LOOK.color,
+  return { ...(own ? { points: own } : { line: preset.id }), color: typeof value.color === 'string' && hex.test(value.color) ? value.color.toLowerCase() : DEFAULT_LOOK.color,
     reason: own ? plain(value.reason, REASON_LENGTH) : preset.reason, name: normalName(value.name), ...(plain(value.about, ABOUT_LENGTH) ? { about: plain(value.about, ABOUT_LENGTH) } : {}) };
 }
 export const pointsOf = look => look.points || presets.get(look.line).points;
