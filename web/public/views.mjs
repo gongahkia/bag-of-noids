@@ -93,25 +93,24 @@ export function devicesView(request, { browser, navigator } = {}) {
   const pairing = element('div', undefined, 'phone-pairing');
   const platform = platformName(navigator);
   const here = settingsRow({ glyph: 'laptop', title: 'This computer', detail: statusDot(['Active', platform].filter(Boolean).join(' · ')) });
-  settingsSection(box, 'This device', [here, toggle, steps, pairing],
-    'Phones reach Bag of Noids privately through Tailscale. Only devices you pair here can use it.');
+  settingsSection(box, 'This device', [here, toggle, steps, pairing]);
   const devices = settingsSection(box, 'Phones and computers');
   devices.classList.add('phone-devices');
-  const empty = element('p', 'No phones or browsers are paired yet.', 'settings-note');
+  const empty = element('p', 'No phones yet', 'hint pane-empty');
   devices.after(empty);
   let browserRow;
   if (browser) {
     browserRow = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Checking…', run: browser.open, label: 'Browser extension' });
     browser.status().then(state => {
-      browserRow.querySelector('small').replaceWith(state.paired ? statusDot(state.paused ? 'Connected · sharing paused' : 'Connected · Chromium', state.paused ? 'paused' : 'on') : element('small', 'Not connected. Get it and pair it in Browser sharing.'));
+      browserRow.querySelector('small').replaceWith(state.paired ? statusDot(state.paused ? 'Connected · sharing paused' : 'Connected', state.paused ? 'paused' : 'on') : element('small', 'Not connected'));
     }, () => { browserRow.querySelector('small').textContent = 'Browser sharing is not available here.'; });
   }
   const act = body => request(body).then(show, error => { hint.textContent = error.message; input.disabled = false; });
   function show(value) {
     input.checked = !!value.enabled; input.disabled = false;
     hint.textContent = value.enabled
-      ? (value.listening ? `Listening privately on this laptop (port ${value.listening}). Only paired devices can use it.` : 'On, but not listening yet.')
-      : 'Off. Bag of Noids is only reachable from this laptop.';
+      ? (value.listening ? 'Only phones you pair can connect.' : 'On, but not ready yet.')
+      : 'Use Bag of Noids from your phone.';
     steps.replaceChildren();
     pairing.replaceChildren();
     devices.replaceChildren();
@@ -119,9 +118,9 @@ export function devicesView(request, { browser, navigator } = {}) {
     if (value.enabled) {
       const command = element('code', `tailscale serve --bg ${value.listening || value.port}`);
       const run = element('li');
-      run.append('On this laptop, run ', command, ' ', copyTextButton('Copy the Tailscale command', () => command));
-      steps.append(element('li', 'Install Tailscale on this laptop and your phone, and sign in to both with the same account.'), run,
-        element('li', 'On your phone, open the https://…ts.net address Tailscale prints, then pair below.'));
+      run.append('On this computer, run ', command, ' ', copyTextButton('Copy the Tailscale command', () => command));
+      steps.append(element('li', 'Install Tailscale on this computer and your phone, and sign in to both with the same account.'), run,
+        element('li', 'On your phone, open the https://…ts.net address it shows, then choose Pair a phone here.'));
       if (value.pairing) {
         const code = element('p', undefined, 'phone-code');
         code.append(element('span', 'Code: '), element('strong', value.pairing.code));
@@ -156,14 +155,14 @@ export function devicesView(request, { browser, navigator } = {}) {
       }
       actions.append(remove);
       const body = element('div', undefined, 'settings-device-body');
-      body.append(element('small', 'Paired ' + (device.created ? new Date(device.created).toLocaleDateString() : '') + '. A share key lets an Apple Shortcut on this phone add to your draft.', 'hint'), actions);
+      body.append(element('small', 'A share key lets an Apple Shortcut on this phone add to your message.', 'hint'), actions);
       if (value.share_key && value.share_device === device.id) {
         // Shown this once; only its hash is kept.
         const key = element('code', value.share_key, 'phone-share-key');
         const shown = element('div', undefined, 'phone-share');
         const line = element('p');
         line.append(key, ' ', copyTextButton('Copy the share key', () => key));
-        shown.append(line, element('p', `Paste it into the Bag of Noids Shortcut on ${device.name}. It is shown only now. It can add to your draft and nothing else; Stop sharing turns it off.`, 'hint'));
+        shown.append(line, element('p', `Paste it into the Bag of Noids Shortcut on ${device.name}. You only see it once.`, 'hint'));
         body.append(shown);
         item.open = true;
       }
@@ -195,9 +194,9 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   if (!supported) { show(false, 'This browser cannot show notifications. On iPhone, add Bag of Noids to the Home Screen (Share → Add to Home Screen) and open it from there.'); return box; }
   // A failed registration has only the browser's own wording; say what to do.
   const ready = serviceWorker.register('/sw.js').then(() => serviceWorker.ready, () => { throw new Error('This browser could not set up notifications. Open Bag of Noids in Safari or Chrome on your phone (on iPhone, from its Home Screen icon) and try again.'); });
-  const offText = 'Off. Turn on to hear about finished tasks and reviews while the app is closed.';
+  const offText = 'Hear about finished tasks and anything that needs you.';
   ready.then(registration => registration.pushManager.getSubscription())
-    .then(existing => show(!!existing, existing ? 'On. Tasks that finish and actions that need review appear on this phone.' : offText),
+    .then(existing => show(!!existing, existing ? 'Finished tasks and anything that needs you.' : offText),
       error => { show(false, error.message); input.disabled = true; });
   input.addEventListener('change', async () => {
     input.disabled = true;
@@ -208,7 +207,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
         const { key } = await (await fetcher('/api/push')).json();
         const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         await save(subscription.toJSON());
-        show(true, 'On. Tasks that finish and actions that need review appear on this phone.');
+        show(true, 'Finished tasks and anything that needs you.');
       } else {
         await (await registration.pushManager.getSubscription())?.unsubscribe();
         await save(null);

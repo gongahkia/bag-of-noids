@@ -38,7 +38,7 @@ test('Settings shows a share key once, and shared text joins what is being typed
   await make.click();
   const key = (await page.locator('.phone-share-key').textContent({ timeout: 15000 })).trim();
   assert.match(key, /^hcbs_[A-Za-z0-9_-]{43}$/);
-  assert.match(await page.locator('.phone-share').innerText(), /shown only now/);
+  assert.match(await page.locator('.phone-share').innerText(), /only see it once/);
   await page.getByRole('button', { name: 'Stop sharing from Test phone' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'New share key for Test phone' }).count(), 1);
   await page.evaluate(() => document.querySelector('dialog#detail[open]')?.close());
