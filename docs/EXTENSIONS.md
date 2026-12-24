@@ -302,8 +302,8 @@ permissions. Each tool is exposed as `extension_<id>_<tool>`. Up to sixteen
 are listed up front, not deferred behind `discover_tools`; the rest are found
 on demand.
 
-A tool runs only when the user has allowed that exact tool of the installed
-bundle:
+Adding, updating or switching on an extension allows all its tools for that
+exact bundle. A tool the person set to ask runs only after a yes:
 
 - In foreground chat, the user sees an inline "Run extension tool" card with
   the exact arguments. The choices are Decline, Allow once and **Always allow
@@ -311,8 +311,9 @@ bundle:
 - Always allow saves a grant in
   `<state>/bag-of-noids/extension-permissions/permissions.json`. A grant
   names the extension id, the bundle SHA-256 and the tool. Any change to the
-  extension's files changes the hash, so the tool asks again. `update`,
-  `rollback`, `disable` and `remove` drop the extension's grants.
+  extension's files outside the app changes the hash, so the tool asks again.
+  `update` and `rollback` move the grants to the new bundle, leaving out tools
+  set to ask; `disable` and `remove` drop them.
 - Scheduled tasks and other background runs are offered only always-allowed
   tools. A tool that needs review is not offered there.
 
@@ -331,7 +332,7 @@ so adding or changing them changes the hash and drops always-allow grants.
 ```
 
 - **Network.** The list holds lowercase domain names, optionally with a
-  leading `*.` (subdomains only) or a `:port`. Without a port, 443 and 80 are
+  leading `*.` (subdomains only) or a `:port`, or just `*` for any website. Without a port, 443 and 80 are
   allowed. IP literals, `localhost` and single-label names are rejected, and
   there are at most 16 hosts. For each call Noids starts a proxy on
   `127.0.0.1` (`internal/extension/egress.go`). The macOS sandbox lets the tool
@@ -356,9 +357,12 @@ so adding or changing them changes the hash and drops always-allow grants.
   `storage_full`. Rollback keeps the data, and remove deletes it. Example calls
   before install write to a throwaway folder in the staging area, so they
   leave nothing behind. Project extensions cannot declare storage.
+- **Files.** `"files": "read"` or `"write"` opens the home folder, passed as
+  `NOIDS_HOME`. What stays closed is listed in
+  [PLUGINS-PLAN.md](PLUGINS-PLAN.md#what-a-plugin-can-reach).
 
 The install card shows Network and Storage, and each per-call card states the
-access. In chat the model sets them with `network` and `storage` on
+access. In chat the model sets them with `network`, `storage` and `files` on
 `extension_setup`. An update that changes access shows the previous access
 too.
 

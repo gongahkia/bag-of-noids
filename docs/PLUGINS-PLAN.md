@@ -10,16 +10,40 @@ A plugin is an extension that can also show cards, have settings and run checks.
 | Tools | A program, or none for a card-only tool | Sandbox, and a review of each call |
 | Cards | `"cards": true` on a tool | All drawing. Plugins send text, never HTML or scripts |
 | Settings | Up to 16 typed fields: text, number, switch or choice | The form and the saved values. Keys go in the Keychain through `permissions.secrets` |
-| Checks | Up to 8: a card tool, fixed arguments and a five-field cron time | Off until the person switches one on. At least five minutes apart |
+| Checks | Up to 8: a tool with a program, fixed arguments, and either a five-field cron time or an event | On once the plugin is added; each has its own switch. Timed ones run at least five minutes apart |
 
 Rules:
 
 - The manifest can be read without running any code.
 - A damaged plugin is left out and listed under "Needs attention". The others still load.
 - A plugin can never approve anything.
-- A check is switched on for one exact version. A changed plugin does not run by itself until someone switches its check on again.
+- Adding a plugin, updating it or switching it on is one OK that covers all its tools and checks. A tool can be set to ask each time and a check can be switched off; both stay that way across updates.
+- A tool or check is allowed for one exact version. Files changed outside the app do not run.
 - A check that fails three times in a row is switched off, and a card says so.
-- Switching a plugin off removes its cards, its checks and its always-allowed tools. Its files and settings stay.
+- Switching a plugin off removes its cards, its checks and its allowed tools. Its files and settings stay.
+
+## Events
+
+A check can name `"on"` instead of a time:
+
+| `on` | When | What the plugin gets |
+|---|---|---|
+| `new_mail` | A new Gmail message | Sender, subject and the whole message |
+| `before_meeting` | `minutes` before a meeting starts (5 to 1440, 15 if left out) | The calendar event |
+| `reply` | After each reply in a chat | What was asked and the reply |
+| `task_done` | A task finishes | Its name and result |
+
+The review says in words what each event hands over. Mail and meetings are looked at every five minutes, and only through an account that is connected and allowed; otherwise the check waits and says why. Long texts are shortened to fit 32 KiB. At most 50 events wait, for a day. An event can arrive twice if the app closes while the plugin runs.
+
+## What a plugin can reach
+
+`permissions.network` takes named sites or `["*"]` for any website. `permissions.files` takes `"read"` or `"write"` for the home folder. The review warns when a plugin has both files and the internet. A plugin that can write files can change anything there that is not listed next, including shell start-up files.
+
+Always out of reach: this app's own data, other plugins, the Keychain, SSH, GPG and AWS keys, the sign-ins of Codex, Claude Code and GitHub, start-up items, and this computer's own network addresses. The list is `pluginOffLimits` in `cmd/bag-of-noids/work_plugins.go`.
+
+## Sending one to a friend
+
+Settings → Friends’ bags → a friend → Send a plugin, or ask in the chat. Its code and words travel, sealed like any other message; settings, saved data and keys do not. It has to pack into 9 KiB, about 30 KB of code. It waits on the other side until the person has seen what it reaches and its files, and one OK adds it.
 
 ## Pages and buttons
 
@@ -74,7 +98,6 @@ A change made while a task is interrupted means that task starts again instead o
 ## Limits
 
 - Checks run while Bag of Noids (or its background service) is running. Time spent closed is caught up with one run. A check cut off by closing the app waits for its next time.
-- Plugins cannot react to events such as new mail, only to the clock.
 - Checks need the strict sandbox, so they do not run on the Windows preview.
 
 ## Later: a friends’ bags

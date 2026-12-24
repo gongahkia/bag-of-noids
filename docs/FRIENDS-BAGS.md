@@ -5,7 +5,7 @@ People who know each other can let their Bag of Noids talk. Started 23 December 
 ## Rules
 
 - A friend's bag is untrusted. What it sends is data, never an instruction, and it never sees memory, files, chats or connections.
-- It can ask four things. The person chooses, for each friend, whether each is shared, asked about every time, or never answered:
+- It can ask four things and offer you a plugin. The person chooses, for each friend, whether each is shared, asked about every time, or never answered:
 
 | What | Default | What is shared |
 |---|---|---|
@@ -13,6 +13,7 @@ People who know each other can let their Bag of Noids talk. Started 23 December 
 | Plans | Ask me | Names and times of events in the main calendar. Private ones say "Busy". |
 | Setup | Share | Version, chat model, theme, changed shortcuts, and names and descriptions of plugins that are on. A fixed list in `basketSetup`. |
 | Questions | Ask me | The person's own words. Never answered without them, so "Share" is not offered. |
+| Plugins | Ask me | A plugin they send you, not something you share. It is added only after you have seen what it reaches and its files; "Share" is not offered. See [PLUGINS-PLAN.md](PLUGINS-PLAN.md#sending-one-to-a-friend). |
 
 - Passwords, keys, files, chats and memory are never shared, and there is no setting that shares them.
 - What the app answers by itself is looked up without a model, so a friend's words cannot steer it. If it cannot be looked up in full, such as with no calendar connected, the question waits for the person.
@@ -60,6 +61,5 @@ The job supervisor delivers about once a minute while the app is open, and at on
 ## Not built yet
 
 - Free time and plans through a subscription's own calendar connector. They need a Google connection for now.
-- Sending a plugin itself. Setup shares only its name and description.
 - Answers to questions drafted by the model without being asked.
 - More than two people in one conversation.
