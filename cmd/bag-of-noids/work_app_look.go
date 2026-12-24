@@ -15,7 +15,7 @@ import (
 
 // The person's own noid, the character over the chat. The web app keeps it in
 // avatar.json and names the file in BAG_OF_NOIDS_LOOK_FILE; beside it,
-// look-options.json holds the lines and colours noids are drawn with (written
+// look-options.json holds the shapes and colours noids are drawn with (written
 // from web/public at start). Its name and what it is can be changed; the web app
 // sees the file change and has it drawn again (work_noid_line.go).
 

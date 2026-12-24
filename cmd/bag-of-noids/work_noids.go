@@ -73,7 +73,7 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 				return workapp.ControlScreen{}, noids.ErrChanged
 			}
 			if !redrawNoid(ctx, stateDir, store, *noid) {
-				return workapp.ControlScreen{}, errors.New("it could not be drawn just now; its line stays as it was")
+				return workapp.ControlScreen{}, errors.New("it could not be drawn just now; it stays as it was")
 			}
 			break
 		}
@@ -99,7 +99,7 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 	return noidList(list), nil
 }
 
-// redrawNoid draws a saved noid's line for its job and keeps it, unless the
+// redrawNoid draws a saved noid for its job and keeps it, unless the
 // noid was changed meanwhile.
 func redrawNoid(ctx context.Context, stateDir string, store noids.Store, noid noids.Noid) bool {
 	others, _ := store.List()
@@ -136,7 +136,7 @@ func noidList(list []noids.Noid) workapp.ControlScreen {
 		Blocks: []uisnapshot.Block{{Title: "About", Lines: []string{
 			"Your main chat stays the one place you talk. When a request suits a noid, that noid does it as a task and answers there.",
 			"A noid at work can bring in your other noids to look things up at the same time.",
-			"Each noid is one line, drawn from what it is for. That part stays the same.",
+			"Each noid is drawn from what it is for: one bold shape, one colour, two eyes. That part stays the same.",
 			"A noid has the same access as Bag of Noids and asks you the same questions. It never gets more."}}}}}
 	have := map[string]bool{}
 	for _, noid := range list {
@@ -168,7 +168,7 @@ func noidPage(noid noids.Noid) workapp.ControlScreen {
 		workapp.ControlAction{Group: "About", Label: "Name", Detail: noid.Name, Action: "set", Args: set("name"), Save: true, Fields: fields[:1]},
 		workapp.ControlAction{Group: "About", Label: "What it’s for", Detail: noid.Purpose, Action: "set", Args: set("purpose"), Save: true, Fields: fields[1:2]},
 		workapp.ControlAction{Group: "About", Label: "Instructions", Detail: written, Action: "set", Args: set("instructions"), Save: true, Fields: fields[2:]})
-	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Line", Label: "Draw it again", Detail: noid.Look["reason"], Action: "draw", Args: []string{noid.ID, digest}})
+	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Drawing", Label: "Draw it again", Detail: noid.Look["reason"], Action: "draw", Args: []string{noid.ID, digest}})
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Remove noid", Action: "remove", Args: []string{noid.ID, digest}, Review: true,
 		Description: noid.Name + " stops taking new work. Its past tasks stay in your chats."})
 	return screen

@@ -5,28 +5,34 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { COLORS, DEFAULT_LOOK, lookFor, lookKey, MOODS, moodFor, normalLook } from '../public/noid-look.mjs';
-import { LINES, linePoints, trace } from '../public/noid-lines.mjs';
+import { MARKS, PARTS, readDrawing, SHAPES, trace } from '../public/noid-shapes.mjs';
 import { drawing, morph, mountNoid, noidElement, noidMarkup, pose, STILL } from '../public/noid.mjs';
 import { chatControl } from '../public/chat-controls.mjs';
 import { avatarSettings, ICON_SIZES, validIcon } from '../avatar-settings.mjs';
 
-const own = '10 80, 50 10!, 90 80, 10 80';
+const own = '10 80, 50 10!, 90 80 / @ 42 58, 58 58';
 test('a look keeps only what can be drawn', () => {
-  assert.deepEqual(normalLook({ line: 'clock', color: '#C4460B', eyes: 'one' }), { line: 'clock', color: '#c4460b', reason: LINES.find(line => line.id === 'clock').reason, name: DEFAULT_LOOK.name });
+  assert.deepEqual(normalLook({ line: 'clock', color: '#C4460B', eyes: 'one' }), { line: 'clock', color: '#c4460b', reason: SHAPES.find(shape => shape.id === 'clock').reason, name: DEFAULT_LOOK.name });
   assert.deepEqual(normalLook({ points: own, line: 'clock', reason: 'a <b>tent</b>' }), { points: own, color: DEFAULT_LOOK.color, reason: 'a b tent /b', name: DEFAULT_LOOK.name });
-  for (const value of [null, 'star', 7, { line: 'pizza', color: 'red; background:url(x)', shape: 'star' }, { points: '1 1' }]) assert.deepEqual(normalLook(value), DEFAULT_LOOK);
+  for (const value of [null, 'star', 7, { color: 'red; background:url(x)', shape: 'star' }, { points: '' }]) assert.deepEqual(normalLook(value), DEFAULT_LOOK);
+  // One drawn in an older form is a plain shape, the same each time, until it is drawn again.
+  const old = normalLook({ points: '10 80, 50 10!, 90 80, 10 80', color: '#c4460b' });
+  assert.equal(old.points, undefined); assert.ok(SHAPES.find(shape => shape.id === old.line).plain); assert.deepEqual(normalLook({ points: '10 80, 50 10!, 90 80, 10 80', color: '#c4460b' }), old);
 });
 
-test('a line is a few points inside the paper', () => {
-  for (const text of ['', '10 10, 90 90', '10 10, 20 20, 30 101', '10 10, 12 12, 14 14', '10 10, x, 90 90', '-1 10, 20 20, 90 90', Array(65).fill('1 1, 90 90').join(', '), 7, undefined]) assert.equal(linePoints(text), undefined, String(text));
-  assert.deepEqual(linePoints(own)[1], { x: 50, y: 10, sharp: true });
-  for (const line of LINES) {
-    assert.ok(linePoints(line.points), line.id); assert.ok(line.reason.length < 100);
-    const places = trace(linePoints(line.points), 140, 38), steps = [];
-    for (let i = 0; i < places.length; i += 2) { assert.ok(Math.hypot(places[i], places[i + 1]) < 38.01, line.id); if (i) steps.push(Math.hypot(places[i] - places[i - 2], places[i + 1] - places[i - 1])); }
-    assert.ok(Math.max(...steps) < 6, line.id + ' has a gap');
+test('a drawing is a few filled pieces with two eyes on them', () => {
+  for (const text of ['', '10 80, 50 10!, 90 80', '10 80, 90 80 / @ 42 58, 58 58', '10 80, 50 101, 90 80 / @ 42 58, 58 58', '10 80, x, 90 80 / @ 42 58, 58 58', '40 60, 50 40, 60 60 / @ 44 56, 56 56', own + ' / @ 42 58, 58 58', '10 80, 50 10!, 90 80 / @ 12 12, 58 58',
+    '10 80, 50 10!, 90 80 / @ 50 58, 54 58', '10 80, 50 10!, 90 80 / @ o 42 58 9 9', 'o 50 50 40 40 / o 90 50 2 2 / @ 42 58, 58 58', Array(7).fill('10 80, 50 10!, 90 80').join(' / ') + ' / @ 42 58, 58 58', Array(95).fill('1 1').join(', ') + ' / @ 42 58, 58 58', 7, undefined]) assert.equal(readDrawing(text), undefined, String(text));
+  assert.deepEqual(readDrawing(own).parts[0][1], { x: 50, y: 10, sharp: true });
+  assert.equal(readDrawing('o 50 50 40 40 / ~ 30 70, 70 70 / ~ o 50 50 20 20 / @ 42 48, 58 48').marks.length, 2);
+  for (const shape of SHAPES) {
+    const read = readDrawing(shape.points); assert.ok(read, shape.id); assert.ok(shape.reason.length < 100);
+    const { outlines, used, marks, marked, eyes } = trace(read, 56, 41);
+    assert.equal(outlines.length, PARTS); assert.equal(marks.length, MARKS); assert.equal(used, read.parts.length); assert.equal(marked.filter(Boolean).length, read.marks.length, shape.id + ' has a mark off its shape');
+    for (const places of [...outlines, ...marks, eyes]) for (let i = 0; i < places.length; i += 2) assert.ok(Math.hypot(places[i], places[i + 1]) < 41.01, shape.id);
+    for (const places of outlines.slice(0, used)) for (let i = 2; i < places.length; i += 2) assert.ok(Math.hypot(places[i] - places[i - 2], places[i + 1] - places[i - 1]) < 9, shape.id + ' has a gap');
   }
-  assert.equal(new Set(LINES.map(line => line.id)).size, LINES.length);
+  assert.equal(new Set(SHAPES.map(shape => shape.id)).size, SHAPES.length);
 });
 
 test('a name is plain, short and not part of the icons', () => {
@@ -41,22 +47,22 @@ test('a name is plain, short and not part of the icons', () => {
 test('the same task always gets the same noid, and tasks differ', () => {
   assert.deepEqual(lookFor('work-1'), lookFor('work-1'));
   assert.ok(new Set(Array.from({ length: 40 }, (_, i) => lookKey(lookFor('work-' + i)))).size > 25);
-  // A task's line never claims to stand for something it does not.
-  for (let i = 0; i < 40; i++) assert.ok(LINES.find(line => line.id === lookFor('work-' + i).line).plain);
+  // A task's shape never claims to stand for something it does not.
+  for (let i = 0; i < 40; i++) assert.ok(SHAPES.find(shape => shape.id === lookFor('work-' + i).line).plain);
 });
 
 const spots = at => { const turn = at.turn * Math.PI / 180, out = []; for (let i = 0; i < at.points.length; i += 2) { const x = at.points[i] * at.wide, y = at.points[i + 1] * at.tall; out.push(x * Math.cos(turn) - y * Math.sin(turn) + at.x, x * Math.sin(turn) + y * Math.cos(turn) + at.y); } return out; };
-test('every line loops in every mood without a jump and stays in view', () => {
-  for (const { id } of LINES) for (const mood of MOODS) {
+test('every shape loops in every mood without a jump and stays in view', () => {
+  for (const { id } of SHAPES) for (const mood of MOODS) {
     const look = normalLook({ line: id }), start = spots(pose(look, mood, 0)), end = spots(pose(look, mood, 1 - 1e-9));
     start.forEach((value, i) => { assert.ok(Number.isFinite(value)); assert.ok(Math.abs(value - end[i]) < .01, `${id} ${mood} jumps`); });
     for (let p = 0; p < 1; p += .05) assert.ok(Math.max(...spots(pose(look, mood, p)).map(Math.abs)) < 50, `${id} ${mood} leaves the frame`);
-    const at = pose(look, mood, STILL); assert.ok(at.to - at.from > .999, `${id} ${mood} is not whole when still`);
+    if (mood !== 'sleeping' && mood !== 'upset') assert.equal(pose(look, mood, STILL).open, 1, `${id} ${mood} blinks when still`);
   }
 });
 
 test('noids differ in every mood, and helpers circle the noid', () => {
-  for (const mood of MOODS.filter(mood => mood !== 'sleeping')) assert.ok(new Set(LINES.map(({ id }) => spots(pose(normalLook({ line: id }), mood, .3)).map(Math.round).join())).size > (['waiting', 'happy'].includes(mood) ? 4 : 20), mood);
+  for (const mood of MOODS) assert.ok(new Set(SHAPES.map(({ id }) => spots(pose(normalLook({ line: id }), mood, .3)).map(Math.round).join())).size >= SHAPES.length - 1, mood); // two of them are hearts
   for (const mood of MOODS) for (const tile of [false, true]) { const text = noidMarkup({ points: own }, { mood, tile, phase: .02 }); assert.match(text, /^<svg /); assert.doesNotMatch(text, /NaN|undefined|Infinity/); }
   const dots = helpers => drawing(DEFAULT_LOOK, pose(DEFAULT_LOOK, 'idle', .1, { helpers }))[2][2].filter(([, attributes]) => attributes.r > 0).length;
   assert.deepEqual([0, 1, 3, 20].map(dots), [0, 1, 3, 9]);
@@ -77,12 +83,12 @@ test('the mood follows what the app is doing', () => {
 });
 
 async function folder(t) { const dir = await mkdtemp(join(tmpdir(), 'noids-look-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; }
-test('only the words are saved, and the backend gets the lines and colours', async t => {
+test('only the words are saved, and the backend gets the shapes and colours', async t => {
   const dir = await folder(t), file = join(dir, 'avatar.json'), settings = avatarSettings(file);
   await settings.ready();
   assert.deepEqual(settings.current(), DEFAULT_LOOK);
   const options = JSON.parse(await readFile(join(dir, 'look-options.json'), 'utf8'));
-  assert.deepEqual(options.lines, LINES.map(line => ({ ...line }))); assert.deepEqual(options.colors, COLORS.map(([id, label]) => ({ id, label })));
+  assert.deepEqual(options.lines, SHAPES.map(shape => ({ ...shape }))); assert.deepEqual(options.colors, COLORS.map(([id, label]) => ({ id, label })));
   const look = { ...DEFAULT_LOOK, name: 'Pip' };
   assert.deepEqual(await settings.set({ line: 'clock', points: own, color: '#9B7CC4', name: 'Pip' }), look);
   assert.equal(await settings.reload(), false);
@@ -96,8 +102,8 @@ test('the noid turns into what it is called, or what it is said to be', async t 
   const file = join(await folder(t), 'avatar.json'), asked = [], waiting = [];
   const settings = avatarSettings(file, { draw: words => { asked.push(words); return new Promise((resolve, reject) => waiting.push({ resolve, reject })); } });
   await settings.ready();
-  const fox = { points: '10 80, 50 10!, 90 80, 10 80', color: '#c8202f', reason: 'a fox, after the name' };
-  await settings.redraw(); assert.deepEqual(asked, [], 'an unnamed noid keeps its own line');
+  const fox = { points: own, color: '#c8202f', reason: 'a fox, after the name' };
+  await settings.redraw(); assert.deepEqual(asked, [], 'an unnamed noid keeps its own shape');
 
   await settings.set({ name: 'Foxy' });
   const first = settings.redraw(); await until(() => asked.length === 1);
@@ -119,12 +125,12 @@ test('the noid turns into what it is called, or what it is said to be', async t 
   assert.deepEqual(again.current(), DEFAULT_LOOK);
 });
 
-test('a noid drawn when there was a circle round it is drawn again', async t => {
+test('a noid drawn as one line is drawn again', async t => {
   const file = join(await folder(t), 'avatar.json'), asked = [];
-  await writeFile(file, JSON.stringify({ version: 3, look: { points: own, round: true, color: '#c8202f', reason: 'a ball', name: 'Ball' }, drawn: 'Ball', icon: { for: '', version: 0 } }));
-  const settings = avatarSettings(file, { draw: async words => { asked.push(words); return { points: '10 80, 50 10!, 90 80, 10 80', color: '#c4460b', reason: 'a ball' }; } });
+  await writeFile(file, JSON.stringify({ version: 4, look: { points: '10 80, 50 10!, 90 80, 10 80', color: '#c8202f', reason: 'a ball', name: 'Ball' }, drawn: 'Ball', icon: { for: '', version: 0 } }));
+  const settings = avatarSettings(file, { draw: async words => { asked.push(words); return { points: own, color: '#c4460b', reason: 'a ball' }; } });
   await settings.ready();
-  assert.deepEqual(settings.current(), { points: own, color: '#c8202f', reason: 'a ball', name: 'Ball' });
+  assert.equal(settings.current().points, undefined); assert.equal(settings.current().name, 'Ball');
   await settings.redraw(); await settings.redraw();
   assert.deepEqual(asked, [{ name: 'Ball', about: '' }]); assert.equal(settings.current().color, '#c4460b');
 });
@@ -156,13 +162,19 @@ test('chat messages about the noid are left to the model', () => {
   for (const text of ['Make my noid a star', 'i want my guy to be blue and bouncy', 'call yourself Pip']) assert.equal(chatControl(text), undefined, text);
 });
 
-test('a new line is wound out of a ball of string, one end first', () => {
-  const old = normalLook({ line: LINES[0].id }), next = normalLook({ points: own }), ball = pose(old, 'becoming', 0), end = spots(pose(old, 'becoming', 1 - 1e-9));
+test('a new shape unfolds out of a ball, body first', () => {
+  const old = normalLook({ line: 'house' }), next = normalLook({ line: 'cat' }), ball = pose(old, 'becoming', 0), end = spots(pose(old, 'becoming', 1 - 1e-9));
   spots(ball).forEach((value, i) => assert.ok(Math.abs(value - end[i]) < .01, 'the ball jumps'));
   for (let p = 0; p < 1; p += .05) assert.ok(Math.max(...spots(pose(old, 'becoming', p)).map(Math.abs)) < 50);
-  const to = pose(next, 'idle', STILL), far = (at, i) => Math.hypot(at.points[i] - to.points[i], at.points[i + 1] - to.points[i + 1]);
+  const to = pose(next, 'idle', STILL);
   assert.deepEqual(morph(ball, to, 0).points, ball.points); morph(ball, to, 1).points.forEach((value, i) => assert.ok(Math.abs(value - to.points[i]) < 1e-9));
-  const half = morph(ball, to, .6); assert.ok(far(half, 0) < far(ball, 0) * .3 && far(half, half.points.length - 2) > far(ball, half.points.length - 2) * .3);
+  morph(ball, to, 1).eyes.forEach((value, i) => assert.ok(Math.abs(value - to.eyes[i]) < 1e-9)); assert.ok(morph(ball, to, .5).spots.every(value => value < .01), 'its marks show before its shape');
+});
+
+test('its eyes close to sleep, smile when done and look up to think', () => {
+  const look = normalLook({ line: 'cat' });
+  assert.equal(pose(look, 'sleeping', STILL).open, 0); assert.equal(pose(look, 'happy', STILL).joy, 1); assert.ok(pose(look, 'thinking', STILL).gy < -.5);
+  const open = Array.from({ length: 100 }, (_, i) => pose(look, 'idle', i / 100).open); assert.ok(Math.min(...open) < .4 && open.filter(value => value < 1).length < 10, 'it blinks once, quickly');
 });
 
 test('a live noid runs through colours while it is drawn, then melts into its new shape and colour', () => {

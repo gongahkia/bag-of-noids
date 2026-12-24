@@ -9,6 +9,8 @@ const LONGEST = 130000, MOST = 1024 * 1024, AT_ONCE = 12;
 function runBinary(host, args, input) { return command(host, ['plugin-screen', ...args], input, 'The plugin did not answer.'); }
 // Asks the chat model to draw the person's own noid (work_noid_line.go).
 export const drawNoid = (host, words) => command(host, ['noid-line'], words, 'The noid could not be drawn.');
+// Noids the person made that were drawn in an older form get a new drawing.
+export const drawOldNoids = host => command(host, ['noid-line', 'old'], {}, 'The noids could not be drawn.');
 
 function command(host, args, input, silent) {
   return new Promise((resolve, reject) => {

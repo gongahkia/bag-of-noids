@@ -10,7 +10,7 @@
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ABOUT_LENGTH, COLORS, DEFAULT_LOOK, lookKey, NAME_LENGTH, normalLook, normalName } from './public/noid-look.mjs';
-import { LINES, MOST_POINTS, POINTS_LENGTH, REASON_LENGTH } from './public/noid-lines.mjs';
+import { SHAPES, MOST_POINTS, POINTS_LENGTH, REASON_LENGTH } from './public/noid-shapes.mjs';
 
 export { lookKey };
 export const ICON_SIZES = Object.freeze([512, 192, 32]);
@@ -29,10 +29,10 @@ async function writeAtomic(file, data, mode = 0o600) {
   await rename(temporary, file);
 }
 
-// What the backend needs to give a noid its line (work_noid_line.go): the lines
+// What the backend needs to draw a noid (work_noid_line.go): the shapes
 // there are, the colours, and the limits on a new one.
 export function lookOptions() {
-  return { lines: LINES.map(line => ({ ...line })), colors: COLORS.map(([id, label]) => ({ id, label })), most_points: MOST_POINTS, points_length: POINTS_LENGTH, reason_length: REASON_LENGTH, name_length: NAME_LENGTH, about_length: ABOUT_LENGTH };
+  return { lines: SHAPES.map(shape => ({ ...shape })), colors: COLORS.map(([id, label]) => ({ id, label })), most_points: MOST_POINTS, points_length: POINTS_LENGTH, reason_length: REASON_LENGTH, name_length: NAME_LENGTH, about_length: ABOUT_LENGTH };
 }
 // Before the app was renamed the character was a bread with a name of its own.
 const named = look => {

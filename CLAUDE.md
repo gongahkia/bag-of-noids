@@ -15,7 +15,7 @@ A personal assistant that runs on the owner's laptop, with a Go backend and a lo
 - Use the existing shared components. Every card, approval and follow-up uses the one card design. Don't make a custom card for one feature.
 - Pages must look consistent with each other, including provider logos and text sizes.
 - Settings save by themselves. Don't add Save buttons.
-- Noids are drawn as one line. See [docs/NOIDS.md](docs/NOIDS.md).
+- Noids are drawn as one bold shape in one colour with two eyes. See [docs/NOIDS.md](docs/NOIDS.md).
 - Judge interface work from screenshots of the running app, not from the code alone.
 
 ## Never

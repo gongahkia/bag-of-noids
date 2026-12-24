@@ -172,8 +172,8 @@ test('Noids lists the bag and its ideas, and opens one with its words and line',
   assert.deepEqual(ran, ['Scout', 'Add Audit', 'Make a noid']);
 
   const page = noidsPage({ kind: 'noids', title: 'Scout', rows: [{ label: 'All noids', identity: 'noid_scout', look },
-    { label: 'Name', group: 'About', detail: 'Scout' }, { label: 'Draw it again', group: 'Line', detail: 'a clock, for deadlines' }, { label: 'Remove noid' }] }, row => ran.push(row.label));
-  assert.deepEqual(headings(page), ['About', 'Its line']);
+    { label: 'Name', group: 'About', detail: 'Scout' }, { label: 'Draw it again', group: 'Drawing', detail: 'a clock, for deadlines' }, { label: 'Remove noid' }] }, row => ran.push(row.label));
+  assert.deepEqual(headings(page), ['About', 'Its look']);
   assert.match(page.textContent, /A clock, for deadlines/); assert.equal(page.querySelector('select'), null);
   byText(page, 'Draw again').click(); assert.equal(ran.at(-1), 'Draw it again');
   assert.ok(page.querySelector('.noid-stage .noid-icon'));

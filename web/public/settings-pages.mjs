@@ -275,7 +275,7 @@ export function pluginsPage(panel, run) {
   return root;
 }
 
-// Noids: everyone in the bag, or one noid's page with its words and its line.
+// Noids: everyone in the bag, or one noid's page with its words and its drawing.
 export function noidsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const back = one('All noids');
@@ -297,8 +297,8 @@ export function noidsPage(panel, run) {
   root.append(stage);
   settingsSection(root, 'About', take(row => row.group === 'About').map(row => settingsRow({ title: row.label, detail: row.detail, run: () => run(row), label: row.label })));
   const line = one('Draw it again');
-  if (line) settingsSection(root, 'Its line', [settingsRow({ title: line.detail ? line.detail[0].toUpperCase() + line.detail.slice(1) : 'One line of its own',
-    trail: rowAction('Draw again', 'Draw it again', () => run(line)) })], 'Every noid is one line, drawn from what it is for. That part stays the same.');
+  if (line) settingsSection(root, 'Its look', [settingsRow({ title: line.detail ? line.detail[0].toUpperCase() + line.detail.slice(1) : 'A shape of its own',
+    trail: rowAction('Draw again', 'Draw it again', () => run(line)) })], 'Every noid is one bold shape with two eyes, drawn from what it is for. That part stays the same.');
   const remove = one('Remove noid');
   leftovers(root, rest(), run);
   if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove noid', 'trash-2')]);

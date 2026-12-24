@@ -16,12 +16,12 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
-// drawnFor stands in for the model: every purpose gets a line that names it.
+// drawnFor stands in for the model: every purpose gets a drawing that names it.
 func drawnFor(t *testing.T) {
 	artist := noidArtist
 	t.Cleanup(func() { noidArtist = artist })
 	noidArtist = func(_ context.Context, _ string, _ lookOptions, noid noids.Noid, _ []noids.Noid) (noidLine, error) {
-		return noidLine{Points: "10 10, 90 90, 10 90", Reason: "for " + noid.Purpose}, nil
+		return noidLine{Points: "10 80, 50 10!, 90 80 / @ 42 58, 58 58", Reason: "for " + noid.Purpose}, nil
 	}
 }
 
@@ -158,7 +158,7 @@ func TestALineIsCheckedBeforeItIsKept(t *testing.T) {
 		answer string
 		good   bool
 	}{
-		{`{"line":"","points":"10 80, 50 10!, 90 80, 10 80","reason":"This line is a paw print, for Biscuit."}`, true},
+		{`{"line":"","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58","reason":"This is a paw print, for Biscuit."}`, true},
 		{`{"line":"clock","points":"","reason":"a clock"}`, true},
 		{`{"line":"clock","points":"10 80, 50 10!, 90 80","reason":"both"}`, false},
 		{`{"line":"","points":"","reason":"neither"}`, false},
@@ -167,6 +167,11 @@ func TestALineIsCheckedBeforeItIsKept(t *testing.T) {
 		{`{"line":"","points":"10 80, <script>, 90 80","reason":"not a point"}`, false},
 		{`{"line":"knot","points":"","reason":"stands for no job"}`, false},
 		{`{"line":"clock","points":"","reason":""}`, false},
+		{`{"line":"","points":"10 80, 50 10!, 90 80, 10 80","reason":"no eyes"}`, false},
+		{`{"line":"","points":"10 80, 50 10!, 90 80 / @ 12 12, 58 58","reason":"an eye off the shape"}`, false},
+		{`{"line":"","points":"10 80, 50 10!, 90 80 / @ 50 58, 54 58","reason":"eyes on top of each other"}`, false},
+		{`{"line":"","points":"o 50 50 40 40 / o 90 50 2 2 / @ 42 58, 58 58","reason":"a speck"}`, false},
+		{`{"line":"","points":"o 50 50 40 40 / 50 20!, 60 2!, 70 20! / ~ 30 70, 70 70 / ~ o 50 50 20 20 / @ 42 48, 58 48","reason":"every kind of piece"}`, true},
 	} {
 		model := &eval.ScriptedModel{Turns: []agent.Turn{{Text: test.answer}, {Text: test.answer}}}
 		line, err := completeLine(t.Context(), model, options, noid, nil)
@@ -185,8 +190,8 @@ func TestThePersonsNoidBecomesWhatItIsCalled(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, test := range []struct{ answer, points string }{
-		{`{"line":"","points":"10 80, 50 10!, 90 80, 10 80","reason":"a loaf","color":"#c4460b"}`, "10 80, 50 10!, 90 80, 10 80"},
-		{`{"line":"clock","points":"","reason":"a clock","color":"#c4460b"}`, "10 10, 90 90, 10 90"},
+		{`{"line":"","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58","reason":"a loaf","color":"#c4460b"}`, "10 80, 50 10!, 90 80 / @ 42 58, 58 58"},
+		{`{"line":"clock","points":"","reason":"a clock","color":"#c4460b"}`, "10 80, 50 10!, 90 80 / @ 42 58, 58 58"},
 		{`{"line":"clock","points":"","reason":"a clock","color":"#ffffff"}`, ""},
 	} {
 		model := &eval.ScriptedModel{Turns: []agent.Turn{{Text: test.answer}, {Text: test.answer}}}
@@ -194,5 +199,22 @@ func TestThePersonsNoidBecomesWhatItIsCalled(t *testing.T) {
 		if (err == nil) != (test.points != "") || line.Points != test.points || line.Line != "" {
 			t.Errorf("%s = %+v %v", test.answer, line, err)
 		}
+	}
+}
+
+func TestNoidsDrawnInAnOlderFormAreDrawnAgain(t *testing.T) {
+	stateDir, store := noidFixture(t)
+	t.Setenv("BAG_OF_NOIDS_STATE_DIR", stateDir)
+	for name, look := range map[string]map[string]string{"Old": {"points": "10 80, 50 10!, 90 80, 10 80", "color": "#c4460b"}, "Gone": {"line": "ribbon", "color": "#c4460b"}, "Fine": {"line": "clock", "color": "#c4460b"}} {
+		if _, err := store.Add(noids.Noid{Name: name, Purpose: "Does " + name + ".", Look: look}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out strings.Builder
+	if err := noidLineCommand(t.Context(), []string{"old"}, strings.NewReader(""), &out); err != nil || !strings.Contains(out.String(), `"drawn":2`) {
+		t.Fatalf("%s %v", out.String(), err)
+	}
+	if old, fine := store.Find("noid_old"), store.Find("noid_fine"); old.Look["reason"] != "for Does Old." || old.Look["color"] != "#c4460b" || fine.Look["line"] != "clock" {
+		t.Fatalf("old = %+v, fine = %+v", old.Look, fine.Look)
 	}
 }

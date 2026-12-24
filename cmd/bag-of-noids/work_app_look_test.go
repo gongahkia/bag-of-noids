@@ -11,9 +11,9 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
-const lookOptionsFixture = `{"lines":[{"id":"knot","label":"Knot","reason":"three loops","points":"10 10, 90 90, 10 90","plain":true},{"id":"wave","label":"Wave","reason":"a wave","points":"10 10, 90 90, 10 90","plain":true},
-	{"id":"magnifier","label":"Magnifier","reason":"a magnifying glass","points":"10 10, 90 90, 10 90"},{"id":"check","label":"Tick","reason":"a tick","points":"10 10, 90 90, 10 90"},{"id":"clock","label":"Clock","reason":"a clock","points":"10 10, 90 90, 10 90"}],
-	"colors":[{"id":"#1d3bd1","label":"Blue"},{"id":"#c4460b","label":"Rust"},{"id":"#0b7a4b","label":"Green"}],"most_points":64,"points_length":700,"reason_length":120,"name_length":24,"about_length":200}`
+const lookOptionsFixture = `{"lines":[{"id":"knot","label":"Knot","reason":"three loops","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58","plain":true},{"id":"wave","label":"Wave","reason":"a wave","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58","plain":true},
+	{"id":"magnifier","label":"Magnifier","reason":"a magnifying glass","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58"},{"id":"check","label":"Tick","reason":"a tick","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58"},{"id":"clock","label":"Clock","reason":"a clock","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58"}],
+	"colors":[{"id":"#1d3bd1","label":"Blue"},{"id":"#c4460b","label":"Rust"},{"id":"#0b7a4b","label":"Green"}],"most_points":90,"points_length":900,"reason_length":120,"name_length":24,"about_length":200}`
 
 // A throwaway web folder with the options the web app writes at start.
 func lookFixture(t *testing.T) string {
@@ -22,7 +22,7 @@ func lookFixture(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, "look-options.json"), []byte(lookOptionsFixture), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "avatar.json"), []byte(`{"version":3,"look":{"name":"Pip","points":"10 10, 90 90, 10 90","color":"#c4460b"},"drawn":"Pip","icon":{"for":"x","version":3}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "avatar.json"), []byte(`{"version":3,"look":{"name":"Pip","points":"10 80, 50 10!, 90 80 / @ 42 58, 58 58","color":"#c4460b"},"drawn":"Pip","icon":{"for":"x","version":3}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("BAG_OF_NOIDS_LOOK_FILE", filepath.Join(dir, "avatar.json"))

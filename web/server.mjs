@@ -14,7 +14,7 @@ import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
-import { drawNoid, pluginScreens } from "./plugin-screens.mjs";
+import { drawNoid, drawOldNoids, pluginScreens } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -64,7 +64,7 @@ const assets = new Map([
   ['/draft-merge.mjs', ['draft-merge.mjs', 'text/javascript; charset=utf-8']],
   ['/noid.mjs', ['noid.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-look.mjs', ['noid-look.mjs', 'text/javascript; charset=utf-8']],
-  ['/noid-lines.mjs', ['noid-lines.mjs', 'text/javascript; charset=utf-8']],
+  ['/noid-shapes.mjs', ['noid-shapes.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-avatar.mjs', ['noid-avatar.mjs', 'text/javascript; charset=utf-8']],
   ['/noid-dialog.mjs', ['noid-dialog.mjs', 'text/javascript; charset=utf-8']],
   ['/browser-card.mjs', ['browser-card.mjs', 'text/javascript; charset=utf-8']],
@@ -435,7 +435,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     } catch {}
   }
   // One named or described while no model could draw it is drawn now.
-  if (avatar.file) setTimeout(() => { if (!closing) void avatar.redraw(); }, options.drawNoidAfter ?? 3000).unref();
+  if (avatar.file) setTimeout(() => { if (closing) return; void avatar.redraw(); if (!options.drawNoid) void drawOldNoids(host).catch(() => {}); }, options.drawNoidAfter ?? 3000).unref();
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
   // Friends' bags and plugins write their news in the background, and a cancelled

@@ -1,17 +1,17 @@
-// How a noid looks and which mood it is in. Every noid is one line: a single
-// stroke in one colour, moved by noid.mjs. That is the same for everyone and is
-// not a setting. What differs is which line: one of noid-lines.mjs, or one drawn
+// How a noid looks and which mood it is in. Every noid is one bold thing in one
+// colour with two eyes, moved by noid.mjs. That is the same for everyone and is
+// not a setting. What differs is which thing: one of noid-shapes.mjs, or one drawn
 // for the noid's job (cmd/bag-of-noids/work_noid_line.go). The noid over the chat
 // becomes what the person names it or says it is.
-import { LINES, linePoints, REASON_LENGTH } from './noid-lines.mjs';
+import { SHAPES, readDrawing, REASON_LENGTH } from './noid-shapes.mjs';
 
 export const NAME_LENGTH = 24, ABOUT_LENGTH = 200;
 export const COLORS = Object.freeze([
-  ['#1d3bd1', 'Cobalt'], ['#c4460b', 'Rust'], ['#0b7a4b', 'Fern'], ['#c2286e', 'Raspberry'], ['#0b7199', 'Lagoon'],
-  ['#7a35c9', 'Iris'], ['#a65f00', 'Amber'], ['#8a4b20', 'Brown'], ['#c8202f', 'Red'], ['#5f6a0c', 'Olive'], ['#2b2a33', 'Ink'],
+  ['#2456e6', 'Cobalt'], ['#ee5a24', 'Orange'], ['#129a50', 'Fern'], ['#e0337f', 'Raspberry'], ['#0f8fc0', 'Lagoon'],
+  ['#8447e0', 'Iris'], ['#e8960c', 'Marigold'], ['#9a5426', 'Brown'], ['#e0303a', 'Red'], ['#74961a', 'Olive'], ['#3a3848', 'Ink'],
 ]);
-const presets = new Map(LINES.map(line => [line.id, line]));
-export const DEFAULT_LOOK = Object.freeze({ line: 'knot', color: '#1d3bd1', reason: presets.get('knot').reason, name: 'Bag of Noids' });
+const presets = new Map(SHAPES.map(shape => [shape.id, shape])), PLAIN = SHAPES.filter(shape => shape.plain);
+export const DEFAULT_LOOK = Object.freeze({ line: 'bag', color: '#2456e6', reason: presets.get('bag').reason, name: 'Bag of Noids' });
 
 export function normalName(value) {
   const text = typeof value === 'string' ? value.replace(/[<>\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim() : '';
@@ -19,10 +19,11 @@ export function normalName(value) {
 }
 const hex = /^#[0-9a-f]{6}$/i;
 const plain = (value, most) => typeof value === 'string' ? [...value.replace(/[<>\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, most).join('') : '';
-// A look that can be drawn: a line of its own (`points`) or one from the list.
+// A look that can be drawn: a drawing of its own (`points`) or a shape from the
+// list (`line`). One saved in an older form gets a plain shape until it is redrawn.
 export function normalLook(look) {
-  const value = look && typeof look === 'object' ? look : {}, own = linePoints(value.points) ? value.points : '';
-  const preset = presets.get(value.line) || presets.get(DEFAULT_LOOK.line);
+  const value = look && typeof look === 'object' ? look : {}, own = readDrawing(value.points) ? value.points : '';
+  const old = value.points || value.line, preset = presets.get(value.line) || (typeof old === 'string' && old ? PLAIN[hashText(old) % PLAIN.length] : presets.get(DEFAULT_LOOK.line));
   return { ...(own ? { points: own } : { line: preset.id }), color: typeof value.color === 'string' && hex.test(value.color) ? value.color.toLowerCase() : DEFAULT_LOOK.color,
     reason: own ? plain(value.reason, REASON_LENGTH) : preset.reason, name: normalName(value.name), ...(plain(value.about, ABOUT_LENGTH) ? { about: plain(value.about, ABOUT_LENGTH) } : {}) };
 }
@@ -41,9 +42,8 @@ export function lookKey(look) {
 }
 
 // The same look every time for the same words: a task keeps its noid across
-// reloads and screens without anything being saved. It gets a line that stands
+// reloads and screens without anything being saved. It gets a shape that stands
 // for no job, so a list of tasks never shows an envelope for a train ticket.
-const PLAIN = LINES.filter(line => line.plain);
 export function lookFor(seed) {
   const hash = hashText(seed);
   return normalLook({ line: PLAIN[hash % PLAIN.length].id, color: COLORS[(hash >>> 8) % COLORS.length][0] });

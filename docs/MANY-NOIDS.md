@@ -8,8 +8,8 @@ for and optional standing instructions (`internal/noids`, saved in
 **Making one.** Settings → Noids lists them, with Research, Audit and Schedule
 as ideas to add with one press. Everything on a noid's page saves as it is
 changed. In chat, "make me a noid that…" uses topic `noids` and setting `noid`;
-words the model wrote are shown for review first. Its line is drawn from what it
-is for (`docs/NOIDS.md`).
+words the model wrote are shown for review first. It is drawn from what it is
+for (`docs/NOIDS.md`).
 
 **Giving it work.** When there are noids, the model that routes each message is
 told their names and purposes and may answer with one of their ids for new work.
