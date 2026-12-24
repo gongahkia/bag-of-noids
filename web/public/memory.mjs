@@ -92,10 +92,10 @@ export function memoryPane({ request, manage, about, initialCategory = 'Preferen
   }
   // Refreshes itself when the window is looked at again, unless something is open.
   const again = () => {
-    if (!root.isConnected) { removeEventListener('focus', again); return; }
+    if (!root.isConnected) { window.removeEventListener('focus', again); return; }
     if (!busy && initialized && creation.hidden && !root.contains(document.activeElement) && !root.querySelector('details[open], .memory-content textarea')) void load();
   };
-  addEventListener('focus', again);
+  window.addEventListener('focus', again);
   function render() {
     page = catalog.page;
     const shown = categories.filter(name => showEmpty || catalog.categories[name] || name === category);
