@@ -298,6 +298,7 @@ func tellLaptopResults(stateDir string, mine *basket.Laptops) error {
 		if asked.Result != nil {
 			summary = asked.Result.Text
 		}
+		back := ""
 		switch asked.State {
 		case basket.Done:
 			status = "completed"
@@ -319,11 +320,12 @@ func tellLaptopResults(stateDir string, mine *basket.Laptops) error {
 			if err := space.WriteRegularFileAtomic(file.Name, file.Data, basket.MaxResultFile); err != nil {
 				return err
 			}
-			summary = file.Name + " came back too. Save it from Settings → Your laptops, or ask here.\n\n" + summary
+			back = "\n\n" + file.Name + " came back too. Ask me to save it, or use Settings → Your laptops."
 		}
-		if len(summary) > 3900 {
-			summary = strings.ToValidUTF8(summary[:3900], "") + "…\n\nAsk to see the rest."
+		if len(summary) > 3600 {
+			summary = strings.ToValidUTF8(summary[:3600], "") + "…\n\nAsk to see the rest."
 		}
+		summary += back
 		if strings.TrimSpace(summary) == "" {
 			summary = "It ended without a result."
 		}
@@ -521,10 +523,15 @@ func laptopList(stateDir string, view basket.LaptopsView, notice, code string) w
 		}
 		add(row)
 	}
-	name := workapp.ControlField{Label: "This laptop’s name", Value: view.Name, Help: "What your other laptops call it, such as Work or Home."}
-	add(workapp.ControlAction{Key: "P", Label: "Pair a laptop", Action: "pair", Fields: []workapp.ControlField{name}, Description: "Makes a code to type into your other laptop. It works once, for ten minutes."},
-		workapp.ControlAction{Key: "U", Label: "Use a pairing code", Action: "use", Fields: []workapp.ControlField{{Label: "Pairing code", Help: "Starts with laptop1. Use only one you made yourself: whoever made it will be able to send tasks here."}, name}},
-		workapp.ControlAction{Key: "S", Label: "Share a folder", Action: "share", Fields: []workapp.ControlField{{Label: "Folder", Help: "Such as ~/Documents/Reports. Tasks from your other laptops can read everything in it."}, {Label: "Name", Help: "What your other laptops call it. Leave empty to use the folder’s own name."}}},
+	called := view.Name
+	if called == "" {
+		host, _ := os.Hostname()
+		called = strings.ReplaceAll(strings.TrimSuffix(host, ".local"), "-", " ")
+	}
+	name := workapp.ControlField{Label: "This laptop’s name", Value: called, Help: "What your other laptops call it, such as Work or Home."}
+	add(workapp.ControlAction{Key: "P", Label: "Pair a laptop", Action: "pair", Save: true, Fields: []workapp.ControlField{name}, Description: "Makes a code to type into your other laptop. It works once, for ten minutes."},
+		workapp.ControlAction{Key: "U", Label: "Use a pairing code", Action: "use", Save: true, Fields: []workapp.ControlField{{Label: "Pairing code", Help: "Starts with laptop1. Use only one you made yourself: whoever made it will be able to send tasks here."}, name}},
+		workapp.ControlAction{Key: "S", Label: "Share a folder", Action: "share", Save: true, Fields: []workapp.ControlField{{Label: "Folder", Help: "Such as ~/Documents/Reports. Tasks from your other laptops can read everything in it."}, {Label: "Name", Help: "What your other laptops call it. Leave empty to use the folder’s own name."}}},
 		workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen
 }
