@@ -48,6 +48,7 @@ export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = g
   const svg = noidElement(doc), caption = make(doc, 'span');
   const stage = make(doc, 'div', { className: 'noid-stage' }, svg, caption);
   const preview = mountNoid(svg, { look: chosen, motion, weight: 3.4 });
+  svg.style.cursor = 'pointer'; svg.addEventListener('click', () => preview.poke());
   const issue = make(doc, 'p', { className: 'noid-issue' });
   issue.setAttribute('role', 'alert');
   const nameField = make(doc, 'input', { type: 'text', className: 'noid-title', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });

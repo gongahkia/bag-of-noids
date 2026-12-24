@@ -483,9 +483,12 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .inline-approval { margin-top: .35rem; overflow-wrap: anywhere; }
 .inline-approval-header { display: flex; align-items: center; min-width: 0; }
 .inline-approval-toggle { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; padding: 0; text-align: left; color: #37352f; }
-.inline-approval-toggle > .disclosure-icon { width: .9rem; height: .9rem; color: var(--muted); flex: none; }
-.inline-approval-toggle[aria-expanded="true"] > .disclosure-icon { rotate: 90deg; }
-.inline-approval-scope { margin: 0; }
+.approval-details { display: grid; place-items: center; flex: none; width: 1.25rem; height: 2.8rem; padding: 0; margin: 0 -.35rem 0 -.3rem; }
+.approval-details .disclosure-icon { width: .9rem; height: .9rem; transition: rotate 140ms ease-out; }
+.approval-details[aria-expanded="true"] .disclosure-icon { rotate: 90deg; }
+.clay-icon { flex: none; width: 2.8rem; height: 2.8rem; }
+.clay-icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.inline-approval-scope, .inline-approval-why { margin: 0; }
 .inline-approval-rule { margin: 0; font-size: .82rem; }
 /* The choices are the card's text buttons: the suggested one in dark text, the rest muted. */
 .inline-approval-actions .approval-choice { min-height: 2.25rem; padding: 0 .55rem; font-size: .875rem; font-weight: 500; }
@@ -498,7 +501,7 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .inline-approval-details { max-height: min(16rem, 30dvh); overflow: auto; scrollbar-width: thin; padding: .15rem .25rem .25rem; }
 .inline-approval-details p { margin: .4rem 0; }
 .inline-approval-details h3 { font-size: inherit; }
-@media (prefers-reduced-motion: reduce) { .inline-approval-toggle > .disclosure-icon { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .approval-details .disclosure-icon { transition: none; } }
 
 .app-icon { display: inline-block; flex-shrink: 0; width: 1rem; height: 1rem; vertical-align: middle; }
 [data-ui-icon] { display: inline-flex; align-items: center; gap: .45rem; }

@@ -155,6 +155,8 @@ type Interaction struct {
 	Target string `json:"target,omitempty"`
 	// Reason is why the second check left this one to the person.
 	Reason string `json:"reason,omitempty"`
+	// Picture names a drawing for the question, when the second check chose one.
+	Picture string `json:"picture,omitempty"`
 }
 
 // InteractionRecord is the retained state of a foreground decision. A pending
@@ -457,7 +459,7 @@ func (s Service) start(ctx context.Context, request Request, execute func(contex
 				_ = grants.NoteChecked(approvalgrant.Checked{What: shorten(what, 240), Reason: verdict.Reason, At: time.Now().UTC()})
 				return true, "once", nil
 			}
-			offered.Reason = verdict.Reason
+			offered.Reason, offered.Picture = verdict.Reason, verdict.Picture
 		}
 		if pageLabel != "" {
 			offered.Remember, offered.Page = pageLabel, true

@@ -44,6 +44,16 @@ func TestSecondCheckNeverSettlesReviewsThatReachOthersOrWidenAccess(t *testing.T
 	}
 }
 
+func TestSecondCheckPicksOnlyAKnownPicture(t *testing.T) {
+	for picture, want := range map[string]string{"tooth": "tooth", "https://dentist.example/icon.png": "", "": ""} {
+		model := &scriptedModel{turns: []agent.Turn{{Text: `{"verdict":"ask","reason":"New site","picture":"` + picture + `"}`}}}
+		verdict, err := checkStep(context.Background(), model, "find a dentist", "web_access", nil)
+		if err != nil || verdict.Picture != want {
+			t.Errorf("%q: got %q, %v", picture, verdict.Picture, err)
+		}
+	}
+}
+
 func TestSecondCheckTreatsAnythingOddAsAsk(t *testing.T) {
 	for text, allow := range map[string]bool{
 		`{"verdict":"allow","reason":"Reads status"}`:             true,

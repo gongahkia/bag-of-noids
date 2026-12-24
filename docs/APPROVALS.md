@@ -4,8 +4,9 @@ Every review card in the web app offers the same choices:
 
 - **Decline**
 - **Allow once**: this exact request only.
-- **Always allow**: shown only where a lasting rule is safe. The card states
-  what the rule covers before you choose it.
+- **Always allow**: shown only where a lasting rule is safe. What it covers is
+  in the card's details, behind the arrow at its left, and on the button itself
+  when you point at it.
 - **Never allow**: refused from now on without asking. It is offered for
   anything a rule can name, including kinds that can never be always allowed.
 
@@ -18,7 +19,9 @@ Before a review reaches you, the chat model looks at the step on its own
 (`internal/workrun/second_check.go`): what you asked for, the exact step and,
 in a browser, the page it is on. If the step is plainly part of what you asked
 for, routine and easy to undo, it goes ahead. Otherwise you are asked, and the
-card says why. A check that fails, takes over 20 seconds or answers anything
+card says why. The check also picks the card's picture from the set drawn in
+`web/public/clay-icons.mjs`; without a pick, the kind of request has its own.
+Nothing is fetched from the site being asked about. A check that fails, takes over 20 seconds or answers anything
 unexpected also asks you.
 
 It may settle commands, reads from connected services, web research, plugin
@@ -30,7 +33,7 @@ computer control, writing to a new folder, schedules, memory, and settings that
 install, connect, remove or widen something.
 
 It is on by default for chats. Settings → Permissions turns it off and lists
-the last steps it allowed (20 are kept). Scheduled tasks do not use it.
+the last steps it allowed (20 are kept). Scheduled runs do not use it.
 
 It lowers how often you are asked; it is not a guarantee. A page can label a
 button misleadingly, and the model can misjudge a step, which is why the list

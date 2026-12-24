@@ -1,5 +1,6 @@
 import { element, prose } from './text.mjs';
 import { icon } from './icons.mjs';
+import { clayIcon, clayName } from './clay-icons.mjs';
 
 export function currentPlan(state = {}) {
   const phases = ['preparing','revising','review','approved','dispatching'];
@@ -126,7 +127,9 @@ export function inlineApproval({ choose, correct }) {
   root.setAttribute('aria-labelledby', title.id);
   const chevron = icon('chevron-right');
   chevron.classList.add('disclosure-icon');
-  toggle.append(chevron, title);
+  toggle.append(title);
+  const arrow = element('button', undefined, 'approval-details quiet'); arrow.type = 'button'; arrow.append(chevron);
+  let picture = element('span');
   const actions = element('div', undefined, 'inline-approval-actions info-card-actions');
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Approval choices');
@@ -138,22 +141,23 @@ export function inlineApproval({ choose, correct }) {
   details.id = 'inline-approval-details';
   details.tabIndex = 0;
   details.setAttribute('aria-label', 'Request details');
-  toggle.setAttribute('aria-controls', details.id);
+  for (const control of [arrow, toggle]) control.setAttribute('aria-controls', details.id);
   const rule = element('p', undefined, 'inline-approval-rule hint');
   rule.hidden = true;
   const main = element('div', undefined, 'info-card-main');
   const why = element('p', undefined, 'inline-approval-why');
   why.hidden = true;
-  main.append(header, scope, why, details, rule, actions);
-  root.append(main);
+  main.append(header, scope, why, details, actions);
+  root.append(arrow, picture, main);
   let id, context;
   const corrections = [];
 
   function expand(open) {
     details.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
+    arrow.title = open ? 'Hide details' : 'Show details'; arrow.setAttribute('aria-label', arrow.title);
+    for (const control of [arrow, toggle]) control.setAttribute('aria-expanded', String(open));
   }
-  toggle.addEventListener('click', () => expand(details.hidden));
+  for (const control of [arrow, toggle]) control.addEventListener('click', () => expand(details.hidden));
 
   function textButton(label, run, primary = false, description) {
     const button = element('button', label, primary ? 'approval-choice approval-primary' : 'approval-choice quiet');
@@ -186,6 +190,7 @@ export function inlineApproval({ choose, correct }) {
     rule.hidden = why.hidden = true;
     if (!review) return;
 
+    const next = clayIcon(clayName(review)); picture.replaceWith(next); picture = next;
     const result = review.result;
     title.textContent = result.title || 'Review requested action';
     const folder = result.fields?.find(field => field.label === 'Folder')?.value;
@@ -237,7 +242,9 @@ export function inlineApproval({ choose, correct }) {
       : 'This always asks.';
     // These two kinds are only ever allowed for good while the second check agrees.
     if (always && !page && ['action', 'browser'].includes(review.kind)) rule.textContent += ' Payments, passwords and anything unusual still ask.';
-    rule.hidden = !rule.textContent;
+    rule.hidden = !rule.textContent; details.append(rule);
+    // offering to stop asking is the one time what it covers is said up front.
+    if (suggest) actions.before(rule);
     if (review.canCorrect) {
       const fix = element('button', 'Request a correction instead', 'link-button');
       fix.type = 'button';

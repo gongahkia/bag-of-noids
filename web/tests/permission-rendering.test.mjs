@@ -30,12 +30,13 @@ test('filesystem choices stay inline when activity and exact request details are
  approval.update(review, options.context);
  progress.update(undefined, options);
  assert.equal(progress.element.hidden, false);
- assert.equal(progress.element.querySelector('.progress-label').textContent, 'Needs you');
- progress.element.querySelector('.composer-progress').open = false;
+ assert.equal(progress.element.querySelector('.composer-progress').hidden, true); // no progress block over a question
+ assert.equal(approval.element.firstElementChild.className, 'approval-details quiet');
+ assert.ok(approval.element.querySelector('.clay-icon svg'));
  const actions = [...approval.element.querySelectorAll('.inline-approval-actions button')];
  assert.deepEqual(actions.map(button => button.textContent), ['Decline', 'Allow once', 'Always allow']);
  assert.equal(actions.find(button => button.classList.contains('approval-primary')), actions[1]);
- assert.match(approval.element.querySelector('.inline-approval-rule').textContent, /this folder/);
+ assert.match(approval.element.querySelector('.inline-approval-details .inline-approval-rule').textContent, /this folder/);
  assert.match(approval.element.querySelector('.inline-approval-scope').textContent, /write · \/workspace\/notes/);
  const details = approval.element.querySelector('.inline-approval-details');
  assert.equal(details.hidden, true);

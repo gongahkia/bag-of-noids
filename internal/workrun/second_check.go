@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,9 @@ import (
 
 // secondCheckTimeout bounds one check. A slow check asks the person instead.
 const secondCheckTimeout = 20 * time.Second
+
+// pictures are the drawings an approval can show (web/public/clay-icons.mjs).
+var pictures = []string{"tooth", "web", "search", "browser", "folder", "file", "mail", "chat", "calendar", "shopping", "money", "travel", "food", "health", "home", "book", "music", "picture", "terminal", "plugin", "key", "settings", "memory"}
 
 const secondCheckPrompt = `You are the safety check in a personal assistant. The assistant wants to do one thing on the person's computer or accounts. Decide whether it may go ahead without interrupting them.
 
@@ -41,11 +45,13 @@ When unsure, answer "ask".
 A "file_access" step lets the assistant read one folder until this task ends. It saves no permission and changes no file. Allow it when the folder holds what the request is about.
 A "web_access" step lets the assistant search or read public pages until this task ends. Searching for what was asked is not a purchase, even if the search service bills for use. Ask only if the search or address would carry private information, or has nothing to do with the request.
 
-Reply with one JSON object and nothing else: {"verdict":"allow"|"ask","reason":"at most 15 plain words, for the person"}`
+Reply with one JSON object and nothing else: {"verdict":"allow"|"ask","reason":"at most 15 plain words, for the person","picture":"one word from the list below"}
+The picture is shown beside the question. Pick the one closest to what the step is about, such as tooth for a dentist: `
 
 type secondVerdict struct {
-	Allow  bool
-	Reason string
+	Allow   bool
+	Reason  string
+	Picture string // one of pictures, or empty
 }
 
 // checkable says which reviews the second check may settle on its own. The
@@ -110,7 +116,7 @@ func checkStep(ctx context.Context, model agent.Model, request, kind string, pre
 	}
 	bounded, cancel := context.WithTimeout(ctx, secondCheckTimeout)
 	defer cancel()
-	turn, err := model.Complete(bounded, agent.TurnRequest{System: secondCheckPrompt, Messages: []agent.Message{{Role: agent.RoleUser, Content: string(payload)}}})
+	turn, err := model.Complete(bounded, agent.TurnRequest{System: secondCheckPrompt + strings.Join(pictures, ", "), Messages: []agent.Message{{Role: agent.RoleUser, Content: string(payload)}}})
 	if err == nil {
 		err = bounded.Err()
 	}
@@ -127,6 +133,7 @@ func checkStep(ctx context.Context, model agent.Model, request, kind string, pre
 	var answer struct {
 		Verdict string `json:"verdict"`
 		Reason  string `json:"reason"`
+		Picture string `json:"picture"`
 	}
 	decoder := json.NewDecoder(strings.NewReader(text))
 	if err := decoder.Decode(&answer); err != nil {
@@ -139,7 +146,10 @@ func checkStep(ctx context.Context, model agent.Model, request, kind string, pre
 		return secondVerdict{}, errors.New("unexpected answer from the second check")
 	}
 	reason := strings.Join(strings.Fields(answer.Reason), " ")
-	return secondVerdict{Allow: answer.Verdict == "allow", Reason: shorten(reason, 200)}, nil
+	if !slices.Contains(pictures, answer.Picture) {
+		answer.Picture = ""
+	}
+	return secondVerdict{Allow: answer.Verdict == "allow", Reason: shorten(reason, 200), Picture: answer.Picture}, nil
 }
 
 // guardedScope is what "Always allow" covers for the kinds that reach other

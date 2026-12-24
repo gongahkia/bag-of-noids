@@ -45,7 +45,7 @@ export function noidAvatar({ button, nameTag, save, onError }) {
   button.addEventListener('keydown', () => button.classList.remove('by-mouse'));
   button.addEventListener('click', async event => {
     button.classList.toggle('by-mouse', event.detail > 0);
-    noid.nudge();
+    noid.poke(['hop']);
     const show = saved => { look = normalLook(saved); noid.setLook(look); label(); };
     try { await openNoidDialog({ look, mood, motion, watch: next => { watching = next; }, save: async (next, draw) => { const saved = await save(next, draw) ?? next; show(saved); return saved; } }); }
     catch (error) { onError?.(error); }

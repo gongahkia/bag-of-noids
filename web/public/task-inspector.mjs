@@ -255,7 +255,8 @@ export function composerProgress({ openFailure, approval, proposals, openChat = 
     // Before the first step, the transcript's own "Thinking" line is enough.
     const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length && !task.todo && !options.team?.length;
     container.hidden = (!task || settled || starting) && (!proposals || proposals.hidden);
-    root.hidden = !task;
+    // a waiting approval speaks for itself: no progress block over it.
+    root.hidden = !task || needsApproval;
     if (!task) { stepRows.clear(); key = ''; rendering = ''; wasActive = false; body.replaceChildren(); members.update([], connected); return; }
     const state = !connected ? 'disconnected' : task.state;
     const next = (task.dialogue_id || task.id) + ':' + (task.started_at || 'pending');

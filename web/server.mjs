@@ -145,6 +145,7 @@ const assets = new Map([
   ["/copy-shine.mjs", ["copy-shine.mjs", "text/javascript; charset=utf-8"]],
   ["/window-look.mjs", ["window-look.mjs", "text/javascript; charset=utf-8"]],
   ["/scheduled.mjs", ["scheduled.mjs", "text/javascript; charset=utf-8"]],
+  ["/clay-icons.mjs", ["clay-icons.mjs", "text/javascript; charset=utf-8"]],
   ["/sidebar.mjs", ["sidebar.mjs", "text/javascript; charset=utf-8"]],
   ["/review-queue.mjs", ["review-queue.mjs", "text/javascript; charset=utf-8"]],
   ["/queue-panel.mjs", ["queue-panel.mjs", "text/javascript; charset=utf-8"]],
@@ -198,7 +199,7 @@ function reviewFor(state, context) {
     preview.action === 'save_skill' && typeof preview.name === 'string' && typeof preview.instructions === 'string';
   return { id: digest([context, action, message]), result: message.result, kind: action.kind, permission: action.kind === "file_access", scheduling: action.kind === "schedule_change", mcp: action.kind === "mcp_call", extension: action.kind === "extension_call",
     ...(skill ? { skill: { name: preview.name, text: preview.instructions } } : {}),
-    remember: typeof action.remember === "string" ? action.remember : "", repeats: Number.isSafeInteger(action.repeats) ? action.repeats : 0, page: action.page === true, ...Object.fromEntries(["never", "target", "reason"].map(key => [key, typeof action[key] === "string" ? action[key] : ""])), canCorrect: state.can_correct_action === true };
+    remember: typeof action.remember === "string" ? action.remember : "", repeats: Number.isSafeInteger(action.repeats) ? action.repeats : 0, page: action.page === true, ...Object.fromEntries(["never", "target", "reason", "picture"].map(key => [key, typeof action[key] === "string" ? action[key] : ""])), canCorrect: state.can_correct_action === true };
 }
 
 // Identifies the page files this server serves, so an open page can tell

@@ -157,6 +157,7 @@ type BridgeApproval struct {
 	Never    string `json:"never,omitempty"`
 	Target   string `json:"target,omitempty"`
 	Reason   string `json:"reason,omitempty"`
+	Picture  string `json:"picture,omitempty"`
 }
 
 // BridgeExternal asks the frontend to give the terminal to a process. The
@@ -465,7 +466,7 @@ func (m Model) BridgeState() BridgeState {
 				break
 			}
 		}
-		state.PendingApproval = &BridgeApproval{Kind: m.interaction.Kind, ID: m.interaction.ID, Token: m.bridgeApprovalToken(), MessageIndex: index, Remember: m.interaction.Remember, Repeats: m.interaction.Repeats, Page: m.interaction.Page, Never: m.interaction.Never, Target: m.interaction.Target, Reason: m.interaction.Reason}
+		state.PendingApproval = &BridgeApproval{Kind: m.interaction.Kind, ID: m.interaction.ID, Token: m.bridgeApprovalToken(), MessageIndex: index, Remember: m.interaction.Remember, Repeats: m.interaction.Repeats, Page: m.interaction.Page, Never: m.interaction.Never, Target: m.interaction.Target, Reason: m.interaction.Reason, Picture: m.interaction.Picture}
 	}
 	return state
 }

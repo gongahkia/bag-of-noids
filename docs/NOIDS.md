@@ -68,7 +68,7 @@ seam. A live noid eases from each pose to the next.
 | Mood | When | What it does |
 | --- | --- | --- |
 | Here | Nothing is running | Floats, sways, breathes, bobs or peeks about, and blinks |
-| Thinking | A reply is being worked out | Tilts its head and looks up |
+| Thinking | A reply is being worked out | Tilts its head and looks up, with thought bubbles puffing up beside it |
 | Working | A tool is running or a reply is being written | Bounces quickly, eyes darting over its work |
 | Looking around the web | A browser or web tool is running | Leans and looks from side to side |
 | Waiting for you | An approval or question is waiting | Hops, wide eyed, with an exclamation mark |
@@ -77,7 +77,8 @@ seam. A live noid eases from each pose to the next.
 | Something went wrong | The status reports a failure | Shakes, then droops and looks down |
 
 How it idles, when it blinks and which way it leans come from the drawing
-itself. Its eyes follow the mouse, and it wobbles as you type. One dot circles
+itself. Its eyes follow the mouse, and it wobbles as you type. Clicked, it
+smiles and hops, spins or wobbles, a different one each time. One dot circles
 your noid for each task working in the background. Beside text it is drawn with
 bigger eyes. With **Reduce motion** it is drawn still.
 

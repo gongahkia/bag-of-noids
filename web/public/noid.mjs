@@ -14,6 +14,8 @@ export const STILL = .6;
 const EACH = 56, REACH = 41, EDGE = 5, TAU = Math.PI * 2;
 // Seconds the unfolding takes, how much later its last part lets go, and seconds on each colour.
 const MORPH = 1.3, TRAIL = .4, HUE = .9;
+// What a click makes it do, in turn, and how many seconds each takes.
+const PLAY = { hop: .7, spin: .8, wobble: .8, wink: .9, startle: .8 }, POKES = ['hop', 'spin', 'wobble'];
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const smooth = value => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const mix = (from, to, amount) => from + (to - from) * amount;
@@ -71,8 +73,13 @@ export function pose(look, mood = 'idle', phase = 0, { helpers = 0 } = {}) {
   }
   const dots = Math.min(9, Math.max(0, helpers));
   const satellites = Array.from({ length: 9 }, (_, i) => { const angle = TAU * (p + i / Math.max(1, dots)); return { x: 46 * Math.sin(angle), y: -46 * Math.cos(angle), size: i < dots ? 3.4 : 0 }; });
+  // Three thought bubbles puff up beside it, one after another, and drift off.
+  const bubbles = [[84, 27, 2.6], [92, 17, 3.8], [103, 5, 5.4]].map(([bx, by, r], i) => {
+    const t = (2 * p + 1 - .11 * i) % 1, puff = mood !== 'thinking' ? 0 : smooth(t / .2) * (1 - smooth((t - .66) / .2));
+    return { x: bx, y: by - 3 * smooth((t - .6) / .3), size: r * (.3 + .7 * puff), seen: puff };
+  });
   const apart = Math.hypot(look2[0] - look2[2], look2[1] - look2[3]);
-  return { points: edges.flat(), shown: Array.from({ length: PARTS }, (_, i) => rolled || i < used ? 1 : 0), marks: marks.flat(), spots, eyes: look2, eye: clamp(apart * .36, 4.6, 8.6), gx, gy, open, joy, wake, x, y, turn: tilt, wide, tall, fade, alert, satellites };
+  return { points: edges.flat(), shown: Array.from({ length: PARTS }, (_, i) => rolled || i < used ? 1 : 0), marks: marks.flat(), spots, eyes: look2, eye: clamp(apart * .36, 4.6, 8.6), gx, gy, open, joy, wake, x, y, turn: tilt, wide, tall, fade, alert, satellites, wink: 0, bubbles };
 }
 
 // `lids` is for the eyelids, which are quicker than the rest.
@@ -116,9 +123,10 @@ export function drawing(look, at, { small = false, tile = false } = {}) {
   }
   for (let i = 0; i < MARKS; i++) body.push(['path', { d: at.spots[i] > .02 ? path(at.marks, i * EACH, EACH, false) : '', fill: 'none', stroke: dark, 'stroke-width': n((small ? 4.4 : 3.2) * at.spots[i]), ...round }]);
   // Two eyes never run into each other, however close they sit.
-  const size = at.eye * at.wake * (small ? 1.22 : 1), tallness = clamp(at.open, .02, 1) * (1 - at.joy);
+  const size = at.eye * at.wake * (small ? 1.22 : 1);
   for (const i of [0, 2]) {
-    const ex = at.eyes[i], ey = at.eyes[i + 1], w = size * .8, closed = Math.max(at.joy, at.open < .22 ? 1 - at.open / .22 : 0), bend = at.joy > .5 ? -size * .9 : size * .35;
+    // a wink is one eye smiling shut.
+    const ex = at.eyes[i], ey = at.eyes[i + 1], w = size * .8, joy = i ? Math.max(at.joy, at.wink) : at.joy, tallness = clamp(at.open, .02, 1) * (1 - joy), closed = Math.max(joy, at.open < .22 ? 1 - at.open / .22 : 0), bend = joy > .5 ? -size * .9 : size * .35;
     body.push(['ellipse', { cx: n(ex), cy: n(ey), rx: n(size), ry: n(size * tallness), fill: white, 'fill-opacity': n(1 - closed) }]);
     body.push(['ellipse', { cx: n(ex + at.gx * size * .42), cy: n(ey + at.gy * size * .42 * tallness), rx: n(size * .52), ry: n(size * .52 * tallness), fill: pupil, 'fill-opacity': n(1 - closed) }]);
     body.push(['path', { d: `M${n(ex - w)} ${n(ey)}Q${n(ex)} ${n(ey + bend)} ${n(ex + w)} ${n(ey)}`, fill: 'none', stroke: white, 'stroke-width': n(size * .36), 'stroke-opacity': n(closed), ...round }]);
@@ -128,6 +136,7 @@ export function drawing(look, at, { small = false, tile = false } = {}) {
     ['g', { transform: `translate(91 ${n(17 + at.y * .4)})`, 'fill-opacity': n(at.alert) }, [
       ['rect', { x: small ? -4.5 : -3.4, y: -12, width: small ? 9 : 6.8, height: 16, rx: small ? 4.5 : 3.4, fill: color }], ['circle', { cx: 0, cy: 11, r: small ? 5 : 3.9, fill: color }]]],
     ['g', {}, at.satellites.map(dot => ['circle', { cx: n(50 + dot.x), cy: n(50 + dot.y), r: n(Math.max(0, dot.size)), fill: color }])],
+    ['g', {}, at.bubbles.map(dot => ['circle', { cx: n(dot.x), cy: n(dot.y), r: n(dot.size), fill: color, 'fill-opacity': n(dot.seen) }])],
   ];
 }
 
@@ -180,7 +189,7 @@ export function mountNoid(svg, { look, mood = 'idle', motion = true, helpers = 0
   const view = svg.ownerDocument.defaultView;
   let current = normalLook(look), now = pose(current, mood, STILL, { helpers }), color = current.color;
   let phase = STILL, last = 0, frame, stopped = false, away = 0, push = 0, pushAt = 0, lookX = 0, lookY = 0;
-  let becoming = false, becameAt = 0, change;
+  let becoming = false, becameAt = 0, change, play = '', playAt = 0, poked = -1;
   const paint = () => patch(svg, drawing({ ...current, color }, now, { small }));
   const still = () => { change = undefined; now = pose(current, mood, STILL, { helpers }); color = current.color; paint(); };
   function step(time) {
@@ -211,6 +220,18 @@ export function mountNoid(svg, { look, mood = 'idle', motion = true, helpers = 0
     if (push > .01) {
       const since = (time - pushAt) / 1000; push *= Math.exp(-passed * 2.6);
       next.wide += .14 * push * Math.sin(since * 15); next.tall -= .14 * push * Math.sin(since * 15);
+    }
+    if (play) {
+      const t = (time - (playAt ||= time)) / 1000 / PLAY[play];
+      if (t >= 1) play = '';
+      else {
+        const arc = Math.sin(Math.PI * t), glad = smooth(Math.min(t, 1 - t) * 8);
+        if (play === 'hop') { next.y -= 11 * Math.max(0, Math.sin(Math.PI * (t * 1.3 - .15))); next.wide += .1 * Math.cos(TAU * t * 1.5); next.tall -= .1 * Math.cos(TAU * t * 1.5); }
+        else if (play === 'spin') next.turn += 360 * smooth(t);
+        else if (play === 'wobble') next.turn += 12 * Math.sin(TAU * 2 * t) * (1 - t);
+        else if (play === 'startle') { next.y -= 6 * arc; next.tall += .1 * arc; next.wake = 1.25; next.open = 1; }
+        if (play === 'wink') next.wink = glad; else if (play !== 'startle') next.joy = Math.max(next.joy, glad);
+      }
     }
     // A full turn starts over.
     if (now.turn - next.turn > 180) now.turn -= 360; else if (next.turn - now.turn > 180) now.turn += 360;
@@ -244,6 +265,8 @@ export function mountNoid(svg, { look, mood = 'idle', motion = true, helpers = 0
     setHelpers(next) { if (helpers === next) return; helpers = next; if (!motion) still(); },
     // Something happened (a press, a keystroke, words arriving): wobble.
     nudge(amount = 1) { if (push < .05) pushAt = last; push = Math.min(1.2, push + amount); },
+    // It was clicked: it smiles and hops, spins or wobbles, a different one each time.
+    poke(moves = POKES) { if (!motion || play) return; poked = (poked + 1) % moves.length; play = moves[poked]; playAt = 0; },
     dispose() { stopped = true; if (frame) view.cancelAnimationFrame(frame); },
   };
 }
