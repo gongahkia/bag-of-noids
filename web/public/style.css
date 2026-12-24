@@ -1347,6 +1347,7 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
   background: none; cursor: pointer; filter: drop-shadow(0 .25rem .5rem #26223a26); }
 .noid-avatar svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .noid-avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.noid-avatar.by-mouse { outline: none; }
 @media (max-width: 520px) { .noid-avatar { width: 4.2rem; height: 4.2rem; flex-basis: 4.2rem; } .noid-name { font-size: .7rem; max-width: 8.5rem; } }
 
 /* Messages written on a phone while the laptop sleeps (send-later.mjs). */

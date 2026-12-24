@@ -13,9 +13,10 @@ top, where it can be changed. In the chat a person can also say outright what it
 that wins until they rename it. It takes the shape of the thing: a loaf is
 loaf-shaped, and only something round is round.
 
-The chat model draws it and picks the colour from the app's own, which takes up
-to a minute. The old drawing stays until then, and for as long as no model
-answers; it is tried again when the app starts or the words change.
+The chat model draws it and picks the colour, the one of the app's eleven people
+most connect with the thing, which takes up to a minute. Meanwhile the old line winds itself into a ball of string and
+runs through the colours; when the new one is ready it unwinds into it, one end
+first, as its colour turns. If no model answers it goes back to the old drawing; it is tried again when the app starts or the words change.
 `web/avatar-settings.mjs` keeps the words and the drawing, and
 `bag-of-noids noid-line` makes it.
 

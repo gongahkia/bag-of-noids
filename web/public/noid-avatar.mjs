@@ -40,7 +40,11 @@ export function noidAvatar({ button, nameTag, save, onError }) {
     button.dataset.mood = mood;
   };
   label();
-  button.addEventListener('click', async () => {
+  // Focus comes back here when the window closes; its ring is for the keyboard.
+  button.addEventListener('blur', () => { if (!document.querySelector('.noid-dialog[open]')) button.classList.remove('by-mouse'); });
+  button.addEventListener('keydown', () => button.classList.remove('by-mouse'));
+  button.addEventListener('click', async event => {
+    button.classList.toggle('by-mouse', event.detail > 0);
     noid.nudge();
     const show = saved => { look = normalLook(saved); noid.setLook(look); label(); };
     try { await openNoidDialog({ look, mood, motion, watch: next => { watching = next; }, save: async (next, draw) => { const saved = await save(next, draw) ?? next; show(saved); return saved; } }); }
@@ -53,6 +57,7 @@ export function noidAvatar({ button, nameTag, save, onError }) {
     update(snapshot, { online = true } = {}) {
       const next = normalLook(snapshot?.avatar);
       if (JSON.stringify(next) !== JSON.stringify(look)) { look = next; noid.setLook(look); }
+      noid.setBecoming(snapshot?.avatarStatus === 'drawing');
       watching?.(look, snapshot?.avatarStatus);
       const icon = snapshot?.avatarIcon;
       if (icon) showIconVersion(icon.version);

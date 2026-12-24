@@ -49,9 +49,10 @@ export function sidePanelNoid({ slot, send }) {
     if (!module) { label(); return; }
     const next = module.normalLook(view.avatar);
     if (JSON.stringify(next) !== JSON.stringify(look)) {
-      look = next; noid.setLook(look); watching?.(look);
+      look = next; noid.setLook(look);
       if (paired && view.avatar) void keepToolbarIcon(look).catch(() => {});
     }
+    noid.setBecoming(view.avatarStatus === 'drawing'); watching?.(look, view.avatarStatus);
     const working = !!(view.chatBusy || view.running);
     if (working) busy = true;
     else if (busy) { busy = false; finishedAt = Date.now(); clearTimeout(settle); settle = setTimeout(() => update(lastView), 4100); }

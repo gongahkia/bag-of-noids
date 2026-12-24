@@ -459,7 +459,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return result;
   };
   const localStreams = new WeakSet();
-  const link = browserLink({ host, reviewFor, serialized, credentials, avatar: () => avatar.current(), setAvatar: async (look, draw) => { await avatar.set(look); link.avatarChanged(); broadcast(); if (draw) void avatar.redraw(); }, onChange() {
+  const link = browserLink({ host, reviewFor, serialized, credentials, avatar: () => avatar.current(), avatarStatus: () => avatar.status(), setAvatar: async (look, draw) => { await avatar.set(look); link.avatarChanged(); broadcast(); if (draw) void avatar.redraw(); }, onChange() {
     for (const stream of streams) {
       if (localStreams.has(stream) && stream.writableLength < 1024 * 1024) stream.write('event: browser-link\ndata: {}\n\n');
     }

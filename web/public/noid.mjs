@@ -2,8 +2,10 @@
 // the stroke's COUNT evenly spaced places are, and how the whole of it is moved.
 // Everything in it repeats exactly every LOOP seconds, so any mood is also a
 // seamless GIF. A live noid eases from one pose to the next, which is why it
-// melts between moods, and from an old line into a new one.
-import { hashText, normalLook, pointsOf } from './noid-look.mjs';
+// melts between moods. While its new line is being drawn (`becoming`) it winds
+// itself into a ball of string and runs through the app's colours; then it unwinds
+// into the new line, one end first, and settles on its colour.
+import { COLORS, hashText, normalLook, pointsOf } from './noid-look.mjs';
 import { linePoints, trace } from './noid-lines.mjs';
 
 export const LOOP = 4;
@@ -13,6 +15,8 @@ export const STILL = .6;
 // How thick the stroke is, of 100 across. Thin lines vanish at the size of text.
 export const SMALL = 8;
 const WEIGHT = 4.6, COUNT = 180, REACH = 38, TAU = Math.PI * 2;
+// Seconds the unwinding takes, how much later its far end lets go, and seconds on each colour.
+const MORPH = 1.6, TRAIL = .45, HUE = .9;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const smooth = value => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const mix = (from, to, amount) => from + (to - from) * amount;
@@ -35,7 +39,11 @@ export function pose(look, mood = 'idle', phase = 0, { helpers = 0 } = {}) {
   const p = ((phase % 1) + 1) % 1, wave = (cycles, offset = 0) => Math.sin(TAU * (cycles * p + offset));
   const { places, gait, sides, petals, turns } = lineOf(look);
   let x = 0, y = 0, tilt = 0, wide = 1, tall = 1, from = 0, to = 1, fade = 0, alert = 0, across = 0, waves = 0, speed = 0, place;
-  if (mood === 'thinking') {
+  if (mood === 'becoming') {
+    // A ball of string, rolling: loops that keep crossing in new places.
+    tilt = 360 * p * turns; wide = tall = 1 + .05 * wave(2);
+    place = a => { const r = 24 + 9 * Math.sin(5 * a + TAU * p) + 3 * wave(1); return [r * Math.sin(3 * a), -r * Math.cos(3 * a + .5 * wave(1))]; };
+  } else if (mood === 'thinking') {
     // It comes undone into loops and turns itself over.
     tilt = 360 * p * turns; y = 1.2 * wave(1);
     const loop = 6 + 1.6 * wave(2);
@@ -83,6 +91,13 @@ function ease(from, to, amount) {
   if (typeof to === 'number') return mix(from, to, amount);
   if (Array.isArray(to)) return to.map((value, i) => ease(from[i], value, amount));
   return Object.fromEntries(Object.entries(to).map(([key, value]) => [key, ease(from[key], value, amount)]));
+}
+
+// Part of the way from one pose to another, the start of the line going first.
+export function morph(from, to, amount) {
+  const at = ease(from, to, smooth(amount)), last = to.points.length / 2 - 1;
+  at.points = to.points.map((value, i) => mix(from.points[i], value, smooth(amount * (1 + TRAIL) - TRAIL * (i >> 1) / last)));
+  return at;
 }
 
 const n = value => Math.round(value * 100) / 100;
@@ -157,8 +172,9 @@ export function mountNoid(svg, { look, mood = 'idle', motion = true, helpers = 0
   const view = svg.ownerDocument.defaultView;
   let current = normalLook(look), now = pose(current, mood, STILL, { helpers }), color = current.color;
   let phase = STILL, last = 0, frame, stopped = false, away = 0, push = 0, pushAt = 0, lookX = 0, lookY = 0;
+  let becoming = false, becameAt = 0, change;
   const paint = () => patch(svg, drawing({ ...current, color }, now, { weight }));
-  const still = () => { now = pose(current, mood, STILL, { helpers }); color = current.color; paint(); };
+  const still = () => { change = undefined; now = pose(current, mood, STILL, { helpers }); color = current.color; paint(); };
   function step(time) {
     frame = undefined;
     if (stopped) return;
@@ -167,7 +183,7 @@ export function mountNoid(svg, { look, mood = 'idle', motion = true, helpers = 0
     const passed = Math.min(.1, (time - last) / 1000);
     if (passed < 1 / 34 || !svg.isConnected) return;
     last = time; phase = (phase + passed / LOOP) % 1;
-    const next = pose(current, mood, phase, { helpers });
+    const next = pose(current, becoming ? 'becoming' : mood, phase, { helpers });
     // The line leans after the mouse, and the side nearest it reaches out.
     let wantX = 0, wantY = 0;
     if (follow && pointer.here && !['sleeping', 'browsing', 'happy'].includes(mood)) {
@@ -188,17 +204,36 @@ export function mountNoid(svg, { look, mood = 'idle', motion = true, helpers = 0
       next.wide += .14 * push * Math.sin(since * 15); next.tall -= .14 * push * Math.sin(since * 15);
       for (let i = 0; i < next.points.length; i++) next.points[i] *= 1 + .07 * push * Math.sin((i >> 1) / COUNT * TAU * 8 + since * 16);
     }
+    if (change) { next.from = 0; next.to = 1; } // the whole line shows while it changes
     // A full turn, and a line taken up and begun again, both start over.
     if (now.turn - next.turn > 180) now.turn -= 360; else if (next.turn - now.turn > 180) now.turn += 360;
     if (next.to < now.to - .5 && now.from > .5) { now.to = 0; now.from = 0; }
-    now = ease(now, next, 1 - Math.exp(-passed * 11));
-    if (color !== current.color) { const near = blend(color, current.color, quick); color = near === color ? current.color : near; }
+    if (change) {
+      change.at ??= time;
+      // The ball keeps rolling as it unwinds, so it starts from where it would be now.
+      const amount = clamp((time - change.at) / 1000 / MORPH, 0, 1), turn = ((change.from.turn - next.turn) % 360 + 540) % 360 - 180;
+      now = morph({ ...change.from, turn: next.turn + turn }, next, amount); color = blend(change.color, current.color, smooth(amount));
+      if (amount === 1) change = undefined;
+    } else now = ease(now, next, 1 - Math.exp(-passed * (becoming ? 5 : 11)));
+    if (change) { /* its colour goes with its shape */ } else if (becoming) {
+      const at = (time - becameAt) / 1000 / HUE, first = COLORS.findIndex(([value]) => value === current.color), hue = i => COLORS[(first + 4 * i) % COLORS.length]?.[0] || current.color;
+      color = blend(color, blend(hue(Math.floor(at) + 1), hue(Math.floor(at) + 2), smooth(at % 1)), quick / 2);
+    } else if (color !== current.color) { const near = blend(color, current.color, quick); color = near === color ? current.color : near; }
     paint();
   }
   paint();
   if (motion) { listen(view); frame = view.requestAnimationFrame(step); }
   return {
-    setLook(next) { current = normalLook(next); if (!motion) still(); },
+    setLook(next) {
+      const before = current; current = normalLook(next);
+      if (!motion) return still();
+      if (pointsOf(before) !== pointsOf(current) || before.color !== current.color) { change = { from: now, color }; becoming = false; }
+    },
+    // Its new line is being drawn: it is a ball of string until setLook or false.
+    setBecoming(next) {
+      if (becoming === !!next || !motion) return;
+      becoming = !!next; if (becoming) { becameAt = last; change = undefined; } else if (!change) change = { from: now, color };
+    },
     setMood(next) { if (mood === next) return; mood = next; if (!motion) still(); },
     setHelpers(next) { if (helpers === next) return; helpers = next; if (!motion) still(); },
     // Something happened (a press, a keystroke, words arriving): wobble.

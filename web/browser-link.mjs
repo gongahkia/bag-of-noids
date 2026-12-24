@@ -71,7 +71,7 @@ function chatView(binding) {
 // A sign-in (sign_in) reaches the extension with the saved username and
 // password for the tab's exact site, read from the Keychain at that moment.
 // It is never kept in pending commands, history, status or the Go process.
-export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange, avatar, setAvatar, credentials }) {
+export function browserLink({ host, reviewFor, serialized, now = Date.now, onChange, avatar, avatarStatus, setAvatar, credentials }) {
   let offer, asking, peer, controller, polling, wake, picture, issue = '', version = 0;
   const history = [];
   const children = new Set();
@@ -138,7 +138,7 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       activity: command && { action: command.method, tab: command.params.tab_id },
       history: history.slice(-20), canStop: !!busy?.state.stop_id,
       // The noid's look, the same on every screen (avatar-settings.mjs).
-      avatar: avatar?.(),
+      avatar: avatar?.(), avatarStatus: avatarStatus?.() || undefined,
       ...(include ? { ...chatView(peer), ...peer.skills.panel(), shortcutScope: peer.shortcutScope, skillQuestion: question,
         chatBusy: !!(peer.owner.state?.running || peer.owner.state?.dialogue_busy || peer.owner.state?.pending_operation || busy),
         otherReview: !userReview && !question && !!(busy?.state?.pending_approval || peer.owner.state?.pending_approval) } : {}),

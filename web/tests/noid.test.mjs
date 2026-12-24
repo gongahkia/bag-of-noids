@@ -3,9 +3,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import { COLORS, DEFAULT_LOOK, lookFor, lookKey, MOODS, moodFor, normalLook } from '../public/noid-look.mjs';
 import { LINES, linePoints, trace } from '../public/noid-lines.mjs';
-import { drawing, noidMarkup, pose, STILL } from '../public/noid.mjs';
+import { drawing, morph, mountNoid, noidElement, noidMarkup, pose, STILL } from '../public/noid.mjs';
 import { chatControl } from '../public/chat-controls.mjs';
 import { avatarSettings, ICON_SIZES, validIcon } from '../avatar-settings.mjs';
 
@@ -153,4 +154,23 @@ test('icons are square PNGs kept for the current look', async t => {
 
 test('chat messages about the noid are left to the model', () => {
   for (const text of ['Make my noid a star', 'i want my guy to be blue and bouncy', 'call yourself Pip']) assert.equal(chatControl(text), undefined, text);
+});
+
+test('a new line is wound out of a ball of string, one end first', () => {
+  const old = normalLook({ line: LINES[0].id }), next = normalLook({ points: own }), ball = pose(old, 'becoming', 0), end = spots(pose(old, 'becoming', 1 - 1e-9));
+  spots(ball).forEach((value, i) => assert.ok(Math.abs(value - end[i]) < .01, 'the ball jumps'));
+  for (let p = 0; p < 1; p += .05) assert.ok(Math.max(...spots(pose(old, 'becoming', p)).map(Math.abs)) < 50);
+  const to = pose(next, 'idle', STILL), far = (at, i) => Math.hypot(at.points[i] - to.points[i], at.points[i + 1] - to.points[i + 1]);
+  assert.deepEqual(morph(ball, to, 0).points, ball.points); morph(ball, to, 1).points.forEach((value, i) => assert.ok(Math.abs(value - to.points[i]) < 1e-9));
+  const half = morph(ball, to, .6); assert.ok(far(half, 0) < far(ball, 0) * .3 && far(half, half.points.length - 2) > far(ball, half.points.length - 2) * .3);
+});
+
+test('a live noid runs through colours while it is drawn, then melts into its new shape and colour', () => {
+  const { window } = new JSDOM('<body></body>'), frames = []; window.requestAnimationFrame = run => frames.push(run); window.cancelAnimationFrame = () => {};
+  const svg = noidElement(window.document); window.document.body.append(svg);
+  const noid = mountNoid(svg, { look: { ...DEFAULT_LOOK }, follow: false }), stroke = () => svg.querySelector('path').getAttribute('stroke'), line = () => svg.querySelector('path').getAttribute('d');
+  let time = 0; const run = seconds => { const seen = new Set(); for (const end = time + seconds * 1000; time < end;) { time += 40; frames.shift()(time); seen.add(stroke()); } return seen; };
+  run(.5); noid.setBecoming(true); assert.ok(run(3).size > 30, 'the colour stands still while it is drawn');
+  const before = line(); noid.setLook({ points: own, color: '#c8202f', name: 'Pip' }); run(.04); assert.notEqual(stroke(), '#c8202f');
+  const seen = run(1.7); assert.ok(seen.size > 20, 'the colour jumped'); assert.equal(stroke(), '#c8202f'); assert.notEqual(line(), before); noid.dispose();
 });

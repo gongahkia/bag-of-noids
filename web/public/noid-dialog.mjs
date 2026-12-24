@@ -16,6 +16,7 @@ const STYLE = `
 .noid-dialog .noid-stage svg { width: 12rem; height: 12rem; }
 .noid-dialog .noid-stage span { font-size: .82rem; }
 .noid-dialog .noid-stage span:empty { display: none; }
+.noid-dialog .noid-stage .noid-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .noid-dialog .noid-tool { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: .6rem; cursor: pointer; font: inherit; font-size: .85rem;
   border: 1px solid var(--line, #ddd); background: var(--wash, #f7f7f5); color: inherit; }
 .noid-dialog .noid-tool svg { width: 1.1rem; height: 1.1rem; }
@@ -51,9 +52,9 @@ export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = g
   issue.setAttribute('role', 'alert');
   const nameField = make(doc, 'input', { type: 'text', className: 'noid-title', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
   nameField.setAttribute('aria-label', 'Name');
-  // Under the preview, only while a new line is being drawn or if that failed.
+  // Under the preview: only that it could not be drawn. While it is, the noid shows it, and a screen reader is told.
   let drawing = '';
-  const explain = () => { caption.textContent = drawing === 'drawing' ? 'Turning into it…' : drawing === 'failed' ? 'It could not be drawn just now' : ''; };
+  const explain = () => { caption.className = drawing === 'drawing' ? 'noid-unseen' : ''; caption.textContent = drawing === 'drawing' ? 'Turning into it…' : drawing === 'failed' ? 'It could not be drawn just now' : ''; };
   caption.setAttribute('aria-live', 'polite');
   const tool = (label, innerHTML) => { const node = make(doc, 'button', { type: 'button', className: 'noid-tool', title: label, innerHTML }); node.setAttribute('aria-label', label); return node; };
   const closeButton = tool('Close', CLOSE); closeButton.autofocus = true; // so a phone's keyboard waits for a tap on the name
@@ -91,7 +92,7 @@ export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = g
     watch?.((next, status) => {
       if (nameField.value === drawn) about = next.about;
       chosen = normalLook({ ...next, ...words() });
-      preview.setLook(chosen); drawing = status; explain();
+      preview.setLook(chosen); preview.setBecoming(status === 'drawing'); drawing = status; explain();
     });
     // Enter in the field is done with it rather than closing the window.
     form.addEventListener('submit', event => { event.preventDefault(); void settle(); });
