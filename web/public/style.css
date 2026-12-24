@@ -600,8 +600,7 @@ a.view-link small { display: block; color: var(--muted); }
 .task-recovery-controls button, .view-tools button { display: inline-flex; align-items: center; gap: .35rem; }
 .recovery-confirmation { border-left: 2px solid var(--line); padding-left: .7rem; margin-top: .5rem; }
 
-.workspace-folders { max-height: 18rem; overflow-y: auto; margin-top: .7rem; }
-.workspace-view form > button { display: inline-flex; align-items: center; gap: .3rem; }
+.workspace-view .outline-button { flex: none; }
 .chat-state { display: inline-flex; flex: 0 0 auto !important; color: var(--muted); }
 .chat-state .app-icon { width: .8rem; height: .8rem; }
 .chat-state[data-active="true"] .app-icon { animation: activity-orbit 2s linear infinite; }
@@ -1367,6 +1366,15 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 
 /* Coding subscriptions in Models → Coding agents (models-view.mjs). */
 .voice-install { margin-top: 1rem; }
+#detail-body .search-service { display: flex; align-items: center; gap: .8rem; margin: 0; cursor: pointer; }
+#detail-body .search-service input[type="radio"] { flex: none; width: 1.15rem; min-height: 0; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.search-key { padding: 0 1rem 1rem 3.65rem; }
+#detail-body .search-key > label { margin: 0 0 .4rem; font-size: .82rem; }
+.search-key-line { display: flex; align-items: center; gap: .6rem; }
+.search-key-line input { flex: 1; min-width: 0; min-height: 2.5rem; }
+.search-key-line button { flex: none; }
+#detail-body .search-key :is(.hint, .issue) { margin: .5rem 0 0; font-size: .8rem; }
+.search-key .settings-action { display: inline; padding: 0; min-height: 0; font-size: inherit; }
 .voice-key { display: grid; gap: .35rem; margin-top: .6rem; }
 .voice-key input { width: 100%; }
 

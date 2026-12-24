@@ -15,14 +15,15 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/usage"
 )
 
-type Provider struct{ ID, Label, Environment, Documentation string }
+// Keys is the page where a person makes or copies their API key.
+type Provider struct{ ID, Label, Environment, Documentation, Keys string }
 
 func Providers() []Provider {
 	return []Provider{
-		{"tinyfish", "TinyFish", "TINYFISH_API_KEY", "https://docs.tinyfish.ai/search-api/reference"},
-		{"exa", "Exa", "EXA_API_KEY", "https://exa.ai/docs/reference/search"},
-		{"tavily", "Tavily", "TAVILY_API_KEY", "https://docs.tavily.com/documentation/api-reference/endpoint/search"},
-		{"brave", "Brave", "BRAVE_SEARCH_API_KEY", "https://api-dashboard.search.brave.com/documentation"},
+		{"tinyfish", "TinyFish", "TINYFISH_API_KEY", "https://docs.tinyfish.ai/search-api/reference", "https://agent.tinyfish.ai/api-keys"},
+		{"exa", "Exa", "EXA_API_KEY", "https://exa.ai/docs/reference/search", "https://dashboard.exa.ai/api-keys"},
+		{"tavily", "Tavily", "TAVILY_API_KEY", "https://docs.tavily.com/documentation/api-reference/endpoint/search", "https://app.tavily.com/home"},
+		{"brave", "Brave", "BRAVE_SEARCH_API_KEY", "https://api-dashboard.search.brave.com/documentation", "https://api-dashboard.search.brave.com/app/keys"},
 	}
 }
 func Find(id string) (Provider, bool) {

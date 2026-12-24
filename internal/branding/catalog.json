@@ -338,7 +338,7 @@
     "label": "Codex",
     "file": "codex.png",
     "providers": ["codex-cli"],
-    "connectors": [],
+    "connectors": ["codex"],
     "specialists": [
       "cli_codex"
     ],
@@ -349,7 +349,7 @@
     "label": "Claude Code",
     "file": "claudecode-color.png",
     "providers": [],
-    "connectors": [],
+    "connectors": ["claude-code"],
     "specialists": [
       "cli_claude"
     ],

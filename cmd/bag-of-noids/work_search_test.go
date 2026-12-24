@@ -72,7 +72,7 @@ func configureSearch(t *testing.T, c *searchControls, provider, key string) work
 		t.Fatal(err)
 	}
 	a := searchAction(t, s, "configure")
-	s, err = c.call(context.Background(), a.Action, append(a.Args, provider, key))
+	s, err = c.call(context.Background(), a.Action, append(a.Args[:1:1], provider, key))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestNativeSearchSetupTestRestartAndRemovalKeepSecretsPrivate(t *testing.T) 
 	}
 	remove := searchAction(t, screen, "remove-key")
 	env["TINYFISH_API_KEY"] = "environment-search-key"
-	_, err = restarted.call(context.Background(), remove.Action, append(remove.Args, "tinyfish"))
+	_, err = restarted.call(context.Background(), remove.Action, append(remove.Args[:1:1], "tinyfish"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestSearchSetupRejectsStaleKeyAndProviderViews(t *testing.T) {
 	}
 	oldAction := searchAction(t, old, "configure")
 	configureSearch(t, c, "tinyfish", "newer-key")
-	if _, err := c.call(context.Background(), "configure", append(oldAction.Args, "tinyfish", "stale-key")); err == nil {
+	if _, err := c.call(context.Background(), "configure", append(oldAction.Args[:1:1], "tinyfish", "stale-key")); err == nil {
 		t.Fatal("stale form overwrote a newer key")
 	}
 	credential, _, _ := credentials.Read(websearch.CredentialRef("tinyfish"))
@@ -172,7 +172,7 @@ func TestSearchSetupRejectsStaleKeyAndProviderViews(t *testing.T) {
 	old, _ = c.call(context.Background(), "status", nil)
 	oldAction = searchAction(t, old, "configure")
 	configureSearch(t, c, "brave", "brave-key")
-	if _, err := c.call(context.Background(), "configure", append(oldAction.Args, "exa", "unrequested-key")); err == nil {
+	if _, err := c.call(context.Background(), "configure", append(oldAction.Args[:1:1], "exa", "unrequested-key")); err == nil {
 		t.Fatal("stale provider form changed new selection")
 	}
 	settings, _ := store.Load()
@@ -203,7 +203,7 @@ func TestSearchAccessFailureDoesNotLeakKeyOrAffectReadinessOfAnotherSelection(t 
 			t.Fatal(err)
 		}
 		a = searchAction(t, screen, "configure")
-		if _, err := c.call(context.Background(), a.Action, append(a.Args, "tinyfish", bad)); err == nil || strings.Contains(err.Error(), bad) {
+		if _, err := c.call(context.Background(), a.Action, append(a.Args[:1:1], "tinyfish", bad)); err == nil || strings.Contains(err.Error(), bad) {
 			t.Fatal("invalid API key accepted or reflected")
 		}
 	}
@@ -238,7 +238,7 @@ func TestSearchKeyIsRestoredWhenSettingsPublicationFails(t *testing.T) {
 	if err := os.Mkdir(lock, 0700); err != nil {
 		t.Fatal(err)
 	}
-	_, err := c.call(context.Background(), a.Action, append(a.Args, "tinyfish", "replacement-search-key"))
+	_, err := c.call(context.Background(), a.Action, append(a.Args[:1:1], "tinyfish", "replacement-search-key"))
 	if err == nil {
 		t.Fatal("settings publication unexpectedly succeeded")
 	}

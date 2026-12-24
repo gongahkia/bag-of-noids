@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gongahkia/bag-of-noids/internal/auth"
-	"github.com/gongahkia/bag-of-noids/internal/branding"
 	"github.com/gongahkia/bag-of-noids/internal/config"
 	"github.com/gongahkia/bag-of-noids/internal/sandbox"
 	"github.com/gongahkia/bag-of-noids/internal/state"
@@ -142,8 +141,18 @@ func (c *searchControls) call(ctx context.Context, operation string, args []stri
 			selection.Provider = "off"
 		}
 	case "test":
-		if len(args) != 1 {
+		if len(args) == 3 && strings.TrimSpace(args[2]) != "" { // a key just typed is saved first, then tested
+			screen, err := c.call(ctx, "configure", args)
+			if err != nil {
+				return screen, err
+			}
+			return c.call(ctx, "test", []string{screen.Panel.ActionIdentity})
+		}
+		if len(args) != 1 && len(args) != 3 {
 			return workapp.ControlScreen{}, errors.New("refresh Search settings")
+		}
+		if len(args) == 3 && args[1] != websearch.Resolve(prior.selection, credentials, c.environment).Provider {
+			return workapp.ControlScreen{}, errors.New("choose this search service before testing it")
 		}
 		return c.test(ctx, settingsStore, credentials, prior, args[0])
 	default:
@@ -194,7 +203,7 @@ func (c *searchControls) call(ctx context.Context, operation string, args []stri
 		}
 		return workapp.ControlScreen{}, err
 	}
-	notice := "Search settings saved for newly started tasks. Active tasks keep their captured service."
+	notice := ""
 	if operation == "remove-key" {
 		notice = "Saved key removed from this computer. This does not revoke it at the service or remove an environment key."
 	}
@@ -299,8 +308,6 @@ func (c *searchControls) screen(settings config.Store, credentials auth.Store, n
 	}
 	resolved := websearch.Resolve(current.Search, credentials, c.environment)
 	prior := searchReview{selection: current.Search, credentials: map[string]*auth.Credential{}, environment: map[string]string{}, fingerprint: resolved.Fingerprint(), at: time.Now()}
-	providers, saved := []uisnapshot.Option{}, []uisnapshot.Option{}
-	links := []uisnapshot.Link{}
 	for _, p := range websearch.Providers() {
 		credential, err := searchCredential(credentials, p.ID)
 		if err != nil {
@@ -308,11 +315,6 @@ func (c *searchControls) screen(settings config.Store, credentials auth.Store, n
 		}
 		prior.credentials[p.ID] = credential
 		prior.environment[p.ID] = c.environment(p.Environment)
-		providers = append(providers, uisnapshot.Option{Value: p.ID, Label: p.Label, Brand: branding.Search(p.ID)})
-		links = append(links, uisnapshot.Link{Label: p.Label + " API documentation", URL: p.Documentation})
-		if credential != nil {
-			saved = append(saved, uisnapshot.Option{Value: p.ID, Label: p.Label, Brand: branding.Search(p.ID)})
-		}
 	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -329,65 +331,40 @@ func (c *searchControls) screen(settings config.Store, credentials auth.Store, n
 	c.reviews[token] = prior
 	check := c.check
 	c.mu.Unlock()
-	service := "No service selected"
-	if p, ok := websearch.Find(resolved.Provider); ok {
-		service = p.Label
-	}
-	if current.Search.Provider == "off" {
-		service = "Web search off"
-	}
-	status := resolved.Issue
-	if resolved.Ready {
-		status = "Key available · service access has not been tested in this app session"
+	off := current.Search.Provider == "off"
+	state, status := "off", ""
+	if !off && resolved.Provider != "" {
+		state = "on"
 	}
 	if check != nil && check.fingerprint == resolved.Fingerprint() {
+		status = fmt.Sprintf("Working. Last test succeeded at %s.", check.at.Local().Format("15:04"))
 		if check.issue != "" {
-			status = check.issue
-		} else {
-			status = fmt.Sprintf("Last test succeeded · %d result(s) · %s", check.results, check.at.Local().Format("15:04:05"))
+			state, status = "failed", check.issue
+		}
+	} else if !off && !resolved.Ready && current.Search.Provider != "" && current.Search.Provider != "environment" {
+		state, status = "failed", resolved.Issue
+	}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{ActionIdentity: token, Kind: "search", Title: "Web search", Notice: notice}}
+	// The page draws these rows as a switch and a list of services
+	// (web/public/settings-pages.mjs), matched by Identity and State.
+	for _, p := range websearch.Providers() {
+		row := workapp.ControlAction{Label: p.Label, Icon: p.ID, Identity: p.ID, Group: "Search with", Action: "configure", Args: []string{token, p.ID}, Inline: true, Fields: []workapp.ControlField{{Label: p.Label + " key", Secret: true, Help: p.Keys}}}
+		if p.ID == resolved.Provider && !off {
+			row.State, row.Detail = state, status
+		}
+		screen.Actions = append(screen.Actions, row, workapp.ControlAction{Label: "Run test search", Identity: p.ID, State: "test", Action: "test", Args: []string{token, p.ID}, Inline: true, Fields: []workapp.ControlField{{Label: "Key", Secret: true}}})
+		switch {
+		case prior.credentials[p.ID] != nil:
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Remove " + p.Label + " key", Icon: p.ID, Identity: p.ID, State: "saved", Action: "remove-key", Args: []string{token, p.ID}, Review: true, Description: "Remove the saved " + p.Label + " key from this laptop. If web search uses it, web search turns off for new tasks. The key itself keeps working at " + p.Label + " until you delete it there."})
+		case strings.TrimSpace(prior.environment[p.ID]) != "":
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Label: p.Environment, Identity: p.ID, State: "environment", Action: "configure", Args: []string{token, p.ID, ""}})
 		}
 	}
-	mode := "App selection"
-	if current.Search.Provider == "" || current.Search.Provider == "environment" {
-		mode = "Launch environment"
+	if !off {
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Turn off web search", Action: "off", Args: []string{token}})
 	}
-	if current.Search.Provider == "off" {
-		mode = "Disabled in Bag of Noids"
+	if environment, err := websearch.Environment(c.environment).SearchStatus(); err == nil && environment != "" && current.Search.Provider != "" && current.Search.Provider != "environment" {
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Use environment settings", Action: "environment", Args: []string{token}})
 	}
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Brand: branding.Search(resolved.Provider), ActionIdentity: token, Kind: "search", Title: "Web search", Subtitle: "Discover new sources from your conversation.", Notice: notice, Summary: []uisnapshot.Field{{Label: "Service", Value: service}, {Label: "Status", Value: status}, {Label: "Configuration", Value: mode}, {Label: "Search key", Value: searchKeySource(resolved.Source, resolved.Provider)}}, Links: links, Blocks: []uisnapshot.Block{{Title: "Scope and charges", Lines: []string{"New tasks use this service; active work keeps its captured settings. Reading a public page does not require a search key.", "Web access is reviewed in chat. Searches share the task's eight-search limit and the shared provider request limits.", "The test sends only the public query “" + searchTestQuery + "” to the selected service. It may incur a search charge; no project or conversation text is sent."}}}}}
-	selected := resolved.Provider
-	if _, ok := websearch.Find(selected); !ok {
-		selected = "tinyfish"
-	}
-	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "C", Icon: "search", Label: "Choose search service", Action: "configure", Args: []string{token}, Description: "Choose the service that receives search queries. Enter its API key privately; leave the key empty to reuse that service's existing saved or environment key.", Fields: []workapp.ControlField{{Label: "Search service", Kind: "select", Value: selected, Options: providers}, {Label: "API key", Secret: true, Help: "API key only. Saved privately on this computer; never included in chat or settings previews."}}})
-	if resolved.Ready {
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "T", Label: "Run test search", Action: "test", Args: []string{token}, Detail: "One fixed public query; may incur a service charge."})
-	}
-	if current.Search.Provider != "off" {
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "D", Label: "Turn off web search", Action: "off", Args: []string{token}, Detail: "Stops search in newly started tasks, including when environment keys exist. Page reading remains available."})
-	}
-	if current.Search.Provider != "" && current.Search.Provider != "environment" {
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "E", Label: "Use environment settings", Action: "environment", Args: []string{token}, Detail: "Use the search service/key configured by your launcher. Saved keys remain private and unused in this mode."})
-	}
-	if len(saved) > 0 {
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "K", Label: "Remove a saved search key", Action: "remove-key", Args: []string{token}, Description: "Remove the selected saved key from Bag of Noids. Removing the currently selected app service also turns off search for new tasks. This does not revoke the key at its service or remove an environment key.", Fields: []workapp.ControlField{{Label: "Saved key", Kind: "select", Value: saved[0].Value, Options: saved}}})
-	}
-	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen, nil
-}
-
-// searchKeySource says where the search key comes from in app terms.
-func searchKeySource(source, provider string) string {
-	switch source {
-	case "launch environment":
-		if provider == "" {
-			return "None yet"
-		}
-		return "From an environment variable on this computer"
-	case "disabled":
-		return "Not needed"
-	case "saved on this computer":
-		return "Saved on this computer"
-	}
-	return source
 }

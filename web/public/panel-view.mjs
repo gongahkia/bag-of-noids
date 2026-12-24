@@ -7,7 +7,7 @@ import { brandIcon } from './brands.mjs';
 import { panelField } from './fields.mjs';
 import { usageView, usageLimits } from './usage.mjs';
 import { memorySyncView } from './memory-sync.mjs';
-import { permissionsPage, browserPage, pluginsPage, basketPage, laptopsPage, noidsPage } from './settings-pages.mjs';
+import { permissionsPage, browserPage, pluginsPage, basketPage, laptopsPage, noidsPage, searchPage } from './settings-pages.mjs';
 
 function button(label, action, className = "quiet") {
   const node = element("button", label, className);
@@ -19,8 +19,7 @@ function button(label, action, className = "quiet") {
 // Settings pages drawn from the backend panel use the same grouped lists as
 // Settings: rows gather into rounded groups under their headings, with the
 // row's state or next step on the right.
-const settingsPanels = new Set(['connections', 'permissions', 'browser', 'computer', 'data', 'search', 'extensions', 'basket', 'laptops', 'noids', 'recovery']);
-const rowAction = { Connected: 'View', Available: 'Connect' };
+const settingsPanels = new Set(['connections', 'permissions', 'browser', 'computer', 'data', 'extensions', 'basket', 'laptops', 'noids', 'recovery']);
 export function settingsPanel(nodes, panel) {
   const root = element('div', undefined, 'settings-view settings-panel');
   const rows = panel.rows || [];
@@ -71,7 +70,7 @@ export function settingsPanel(nodes, panel) {
     for (const small of node.querySelectorAll('small:not(.view-state)')) text.append(small);
     const state = node.querySelector('small.view-state');
     const trail = state ? element('span', state.textContent, 'settings-value') :
-      rowAction[heading] ? element('span', rowAction[heading], 'settings-link') : icon('chevron-right');
+      panel.kind === 'connections' && item?.group ? element('span', item.group === 'Connected' ? 'View' : 'Connect', 'settings-link') : icon('chevron-right');
     node.replaceChildren(...[mark, text, trail].filter(Boolean));
     node.className = 'view-link settings-row';
     group.append(node);
@@ -236,7 +235,8 @@ export function panelNodes(panel, deps) {
     : panel.kind === 'extensions' ? pluginsPage(panel, activate)
     : panel.kind === 'basket' ? basketPage(panel, activate)
     : panel.kind === 'laptops' ? laptopsPage(panel, activate)
-    : panel.kind === 'noids' ? noidsPage(panel, activate) : undefined;
+    : panel.kind === 'noids' ? noidsPage(panel, activate)
+    : panel.kind === 'search' ? searchPage(panel, activate, (action, rest) => void execute(() => act(action, rest))) : undefined;
   if (layout) nodes.splice(0, nodes.length, layout, ...nodes.slice(controlsFrom));
   else if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
   const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled tasks' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;

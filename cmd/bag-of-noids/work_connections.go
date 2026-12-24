@@ -351,18 +351,18 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 			screen.Panel.Notice = "A browser sign-in is waiting. Open its connection to continue or cancel."
 		}
 		screen.Actions = append(screen.Actions,
-			workapp.ControlAction{Key: "G", Label: "Use your subscription's Gmail and Calendar", Icon: "google", Detail: "Through Codex's own connectors. No Google Cloud project, client ID or key.", Action: "use-subscription-google", Description: "Gmail and Google Calendar are reached through the coding subscription you are signed in to (connect them once in Codex with /plugins). Reads work at once; sending an email or changing an event still waits for your exact approval."},
-			workapp.ControlAction{Label: "Use Claude Code's Gmail and Calendar instead", Icon: "google", Detail: "Through the claude.ai connectors your Claude Code sign-in has. Each read is one short Claude Code turn.", Action: "use-claude-google", Description: "Gmail and Google Calendar are reached through Claude Code's claude.ai connectors (connect them once at claude.ai, Settings → Connectors). Each read runs one locked-down Claude Code turn that may call only that tool; Noids uses the tool's own result. Sending or changing anything still waits for your exact approval."},
+			workapp.ControlAction{Key: "G", Label: "Use your subscription's Gmail and Calendar", Icon: "codex", Detail: "Through Codex's own connectors. No Google Cloud project, client ID or key.", Action: "use-subscription-google", Description: "Gmail and Google Calendar are reached through the coding subscription you are signed in to (connect them once in Codex with /plugins). Reads work at once; sending an email or changing an event still waits for your exact approval."},
+			workapp.ControlAction{Label: "Use Claude Code's Gmail and Calendar instead", Icon: "claude-code", Detail: "Through the claude.ai connectors your Claude Code sign-in has. Each read is one short Claude Code turn.", Action: "use-claude-google", Description: "Gmail and Google Calendar are reached through Claude Code's claude.ai connectors (connect them once at claude.ai, Settings → Connectors). Each read runs one locked-down Claude Code turn that may call only that tool; Noids uses the tool's own result. Sending or changing anything still waits for your exact approval."},
 			workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
-		screen.Panel.Blocks = []uisnapshot.Block{{Title: "Access stays scoped", Lines: []string{"Connecting an account makes it available. Choose it in chat settings or a follow-up agreement before Bag of Noids uses it.", "You can start with a message or attached file without connecting any accounts."}}}
 		screen.Actions = append(screen.Actions, serviceConnectionActions()...)
-		// Connected accounts first, then everything that can be added; Refresh
-		// stays a plain action outside both lists.
+		// Connected accounts first, then what can be added by kind of work;
+		// Refresh stays a plain action outside the lists.
 		for i := range screen.Actions {
 			if screen.Actions[i].Group == "" && screen.Actions[i].Action != "status" {
-				screen.Actions[i].Group = "Available"
+				screen.Actions[i].Group = connectionGroup(screen.Actions[i].Icon)
 			}
 		}
+		slices.SortStableFunc(screen.Actions, func(a, b workapp.ControlAction) int { return connectionOrder(a) - connectionOrder(b) })
 		return screen, nil
 	}
 	d, credentials, err := configuredConnector(id)

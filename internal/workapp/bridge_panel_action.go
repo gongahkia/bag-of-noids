@@ -95,6 +95,12 @@ func (m Model) ApplyBridgePanel(event BridgePanelAction, key tea.KeyMsg) (tea.Mo
 		m.paletteQuery, m.selected = event.Text, 0
 		return m, nil
 	}
+	if m.section == "controls" && m.controlForm == nil && event.Action == "activate" && event.Row != nil && *event.Row < len(m.controlScreen.Actions) && m.controlScreen.Actions[*event.Row].Inline {
+		a := m.controlScreen.Actions[*event.Row]
+		m.cancelControlBackground()
+		m.selected, m.controlResultNotice, m.sectionNotice = *event.Row, "", ""
+		return m, m.controlCommand(a.Action, append(append([]string(nil), a.Args...), event.Fields[*event.Row]))
+	}
 	for index, value := range event.Fields {
 		m.setBridgeField(index, value)
 	}

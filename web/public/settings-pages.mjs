@@ -4,6 +4,7 @@
 // place is drawn under its own group at the end.
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { brandIcon } from './brands.mjs';
 import { taskNoid } from './task-identity.mjs';
 import { settingsRow, settingsSection, rowAction, rowSelect, rowSwitch, statusDot } from './settings-list.mjs';
 
@@ -429,5 +430,62 @@ export function laptopsPage(panel, run) {
   const ended = (panel.blocks || []).filter(block => !['About', 'Pairing code'].includes(block.title)).map(block => settingsRow({ glyph: 'message-circle', title: block.title, detail: block.lines.join(' ') }));
   if (given.length + ended.length) settingsSection(root, 'Tasks you gave away', [...given, ...ended]);
   leftovers(root, rest(), run);
+  return root;
+}
+
+// Web search: a switch, then the services. The chosen one opens in place with
+// its key, which saves as soon as it is entered, and a test search.
+export function searchPage(panel, activate, act) {
+  const { take, one, rest } = rowsOf(panel);
+  const root = page(panel, []);
+  const services = take(row => row.group === 'Search with').map(row => ({ row, ...Object.fromEntries(['test', 'saved', 'environment'].map(state => [state, take(item => item.identity === row.identity && item.state === state)[0]])) }));
+  const off = one('Turn off web search'), environment = one('Use environment settings');
+  const current = services.find(({ row }) => row.state === 'on' || row.state === 'failed');
+  const send = (row, key = '') => act('activate', { row: row.index, fields: { [row.index]: key } });
+  const list = element('div', undefined, 'settings-group'); list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', 'Search with');
+  let shown = current;
+  const toggle = rowSwitch('Search the web', !!current, on => {
+    if (!on && off && current) return void activate(off);
+    shown = on ? services.find(item => item.saved || item.environment) || services[0] : undefined;
+    if (shown?.saved || shown?.environment) send(shown.row); else draw(true);
+  });
+  function draw(focus) {
+    list.replaceChildren(...services.flatMap(item => {
+      const chosen = item === shown, hasKey = item.saved || item.environment;
+      const pick = element('input'); pick.type = 'radio'; pick.name = 'search-service'; pick.checked = chosen; pick.setAttribute('aria-label', item.row.label);
+      const head = element('label', undefined, 'view-link settings-row search-service');
+      const text = element('span', undefined, 'settings-text'); text.append(element('strong', item.row.label));
+      head.append(brandIcon(item.row.brand, 'search'), text, pick);
+      pick.addEventListener('change', () => { shown = item; if (hasKey) send(item.row); else { toggle.checked = true; draw(true); } });
+      const box = element('div', undefined, 'search-choice'); box.append(head);
+      if (chosen) box.append(setup(item));
+      return [box];
+    }));
+    if (focus) list.querySelector('input[type=password]')?.focus();
+  }
+  function setup({ row, test, saved, environment: named }) {
+    const box = element('div', undefined, 'search-key');
+    const label = element('label', row.label + ' key'), key = element('input'); key.type = 'password'; key.id = 'search-key'; key.autocomplete = 'off'; key.maxLength = 4096; label.htmlFor = key.id;
+    key.placeholder = saved ? 'Key saved. Paste a new one to replace it' : named ? 'Using ' + named.label + ' from this laptop' : 'Paste your key';
+    let sent = false;
+    const save = () => { if (sent || !key.value.trim()) return; sent = true; send(row, key.value.trim()); };
+    key.addEventListener('change', save);
+    const run = element('button', 'Run test search', 'outline-button'); run.type = 'button'; run.disabled = !saved && !named;
+    key.addEventListener('input', () => { run.disabled = !key.value.trim() && !saved && !named; });
+    run.addEventListener('mousedown', event => event.preventDefault()); // keep the key field focused, so leaving it does not save before the test does
+    run.addEventListener('click', () => { if (sent) return; sent = true; run.disabled = true; run.textContent = 'Searching…'; send(test, key.value.trim()); });
+    const line = element('div', undefined, 'search-key-line'); line.append(key, run);
+    const hint = element('p', 'Kept on this laptop. ', 'hint'), where = element('a', 'Where to find your ' + row.label + ' key'); where.href = row.input.help; where.target = '_blank'; where.rel = 'noopener noreferrer'; hint.append(where);
+    if (saved) hint.append(' · ', rowAction('Remove key', saved.label, () => activate(saved), 'danger'));
+    box.append(label, line);
+    if (row.detail) { const status = element('p', row.detail, row.state === 'failed' ? 'issue' : 'hint'); status.setAttribute('role', 'status'); box.append(status); }
+    box.append(hint);
+    return box;
+  }
+  settingsSection(root, '', [settingsRow({ title: 'Search the web', detail: 'Finds new pages while it works. It can still open links you send when this is off.', trail: toggle })]);
+  root.append(element('h3', 'Search with'), list);
+  draw();
+  if (environment) settingsSection(root, '', [linkRow(environment, activate, 'Use the search key set by this laptop’s launcher')]);
+  leftovers(root, rest(), activate);
   return root;
 }

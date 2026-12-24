@@ -36,7 +36,10 @@ type ControlAction struct {
 	// separate save action. Invalid previews retain the editable fields.
 	Preview bool
 	// Save sends the fields at once, for an edit that needs no second look.
-	Save            bool
+	Save bool
+	// Inline shows a single field on the page itself; activating the row sends
+	// it at once, empty when nothing was typed.
+	Inline          bool
 	ConnectorID     string
 	ConnectorReview string
 	// Group puts the row under a heading, such as Connected or Available.
@@ -270,7 +273,7 @@ func (m Model) updateControls(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.cancelControlBackground()
 		m.controlResultNotice = ""
-		if len(a.Fields) > 0 || a.Review || a.ConnectorID != "" {
+		if len(a.Fields) > 0 && !a.Inline || a.Review || a.ConnectorID != "" {
 			copy := a
 			copy.Fields = append([]ControlField(nil), a.Fields...)
 			m.controlForm = &copy
@@ -431,6 +434,11 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 	}
 	for _, a := range m.controlScreen.Actions {
 		row := uisnapshot.Row{Label: a.Label, Detail: a.Detail, Icon: a.Icon, Brand: branding.Service(a.Icon), Group: a.Group, Identity: a.Identity, State: a.State, Look: a.Look}
+		if a.Inline && len(a.Fields) == 1 {
+			input := bridgeInput("", 8192, false)
+			input.Kind, input.Help, input.Secret = a.Fields[0].Kind, a.Fields[0].Help, a.Fields[0].Secret
+			row.Input = input
+		}
 		if a.Action == "seen" || a.Action == "start" || a.Action == "retry" {
 			row.Affordance = "action"
 		}

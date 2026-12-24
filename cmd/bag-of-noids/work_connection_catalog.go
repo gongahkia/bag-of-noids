@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gongahkia/bag-of-noids/internal/connector"
@@ -50,6 +51,43 @@ func workspaceConnectionPresets() []connectionPreset {
 			help: service.ResourceHelp, docs: service.Docs})
 	}
 	return presets
+}
+
+// connectionGroups sorts what can be connected by the kind of work it is for.
+var connectionGroups = []struct {
+	name  string
+	kinds []string
+}{
+	{"Email and calendar", []string{"codex", "claude-code", connector.KindMicrosoft365, "calendly"}},
+	{"Chat and meetings", []string{connector.KindSlack, "zoom"}},
+	{"Code and design", []string{connector.KindGitHub, connector.KindGitLab, "figma", "miro"}},
+	{"Tasks and projects", []string{connector.KindLinear, connector.KindAtlassian, "asana", "clickup", "trello", connector.KindTodoist}},
+	{"Notes and files", []string{connector.KindNotion, connector.KindDropbox, "box", "airtable"}},
+	{"Customers", []string{"hubspot", "zendesk"}},
+	{"Advanced", []string{connector.KindRemoteMCP, connector.KindHTTPJSON}},
+}
+
+// connectionGroup files a service nobody has sorted yet under Advanced.
+func connectionGroup(kind string) string {
+	for _, group := range connectionGroups {
+		if slices.Contains(group.kinds, kind) {
+			return group.name
+		}
+	}
+	return "Advanced"
+}
+
+func connectionOrder(a workapp.ControlAction) int {
+	for i, group := range connectionGroups {
+		if a.Group == group.name {
+			at := slices.Index(group.kinds, a.Icon)
+			if at < 0 {
+				at = 99
+			}
+			return (i+1)*100 + at
+		}
+	}
+	return 0
 }
 
 func serviceConnectionActions() []workapp.ControlAction {
