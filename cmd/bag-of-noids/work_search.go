@@ -148,10 +148,10 @@ func (c *searchControls) call(ctx context.Context, operation string, args []stri
 			}
 			return c.call(ctx, "test", []string{screen.Panel.ActionIdentity})
 		}
-		if len(args) != 1 && len(args) != 3 {
+		if len(args) < 1 || len(args) > 3 { // review, service, and a key when one was typed
 			return workapp.ControlScreen{}, errors.New("refresh Search settings")
 		}
-		if len(args) == 3 && args[1] != websearch.Resolve(prior.selection, credentials, c.environment).Provider {
+		if len(args) > 1 && args[1] != websearch.Resolve(prior.selection, credentials, c.environment).Provider {
 			return workapp.ControlScreen{}, errors.New("choose this search service before testing it")
 		}
 		return c.test(ctx, settingsStore, credentials, prior, args[0])
