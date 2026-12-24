@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gongahkia/bag-of-noids/internal/approvalgrant"
 	"github.com/gongahkia/bag-of-noids/internal/config"
@@ -74,6 +76,18 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 			return workapp.ControlScreen{}, err
 		}
 		notice = "Bag of Noids asks again next time."
+		operation = "status"
+		args = nil
+	}
+	if operation == "computer-ask" || operation == "computer-never" {
+		if operation == "computer-never" {
+			err = grants.Refuse("desktop", "all", "Control this computer", time.Now())
+		} else if grants.Denies("desktop", "all") {
+			err = grants.Revoke("desktop", "all")
+		}
+		if err != nil {
+			return workapp.ControlScreen{}, err
+		}
 		operation = "status"
 		args = nil
 	}
@@ -223,7 +237,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	if policy.Full {
 		mode = "Full filesystem access enabled"
 	}
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "permissions", Title: "Permissions", Subtitle: "Manage live filesystem access and other app capabilities.", Notice: notice, Blocks: []uisnapshot.Block{{Title: "Filesystem", Lines: []string{mode, "Allow once lasts for one task and its delegates. Always saves the requested folder access. Full access allows live reads, creation, changes and deletion across accessible paths; OS permissions still apply.", "One-task grants remain on their task reviews; Revoke all also invalidates those grants. Foreground access is separate from read-only grants for exact scheduled task definitions. Scheduled jobs do not inherit full access or ordinary saved folders. Permission changes invalidate active filesystem access; completed changes are not undone."}}}}}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "permissions", Title: "Permissions", Notice: notice, Blocks: []uisnapshot.Block{{Title: "Filesystem", Lines: []string{mode, "Allow once lasts for one task and its delegates. Always saves the requested folder access. Full access allows live reads, creation, changes and deletion across accessible paths; OS permissions still apply.", "One-task grants remain on their task reviews; Revoke all also invalidates those grants. Foreground access is separate from read-only grants for exact scheduled task definitions. Scheduled jobs do not inherit full access or ordinary saved folders. Permission changes invalidate active filesystem access; completed changes are not undone."}}}}}
 	mcpPolicy, err := mcpStore.Get()
 	if err != nil {
 		return workapp.ControlScreen{}, err
@@ -238,7 +252,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	refused := slices.DeleteFunc(slices.Clone(allowed), func(g approvalgrant.Grant) bool { return !g.Never })
+	refused := slices.DeleteFunc(slices.Clone(allowed), func(g approvalgrant.Grant) bool { return !g.Never || g.Kind == "desktop" && g.Scope == "all" })
 	allowed = slices.DeleteFunc(allowed, func(g approvalgrant.Grant) bool { return g.Never })
 	allowedLines := []string{"Things you chose Always allow for in a review. Sending and websites are only allowed while the second check agrees. Payments, passwords, computer control and changes that remove or delete always ask."}
 	if len(allowed) == 0 {
@@ -322,11 +336,20 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 		}
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: "Revoke " + grant.Root, Detail: access, Action: "revoke", Args: []string{revision, grant.ID}})
 	}
-	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "X", Label: "Revoke all filesystem access", Action: "revoke-all", Args: []string{revision}}, workapp.ControlAction{Key: "C", Label: "Computer permissions", Command: "/computer"}, workapp.ControlAction{Key: "B", Label: "Browser permissions", Command: "/browser"}, workapp.ControlAction{Key: "A", Label: "Connected account permissions", Command: "/connections"}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
+	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "X", Label: "Revoke all filesystem access", Action: "revoke-all", Args: []string{revision}}, workapp.ControlAction{Key: "B", Label: "Browser permissions", Command: "/browser"}, workapp.ControlAction{Key: "A", Label: "Connected account permissions", Command: "/connections"}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
+	if runtime.GOOS == "darwin" {
+		ask, never := "chosen", ""
+		if grants.Denies("desktop", "all") {
+			ask, never = "", "chosen"
+		}
+		screen.Actions = append(screen.Actions,
+			workapp.ControlAction{Label: "Use apps on this Mac: Ask each time", Action: "computer-ask", State: ask},
+			workapp.ControlAction{Label: "Use apps on this Mac: Never", Action: "computer-never", State: never})
+	}
 	// Each action sits with the section it changes; the other permission
 	// pages form their own list.
 	sections := map[string]string{"check-on": "Second check", "check-off": "Second check", "refused-revoke": "Never allowed", "mcp-revoke": "MCP servers", "allowed-revoke": "Allowed", "allowed-revoke-all": "Allowed",
-		"schedule-ask": "Scheduled runs", "schedule-always": "Scheduled runs", "preview": "Filesystem", "preview-scheduled": "Filesystem",
+		"computer-ask": "Computer", "computer-never": "Computer", "schedule-ask": "Scheduled runs", "schedule-always": "Scheduled runs", "preview": "Filesystem", "preview-scheduled": "Filesystem",
 		"full-off": "Filesystem", "full-on": "Filesystem", "revoke": "Filesystem", "revoke-all": "Filesystem"}
 	for i, action := range screen.Actions {
 		if action.Command != "" {

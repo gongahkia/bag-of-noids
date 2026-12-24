@@ -223,7 +223,7 @@ func browserSetupDetail(problem string) string {
 	case strings.HasPrefix(problem, "Node.js is required"):
 		return "Install Node.js 18 or newer on this computer first, then choose Install browser."
 	case strings.HasPrefix(problem, "runtime is stale"):
-		return "An update is available for the browser controller."
+		return "An update is ready. Choose Install to get it."
 	case strings.HasPrefix(problem, "runtime is not installed"):
 		return ""
 	}
@@ -231,7 +231,7 @@ func browserSetupDetail(problem string) string {
 }
 
 func browserControlScreen(ctx context.Context, store *browser.Store, id string) (workapp.ControlScreen, error) {
-	screen := workapp.ControlScreen{Location: id, Panel: uisnapshot.Panel{Kind: "browser", Title: "Browser", Subtitle: "Use a separate browser window. Pause access before signing in or taking over."}}
+	screen := workapp.ControlScreen{Location: id, Panel: uisnapshot.Panel{Kind: "browser", Title: "Browser"}}
 	if id == "" {
 		status := browser.Runtime(store)
 		if !status.Installed {

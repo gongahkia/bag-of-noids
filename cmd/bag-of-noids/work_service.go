@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/approvalgrant"
 	"github.com/gongahkia/bag-of-noids/internal/auth"
 	"github.com/gongahkia/bag-of-noids/internal/browser"
 	"github.com/gongahkia/bag-of-noids/internal/config"
@@ -202,6 +203,13 @@ func openBrowserGrant(stateDir, id, policy string) (*browser.Client, error) {
 func openDesktopGrant(stateDir, id, policy string) (*desktop.Controller, error) {
 	if policy == "" {
 		return nil, errors.New("computer access needs a reviewed next-task grant")
+	}
+	grants, err := approvalgrant.Open(stateDir)
+	if err != nil {
+		return nil, err
+	}
+	if grants.Denies("desktop", "all") {
+		return nil, errors.New("using apps on this Mac is set to Never in Settings → Permissions")
 	}
 	store, err := desktop.Open(stateDir)
 	if err != nil {
