@@ -31,11 +31,12 @@ func TestAFeatureChangesFromItsPageAndCanBeUndone(t *testing.T) {
 		t.Fatalf("no %q", label)
 		return workapp.ControlAction{}
 	}
-	style := find("How replies read")
-	if !strings.Contains(style.Fields[0].Value, "text message to a friend") || style.Fields[0].Kind != "multiline" {
+	style := find("What it tells your noid")
+	words := style.Fields[0].Value
+	if !strings.Contains(words, "text message to a friend") || style.Fields[0].Kind != "multiline" {
 		t.Fatalf("%+v", style.Fields)
 	}
-	page = open(style.Action, append(style.Args, "Talk like a pirate.")...)
+	page = open(style.Action, append(style.Args, "## How replies read\n\nTalk like a pirate.")...)
 	if _, err := extensionControl(t.Context(), c.stateDir, style.Action, append(style.Args, "Older words.")); err == nil {
 		t.Fatal("a page that is out of date still saves")
 	}

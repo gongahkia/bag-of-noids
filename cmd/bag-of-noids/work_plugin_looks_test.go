@@ -20,7 +20,7 @@ func TestEveryBuiltinPluginHasItsOwnNoidThatCanBeDrawn(t *testing.T) {
 			t.Fatalf("%s has no noid of its own", id)
 		}
 		if look["line"] == "" {
-			if err := checkLine(lookOptions{MostPoints: 90}, look["points"]); err != nil {
+			if err := checkLine(lookOptions{MostPoints: 90, PointsLength: 900}, look["points"]); err != nil {
 				t.Errorf("%s: %v", id, err)
 			}
 		}

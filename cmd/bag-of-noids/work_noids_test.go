@@ -91,8 +91,12 @@ func TestNoidsPageAddsChangesAndRemoves(t *testing.T) {
 	if saved = store.Find("noid_chef"); asked != "a teapot" || saved.Look["reason"] != "a teapot" || saved.Look["asked"] != "" || saved.Look["color"] != color {
 		t.Fatalf("described look: asked %q, %+v", asked, saved.Look)
 	}
+	noidArtist = func(_ context.Context, _ string, _ lookOptions, noid noids.Noid, _ []noids.Noid) (noidLine, error) {
+		asked = noid.Look["asked"]
+		return noidLine{Points: "15 80, 50 15!, 85 80 / @ 42 58, 58 58", Reason: "a loaf"}, nil
+	}
 	page = press(noidAction(t, page, "Its look"), "a teapot")
-	if asked != "" {
+	if asked != "" || store.Find("noid_chef").Look["reason"] != "a loaf" {
 		t.Fatal("drawing again did not go back to its job")
 	}
 	noidArtist = func(context.Context, string, lookOptions, noids.Noid, []noids.Noid) (noidLine, error) {
