@@ -683,5 +683,27 @@
     "connectors": [],
     "specialists": [],
     "searches": []
+  },
+  {
+    "id": "gmail",
+    "label": "Gmail",
+    "file": "gmail.png",
+    "providers": [],
+    "connectors": [
+      "gmail"
+    ],
+    "specialists": [],
+    "searches": []
+  },
+  {
+    "id": "google-calendar",
+    "label": "Google Calendar",
+    "file": "google-calendar.png",
+    "providers": [],
+    "connectors": [
+      "google_calendar"
+    ],
+    "specialists": [],
+    "searches": []
   }
 ]

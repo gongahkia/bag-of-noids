@@ -45,7 +45,7 @@ func TestCatalogMatchesImplementedAdapters(t *testing.T) {
 			t.Errorf("missing search %q", provider.ID)
 		}
 	}
-	for _, kind := range []string{"slack", "google_workspace", "atlassian", "notion", "github", "gitlab", "microsoft365", "linear", "todoist", "dropbox", "asana", "clickup", "trello", "zoom", "calendly", "zendesk", "hubspot", "airtable", "box", "figma", "miro"} {
+	for _, kind := range []string{"slack", "google_workspace", "gmail", "google_calendar", "atlassian", "notion", "github", "gitlab", "microsoft365", "linear", "todoist", "dropbox", "asana", "clickup", "trello", "zoom", "calendly", "zendesk", "hubspot", "airtable", "box", "figma", "miro"} {
 		if branding.Connector(kind) == "" {
 			t.Errorf("missing connector %q", kind)
 		}

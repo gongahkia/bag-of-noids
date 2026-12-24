@@ -243,5 +243,5 @@ func ConnectorOperationCapability(tool agent.Tool) (string, action.Capability, b
 }
 
 func (t connectorTool) DisplayBrand(json.RawMessage) string {
-	return branding.Connector(t.descriptor.Kind)
+	return branding.Connector(t.descriptor.Service())
 }

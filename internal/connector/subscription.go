@@ -52,6 +52,17 @@ func SubscriptionResource(brain, namespace string) string {
 	return "subscription://" + brain + "/" + namespace
 }
 
+// Service names what a connection reaches: its kind, or for one that goes
+// through a subscription the service behind it, such as gmail.
+func (d Descriptor) Service() string {
+	if d.Kind == KindSubscription {
+		if _, namespace, err := ParseSubscriptionResource(d.Resource); err == nil {
+			return namespace
+		}
+	}
+	return d.Kind
+}
+
 // ParseSubscriptionResource returns the brain and service namespace.
 func ParseSubscriptionResource(resource string) (string, string, error) {
 	match := subscriptionResourcePattern.FindStringSubmatch(resource)
