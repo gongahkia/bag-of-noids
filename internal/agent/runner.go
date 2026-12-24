@@ -50,6 +50,9 @@ func (r Runner) Run(ctx context.Context, options RunOptions) (runResult Result, 
 		return Result{}, fmt.Errorf("max steps must be positive, got %d", maxSteps)
 	}
 
+	stretch, ceiling := maxSteps, max(maxSteps, options.StepCeiling)
+	progress := stretchProgress{seen: map[string]bool{}}
+
 	now := r.Now
 	if now == nil {
 		now = time.Now
@@ -88,14 +91,14 @@ func (r Runner) Run(ctx context.Context, options RunOptions) (runResult Result, 
 	startStep := 1
 	var checkpoint *checkpointSession
 	if options.Checkpoint != nil {
-		checkpoint, err = openCheckpoint(*options.Checkpoint, checkpointBinding(options, definitions, r.Model, maxSteps))
+		checkpoint, err = openCheckpoint(*options.Checkpoint, checkpointBinding(options, definitions, r.Model, stretch))
 		if err != nil {
 			return Result{}, err
 		}
 		defer checkpoint.close()
 		checkpoint.supply(messages)
 		if options.Checkpoint.Resume {
-			saved, err := checkpoint.load(ctx, maxSteps)
+			saved, err := checkpoint.load(ctx, ceiling)
 			if err != nil {
 				return Result{}, err
 			}
@@ -125,6 +128,9 @@ func (r Runner) Run(ctx context.Context, options RunOptions) (runResult Result, 
 
 			fallbackApplied = saved.FallbackApplied
 			startStep = saved.NextStep
+			for maxSteps < startStep {
+				maxSteps = min(maxSteps+stretch, ceiling)
+			}
 		}
 	}
 	saveCheckpoint := func(state string, step int, pending *ToolCall) error {
@@ -148,6 +154,11 @@ turnLoop:
 			return Result{Messages: messages, Steps: step - 1}, ErrPaused
 		default:
 		}
+		if step == maxSteps && maxSteps < ceiling && progress.keeps() {
+			maxSteps = min(maxSteps+stretch, ceiling)
+			progress.calls, progress.useful = 0, 0
+			r.emit(options.OnEvent, Event{Kind: EventRunExtended, At: now(), Step: step, Text: fmt.Sprintf("extended to %d steps", maxSteps)})
+		}
 		r.consumeSteering(&messages, options.Steering, options.OnEvent, now, step)
 		r.emit(options.OnEvent, Event{Kind: EventTurnStarted, At: now(), Step: step})
 		request := TurnRequest{
@@ -158,6 +169,11 @@ turnLoop:
 		}
 		if len(request.Tools) > 0 {
 			request.System += budgetNotice(r.Model)
+		}
+		if step == maxSteps && options.StepCeiling > 0 && step > 1 {
+			// Tools are gone, so what was found is not lost to one more call.
+			request.Tools, requiredTool, request.RequiredTool = nil, "", ""
+			request.System += lastStepNotice
 		}
 		requiredTool = ""
 		if computer, ok := r.Model.(ComputerUseModel); ok {
@@ -535,6 +551,7 @@ turnLoop:
 				observations = append(observations, validated...)
 			}
 			r.emit(options.OnEvent, event)
+			progress.record(call, toolErr)
 			if executed && len(turn.ToolCalls) == 1 && errors.Is(toolErr, ErrInvalidToolArguments) {
 				arguments := CanonicalToolArguments(call.Arguments)
 				if previousInvalidName == call.Name && previousInvalidArguments == arguments {

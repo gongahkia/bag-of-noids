@@ -194,6 +194,7 @@ const (
 	EventToolCalled               EventKind = "tool_called"
 	EventToolFinished             EventKind = "tool_finished"
 	EventCompletionBlocked        EventKind = "completion_blocked"
+	EventRunExtended              EventKind = "run_extended"
 	EventSteeringApplied          EventKind = "steering_applied"
 	EventContextCompactionStarted EventKind = "context_compaction_started"
 	EventContextCompacted         EventKind = "context_compacted"
@@ -260,7 +261,11 @@ type RunOptions struct {
 	InitialMessages  []Message
 	ProjectHistory   HistoryProjection
 	MaxSteps         int
-	OnEvent          EventSink
+	// StepCeiling lets a run go past MaxSteps while its tools keep getting
+	// somewhere, one more MaxSteps at a time, up to this many. The last step
+	// then hands over what there is instead of failing. Zero keeps MaxSteps.
+	StepCeiling int
+	OnEvent     EventSink
 	// WorkFeedback supplies bounded host observations without retaining them as
 	// user messages or granting any authority.
 	WorkFeedback func() string

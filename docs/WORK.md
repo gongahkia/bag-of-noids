@@ -312,3 +312,16 @@ adapters.
 New requests use Work conversations and revisions. Snapshot collection is
 explicit and does not delete data; `bag-of-noids work snapshot gc --yes` is the only
 snapshot reclamation path.
+
+## Longer jobs
+
+A chat task starts with the steps of its work effort: 12, 24 or 48. When they
+run out while it is still getting somewhere, it is given as many again, up to
+four times the first amount, and the chat says that this is a longer job.
+Getting somewhere means that at least half of its latest tool calls worked and
+had not been made before (`internal/agent/stretch.go`).
+
+The last step has no tools: the task hands over what it has and says what is not
+finished, so nothing is lost. The time limit, request and token limits, approvals
+and permissions are as before. Scheduled tasks and tasks with an approved plan
+keep the steps that were agreed.

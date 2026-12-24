@@ -27,6 +27,8 @@ func workProgress(event agent.Event) string {
 		return "Checking the result"
 	case agent.EventCompletionBlocked:
 		return "Checking required output before finishing"
+	case agent.EventRunExtended:
+		return "This is a longer job, so I’m carrying on"
 	case agent.EventCommandApprovalRequested:
 		return "Waiting for your approval"
 	case agent.EventSteeringApplied:

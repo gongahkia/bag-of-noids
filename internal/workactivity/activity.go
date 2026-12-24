@@ -192,12 +192,15 @@ func (t *Trace) Record(event agent.Event) {
 	case agent.EventModelFallback:
 		t.closeText(at)
 		t.append(Entry{Kind: "status", Text: boundedName(event.Text), State: "completed", StartedAt: at, FinishedAt: &at})
-	case agent.EventSteeringApplied, agent.EventContextCompacted, agent.EventCompletionBlocked:
+	case agent.EventSteeringApplied, agent.EventContextCompacted, agent.EventCompletionBlocked, agent.EventRunExtended:
 		t.closeText(at)
 		label := "Applied your guidance"
 		if event.Kind == agent.EventContextCompacted {
 			t.Compacting = false
 			label = "Condensed earlier context"
+		}
+		if event.Kind == agent.EventRunExtended {
+			label = "This is a longer job, so I’m carrying on"
 		}
 		if event.Kind == agent.EventCompletionBlocked {
 			label = "Checked the draft answer and kept working"

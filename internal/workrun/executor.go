@@ -1446,6 +1446,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		Attachments:           request.Attachments,
 		System:                system,
 		MaxSteps:              request.MaxSteps,
+		StepCeiling:           stepCeiling(request),
 		OnEvent:               emit,
 		Steering:              request.Steering,
 		CompletionCheck:       check,
@@ -1565,7 +1566,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		return outcome, fmt.Errorf("seal work artifacts: %w", sealErr)
 	}
 	manifest.PolicySHA256, _ = PolicyDigest(request)
-	manifest.Execution = &artifact.ExecutionAccounting{Limits: request.Budget.CurrentLimits(), MaxSteps: request.MaxSteps, CodeMaxSteps: request.Code.MaxSteps, Steps: result.Steps}
+	manifest.Execution = &artifact.ExecutionAccounting{Limits: request.Budget.CurrentLimits(), MaxSteps: max(request.MaxSteps, result.Steps), CodeMaxSteps: request.Code.MaxSteps, Steps: result.Steps}
 	manifest.Usage = request.Budget.Usage()
 	manifest.Usage.ModelRequests -= usageBefore.ModelRequests
 	manifest.Usage.UnknownRequests -= usageBefore.UnknownRequests
@@ -2035,4 +2036,14 @@ func replayMessages(store worksession.Store, revision worksession.Revision, prov
 		messages = append(messages, agent.Message{Role: agent.RoleAgent, Content: revision.FinalText})
 	}
 	return messages, nil
+}
+
+// stepCeiling is how far a task may go past its steps while it is getting
+// somewhere. A person is there to stop a chat task; a scheduled one, or one
+// with an approved plan, keeps the limits that were agreed.
+func stepCeiling(request Request) int {
+	if !request.ForegroundApp || request.TaskPlan != nil {
+		return 0
+	}
+	return 4 * request.MaxSteps
 }
