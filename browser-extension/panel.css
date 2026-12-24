@@ -34,6 +34,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem; }
 #pair { display: grid; gap: .6rem; margin-block: 1.5rem; }
 #pair label { font-weight: 500; }
 #pair button, #share { min-height: 40px; }
+#connect { margin-top: 1.4rem; min-height: 40px; }
 #setup .note { color: var(--quiet); font-size: .875rem; }
 body.paired main { display: flex; flex-direction: column; gap: .5rem; padding: 0 1rem .5rem; }
 #selection { max-height: 46dvh; flex-shrink: 0; overflow: auto; }

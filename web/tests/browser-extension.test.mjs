@@ -174,14 +174,14 @@ test('two changing sites, the side panel and Noids agree on every step through a
       await page.waitForFunction(() => !!document.querySelector('html > div[aria-hidden=true]'));
       await shot(page, 'page-highlight');
       await shot(panel, 'panel-review');
-      await desktop.keyboard.press('Escape');
+      await desktop.locator('#close-detail').click();
       await chatApproval.waitFor();
       await shot(desktop, 'desktop-review');
     }
     if (index === 3) assert.ok(await page.evaluate(() => scrollY > 0));
     if (index === 4) assert.ok(await page.locator('dialog').isVisible());
     if (surface === desktop) {
-      if (await desktop.locator('dialog#detail[open]').count()) await desktop.keyboard.press('Escape');
+      if (await desktop.locator('dialog#detail[open]').count()) await desktop.locator('#close-detail').click();
       await chatApproval.click();
     } else await panel.locator('.noids-review').getByText('Allow once').click();
   }
@@ -274,7 +274,7 @@ test('the chat shows a card with the steps, the latest allowed capture and a way
   await card.getByText('No steps yet').waitFor();
   assert.equal(await card.locator('img').isVisible(), false);
   const other = await link.worker.evaluate(async () => (await chrome.tabs.create({ url: 'about:blank' })).id);
-  if (await link.desktop.locator('#detail').isVisible()) await link.desktop.keyboard.press('Escape');
+  if (await link.desktop.locator('#detail').isVisible()) await link.desktop.locator('#close-detail').click();
   await click(card, 'Show tab');
   await until(async () => link.worker.evaluate(async id => !(await chrome.tabs.get(id)).active, other), 'shared tab in front');
   await link.send('Check the showtimes.');
@@ -313,7 +313,7 @@ test('one click asks the open chat, and only the Allow there pairs the panel', o
   await card.waitFor();
   const id = await worker.evaluate(() => chrome.runtime.id.slice(-6));
   await card.getByText('Extension ID ends in ' + id + '.', { exact: false }).waitFor();
-  await panel.getByText('extension ID ending in ' + id + '.', { exact: false }).waitFor();
+  await panel.getByText('shows the ID ' + id + '.', { exact: false }).waitFor();
   assert.equal((await link.status()).paired, false);
   await shot(desktop, 'connect-card');
   await click(card, 'Deny');
@@ -345,7 +345,7 @@ test('pairing starts with the current tab and the person can add every regular t
   assert.equal((await listed())[0], 'Notice1 · ' + new URL(first).host + 'Remove');
   // Chrome's own permission prompt cannot be answered from a test.
   await link.panel.evaluate(() => { chrome.permissions.request = async () => true; });
-  await click(link.panel, 'Add all tabs in this window');
+  await click(link.panel, 'Add every tab here');
   await until(async () => (await listed()).length === 2, 'other regular tab added');
   assert.ok((await listed()).some(text => text.includes(new URL(second).host)));
   await link.panel.getByRole('button', { name: 'Remove tab 1' }).click();
@@ -467,7 +467,7 @@ test('a shared file goes to the right field and an approved download stays in th
   assert.notEqual((await status()).policy, view.policy);
   await until(async () => (await desktop.locator('.noids-sites').textContent()).includes('trip.csv'), 'desktop upload selection');
   // The chat's own message box can use the shared tabs.
-  await desktop.keyboard.press('Escape');
+  await desktop.locator('#close-detail').click();
   const useTabs = desktop.locator('#composer').getByLabel('Use shared tabs');
   assert.ok(await useTabs.isChecked());
   const message = desktop.getByRole('textbox', { name: 'Message', exact: true });
@@ -642,7 +642,7 @@ test('a chat can be read, paged and continued in both directions without sharing
   ]) {
     assert.deepEqual(await appearance(panel.locator(side), keys), await appearance(desktop.locator(main), keys), side);
   }
-  await desktop.keyboard.press('Escape');
+  await desktop.locator('#close-detail').click();
   const desktopInput = desktop.getByRole('textbox', { name: 'Message', exact: true });
   const colors = ['backgroundColor', 'color', 'opacity'];
   for (const draft of ['A draft', '']) {
@@ -759,7 +759,7 @@ test('an in-chat skill question saves on an explicit reply and reuses only text 
   t.after(() => { if (errors.length) t.diagnostic(errors.join('\n').slice(0, 300)); });
   const skillFiles = () => readdir(join(app.stateDir, 'bag-of-noids', 'knowledge', 'skills'));
   await pair(true);
-  await desktop.keyboard.press('Escape');
+  await desktop.locator('#close-detail').click();
   const input = panel.getByLabel('Message this chat');
   const tabs = panel.getByLabel('Use shared tabs');
   await input.fill('Make my pickup comparison a reusable skill. ' + text);
@@ -882,7 +882,7 @@ test('declining a conversational skill leaves Memory empty in both chats', optio
   const model = conversationalSkill(t, 'Deliveries', text);
   const { app, panel, desktop, pair, errors } = await companion(t, { startInSide: true, introductionStatus: 'skipped', respond: model.respond });
   await pair();
-  await desktop.keyboard.press('Escape');
+  await desktop.locator('#close-detail').click();
   const input = panel.getByLabel('Message this chat');
   await input.fill('Could we keep a skill for checking on deliveries?');
   await input.press('Enter');
@@ -925,7 +925,7 @@ test('the panel sees skills only after opt-in and rechecks versions after edits 
   await input.fill('/ daily');
   const option = panel.getByRole('option', { name: /daily-review/ });
   await option.waitFor();
-  await desktop.keyboard.press('Escape');
+  await desktop.locator('#close-detail').click();
   await desktop.keyboard.press('ControlOrMeta+k');
   await desktop.locator('#command-search').fill('Skills');
   await desktop.locator('#command-search').press('Enter');

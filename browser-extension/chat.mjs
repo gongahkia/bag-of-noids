@@ -81,7 +81,7 @@ export function conversation(send) {
       }
       for (const [key, row] of rows) if (!next.has(key)) row.remove();
       if (view.paired && !next.size) {
-        next.set('welcome', el('p', 'This chat is connected to Bag of Noids. Ask a question here or share a tab to work on a page.', 'welcome'));
+        next.set('welcome', el('p', 'Ask anything, or share a tab to work on a page.', 'welcome'));
       }
       let cursor = messages.firstChild;
       for (const row of next.values()) {

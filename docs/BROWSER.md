@@ -20,8 +20,8 @@ research, desktop control and extension tools. See the
    `manifest.json`. Reload the extension there after updates.
 3. Click the Noids toolbar icon or use Alt+Shift+H (Option+Shift+H on Mac),
    then **Connect to Bag of Noids**. Noids asks at the end of the open chat
-   whether the browser panel may join. Check that its extension ID ending
-   matches the one in the panel, then choose **Allow**. The request
+   whether the browser panel may join. Check that it shows the same ID
+   as the panel, then choose **Allow**. The request
    expires after two minutes. The panel finds Noids on port 4317 or the port
    it last paired with, and remembers only that port. Without a code the
    panel cannot prove the app it reached is Noids, so use one-click pairing
@@ -63,11 +63,11 @@ research, desktop control and extension tools. See the
    routines](ROUTINES.md) for details and parameterized workflows.
 5. To use a page, click the toolbar icon on that page to grant temporary
    site access. After pairing, that tab is already on the list. **Add
-   current tab** adds another tab you clicked the icon on. **Add all tabs in
-   this window** asks Chrome once for access to https sites, then lists
+   this tab** adds another tab you clicked the icon on. **Add every
+   tab here** asks Chrome once for access to https sites, then lists
    every unpinned, ungrouped tab in the window. Remove any tab Noids should
    not use. Up to twenty tabs in one window can be shared. Each tab shows its page title and
-   site. Choose whether Noids may take screenshots of them, then **Share these
+   site. Choose whether to **Allow screenshots of these tabs**, then **Share these
    tabs**. Look for 🍞 in the tab strip. The
    group starts paused in gray. Select **Resume sharing** to turn it cyan. The
    panel also says whether sharing is paused. Each tab stays on its
@@ -108,7 +108,7 @@ research, desktop control and extension tools. See the
    which tabs or sites Noids can use.
    Screenshots need both the scope checkbox and approval for each capture.
    Only the active shared tab is eligible. Chrome also requires a toolbar
-   click on that page or **Add all tabs** access first. The app handles
+   click on that page or **Add every tab here** access first. The app handles
    other kinds of approval.
 
    While tabs are shared, the end of the Noids chat shows a **Browser** card

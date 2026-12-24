@@ -18,20 +18,19 @@
   <template id="send-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></template>
   <main>
     <section id="setup" aria-labelledby="connect-title">
-      <h2 id="connect-title">Bring a chat alongside your tabs</h2>
-      <p>Open Bag of Noids on this computer, then connect. Allow this browser in the chat you want to use.</p>
+      <h2 id="connect-title">Chat next to your tabs</h2>
+      <p>Open Bag of Noids on this computer first.</p>
       <button id="connect" class="noids-main" type="button">Connect to Bag of Noids</button>
       <p id="connect-id" class="note" role="status"></p>
       <details id="by-code">
         <summary>Use a pairing code instead</summary>
-        <p>In Bag of Noids, open the menu, choose <strong>Browser sharing</strong> and get a code for the current chat.</p>
+        <p>In Bag of Noids, open <strong>Browser sharing</strong> to get one.</p>
         <form id="pair" autocomplete="off">
           <label for="code">One-time pairing code</label>
           <input id="code" type="password" autocomplete="off" required maxlength="70" placeholder="Paste code here" spellcheck="false">
           <button class="noids-main">Connect this chat</button>
         </form>
       </details>
-      <p class="note">This panel shows recent messages in that chat. You select tabs separately and approve each change. Closing the panel disconnects it.</p>
     </section>
     <section id="chat" aria-label="Shared conversation" tabindex="0" hidden>
       <button id="older" type="button" class="noids-quiet" hidden>Earlier messages</button>
@@ -40,11 +39,11 @@
     </section>
     <button id="latest" type="button" hidden>Jump to latest ↓</button>
     <section id="selection" hidden aria-label="Select tabs">
-      <div class="noids-row"><button id="add" class="noids-quiet" type="button">+ Add current tab</button><button id="add-all" class="noids-quiet" type="button">Add all tabs in this window</button></div>
+      <div class="noids-row"><button id="add" class="noids-quiet" type="button">+ Add this tab</button><button id="add-all" class="noids-quiet" type="button">Add every tab here</button></div>
       <div id="selection-options" hidden>
-        <p>Remove any tab Noids should not use. Each tab stays on its own site.</p>
+        <p>Remove any tab your noid shouldn’t use.</p>
         <ul id="choices"></ul>
-        <label><input type="checkbox" id="capture"> Let Noids take screenshots of these tabs</label>
+        <label><input type="checkbox" id="capture"> Allow screenshots of these tabs</label>
         <button id="share" class="noids-main" disabled>Share these tabs</button>
       </div>
     </section>

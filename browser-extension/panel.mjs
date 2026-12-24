@@ -34,8 +34,8 @@ function render(state) {
   $('badge').dataset.paused = String(!!view.paused);
   $('setup').hidden = !!view.paired;
   $('connect').disabled = !!state.connecting;
-  $('connect').textContent = state.connecting ? 'Waiting for you to allow it in Bag of Noids…' : 'Connect to Bag of Noids';
-  $('connect-id').textContent = state.connecting ? 'Check that the card in Bag of Noids shows extension ID ending in ' + chrome.runtime.id.slice(-6) + '.' : '';
+  $('connect').textContent = state.connecting ? 'Say yes in Bag of Noids…' : 'Connect to Bag of Noids';
+  $('connect-id').textContent = state.connecting ? 'Check that Bag of Noids shows the ID ' + chrome.runtime.id.slice(-6) + '.' : '';
   revoke.hidden = !view.paired;
   $('selection-options').hidden = !state.choices.length;
   document.body.classList.toggle('paired', !!view.paired);
