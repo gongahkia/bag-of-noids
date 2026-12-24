@@ -220,6 +220,7 @@ type Config struct {
 	SelectComposerSources    func(string, []string, []string) error
 	SaveConnections          func(string, []string) error
 	Desktop                  appconfig.DesktopSettings
+	SaveAutoModel            func(appconfig.AutoModel) error
 	ReadDesktop              func() (appconfig.DesktopSettings, error)
 	ReadTerminal             func() (appconfig.TerminalPreferences, bool, error)
 	SaveTerminal             func(appconfig.TerminalPreferencesPatch, *appconfig.TerminalPreferences) (appconfig.TerminalPreferences, error)

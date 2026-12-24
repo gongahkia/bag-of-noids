@@ -39,6 +39,7 @@ type ComposerSettings struct {
 	Disabled   string          `json:"disabled,omitempty"`
 	Readiness  ModelReadiness  `json:"readiness"`
 	Budget     ComposerBudget  `json:"budget"`
+	Auto       *ComposerAuto   `json:"auto,omitempty"`
 }
 
 // These are configuration checks, not a claim that a remote or local endpoint
@@ -100,6 +101,7 @@ func (m Model) composerSettings() ComposerSettings {
 		state.Readiness.State = "needs_setup"
 	}
 	state.Budget = ComposerBudget{WorkSteps: m.options.MaxSteps, CodeSteps: m.options.Code.MaxSteps}
+	state.Auto = m.composerAuto()
 	if m.preferencesIssue != "" {
 		state.Issue, state.Disabled = m.preferencesIssue, m.preferencesIssue
 	} else if m.running || len(m.queue) > 0 {
@@ -107,7 +109,7 @@ func (m Model) composerSettings() ComposerSettings {
 	} else if m.models != nil || m.launcher || m.section != "" || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.controlBusy {
 		state.Disabled = "Return to the conversation to change these settings."
 	}
-	data, _ := json.Marshal([]any{m.source, m.conversation, m.modelStatus.Provider, m.modelStatus.Model, state.Effort, state.Models, state.ModelIssue, state.Issue, state.Disabled, state.Readiness, state.Budget, m.modelStatus.Context})
+	data, _ := json.Marshal([]any{m.source, m.conversation, m.modelStatus.Provider, m.modelStatus.Model, state.Effort, state.Models, state.ModelIssue, state.Issue, state.Disabled, state.Readiness, state.Budget, state.Auto, m.modelStatus.Context})
 	state.ID = fmt.Sprintf("%x", sha256.Sum256(data))
 	return state
 }
@@ -166,6 +168,9 @@ func (m Model) ApplyComposerSettings(action ComposerAction) (tea.Model, tea.Cmd)
 		if err := m.config.SelectComposerModel(action.Provider, action.Model); err != nil {
 			return fail("Could not select model: " + singleLine(err.Error()))
 		}
+		if err := m.stopAuto(); err != nil {
+			return fail("The model was selected, but Auto is still on: " + singleLine(err.Error()))
+		}
 		m.refreshModelStatus()
 		m.firstRun = m.modelStatus.Provider == ""
 		if m.modelStatus.Provider != action.Provider || m.modelStatus.Model != action.Model {
@@ -178,6 +183,13 @@ func (m Model) ApplyComposerSettings(action ComposerAction) (tea.Model, tea.Cmd)
 		}
 		if err := m.setWorkEffort(action.Effort); err != nil {
 			return fail(err.Error())
+		}
+		if err := m.stopAuto(); err != nil {
+			return fail("The effort was set, but Auto is still on: " + singleLine(err.Error()))
+		}
+	case "auto":
+		if err := m.setAuto(action); err != nil {
+			return fail(singleLine(err.Error()))
 		}
 	default:
 		return fail("Unknown composer setting.")

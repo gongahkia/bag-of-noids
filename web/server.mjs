@@ -14,7 +14,8 @@ import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
-import { drawNoid, drawOldNoids, pluginScreens } from "./plugin-screens.mjs";
+import { lastExchange } from "./public/transcript.mjs";
+import { drawNoid, drawOldNoids, pluginScreens, suggestReply } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -74,6 +75,7 @@ const assets = new Map([
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
  ["/file-types.mjs",["file-types.mjs","text/javascript; charset=utf-8"]],
  ...fileIconNames.map(name=>["/file-icons/"+name+".png",["file-icons/"+name+".png","image/png"]]),
+  ["/next-message.mjs", ["next-message.mjs", "text/javascript; charset=utf-8"]],
   ["/composer-action.mjs", ["composer-action.mjs", "text/javascript; charset=utf-8"]],
   ["/file-mentions.mjs", ["file-mentions.mjs", "text/javascript; charset=utf-8"]],
   ["/prompt-history.mjs", ["prompt-history.mjs", "text/javascript; charset=utf-8"]],
@@ -541,6 +543,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     for (const stream of streams) if (stream.writableLength < 1024 * 1024) stream.write(frame);
     return json(res, 200, { added: file ? 'file' : 'text', chat: result.title || 'Main chat' });
   }
+  const suggestions = new Map();
   function requireContext(context) {
     if (!context || context !== host.context || host.sessions.switching) {
       throw new RequestError(409, "The conversation changed. Return to it before trying again.");
@@ -713,6 +716,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       await host.sessions.restart();
       return {};
     }
+    if (op === "suggest-replies") {
+      if (!["status", "on", "off"].includes(body.action)) throw new RequestError(400, "Choose whether to suggest the next message.");
+      return suggestReply(host, [body.action]);
+    }
     if (op === "avatar") {
       await avatar.set(body.look);
       link.avatarChanged();
@@ -752,6 +759,14 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       case 'followups-acted':
         if (typeof body.id === 'string' && body.id.length <= 300) raised.acted(body.id);
         return {};
+      case 'suggest-next': {
+        const { key, turns } = lastExchange(host.snapshot().state);
+        if (!key || body.reply !== key) return { text: '' };
+        const id = context + ' ' + key;
+        // Every open window asks about the same reply; the model answers once.
+        if (!suggestions.has(id)) { suggestions.set(id, suggestReply(host, [], turns).catch(() => ({ text: '' }))); if (suggestions.size > 20) suggestions.delete(suggestions.keys().next().value); }
+        return suggestions.get(id);
+      }
       case 'notification-open':
         host.mutable();
         return openNotification(host, body, profile, reviewFor);

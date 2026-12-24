@@ -12,6 +12,9 @@ export const drawNoid = (host, words) => command(host, ['noid-line'], words, 'Th
 // Noids the person made that were drawn in an older form get a new drawing.
 export const drawOldNoids = host => command(host, ['noid-line', 'old'], {}, 'The noids could not be drawn.');
 
+// The composer's suggested next message and its Settings switch (suggest_reply.go).
+export const suggestReply = (host, args, turns) => command(host, ['suggest-reply', ...args], turns && { turns }, 'No suggestion this time.');
+
 function command(host, args, input, silent) {
   return new Promise((resolve, reject) => {
     const child = spawn(host.binary, args, { cwd: host.workspace,

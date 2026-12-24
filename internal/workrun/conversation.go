@@ -54,6 +54,7 @@ type ConversationMessage struct {
 // Files, credentials, tool results and other chats are never implicitly fetched
 // by the conversational router. Requests needing them must become scoped work.
 type ConversationRequest struct {
+	Auto                   bool                  `json:"-"` // the answer also picks a level
 	LocalModel             bool                  `json:"-"`
 	Features               extension.Features    `json:"-"`
 	PreferPlainReply       bool                  `json:"-"`
@@ -85,6 +86,10 @@ type ConversationDecision struct {
 	Text        string `json:"text,omitempty"`
 	Target      string `json:"target,omitempty"`
 	Instruction string `json:"instruction,omitempty"`
+	Level       string `json:"level,omitempty"` // only asked for while Auto is on
+	// The host fills these in from the level; a model's own values are dropped.
+	AutoProvider string `json:"auto_provider,omitempty"`
+	AutoModel    string `json:"auto_model,omitempty"`
 }
 
 var ErrConversationDecision = errors.New("the model returned an invalid conversation decision; no task was changed")
@@ -277,7 +282,7 @@ func decodePlainConversation(request ConversationRequest, text string) (Conversa
 func conversationTurn(profile agent.ContextPolicy, request ConversationRequest) (agent.TurnRequest, agent.OutputContract) {
 	plainLocal := request.LocalModel && !request.HasFiles && !request.PlanFirst && request.ReplyToTaskID == ""
 	if plainLocal && len(request.Tasks) == 0 {
-		return encodeConversation(compactSystem(request.Features)+request.noidGuidance(), request), request.withNoids(compactConversationOutput)
+		return encodeConversation(compactSystem(request.Features)+request.addedGuidance(), request), request.withChoices(compactConversationOutput)
 	}
 	system, output := routingSystem(request.Features), conversationOutput
 	if !request.canReact() {
@@ -287,7 +292,7 @@ func conversationTurn(profile agent.ContextPolicy, request ConversationRequest) 
 	bare.Recent, bare.Continuity = nil, ""
 	tokens := func() int {
 		turn := encodeConversation(system, bare)
-		turn.System = agent.StructuredSystem(turn.System+request.noidGuidance(), request.withNoids(output))
+		turn.System = agent.StructuredSystem(turn.System+request.addedGuidance(), request.withChoices(output))
 		return profile.RequestTokens(turn)
 	}
 	liveControls := slices.ContainsFunc(request.Tasks, func(task ConversationTask) bool {
@@ -306,7 +311,31 @@ func conversationTurn(profile agent.ContextPolicy, request ConversationRequest) 
 			request.Tasks = bare.Tasks
 		}
 	}
-	return encodeConversation(system+request.noidGuidance(), request), request.withNoids(output)
+	return encodeConversation(system+request.addedGuidance(), request), request.withChoices(output)
+}
+
+func (request ConversationRequest) addedGuidance() string {
+	if !request.Auto {
+		return request.noidGuidance()
+	}
+	return request.noidGuidance() + autoGuidance
+}
+
+const autoGuidance = "\n\nYou are the quick first reader. Reply yourself only when a short, direct answer is enough. When a good answer needs careful reasoning, judgement, exactness or length, choose work (when can_work_inline is true) even if no tool is needed, so a stronger model answers. For work, task and plan set level: low for a quick lookup or one small action, standard for most requests, high for long, many-sided or costly-to-get-wrong ones. Judge the request itself, not words such as quick or hard in it, unless the user is asking for more or less care. Leave level empty for every other kind."
+
+// withChoices adds the fields that only some requests offer.
+func (request ConversationRequest) withChoices(output agent.OutputContract) agent.OutputContract {
+	output = request.withNoids(output)
+	if request.Auto {
+		output.Schema = addField(output.Schema, "level", `["","low","standard","high"]`)
+	}
+	return output
+}
+
+func addField(schema json.RawMessage, name, choices string) json.RawMessage {
+	text := strings.Replace(string(schema), `"properties":{`, `"properties":{"`+name+`":{"type":"string","enum":`+choices+`},`, 1)
+	// The full format lists every field as required; the short ones do not.
+	return json.RawMessage(strings.Replace(text, `"instruction","tool"`, `"instruction","tool","`+name+`"`, 1))
 }
 
 // The person's noids are offered only when there are any, so everyone else's
@@ -328,10 +357,7 @@ func (request ConversationRequest) withNoids(output agent.OutputContract) agent.
 		ids = append(ids, noid.ID)
 	}
 	enum, _ := json.Marshal(ids)
-	schema := strings.Replace(string(output.Schema), `"properties":{`, `"properties":{"noid":{"type":"string","enum":`+string(enum)+`},`, 1)
-	// The full format lists every field as required; the short ones do not.
-	schema = strings.Replace(schema, `"instruction","tool"]`, `"instruction","tool","noid"]`, 1)
-	output.Schema = json.RawMessage(schema)
+	output.Schema = addField(output.Schema, "noid", string(enum))
 	return output
 }
 
@@ -340,6 +366,10 @@ func normalizeConversationDecision(value ConversationDecision, compactTasks bool
 	// compact models sometimes fill even after selecting a conversational kind.
 	if compactTasks && (value.Kind == "reply" || value.Kind == "clarify") {
 		value.Target, value.Instruction = "", ""
+	}
+	value.AutoProvider, value.AutoModel = "", ""
+	if value.Kind != "work" && value.Kind != "task" && value.Kind != "plan" || !slices.Contains([]string{"low", "standard", "high"}, value.Level) {
+		value.Level = ""
 	}
 	// The tool field only suggests Work's first built-in tool. Models also
 	// name user-installed or other tools there; drop such a hint instead of

@@ -274,6 +274,11 @@ func (m Model) BootstrapDialogue(parent, turnID string) (tea.Model, tea.Cmd) {
 	if decision.Kind == "plan" {
 		options.PlanFirst = true
 	}
+	if !continuation { // a continued task keeps the model it began with
+		if err := ApplyAuto(&options, decision); err != nil {
+			return fail(err)
+		}
+	}
 	options.DialogueParent, options.DialogueTurn = parent, turnID
 	m.submissionID = turnID
 	m.messages = append(m.messages, message{role: "You", text: turn.Text, createdAt: time.Now().UTC(), replyToUpdateID: options.ReplyToUpdateID})

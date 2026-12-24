@@ -14,3 +14,19 @@ export function transcriptItems(messages, talks, updates, quiet = []) {
     ...quiet.map(value => ({ type: 'quiet', value, at: time(value.at) })),
   ].sort((a, b) => a.at - b.at);
 }
+
+// The end of the chat as plain turns, and a key for its newest reply. The key
+// is empty while the last word is the person's or something is being worked on.
+export function lastExchange(state, most = 6) {
+  const turns = [];
+  for (const { type, value } of transcriptItems(state?.messages || [], state?.dialogue || [], [])) {
+    if (type === 'message' && value.text && ['You', 'Bag of Noids'].includes(value.role)) turns.push({ role: value.role === 'You' ? 'person' : 'assistant', text: value.text, key: [value.created_at, value.request_id, value.text.length].join(':') });
+    if (type !== 'talk') continue;
+    const peer = (state.peers || []).find(item => item.conversation_id === value.task_chat && item.turn_id === value.id);
+    const answer = ['answered', 'clarification'].includes(value.state) ? value.response : value.task_result || peer?.state === 'completed' && peer.summary;
+    turns.push({ role: 'person', text: value.text });
+    if (answer) turns.push({ role: 'assistant', text: answer, key: value.id });
+  }
+  const last = turns.at(-1), busy = state?.running || state?.working || state?.approval || state?.needsApproval;
+  return { key: !busy && last?.role === 'assistant' && turns.length > 1 ? last.key : '', turns: turns.slice(-most).map(({ role, text }) => ({ role, text: text.length > 4000 ? text.slice(0, 2000) + ' … ' + text.slice(-2000) : text })) };
+}

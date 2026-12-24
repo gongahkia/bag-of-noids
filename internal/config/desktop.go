@@ -15,6 +15,8 @@ type DesktopSettings struct {
 	Introduction     string            `json:"introduction,omitempty"`
 	ReferToChats     *bool             `json:"refer_to_chats,omitempty"`
 	LearnFromChats   *bool             `json:"learn_from_chats,omitempty"`
+	SuggestReplies   *bool             `json:"suggest_replies,omitempty"`
+	AutoModel        AutoModel         `json:"auto_model,omitzero"`
 	Shortcuts        map[string]string `json:"shortcuts,omitempty"`
 	Voice            VoiceSettings     `json:"voice,omitzero"`
 }
@@ -33,6 +35,8 @@ type IntroductionChat struct {
 func (d DesktopSettings) RefersToChats() bool { return d.ReferToChats == nil || *d.ReferToChats }
 
 func (d DesktopSettings) LearnsFromChats() bool { return d.LearnFromChats == nil || *d.LearnFromChats }
+
+func (d DesktopSettings) SuggestsReplies() bool { return d.SuggestReplies == nil || *d.SuggestReplies }
 
 func (d DesktopSettings) SynthesisMode() string {
 	if d.MemorySynthesis == "" {
@@ -191,6 +195,9 @@ func physicalShortcut(value string) string {
 func (d DesktopSettings) Validate() error {
 	if !slices.Contains([]string{"", "off", "review", "auto"}, d.MemorySynthesis) {
 		return errors.New("memory synthesis must be off, review or auto")
+	}
+	if err := d.AutoModel.Validate(); err != nil {
+		return err
 	}
 	if d.Introduction != "" && d.Introduction != "started" && d.Introduction != "completed" && d.Introduction != "skipped" {
 		return errors.New("invalid introduction status")

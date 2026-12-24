@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
@@ -25,6 +26,13 @@ func (m Model) startInlineDialogue(turn worksession.DialogueTurn) (tea.Model, te
 	}
 	options := retainedRunOptions(input.RunOptions)
 	options.DialogueParent, options.DialogueTurn = m.conversation, turn.ID
+	var decision workrun.ConversationDecision
+	if json.Unmarshal(turn.Decision, &decision) != nil {
+		return m.failConversation(turn, "The retained routing decision is unavailable.")
+	}
+	if err := ApplyAuto(&options, decision); err != nil {
+		return m.failConversation(turn, err.Error())
+	}
 	m.submissionID = turn.ID
 	var cmd tea.Cmd
 	userIndex := -1

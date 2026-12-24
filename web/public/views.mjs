@@ -41,6 +41,14 @@ function backgroundToggle(request) {
   return box;
 }
 
+function suggestToggle(request) {
+  const { box, input, hint } = toggleRow('suggest-replies', 'Suggest my next message');
+  const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'After a reply, the chat model guesses what you might ask next. Press Tab or click it to use it. Each guess is a small extra model call.' : 'Off. The message box stays empty.'; };
+  request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
+  input.addEventListener('change', () => { input.disabled = true; request({ action: input.checked ? 'on' : 'off' }).then(show, error => { hint.textContent = error.message; input.checked = !input.checked; input.disabled = false; }); });
+  return box;
+}
+
 function notificationToggle(request) {
   const { box, input, hint } = toggleRow('desktop-notifications', 'Notifications');
   const show = value => {
@@ -199,7 +207,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset }) {
+export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, suggestReplies }) {
   const root = element('section', undefined, 'settings-view');
   const group = title => {
     if (title) root.append(element('h3', title));
@@ -263,6 +271,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   }
   if (setReactionMode) {
     const box = group('Conversation');
+    if (suggestReplies) box.append(suggestToggle(suggestReplies));
     const row = element('label', undefined, 'settings-toggle settings-choice');
     const text = element('span', undefined, 'settings-text');
     text.append(element('strong', 'Quick acknowledgements'), element('small', 'Show confirmed conversational acknowledgements as small emoji beside your message. This only changes display in this browser; it never approves work or asks the model for reactions.', 'hint'));

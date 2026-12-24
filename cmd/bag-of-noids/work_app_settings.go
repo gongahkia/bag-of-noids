@@ -103,7 +103,7 @@ func (c appController) prepareSettings(ctx context.Context, change workrun.AppCh
 				if current.Defaults != prior.Defaults || !knownAppModel(*current, next) {
 					return errors.New("model settings changed; inspect models and try again")
 				}
-				current.Defaults = next
+				current.Defaults, current.Desktop.AutoModel.On = next, false // a chosen model replaces Auto
 				return nil
 			})
 			if err != nil {

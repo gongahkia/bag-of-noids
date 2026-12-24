@@ -151,6 +151,16 @@ func routeInteractiveConversation(stateDir string) func(context.Context, workrun
 		if err := ctx.Err(); err != nil {
 			return workrun.ConversationDecision{}, err
 		}
+		levels, err := autoLevels(stateDir)
+		if err != nil {
+			return workrun.ConversationDecision{}, err
+		}
+		if len(levels) > 0 {
+			request.Auto = true
+			// The light model reads each message, so choosing costs no extra call.
+			input.RunOptions.ModelProvider, input.RunOptions.ModelName = levels[0].Use.Provider, levels[0].Use.Model
+			defer func() { decision = withAutoModel(decision, levels) }()
+		}
 		if team, _, err := workrun.ParseTeamRequest(request.Text); err != nil {
 			return workrun.ConversationDecision{Kind: "clarify", Text: err.Error()}, nil
 		} else if len(team) > 0 {
@@ -430,6 +440,11 @@ func resolveDialogueExecutionScope(stateDir, source, conversation, text string, 
 		input = originalInput
 		expected = input.RunOptions
 		expected.PlanFirst = false
+	}
+	if decision.Kind != "continue" {
+		if err := errors.Join(workapp.ApplyAuto(&expected, decision), workapp.ApplyAuto(&input.RunOptions, decision)); err != nil {
+			return nil, goal.Record{}, err
+		}
 	}
 	if decision.Kind == "plan" {
 		expected.PlanFirst = true

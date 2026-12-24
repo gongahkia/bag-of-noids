@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from 'node:crypto';
 import { startWeb } from "../server.mjs";
 
-export async function fixture({ respond, prepareWorkspace, settings = {}, queuedRequests = [], providerFaults = [], conversationFaults = [], taskTitle = "", inlineWork = false, modelWindows, contextWindow=262144, nativeStructured = false, startScheduler = false, introductionReplies = false, schedulingTask = false, introductionStatus = "", voiceOptions, memories = [], skills = [], chatCount = 0, dialogueCount = 0, runtimePath, draftsEnabled = true, designateMain = true, startInSide = false, conversationalReplies = false, planningQuestions = false, filesystemTask = false, desktopNotify, sendPush, readOverview, followupEvery, dialogueIn = 0, factoryReset, resetResult } = {}) {
+export async function fixture({ suggestReplies = false, respond, prepareWorkspace, settings = {}, queuedRequests = [], providerFaults = [], conversationFaults = [], taskTitle = "", inlineWork = false, modelWindows, contextWindow=262144, nativeStructured = false, startScheduler = false, introductionReplies = false, schedulingTask = false, introductionStatus = "", voiceOptions, memories = [], skills = [], chatCount = 0, dialogueCount = 0, runtimePath, draftsEnabled = true, designateMain = true, startInSide = false, conversationalReplies = false, planningQuestions = false, filesystemTask = false, desktopNotify, sendPush, readOverview, followupEvery, dialogueIn = 0, factoryReset, resetResult } = {}) {
   const root = await mkdtemp(join(tmpdir(), "noids-web-"));
   const workspace = join(root, "workspace");
   const payloads = [];
@@ -74,7 +74,7 @@ export async function fixture({ respond, prepareWorkspace, settings = {}, queued
   await writeFile(join(config, "bag-of-noids", "config.json"), JSON.stringify({
     version: 4, defaults: { provider: "fixture", model: "fixture" },
     context_windows: {"fixture:fixture":contextWindow,...Object.fromEntries(Object.entries(modelWindows||{}).map(([name,window])=>["fixture:"+name,window]))},
-    ...(introductionStatus?{desktop:{introduction:introductionStatus}}:{}),
+    desktop: { suggest_replies: suggestReplies, ...(introductionStatus?{introduction:introductionStatus}:{}) },
     file_navigation:{root:workspace},
     custom_providers: [{ id: "fixture", default_model: "fixture", models: ["fixture",...Object.keys(modelWindows||{}).filter(name=>name!=="fixture")], base_url: "http://127.0.0.1:" + provider.address().port + "/chat", native_structured:nativeStructured }],
     ...settings,

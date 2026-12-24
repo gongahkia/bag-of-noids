@@ -136,6 +136,9 @@ export function validateFrame(frame) {
       if (typeof value.provider !== "string" || !/^[a-z][a-z0-9-]{0,127}$/.test(value.provider) || typeof value.model !== "string" || !value.model.trim() || value.model.length > 512 || /[\r\n\0]/.test(value.model) || value.effort !== undefined) throw new Error("Invalid model selection");
     } else if (value.action === "effort") {
       if (!["low", "standard", "high"].includes(value.effort) || value.provider !== undefined || value.model !== undefined) throw new Error("Invalid work effort");
+    } else if (value.action === "auto") {
+      const named = [value.effort, value.provider, value.model].filter(item => item !== undefined).length;
+      if (named !== 0 && (named !== 3 || !["low", "standard", "high"].includes(value.effort) || [value.provider, value.model].some(item => typeof item !== "string" || !item || item.length > 512 || /[\x00-\x1f\x7f]/.test(item)))) throw new Error("Invalid Auto selection");
     } else throw new Error("Invalid composer action");
   }
   if (frame.type === "terminal_preferences") {

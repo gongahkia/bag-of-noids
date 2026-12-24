@@ -30,7 +30,7 @@ shineOnCopy();
 import { reviewQueue } from './review-queue.mjs';
 import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';
-import { transcriptItems } from './transcript.mjs';
+import { lastExchange, transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { followupCard, askText, followupCorrection } from './followup-card.mjs';
 import { merge3, changed } from './draft-merge.mjs';
@@ -59,6 +59,7 @@ import { inlineApproval, describeResult, currentPlan, planReview, planQuestions,
 import { icon, setIcon } from "./icons.mjs";
 import { richComposer } from '/vendor/composer-entry.mjs';
 import { composerAction } from './composer-action.mjs';
+import { nextMessage } from './next-message.mjs';
 import { fileMentions } from './file-mentions.mjs';
 import { pastPrompts, promptHistory } from './prompt-history.mjs';
 import { attachmentCard, downloadBlob, pastedFiles } from "./attachments.mjs";
@@ -67,6 +68,8 @@ import { attachmentEditor } from './attachment-editor.mjs';
 const $ = id => document.getElementById(id);
 const input = $("message"), dialog = $("detail"), detail = $("detail-body");
 const composer = richComposer(input);
+const messageHint = () => { input.placeholder = nextHint.text() || (snapshot?.state?.primary !== false ? 'Message something…' : 'Reply about this task…'); composer.update(); };
+const nextHint = nextMessage({ input, box: composer.view.dom, shown: () => messageHint(), ask: async (context, reply) => (await call({ op: 'suggest-next', context, reply })).text });
 export const composerCaret = () => composer.caret();
 animateSurfaceHeight($('history'));
 const side = sidebar({ menu: $('history'), toggle: $('history-toggle') });
@@ -363,15 +366,16 @@ function controls() {
   }
   $("send").title = action.label;
   const model = state?.composer?.models?.find(row => row.provider === state.provider && row.model === state.model);
-  const modelLabel = model?.label || state?.model || "Choose model";
+  const auto = !!state?.composer?.auto?.on, modelLabel = auto ? 'Auto' : model?.label || state?.model || "Choose model";
   $("model-label").textContent = modelLabel;
   const source = modelSource({ provider: state?.provider, model: state?.model, label: model?.label });
-  setBrandIcon($("model-brand"), source.brand, source.fallback);
+  setBrandIcon($("model-brand"), auto ? '' : source.brand, auto ? 'sparkles' : source.fallback);
   $("model-picker").setAttribute("aria-label", "Model · " + modelLabel);
   $("model-picker").title = state?.composer?.disabled || state?.composer?.readiness?.issue || modelLabel;
   $("model-picker").disabled = !enabled || !state?.composer || !!state.composer.disabled || !!state?.external;
   const effort = state?.composer?.effort || 'standard';
   $("effort").textContent = effort[0].toUpperCase() + effort.slice(1);
+  $("effort").hidden = auto; // Auto sets it per message
   $("effort").disabled = !enabled || !state?.composer || !!state.composer.disabled || !!state?.external || waiting;
   $("effort").title = state?.composer?.disabled || "Work budget for future messages in this chat";
   $('plan-mode').hidden = !currentPlan(state);
@@ -930,6 +934,7 @@ async function navigate(route, memoryOptions) {
         backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
         phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => void execute(() => navigate('/secure-store')),
         factoryReset: () => void execute(() => navigate('/factory-reset')) } : { phoneNotifications: true }),
+      suggestReplies: body => call({ op: 'suggest-replies', ...body }),
       navigate: route => void execute(() => navigate(route)), backend: route => void execute(() => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
     return;
   }
@@ -1746,7 +1751,8 @@ function applyFrame(next, fromSaved = false) {
   }
   $("title").textContent = state.primary ? "Bag of Noids" : state.title && !["Bag of Noids","New chat"].includes(state.title) ? state.title : "Task details";
   if (!state.primary && state.task_thread && state.conversation_id) $('title').prepend(taskNoid(state.conversation_id, { look: state.noid?.look }), document.createTextNode(' '));
-  input.placeholder = state.primary ? "Message something…" : "Reply about this task…";
+  if (snapshot.connection === 'connected' && !snapshot.switching) nextHint.update(snapshot.context, lastExchange(state).key);
+  messageHint();
   $('title').classList.toggle('sr-only',!!state.primary);
   document.title = !state.primary && state.conversation_id ? $("title").textContent + " · Bag of Noids" : "Bag of Noids";
   reviews.observe(snapshot.connection === 'connected' && !snapshot.switching ? snapshot.context : undefined,

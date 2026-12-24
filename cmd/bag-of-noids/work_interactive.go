@@ -251,6 +251,9 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 		Models:              workModelPanel(settingsStore, stateDir),
 		ComposerModels:      func() ([]workapp.ComposerModel, error) { return workComposerModels(settingsStore, stateDir) },
 		SelectComposerModel: workModelDefaults{settings: settingsStore}.SetDefaults,
+		SaveAutoModel: func(next config.AutoModel) error {
+			return settingsStore.Update(func(settings *config.Settings) error { settings.Desktop.AutoModel = next; return nil })
+		},
 		SelectedModel: func() (string, string, error) {
 			current, err := settingsStore.Load()
 			selected := current.ChatDefaults()

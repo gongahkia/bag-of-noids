@@ -76,6 +76,9 @@ test("composer choices carry only bounded identities and canonical work effort",
   for (const change of [{ id: "old" }, { request_id: "" }, { model: "\nsecret" }, { action: "execute" }, { effort: "high" }, { endpoint: "https://example.com" }]) assert.throws(() => validateFrame({ type: "composer", composer: { ...composer, ...change } }));
   const effort = { id: composer.id, request_id: "effort-1", action: "effort", effort: "high" };
   assert.equal(validateFrame({ type: "composer", composer: effort }).version, 1);
+  const auto = { id: effort.id, request_id: effort.request_id, action: "auto" }, level = { ...auto, effort: "low", provider: "openai", model: "small" };
+  for (const composer of [auto, level]) assert.equal(validateFrame({ type: "composer", composer }).version, 1);
+  for (const change of [{ effort: "max" }, { model: undefined }, { provider: "\nsecret" }]) assert.throws(() => validateFrame({ type: "composer", composer: { ...level, ...change } }));
   for (const change of [{ effort: "max" }, { provider: "openai" }, { model: "unlisted" }]) assert.throws(() => validateFrame({ type: "composer", composer: { ...effort, ...change } }));
 });
 

@@ -161,7 +161,7 @@ func (m Model) ApplyRequestRecovery(action RequestRecoveryAction) (tea.Model, te
 	if issue := m.composerModelIssue(); issue != "" {
 		return fail(errors.New(issue))
 	}
-	if frozen.ModelProvider != "" && (m.modelStatus.Provider != frozen.ModelProvider || m.modelStatus.Model != frozen.ModelName) {
+	if frozen.ModelProvider != "" && !m.autoUses(frozen) && (m.modelStatus.Provider != frozen.ModelProvider || m.modelStatus.Model != frozen.ModelName) {
 		return fail(errors.New("select the original provider and model after repair; changed processing needs its own scope review"))
 	}
 	if access != nil {
