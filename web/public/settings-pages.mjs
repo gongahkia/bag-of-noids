@@ -311,6 +311,18 @@ export function basketPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const back = one('Everyone');
   const root = page(panel, [tool(back || one('Refresh'), run)]);
+  const no = back && one('No thanks');
+  if (no) { // a plugin a friend sent
+    const [about, ...files] = panel.blocks || [];
+    if (about) settingsSection(root, about.title, about.lines.filter(Boolean).map(line => element('p', line, 'hint')));
+    for (const file of files) {
+      const fold = element('details', undefined, 'settings-more settings-fold');
+      fold.append(element('summary', file.title), element('pre', file.lines.join('\n'), 'settings-code'));
+      root.append(fold);
+    }
+    settingsSection(root, '', [linkRow(one('Add plugin'), run, 'Add plugin', 'plus'), dangerRow(no, run, 'No thanks')]);
+    return root;
+  }
   if (back) {
     const rules = new Map();
     for (const row of take(row => row.group === 'Sharing')) rules.set(row.identity, [...(rules.get(row.identity) || []), row]);
@@ -321,6 +333,8 @@ export function basketPage(panel, run) {
         trail: rowSelect(title, rows.map(row => [String(row.index), row.label.slice(title.length + 2)]), String(chosen.index),
           value => run(rows.find(row => String(row.index) === value))) });
     }));
+    const gifts = take(row => row.group === 'Send a plugin');
+    if (gifts.length) settingsSection(root, 'Send a plugin', gifts.map(row => settingsRow({ glyph: 'puzzle', title: row.label.slice('Send '.length), detail: row.detail, trail: rowAction('Send', row.label, () => run(row)), label: row.label })));
     const asked = (panel.blocks || []).map(block => {
       const answer = element('span', undefined, 'basket-answer');
       answer.append(...block.lines.map(line => element('small', line)));
@@ -340,6 +354,7 @@ export function basketPage(panel, run) {
       'It works once, for a day. You say yes after they use it.');
   }
   const pairs = (group, yes, no) => pairedRows(root, take, run, group, yes, no, 'message-circle');
+  pairedRows(root, take, run, 'Sent to you', ['Look at ', 'Look'], ['Decline ', 'No'], 'puzzle');
   pairs('Waiting for your answer', ['Answer ', 'Answer'], ['Decline ', 'Decline']);
   pairs('Wants to join', ['Say yes to ', 'Say yes'], ['Say no to ', 'No']);
   pairs('Waiting for their yes', ['Cancel ', 'Cancel'], ['\0', '']);

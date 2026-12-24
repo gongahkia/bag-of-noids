@@ -27,6 +27,8 @@ func (r Request) Words() string {
 		return "What are your plans, " + span(r.Start, r.End) + "?"
 	case Setup:
 		return "How is your Bag of Noids set up?"
+	case Gift:
+		return "Would you like my plugin “" + r.Text + "”?"
 	}
 	return r.Text
 }

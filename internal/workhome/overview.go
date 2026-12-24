@@ -385,7 +385,11 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 			}
 		}
 		for _, item := range asked.Incoming {
-			add(1, OverviewItem{ID: "basket-" + item.ID, Kind: "basket", Title: names[item.Friend] + " asks", Detail: item.Request.Words(), At: item.Sent})
+			title, detail := names[item.Friend]+" asks", item.Request.Words()
+			if item.Request.Kind == basket.Gift {
+				title, detail = names[item.Friend]+" sent you a plugin", item.Request.Text+". See what it does before you add it."
+			}
+			add(1, OverviewItem{ID: "basket-" + item.ID, Kind: "basket", Title: title, Detail: detail, At: item.Sent})
 		}
 		// An answer is news for a day.
 		for _, item := range asked.Outgoing {

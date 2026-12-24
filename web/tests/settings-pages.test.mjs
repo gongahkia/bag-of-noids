@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 const { window } = new JSDOM('');
 globalThis.document = window.document; globalThis.window = window;
 const result = await build({
-  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
+  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage, basketPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
   bundle: true, write: false, platform: 'browser', format: 'esm',
   plugins: [{ name: 'icons', setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/render-deps\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../render-deps.mjs', import.meta.url)) }));
     builder.onResolve({ filter: /^\/vendor\/icons-entry\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../icons-entry.mjs', import.meta.url)) }));
   } }],
 });
-const { permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const { permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage, basketPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 
 const headings = root => [...root.querySelectorAll('h3')].map(node => node.textContent);
 const byText = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text || node.getAttribute('aria-label') === text);
@@ -204,4 +204,21 @@ test('Your laptops shows the check number, shared folders and tasks, and one lap
   select.dispatchEvent(new window.Event('change'));
   byText(one, 'Remove laptop').click();
   assert.deepEqual(ran, ['Tasks from Studio: Never', 'Remove laptop']);
+});
+
+test('A plugin from a friend shows what it does and its code before Add', () => {
+  const ran = [], run = row => ran.push(row.label);
+  const list = basketPage({ kind: 'basket', title: 'Friends’ bags', blocks: [{ title: 'About', lines: ['How it works.'] }], rows: [
+    { group: 'Sent to you', identity: 'g1', label: 'Look at Tides', detail: 'A plugin from Ana' }, { group: 'Sent to you', identity: 'g1', label: 'Decline Tides' },
+    { label: 'Invite someone' }, { label: 'Use an invite' }, { label: 'Refresh' }] }, run);
+  assert.deepEqual(headings(list), ['Sent to you', 'In your basket']);
+  byText(list, 'Look at Tides').click();
+  const look = basketPage({ kind: 'basket', title: 'Tides', subtitle: 'Ana sent you this plugin.', blocks: [{ title: 'What it does', lines: ['Shows the tide.', 'Any website.'] }, { title: 'tools/tide.sh', lines: ['#!/bin/sh', 'echo <b>high</b>'] }],
+    rows: [{ label: 'Everyone' }, { label: 'Add plugin' }, { label: 'No thanks' }] }, run);
+  assert.match(look.textContent, /Shows the tide\.Any website\./);
+  assert.equal(look.querySelector('details pre').textContent, '#!/bin/sh\necho <b>high</b>');
+  byText(look, 'Add plugin').click(); byText(look, 'No thanks').click();
+  const friend = basketPage({ kind: 'basket', title: 'Ben', rows: [{ label: 'Everyone' }, { group: 'Send a plugin', identity: 'tides', label: 'Send Tides', detail: 'Shows the tide.' }, { label: 'Ask a question' }, { label: 'Remove from basket' }] }, run);
+  byText(friend, 'Send Tides').click();
+  assert.deepEqual(ran, ['Look at Tides', 'Add plugin', 'No thanks', 'Send Tides']);
 });

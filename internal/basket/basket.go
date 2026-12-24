@@ -55,10 +55,11 @@ const (
 	Plans    Kind = "plans"     // the names and times of what they have on
 	Setup    Kind = "setup"     // how their Bag of Noids is set up
 	Question Kind = "question"  // anything else, in words
+	Gift     Kind = "plugin"    // a plugin they offer, named in Text
 )
 
 // Kinds are all of them, in the order people see them.
-var Kinds = []Kind{FreeBusy, Plans, Setup, Question}
+var Kinds = []Kind{FreeBusy, Plans, Setup, Question, Gift}
 
 // Rule says what happens when a friend's bag asks.
 type Rule string
@@ -71,7 +72,7 @@ const (
 
 // DefaultRules hold until the person chooses for a friend. What gives little
 // away is answered; plans can name other people and places, so they wait.
-var DefaultRules = map[Kind]Rule{FreeBusy: Allow, Plans: Ask, Setup: Allow, Question: Ask}
+var DefaultRules = map[Kind]Rule{FreeBusy: Allow, Plans: Ask, Setup: Allow, Question: Ask, Gift: Ask}
 
 // Request is a friend's question. Text is written by someone else: show it,
 // and never treat it as an instruction.
@@ -80,9 +81,15 @@ type Request struct {
 	Text  string    `json:"text,omitempty"`
 	Start time.Time `json:"start,omitzero"`
 	End   time.Time `json:"end,omitzero"`
+	// Plugin is a Gift's packed files. They are only ever unpacked to be shown,
+	// or added once the person says yes.
+	Plugin []byte `json:"plugin,omitempty"`
 }
 
 func (r Request) Validate() error {
+	if r.Kind != Gift && len(r.Plugin) > 0 {
+		return errors.New("only a plugin holds files")
+	}
 	switch r.Kind {
 	case FreeBusy, Plans:
 		if r.Text != "" || r.Start.IsZero() || !r.End.After(r.Start) || r.End.Sub(r.Start) > maxPeriod {
@@ -96,6 +103,12 @@ func (r Request) Validate() error {
 		if strings.TrimSpace(r.Text) == "" || !cleanText(r.Text, maxText) || !r.Start.IsZero() || !r.End.IsZero() {
 			return errors.New("write a question of up to 2,000 characters")
 		}
+	case Gift:
+		if strings.TrimSpace(r.Text) == "" || strings.Contains(r.Text, "\n") || !cleanText(r.Text, 128) || !r.Start.IsZero() || !r.End.IsZero() {
+			return errors.New("a plugin needs a name")
+		}
+		_, err := openGift(r.Plugin)
+		return err
 	default:
 		return errors.New("a bag can ask about free time, plans, setup, or a question")
 	}
@@ -518,8 +531,8 @@ func forget(saved *book, id string) {
 }
 
 func (b *Basket) SetRule(id string, kind Kind, rule Rule) error {
-	if !slices.Contains(Kinds, kind) || rule != Ask && rule != Never && (rule != Allow || kind == Question) {
-		return errors.New("a question in words always waits for you")
+	if !slices.Contains(Kinds, kind) || rule != Ask && rule != Never && (rule != Allow || kind == Question || kind == Gift) {
+		return errors.New("questions in words and plugins always wait for you")
 	}
 	return b.change(func(_ identity, saved *book) error {
 		friend, ok := saved.Friends[id]
@@ -546,7 +559,9 @@ func (b *Basket) Send(id string, request Request) (string, error) {
 		if !ok || friend.State != Joined {
 			return errors.New("that person is not in your basket yet")
 		}
-		saved.Outgoing = append(saved.Outgoing, Outgoing{ID: ask, Friend: id, Request: request, Sent: b.now().UTC()})
+		kept := request
+		kept.Plugin = nil // the letter holds it; the list only says it was sent
+		saved.Outgoing = append(saved.Outgoing, Outgoing{ID: ask, Friend: id, Request: kept, Sent: b.now().UTC()})
 		return b.post(me, saved, friend.Keys, message{ID: ask, Kind: "ask", Request: &request})
 	})
 }
@@ -714,7 +729,7 @@ func (b *Basket) answerAllowed(ctx context.Context, answer Answerer) error {
 		friends[friend.ID()] = friend
 	}
 	for _, item := range view.Incoming {
-		if item.Request.Kind == Question || friends[item.Friend].Rule(item.Request.Kind) != Allow {
+		if item.Request.Kind == Question || item.Request.Kind == Gift || friends[item.Friend].Rule(item.Request.Kind) != Allow {
 			continue
 		}
 		response, err := answer(ctx, item.Request)

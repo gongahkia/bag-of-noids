@@ -544,27 +544,8 @@ func (c appController) prepareExtensionCreate(ctx context.Context, store extensi
 				return nil, err
 			}
 		}
-		keep, err := c.pluginLimits(store, value.ID, prepared.AlreadyInstalled)
+		installed, err := c.installPrepared(store, prepared)
 		if err != nil {
-			return nil, err
-		}
-		installed, err := store.CommitPrepared(prepared.Token, prepared.Hash, prepared.AlreadyInstalled)
-		if err != nil {
-			return nil, err
-		}
-		if err := c.settings.Update(func(settings *config.Settings) error {
-			settings.Extensions = setExtensionSetting(settings.Extensions, installed.Manifest.ID, true)
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-		if prepared.AlreadyInstalled {
-			// Grants name the old hash and can never match again; drop them.
-			if err := c.revokeExtensionGrants(installed.Manifest.ID); err != nil {
-				return nil, err
-			}
-		}
-		if err := allowPlugin(c.stateDir, installed, keep); err != nil {
 			return nil, err
 		}
 		if prepared.AlreadyInstalled {

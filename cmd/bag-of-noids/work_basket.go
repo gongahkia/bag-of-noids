@@ -264,6 +264,7 @@ var basketKinds = map[basket.Kind]struct{ label, detail string }{
 	basket.Plans:    {"Your plans", "The names and times of events. Private events show as “Busy”."},
 	basket.Setup:    {"Your Bag of Noids setup", "Your chat model, theme, changed shortcuts and plugins. Never keys, accounts or folders."},
 	basket.Question: {"Questions", "Anything else they ask. You always see and send the answer yourself."},
+	basket.Gift:     {"Plugins they send you", "You see what each one does, and nothing is added until you say so."},
 }
 
 func basketControl(ctx context.Context, stateDir, act string, args []string) (workapp.ControlScreen, error) {
@@ -323,6 +324,20 @@ func basketControl(ctx context.Context, stateDir, act string, args []string) (wo
 				notice = "Question on its way."
 			}
 		}
+	case "add":
+		if err = need(2); err == nil {
+			var name string
+			if name, err = addGift(ctx, stateDir, mine, args[0], args[1]); err == nil {
+				notice, args, act = name+" is on from your next message.", nil, "status"
+			}
+		}
+	case "send-plugin":
+		if err = need(3); err == nil {
+			var name string
+			if name, err = sendPlugin(mine, args[0], args[1], args[2]); err == nil {
+				notice = name + " is on its way."
+			}
+		}
 	default:
 		err = errors.New("unknown basket action")
 	}
@@ -335,7 +350,16 @@ func basketControl(ctx context.Context, stateDir, act string, args []string) (wo
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	if len(args) > 0 && slices.Contains([]string{"inspect", "rule", "confirm", "ask"}, act) {
+	if len(args) > 0 && slices.Contains([]string{"inspect", "rule", "confirm", "ask", "send-plugin"}, act) {
+		if at := slices.IndexFunc(view.Incoming, func(i basket.Incoming) bool { return i.ID == args[0] && i.Request.Kind == basket.Gift }); at >= 0 {
+			from := "A friend"
+			for _, friend := range view.Friends {
+				if friend.ID() == view.Incoming[at].Friend {
+					from = friend.Name
+				}
+			}
+			return giftScreen(ctx, from, view.Incoming[at])
+		}
 		if at := slices.IndexFunc(view.Friends, func(f basket.Friend) bool { return f.ID() == args[0] }); at >= 0 {
 			return basketFriend(view, view.Friends[at], notice), nil
 		}
@@ -359,6 +383,12 @@ func basketList(view basket.View, notice, code string) workapp.ControlScreen {
 	}
 	for _, item := range view.Incoming {
 		name := names[item.Friend]
+		if item.Request.Kind == basket.Gift {
+			screen.Actions = append(screen.Actions,
+				workapp.ControlAction{Group: "Sent to you", Identity: item.ID, Label: "Look at " + item.Request.Text, Detail: "A plugin from " + name, Action: "inspect", Args: []string{item.ID}},
+				workapp.ControlAction{Group: "Sent to you", Identity: item.ID, Label: "Decline " + item.Request.Text, Action: "decline", Args: []string{item.ID}})
+			continue
+		}
 		screen.Actions = append(screen.Actions,
 			workapp.ControlAction{Group: "Waiting for your answer", Identity: item.ID, Label: "Answer " + name, Detail: item.Request.Words(), Action: "answer", Args: []string{item.ID},
 				Description: name + " asks: " + item.Request.Words(), Fields: []workapp.ControlField{{Label: "Your answer", Help: "Sent as you write it."}}},
@@ -408,7 +438,7 @@ func basketFriend(view basket.View, friend basket.Friend, notice string) workapp
 			rule  basket.Rule
 			label string
 		}{{basket.Allow, "Share"}, {basket.Ask, "Ask me"}, {basket.Never, "Never"}} {
-			if choice.rule == basket.Allow && kind == basket.Question {
+			if choice.rule == basket.Allow && (kind == basket.Question || kind == basket.Gift) {
 				continue
 			}
 			state := ""
@@ -424,12 +454,23 @@ func basketFriend(view basket.View, friend basket.Friend, notice string) workapp
 			switch item.Request.Kind {
 			case basket.Question:
 				title = item.Request.Text
+			case basket.Gift:
+				title = "You sent “" + item.Request.Text + "”"
 			case basket.FreeBusy:
 				title = "You asked when they’re free"
 			case basket.Plans:
 				title = "You asked about their plans"
 			}
 			screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Title: title, Lines: item.Answer()})
+		}
+	}
+	if friend.State == basket.Joined {
+		if store, err := extension.DefaultStore(); err == nil {
+			mine, _, _ := store.ListUsable()
+			for _, item := range mine {
+				screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Send a plugin", Identity: item.Manifest.ID, Label: "Send " + item.Manifest.Name, Detail: item.Manifest.Description, Action: "send-plugin", Args: []string{id, item.Manifest.ID, item.Hash}, Review: true,
+					Description: "Send “" + item.Manifest.Name + "” to " + friend.Name + ". " + giftPromise})
+			}
 		}
 	}
 	screen.Actions = append(screen.Actions,
@@ -486,6 +527,7 @@ func (c appController) inspectBasket(ctx context.Context) (any, error) {
 	}
 	waiting, asked := []map[string]any{}, []map[string]any{}
 	for _, item := range view.Incoming {
+		item.Request.Plugin = nil // files are looked at in the review, not here
 		waiting = append(waiting, map[string]any{"question": item.ID, "friend": item.Friend, "from": names[item.Friend], "asks": item.Request, "at": item.Sent})
 	}
 	for _, item := range view.Outgoing {
@@ -504,6 +546,7 @@ func (c appController) prepareBasket(change workrun.AppChange) (workrun.AppMutat
 		Text     string      `json:"text"`
 		Start    time.Time   `json:"start"`
 		End      time.Time   `json:"end"`
+		Plugin   string      `json:"plugin"`
 	}
 	if err := workrun.DecodeAppArguments(change.Value, &value); err != nil {
 		return workrun.AppMutation{}, err
@@ -541,12 +584,27 @@ func (c appController) prepareBasket(change workrun.AppChange) (workrun.AppMutat
 		mutation.Summary = "Ask " + to + "’s bag: " + request.Words()
 		mutation.Preview = basket.Review{Title: "Ask " + to + "’s bag", Text: request.Words()}
 		apply = func() error { _, err := mine.Send(value.Friend, request); return err }
+	case "send_plugin":
+		to := name(value.Friend)
+		if to == "" {
+			return workrun.AppMutation{}, errors.New("choose a friend id from topic basket whose state is joined")
+		}
+		item, _, err := sharedPlugin(value.Plugin)
+		if err != nil {
+			return workrun.AppMutation{}, err
+		}
+		mutation.Summary = "Send " + item.Manifest.Name + " to " + to
+		mutation.Preview = basket.Review{Title: "Send a plugin to " + to, Text: item.Manifest.Name + ": " + item.Manifest.Description + "\n\n" + giftPromise}
+		apply = func() error { _, err := sendPlugin(mine, value.Friend, value.Plugin, item.Hash); return err }
 	case "answer", "decline":
 		at := slices.IndexFunc(view.Incoming, func(i basket.Incoming) bool { return i.ID == value.Question })
 		if at < 0 {
 			return workrun.AppMutation{}, errors.New("choose a question id from waiting_for_you in topic basket")
 		}
 		item := view.Incoming[at]
+		if item.Request.Kind == basket.Gift && value.Action == "answer" {
+			return workrun.AppMutation{}, errors.New("this is a plugin: the person looks at it and adds it in Settings → Friends’ bags; decline works from here")
+		}
 		response := basket.Response{Declined: value.Action == "decline", Text: strings.TrimSpace(value.Text)}
 		if err := response.Validate(item.Request); err != nil {
 			return workrun.AppMutation{}, err
@@ -563,7 +621,7 @@ func (c appController) prepareBasket(change workrun.AppChange) (workrun.AppMutat
 		mutation.Preview = review
 		apply = func() error { return mine.Answer(item.ID, response) }
 	default:
-		return workrun.AppMutation{}, fmt.Errorf("the basket action must be ask, answer or decline")
+		return workrun.AppMutation{}, fmt.Errorf("the basket action must be ask, answer, decline or send_plugin")
 	}
 	mutation.Apply = func(ctx context.Context) (any, error) {
 		if err := ctx.Err(); err != nil {
