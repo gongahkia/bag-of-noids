@@ -94,7 +94,7 @@ func (m Model) composerSettings() ComposerSettings {
 		if state.ModelIssue != "" {
 			state.Readiness.State = "needs_setup"
 		} else {
-			state.Readiness.Issue = "Choose your coding subscription or connect a model provider. Your draft stays here during setup."
+			state.Readiness.Issue = "Sign in to start chatting. What you type stays here meanwhile."
 		}
 	} else if state.ModelIssue != "" {
 		state.Readiness.State = "needs_setup"

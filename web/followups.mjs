@@ -139,7 +139,9 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
           const before = JSON.stringify(visible());
           // Setup steps (setup-checklist.mjs) come first, one at a time.
           const steps = setup ? await setup().catch(() => []) : [];
-          items = await withImages([...steps, ...followupItems(await read(), now())], images);
+          // Signing in brings a model, so it is not asked for twice.
+          const signingIn = steps.some(step => step.id === 'setup:coding');
+          items = await withImages([...steps, ...followupItems(await read(), now()).filter(item => !signingIn || item.kind !== 'model')], images);
           loadedAt = now();
           if (JSON.stringify(visible()) !== before) changed();
           await notice();

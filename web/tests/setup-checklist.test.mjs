@@ -15,7 +15,7 @@ test('the checklist raises only the next missing step, from what is actually tru
   const step = async () => (await checklist.items())[0];
 
   assert.equal((await step()).id, 'setup:coding');
-  assert.match((await step()).detail, /Codex is installed but not signed in/);
+  assert.equal((await step()).title, 'Sign in with ChatGPT'); assert.deepEqual((await step()).action, { kind: 'sign-in', label: 'Sign in' });
   assert.deepEqual(reads, [], 'nothing else is read before a subscription is signed in');
 
   signed = true;
@@ -68,4 +68,19 @@ test('a dismissed setup step stays away while it is unchanged, and comes first o
   await raised.drop('setup:brief');
   await raised.refresh(true);
   assert.deepEqual(raised.current().items.map(item => item.id), ['needs:a']);
+});
+
+test('signing in with ChatGPT gives a model to someone who has none, once', async () => {
+  let signing = false, signed = false, model = false; const reads = [];
+  const checklist = setupChecklist({
+    clis: { list: async () => [{ kind: 'codex', name: 'Codex', installed: true, signed_in: signed, signing_in: signing }] },
+    read: async args => { reads.push(args[0]); if (args[0] === 'use-codex') model = true; return { subscription_google: false, daily_brief: false, model }; },
+  });
+  signing = true;
+  assert.equal((await checklist.items())[0].title, 'Finish signing in');
+  assert.deepEqual(reads, []);
+  signed = true;
+  assert.equal((await checklist.items())[0].id, 'setup:google');
+  await checklist.items();
+  assert.deepEqual(reads, ['check', 'use-codex', 'check', 'check']);
 });

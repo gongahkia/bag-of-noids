@@ -33,17 +33,29 @@ export function runSetup(host, args) {
 // notifications and how many paired phones can receive them. Without it the
 // notifications step is not raised.
 export function setupChecklist({ clis, read, notifications, now = () => Date.now() }) {
-  let google, googleAt = -Infinity;
+  let google, googleAt = -Infinity, modelled = false;
   return {
     // After a setup change, read Gmail and Calendar again on the next check.
-    changed() { googleAt = -Infinity; },
+    changed() { googleAt = -Infinity; modelled = false; },
     async items() {
       const tools = await clis.list().catch(() => []);
       if (!tools.some(tool => tool.signed_in)) {
+        const codex = tools.find(tool => tool.kind === 'codex' && tool.installed);
+        if (codex) {
+          return [{ id: 'setup:coding', section: 'Setup', kind: 'setup', title: codex.signing_in ? 'Finish signing in' : 'Sign in with ChatGPT', image: 'brand:codex',
+            detail: codex.signing_in ? 'Finish in the browser window that opened. This goes away by itself.' : 'Bag of Noids thinks with the ChatGPT plan you already have. Your browser opens to sign in, and then you can start.',
+            action: { kind: 'sign-in', label: codex.signing_in ? 'Open it again' : 'Sign in' } }];
+        }
         const installed = tools.filter(tool => tool.installed).map(tool => tool.name);
         return [{ id: 'setup:coding', section: 'Setup', kind: 'setup', title: 'Sign in to your coding subscription',
           detail: installed.length ? `Bag of Noids works through your plan. ${installed.join(' or ')} is installed but not signed in.` : 'Bag of Noids works through your Codex or Claude plan. Install Codex or Claude Code, then sign in.',
           action: { kind: 'models-cli', label: 'Sign in…' } }];
+      }
+      // Signing in is enough: someone who has no model yet gets their plan's.
+      if (tools.some(tool => tool.kind === 'codex' && tool.signed_in) && !modelled) {
+        const first = await read(['check', '--json']).catch(() => undefined);
+        if (first?.model === false) await read(['use-codex']).catch(() => {});
+        modelled = first !== undefined;
       }
       const fresh = now() - googleAt >= GOOGLE_EVERY;
       const status = await read(fresh ? ['check', '--google', '--json'] : ['check', '--json']).catch(() => undefined);

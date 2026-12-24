@@ -8,6 +8,7 @@ coverage.out
 AGENTS.md
 node_modules
 /runtime/
+/dist/
 /.pty-venv/
 /.env
 /.env.local

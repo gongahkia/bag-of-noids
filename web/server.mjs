@@ -26,7 +26,6 @@ import { fileIconNames } from "./public/file-types.mjs";
 import { workspaceMentions } from "./workspace-mentions.mjs";
 import { localFilePreview } from './local-file-preview.mjs';
 import { correctionDrafts } from './corrections.mjs';
-import { buildBrowserDependencies } from "./build.mjs";
 import { Application } from "../app-host/src/application.mjs";
 import { attachmentLimit, uploadLimits } from "../app-host/src/attachment-limits.mjs";
 
@@ -322,6 +321,19 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()), record: recordScore, images,
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
     announce: items => notifyPhones(followupNotice(items)) });
+  // Looks every few seconds whether a sign-in that was started is finished, so
+  // the page moves on by itself.
+  let signInTimer;
+  function followSignIn(kind, until = Date.now() + 10 * 60 * 1000) {
+    clearTimeout(signInTimer);
+    signInTimer = setTimeout(async () => {
+      if (closing || Date.now() > until) return;
+      const tools = await clis.list().catch(() => []);
+      if (!tools.find(tool => tool.kind === kind)?.signed_in) return followSignIn(kind, until);
+      checklist?.changed?.(); await raised.refresh(true); broadcast();
+    }, 3000);
+    signInTimer.unref?.();
+  }
   const followupsReadable = () => !!(host.backendStateRoot || options.readOverview);
   let phoneServer, phoneOutbox;
   async function syncPhoneListener({ fromNow = false } = {}) {
@@ -376,7 +388,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       throw error;
     }
   }
-  await Promise.all([buildBrowserDependencies(), avatar.ready()]);
+  // The Mac app carries these files already built, and no builder.
+  const prebuilt = process.env.BAG_OF_NOIDS_PREBUILT === "1" ? undefined : import("./build.mjs").then(({ buildBrowserDependencies }) => buildBrowserDependencies());
+  await Promise.all([prebuilt, avatar.ready()]);
   const host = new Application({ ...options, env: { ...(options.env ?? process.env), BAG_OF_NOIDS_UI_FRONTEND: 'web',
     // The model changes the noid through the in-chat settings tool, which
     // writes this file (work_app_look.go); the watcher below redraws it.
@@ -953,7 +967,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         return providers(body);
       case 'coding-clis':
         // Which coding subscriptions are signed in; Sign in starts the tool's own flow.
-        if (body.action === 'sign-in') return clis.signIn(body.kind);
+        if (body.action === 'sign-in') { const started = await clis.signIn(body.kind); void raised.refresh(true); followSignIn(body.kind); return started; }
         return { tools: await clis.list() };
       case 'setup': {
         // Doing a setup step from its follow-up (laptop only).

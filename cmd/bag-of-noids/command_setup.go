@@ -21,12 +21,14 @@ type setupStatus struct {
 	SubscriptionGoogle bool             `json:"subscription_google"`
 	Google             []ConnectorCheck `json:"google,omitempty"`
 	DailyBrief         bool             `json:"daily_brief"`
+	Model              bool             `json:"model"`
 }
 
 // setupCommand backs the self-observing setup checklist in the web app.
 //
 //	bag-of-noids setup check [--google] --json
 //	bag-of-noids setup use-subscription-google
+//	bag-of-noids setup use-codex
 func setupCommand(args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("usage: bag-of-noids setup check [--google] --json | setup use-subscription-google")
@@ -48,6 +50,19 @@ func setupCommand(args []string, out io.Writer) error {
 			return err
 		}
 		return json.NewEncoder(out).Encode(status)
+	case "use-codex":
+		// Someone who just signed in with ChatGPT has a model to talk to. A
+		// model they chose themselves is never replaced.
+		store, settings, err := connectorSettings()
+		if err != nil {
+			return err
+		}
+		if settings.Defaults.Provider == "" {
+			if err := (workModelDefaults{settings: store}).SetDefaults(codexOrchestrator, ""); err != nil {
+				return err
+			}
+		}
+		return json.NewEncoder(out).Encode(map[string]bool{"model": true})
 	case "use-subscription-google":
 		brain := "codex"
 		if len(args) == 3 && args[1] == "--via" && (args[2] == "codex" || args[2] == "claude") {
@@ -73,6 +88,7 @@ func readSetupStatus(ctx context.Context, bridge connector.SubscriptionBridge, g
 	if err != nil {
 		return status, err
 	}
+	status.Model = settings.Defaults.Provider != ""
 	have := map[string]bool{}
 	brain := "codex"
 	for _, descriptor := range settings.Connectors {

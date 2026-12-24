@@ -1,4 +1,4 @@
-.PHONY: build setup runtime extension run run-voice update service-install service-remove service-status web-check harness-check check fmt test vet help
+.PHONY: app build setup runtime extension run run-voice update service-install service-remove service-status web-check harness-check check fmt test vet help
 
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
@@ -29,6 +29,10 @@ extension: setup
 
 run: build
 	node web/main.mjs
+
+# A Mac app to double-click, in dist/ (docs/MAC-APP.md).
+app: build
+	node scripts/build-app.mjs
 
 # Fast-forward this checkout, rebuild, and restart the background service.
 update:

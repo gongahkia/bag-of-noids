@@ -1439,6 +1439,7 @@ function renderFollowups() {
     act: item => {
       void call({ op: 'followups-acted', id: item.id, context: snapshot.context }).catch(() => {});
       const step = item.action || {};
+      if (step.kind === 'sign-in') return void execute(() => call({ op: 'coding-clis', action: 'sign-in', kind: 'codex', context: snapshot.context }));
       if (step.kind === 'models-cli') return void execute(() => showModels('cli'));
       if (step.kind === 'use-subscription-google') return void execute(() => call({ op: 'setup', action: 'use-subscription-google', context: snapshot.context }));
       if (step.kind === 'recheck-google') return void execute(() => call({ op: 'setup', action: 'recheck', context: snapshot.context }));
