@@ -3,9 +3,10 @@
 // NOIDS_TEST_SECRETS_DIR keeps every key out of the real Keychain.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, mkdir, writeFile, readdir, readFile, chmod, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readdir, readFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { factoryReset, ownFolder } from '../factory-reset.mjs';
 import { fixture } from './fixture.mjs';
 
@@ -22,11 +23,17 @@ async function profile({ fails = false } = {}) {
     [join(projects, 'mine.txt')]: 'the person’s own project',
   };
   for (const [path, text] of Object.entries(files)) { await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, text); }
-  // The stand-in runtime records its arguments and either succeeds or refuses.
-  const binary = join(base, 'runtime');
-  await writeFile(binary, `#!/bin/sh\necho "$@ $BAG_OF_NOIDS_STATE_DIR" > "${join(base, 'ran')}"\n${fails ? 'echo "Bag of Noids is still working on something; finish or stop it, then try again" >&2; exit 1' : 'echo \'{"reset":true}\''}\n`);
-  await chmod(binary, 0o755);
-  const env = { HOME: home, PATH: process.env.PATH, NOIDS_TEST_SECRETS_DIR: secrets, BAG_OF_NOIDS_STATE_DIR: state };
+  // The stand-in runtime is Node itself, so it runs on Windows too: a file
+  // loaded first records the arguments, then succeeds or refuses.
+  const standIn = join(base, 'runtime.mjs');
+  await writeFile(standIn, `import { writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+const [, command, ...rest] = process.argv;
+writeFileSync(${JSON.stringify(join(base, 'ran'))}, [basename(command), ...rest, process.env.BAG_OF_NOIDS_STATE_DIR].join(' '));
+${fails ? "console.error('Bag of Noids is still working on something; finish or stop it, then try again'); process.exit(1);" : "console.log('{\"reset\":true}'); process.exit(0);"}
+`);
+  const binary = process.execPath;
+  const env = { HOME: home, PATH: process.env.PATH, NODE_OPTIONS: '--import=' + pathToFileURL(standIn).href, NOIDS_TEST_SECRETS_DIR: secrets, BAG_OF_NOIDS_STATE_DIR: state };
   return { base, home, userData, secrets, state, projects, binary, env, workspace: projects };
 }
 
