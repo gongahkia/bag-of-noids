@@ -218,7 +218,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
     ['Assistant', [
       ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
       ['Noids', 'users', 'Helpers with a purpose and look of their own.', () => backend('/noids')],
-      ['Your details & time zone', 'message-circle', 'Review your introduction answers and the time zone used for schedules.', () => navigate('/introduction')],
+      ['Your details & time zone', 'message-circle', 'Look over what I know about you, in the chat.', () => navigate('/introduction')],
       ['Voice', 'mic', 'Speak to Bag of Noids and hear replies: transcription and voice models.', () => navigate('/voice')],
       ['Memory & privacy', 'brain', 'Chat learning, earlier-chat retrieval, and recall settings.', () => backend('/memory')],
       ['Skills and routines', 'book-open', 'Inspect saved procedures and manage future availability.', () => backend('/routines')],

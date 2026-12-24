@@ -49,21 +49,19 @@ type Catalog struct {
 	Warnings      []string       `json:"warnings,omitempty"`
 }
 type CatalogAction struct {
-	ConversationID  string `json:"conversation_id,omitempty"`
-	Timezone        string `json:"timezone,omitempty"`
-	Name            string `json:"name,omitempty"`
-	Style           string `json:"style,omitempty"`
-	PersonalContext string `json:"personal_context,omitempty"`
-	Until           string `json:"until,omitempty"`
-	MemoryKind      string `json:"memory_kind,omitempty"`
-	Category        string `json:"category,omitempty"`
-	RequestID       string `json:"request_id"`
-	Action          string `json:"action"`
-	ID              string `json:"id,omitempty"`
-	Revision        string `json:"revision,omitempty"`
-	Text            string `json:"text,omitempty"`
-	Query           string `json:"query,omitempty"`
-	Page            int    `json:"page,omitempty"`
+	ConversationID string `json:"conversation_id,omitempty"`
+	Timezone       string `json:"timezone,omitempty"`
+	Name           string `json:"name,omitempty"`
+	Until          string `json:"until,omitempty"`
+	MemoryKind     string `json:"memory_kind,omitempty"`
+	Category       string `json:"category,omitempty"`
+	RequestID      string `json:"request_id"`
+	Action         string `json:"action"`
+	ID             string `json:"id,omitempty"`
+	Revision       string `json:"revision,omitempty"`
+	Text           string `json:"text,omitempty"`
+	Query          string `json:"query,omitempty"`
+	Page           int    `json:"page,omitempty"`
 }
 type CatalogResult struct {
 	Skills       []TextSkill   `json:"skills,omitempty"`
@@ -74,20 +72,8 @@ type CatalogResult struct {
 }
 
 type Introduction struct {
-	Timezone     string `json:"timezone"`
-	Status       string `json:"status"`
-	Revision     string `json:"revision"`
-	NameKnown    bool   `json:"name_known"`
-	StyleKnown   bool   `json:"style_known"`
-	ContextKnown bool   `json:"context_known"`
-	// Current answers, so reopening the form edits them instead of starting blank.
-	Name    string `json:"name,omitempty"`
-	Style   string `json:"style,omitempty"`
-	Context string `json:"context,omitempty"`
-	// Remembered from chat in the user's own words, shown as a hint rather
-	// than prefilled, since saving it as an answer would reword it.
-	NameNote  string `json:"name_note,omitempty"`
-	StyleNote string `json:"style_note,omitempty"`
+	Timezone string `json:"timezone"`
+	Status   string `json:"status"`
 }
 
 // ReadCatalog projects owning stores without generating or persisting inferred personal traits.

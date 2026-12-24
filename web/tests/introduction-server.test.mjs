@@ -21,7 +21,7 @@ test('onboarding uses the real chat admission and one confirmed memory batch acr
   assert.equal(state.state.messages.filter(message=>message.role==='You').length,0);assert.equal(app.payloads.length,0);assert.equal(state.state.desktop?.introduction_chat,undefined);
   await request({op:'send',id:randomUUID(),text:'My name is Alice.',files:[]});
   state=await live.until(value=>value.state?.dialogue?.some(turn=>turn.text==='My name is Alice.'&&turn.state==='answered'));
-  assert.match(state.state.dialogue.at(-1).response,/How would/);assert.equal(state.state.peers?.length||0,0);assert.equal((await request({op:'memory',action:'list'})).total,0);
+  assert.match(state.state.dialogue.at(-1).response,/keeping you busy/);assert.equal(state.state.peers?.length||0,0);assert.equal((await request({op:'memory',action:'list'})).total,0);
   await request({op:'send',id:randomUUID(),text:'Casual and concise. A garden project.',files:[]});
   state=await live.until(value=>value.state?.dialogue?.some(turn=>turn.response?.includes('Want me to save these together?')));
   assert.equal((await request({op:'memory',action:'list'})).total,0);
@@ -60,25 +60,24 @@ test('first browser connection leaves an established Main chat out of onboarding
   } finally { live?.close(); await app.close(); }
 });
 
-test('first-load timezone is detected once and introduction answers save in one explicit batch', {timeout:30000},async()=>{
- const app=await fixture(),abort=new AbortController();
+test('first-load timezone is detected once, and Settings reopens saved details as a chat', {timeout:45000},async()=>{
+ const app=await fixture({introductionReplies:true,chatCount:1,dialogueCount:1});let live;
  try{
-  const response=await fetch(app.url+'/api/events',{signal:abort.signal}),reader=response.body.pipeThrough(new TextDecoderStream()).getReader();let text='';while(!text.includes('\n\n'))text+=(await reader.read()).value;
-  const context=JSON.parse(text.slice(6,text.indexOf('\n\n'))).context;
-  const request=async body=>{const response=await fetch(app.url+'/api/action',{method:'POST',headers:{Origin:app.url,'Content-Type':'application/json'},body:JSON.stringify({context,...body})});return {status:response.status,value:await response.json()};};
-  const first=await request({op:'introduction',action:'intro_status',timezone:'Asia/Singapore'});assert.equal(first.status,200);assert.equal(first.value.timezone,'Asia/Singapore');assert.equal(first.value.status,'');
-  assert.equal((await request({op:'memory',action:'list'})).value.total,0);
-  const before=await request({op:'introduction',action:'intro_status',timezone:'America/New_York'});assert.equal(before.value.timezone,'Asia/Singapore');
-  const answers={op:'introduction',action:'intro_save',timezone:'Asia/Singapore',revision:first.value.revision,name:'Alice',style:'Casual and concise',personal_context:'I maintain a garden project.'};
-  const saved=await request(answers);assert.equal(saved.status,200);assert.equal(saved.value.status,'completed');
-  const memories=await request({op:'memory',action:'list'});assert.equal(memories.value.total,3);assert.equal(memories.value.categories['Projects and goals'],1);
-  assert.equal((await request(answers)).status,409);assert.equal((await request({op:'memory',action:'list'})).value.total,3);
-  assert.equal((await request({...answers,context:'conversation:stale'})).status,409);
-  const again=await request({op:'introduction',action:'intro_status',timezone:'UTC'});assert.equal(again.value.status,'completed');assert.equal(again.value.timezone,'Asia/Singapore');
+  live=await liveState(app);let state=await live.until(value=>value.state?.primary);
+  const request=async body=>{const response=await fetch(app.url+'/api/action',{method:'POST',headers:{Origin:app.url,'Content-Type':'application/json'},body:JSON.stringify({context:state.context,...body})});return {status:response.status,value:await response.json()};};
+  assert.equal((await request({op:'introduction',action:'intro_status',timezone:'Asia/Singapore'})).value.timezone,'Asia/Singapore');
+  assert.equal((await request({op:'introduction',action:'intro_status',timezone:'America/New_York'})).value.timezone,'Asia/Singapore');
   assert.equal((await request({op:'introduction',action:'intro_status',timezone:'not/a-zone'})).status,409);
-  const root=dirname(dirname(dirname(app.draftFile)));const settings=JSON.parse(await readFile(join(root,'config','bag-of-noids','config.json'),'utf8'));assert.equal(settings.job_defaults.timezone,'Asia/Singapore');
-  assert.equal(app.payloads.length,0);
- }finally{abort.abort();await app.close();}
+  assert.equal((await request({op:'introduction',action:'intro_save',timezone:'Asia/Singapore'})).status,400);
+  assert.equal((await request({op:'introduction',action:'intro_open',timezone:'Asia/Singapore'})).value.status,'started');
+  state=await live.until(value=>value.state?.messages?.some(message=>message.introduction));
+  await request({op:'send',id:randomUUID(),text:'I moved to Lisbon.',files:[]});
+  state=await live.until(value=>value.state?.dialogue?.at(-1)?.response?.includes('Europe/Lisbon'));
+  assert.equal((await request({op:'introduction',action:'intro_status',timezone:'UTC'})).value.timezone,'Asia/Singapore','nothing changes before the yes');
+  await request({op:'send',id:randomUUID(),text:'yes please',files:[]});
+  await live.until(value=>value.state?.dialogue?.at(-1)?.response?.includes('Saved'));
+  const saved=(await request({op:'introduction',action:'intro_status',timezone:'UTC'})).value;assert.equal(saved.status,'completed');assert.equal(saved.timezone,'Europe/Lisbon');
+ }finally{live?.close();await app.close();}
 });
 
 test('the web-owned scheduler starts on return and stops with its host', {timeout:30000},async()=>{

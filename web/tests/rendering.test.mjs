@@ -1458,14 +1458,13 @@ test('review queue shows exact proposal content before accepting and retains an 
 });
 
 
-test('first-load introduction starts a chat once without showing the settings form',async()=>{
- const calls=[];let started=false;
- const view=introduction({request:async action=>{calls.push(action);if(action.action==='intro_start')started=true;return {status:started?'started':'',timezone:'Asia/Singapore',revision:'a'.repeat(64)};}});
- document.body.append(view.element);view.observe('chat-one');await new Promise(resolve=>setTimeout(resolve,0));
- assert.equal(view.element.hidden,true);assert.equal(view.element.querySelector('form').hidden,true);assert.deepEqual(calls.map(action=>action.action),['intro_status','intro_start']);assert.ok(calls[0].timezone);
- view.observe('chat-one');await new Promise(resolve=>setTimeout(resolve,0));assert.equal(calls.length,2);
- view.observe('chat-two');await new Promise(resolve=>setTimeout(resolve,0));assert.equal(calls.filter(action=>action.action==='intro_start').length,1);assert.equal(view.element.hidden,true);
- view.open();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(view.element.hidden,false);assert.equal(view.element.querySelector('form').hidden,false);assert.equal(calls.some(action=>action.action==='intro_save'),false);view.element.remove();
+test('the introduction starts one chat by itself, and Settings opens it again',async()=>{
+ const calls=[];let started=false;const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+ const view=introduction({failed:error=>assert.fail(error.message),request:async action=>{calls.push(action.action);assert.ok(action.timezone);if(action.action==='intro_start')started=true;return {status:started?'started':'',timezone:'Asia/Singapore'};}});
+ view.observe('chat-one');await settle();assert.deepEqual(calls,['intro_status','intro_start']);
+ view.observe('chat-one');await settle();assert.equal(calls.length,2);
+ view.observe('chat-two');await settle();assert.deepEqual(calls.slice(2),['intro_status']);
+ await view.open();assert.equal(calls.at(-1),'intro_open');
 });
 
 test('scheduled tasks show every task without type filters or manual management links',()=>{

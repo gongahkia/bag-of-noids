@@ -245,8 +245,7 @@ const plugins = pluginScreens({ request: body => call({ op: 'plugins', ...body }
   },
   changed: () => renderTranscript(snapshot.state || {}) });
 document.querySelector('.composer-wrap').prepend(plugins.notice);
-const intro=introduction({request:body=>call({op:'introduction',...body})});
-document.querySelector('.paper').insertBefore(intro.element,$('transcript'));
+const intro=introduction({request:body=>call({op:'introduction',...body}),failed:error=>console.error('Could not start the introduction:',error.message)});
 const voice = voiceInput({
   voiceKey: body => call({ op: 'voice-key', ...body, context: snapshot.context }),
   whisperInstall: action => call({ op: 'whisper-install', action, context: snapshot.context }),
@@ -947,7 +946,7 @@ async function navigate(route, memoryOptions) {
     return;
   }
   if (route === '/voice') { await showModels('voice'); return; }
-  if (route === '/introduction') { dialog.close(); intro.open(); return; }
+  if (route === '/introduction') { await intro.open(); dialog.close(); reading.latest(); input.focus(); return; }
   if (route === '/scheduled') { dialog.close(); scheduled.open(); return; }
   if (route === "/model") { await showModels(); return; }
   if (route === '/memory') {
@@ -1000,6 +999,7 @@ function showDetail(title, ...nodes) {
 // phone's back gesture closes it instead of leaving Bag of Noids.
 let detailBackPending = false;
 function pushDetailHistory() {
+  window.history.scrollRestoration = 'manual'; // stepping back would undo a scroll made while closing; reading.mjs keeps the position
   if (!window.history.state?.noidsDetail) window.history.pushState({ ...(window.history.state || {}), noidsDetail: true }, '');
 }
 dialog.addEventListener('close', () => {

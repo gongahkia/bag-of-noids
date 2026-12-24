@@ -27,6 +27,7 @@ type IntroductionChat struct {
 	Greeting       string            `json:"greeting"`
 	Revision       string            `json:"revision"`
 	Proposal       map[string]string `json:"proposal,omitempty"`
+	Review         bool              `json:"review,omitempty"` // opened from Settings, so saved details can be replaced
 }
 
 func (d DesktopSettings) RefersToChats() bool { return d.ReferToChats == nil || *d.ReferToChats }
@@ -198,11 +199,11 @@ func (d DesktopSettings) Validate() error {
 		return errors.New("introduction conversation is missing")
 	}
 	if intake := d.IntroductionChat; intake != nil {
-		if !introductionConversationID.MatchString(intake.ConversationID) || intake.StartedAt.IsZero() || len(intake.Greeting) > 2048 || len(intake.Greeting) == 0 || !introductionRevisionID.MatchString(intake.Revision) || len(intake.Proposal) > 3 {
+		if !introductionConversationID.MatchString(intake.ConversationID) || intake.StartedAt.IsZero() || len(intake.Greeting) > 2048 || len(intake.Greeting) == 0 || !introductionRevisionID.MatchString(intake.Revision) || len(intake.Proposal) > 4 {
 			return errors.New("invalid introduction conversation")
 		}
 		for subject, quote := range intake.Proposal {
-			if (subject != "profile.name" && subject != "preference.tone" && subject != "profile.projects") || strings.TrimSpace(quote) == "" || len(quote) > 2000 {
+			if (subject != "profile.name" && subject != "preference.tone" && subject != "profile.projects" && subject != "schedule.timezone") || strings.TrimSpace(quote) == "" || len(quote) > 2000 {
 				return errors.New("invalid introduction proposal")
 			}
 		}

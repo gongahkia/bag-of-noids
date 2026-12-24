@@ -22,6 +22,10 @@ func (m Model) ApplyPersonalMemory(action personalization.CatalogAction) (tea.Mo
 	if action.Action == "intro_start" && !m.canStartIntroduction() {
 		action.Action = "intro_status"
 	}
+	if action.Action == "intro_open" && (m.conversation == "" || m.running || m.dialogueRouting != "" || len(m.dialogueQueue) > 0) {
+		m.personalMemoryResult = &personalization.CatalogResult{RequestID: action.RequestID, Error: "I’m still working in this chat. Ask me again when I’m done."}
+		return m, nil
+	}
 	m.personalMemoryPending = action.RequestID
 	m.personalMemoryAction = &action
 	m.personalMemoryOwner = m.conversation

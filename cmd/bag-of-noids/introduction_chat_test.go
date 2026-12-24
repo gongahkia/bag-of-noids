@@ -49,9 +49,9 @@ func TestIntroductionConversationCollectsBeforeOneConfirmedSaveAndSurvivesReopen
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := &workScriptedModel{turns: []agent.Turn{{Text: `{"kind":"reply","reply":"Nice to meet you, Alice. How would you like me to reply?"}`}, {Text: `{"kind":"propose","answers":{"profile.name":"My name is Alice.","preference.tone":"Casual and concise","profile.projects":"A garden project"}}`}}}
+	model := &workScriptedModel{turns: []agent.Turn{{Text: `{"kind":"reply","reply":"Nice to meet you, Alice. What’s keeping you busy?"}`}, {Text: `{"kind":"propose","answers":{"profile.name":"My name is Alice.","preference.tone":"Casual and concise","profile.projects":"A garden project","schedule.timezone":"Asia/Singapore"}}`}}}
 	question, handled, err := answerIntroduction(context.Background(), state, store, intake, workrun.ConversationRequest{Text: first.Text}, workapp.ConversationInput{BeforeSequence: first.Sequence, BeforeTime: first.CreatedAt}, model)
-	if err != nil || !handled || !strings.Contains(question.Text, "How would") {
+	if err != nil || !handled || !strings.Contains(question.Text, "keeping you busy") {
 		t.Fatal(question, handled, err)
 	}
 	memories, _ := memory.Open(state)
@@ -73,7 +73,7 @@ func TestIntroductionConversationCollectsBeforeOneConfirmedSaveAndSurvivesReopen
 	}
 	settings, _ := store.Load()
 	staged := *settings.Desktop.IntroductionChat
-	if len(staged.Proposal) != 3 {
+	if len(staged.Proposal) != 4 {
 		t.Fatal("answers not collected", staged)
 	}
 	duplicate := introductionAction(state, store, personalization.CatalogAction{Action: "intro_start", ConversationID: "work-another"})
@@ -90,7 +90,7 @@ func TestIntroductionConversationCollectsBeforeOneConfirmedSaveAndSurvivesReopen
 		t.Fatal("missing combined save", len(records))
 	}
 	settings, _ = store.Load()
-	if settings.Desktop.Introduction != "completed" || len(settings.Desktop.IntroductionChat.Proposal) != 0 {
+	if settings.Desktop.Introduction != "completed" || len(settings.Desktop.IntroductionChat.Proposal) != 0 || settings.JobDefaults.Timezone != "Asia/Singapore" {
 		t.Fatal("intake did not close")
 	}
 	if _, _, err := confirmIntroduction(context.Background(), state, store, staged); err == nil {

@@ -396,12 +396,6 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .review-queue .view-facts ul { margin: 0; padding-left: 1rem; }
 .memory-source code { overflow-wrap: anywhere; }
 .review-queue .review-actions { position: sticky; bottom: 0; padding-block: .6rem; background: var(--paper); border-top: 1px solid var(--line); }
-.introduction { margin-block: 1rem 2rem; padding-block: .5rem 1rem; border-bottom: 1px solid var(--line); }
-.introduction h2 { font-size: 1.1rem; font-weight: 500; margin-block: 0 .5rem; }
-.introduction form { display: grid; gap: .8rem; }
-.introduction label { display: grid; gap: .3rem; font-size: .85rem; }
-.introduction input, .introduction textarea, .introduction select { width: 100%; min-width: 0; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); }
-.introduction select { text-overflow: ellipsis; }
 .surface-content > .hint, .task-body .hint { font-size: .76rem; }
 .task-item { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .35rem; }
 .task-item > summary { display: flex; align-items: center; gap: .7rem; padding-block: .5rem; list-style: none; }

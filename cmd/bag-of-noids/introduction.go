@@ -53,22 +53,15 @@ func introductionAction(stateDir string, store config.Store, a personalization.C
 		if err != nil {
 			return fail(err)
 		}
-		known := map[string]bool{}
-		for _, record := range records {
-			if record.GoalID == "" && record.Recallable() {
-				known[memory.CanonicalSubject(record.Subject)] = true
-			}
-		}
+		known := knownBasics(records)
 		question := ""
 		switch {
-		case !known["profile.name"]:
+		case known["profile.name"] == "":
 			question = "What should I call you?"
-		case !known["preference.tone"]:
-			question = "How would you like me to chat with you—casual, concise, detailed, or something else?"
-		case !known["profile.projects"]:
-			question = "What are you working on, or what would you like help with?"
+		case known["profile.projects"] == "":
+			question = "What’s keeping you busy at the moment?"
 		}
-		greeting := "Hey, I’m Bag of Noids. I’d like to get to know you a little so I can be more useful. " + question + " You can skip this whenever you like. I’ll collect your answers and check with you before remembering them together."
+		greeting := "Hi, I’m Bag of Noids. " + question
 		if err := store.Update(func(s *config.Settings) error {
 			if s.Desktop.Introduction != "" {
 				return nil
@@ -94,46 +87,22 @@ func introductionAction(stateDir string, store config.Store, a personalization.C
 				return fail(err)
 			}
 		}
-	case "intro_save":
-		if a.Timezone == "" {
-			return fail(errors.New("choose a timezone"))
+	case "intro_open":
+		if a.ConversationID == "" {
+			return fail(errors.New("open a chat before looking over your details"))
 		}
-		fields := map[string]string{}
-		if strings.TrimSpace(a.Name) != "" {
-			fields["profile.name"] = "Name: " + strings.TrimSpace(a.Name)
-		}
-		if strings.TrimSpace(a.Style) != "" {
-			fields["preference.tone"] = "Reply style: " + strings.TrimSpace(a.Style)
-		}
-		if strings.TrimSpace(a.PersonalContext) != "" {
-			fields["profile.projects"] = strings.TrimSpace(a.PersonalContext)
-		}
-		if err := memories.SaveIntroduction(fields, a.Revision); err != nil {
+		revision, err := memories.IntroductionRevision()
+		if err != nil {
 			return fail(err)
 		}
+		records, err := memories.List("", false)
+		if err != nil {
+			return fail(err)
+		}
+		greeting := introductionReview(knownBasics(records), settings.JobDefaults.Timezone)
 		if err := store.Update(func(s *config.Settings) error {
-			s.JobDefaults.Timezone = a.Timezone
-			s.Desktop.Introduction = "completed"
-			if s.Desktop.IntroductionChat != nil {
-				copy := *s.Desktop.IntroductionChat
-				copy.Proposal = nil
-				s.Desktop.IntroductionChat = &copy
-			}
-			return nil
-		}); err != nil {
-			return fail(err)
-		}
-		if _, err := personalization.SyncMarkdown(stateDir); err != nil {
-			return fail(err)
-		}
-	case "intro_skip":
-		if err := store.Update(func(s *config.Settings) error {
-			s.Desktop.Introduction = "skipped"
-			if s.Desktop.IntroductionChat != nil {
-				copy := *s.Desktop.IntroductionChat
-				copy.Proposal = nil
-				s.Desktop.IntroductionChat = &copy
-			}
+			s.Desktop.Introduction = "started"
+			s.Desktop.IntroductionChat = &config.IntroductionChat{ConversationID: a.ConversationID, StartedAt: time.Now().UTC(), Greeting: greeting, Revision: revision, Review: true}
 			return nil
 		}); err != nil {
 			return fail(err)
@@ -145,42 +114,36 @@ func introductionAction(stateDir string, store config.Store, a personalization.C
 	if err != nil {
 		return fail(err)
 	}
-	revision, err := memories.IntroductionRevision()
-	if err != nil {
-		return fail(err)
-	}
-	intro := &personalization.Introduction{Status: settings.Desktop.Introduction, Timezone: settings.JobDefaults.Timezone, Revision: revision}
-	records, err := memories.List("", false)
-	if err != nil {
-		return fail(err)
-	}
-	for _, record := range records {
-		if !record.Recallable() || record.GoalID != "" {
-			continue
-		}
-		if record.Subject == "profile.name" {
-			intro.NameKnown = true
-			if value, ok := strings.CutPrefix(record.Text, "Name:"); ok {
-				intro.Name = strings.TrimSpace(value)
-			} else {
-				intro.NameNote = strings.TrimSpace(record.Text)
-			}
-		}
-		if record.Subject == "preference.tone" {
-			intro.StyleKnown = true
-			if value, ok := strings.CutPrefix(record.Text, "Reply style:"); ok {
-				intro.Style = strings.TrimSpace(value)
-			} else {
-				intro.StyleNote = strings.TrimSpace(record.Text)
-			}
-		}
-		if memory.CanonicalSubject(record.Subject) == "profile.projects" {
-			intro.ContextKnown = true
-			intro.Context = strings.TrimSpace(record.Text)
-		}
-	}
-	result.Introduction = intro
+	result.Introduction = &personalization.Introduction{Status: settings.Desktop.Introduction, Timezone: settings.JobDefaults.Timezone}
 	return result
+}
+
+// knownBasics is what is already remembered about the person, by subject.
+func knownBasics(records []memory.Record) map[string]string {
+	known := map[string]string{}
+	for _, record := range records {
+		subject := memory.CanonicalSubject(record.Subject)
+		if record.GoalID == "" && record.Recallable() && (subject == "profile.name" || subject == "preference.tone" || subject == "profile.projects") {
+			known[subject] = record.Text
+		}
+	}
+	return known
+}
+
+// introductionReview opens a second look at saved details, asked for in Settings.
+func introductionReview(known map[string]string, timezone string) string {
+	if known["profile.name"] == "" && known["profile.projects"] == "" {
+		return "What should I call you?"
+	}
+	details := map[string]string{}
+	for subject, text := range known {
+		text = strings.TrimPrefix(strings.TrimPrefix(text, "Name: "), "Reply style: ")
+		details[subject] = boundedIntroduction(text, 400)
+	}
+	if timezone != "Local" {
+		details["schedule.timezone"] = timezone
+	}
+	return "Here’s what I know about you:\n" + introductionList(details) + "\n\nWhat would you like to change?"
 }
 
 func lockIntroduction(stateDir string) (func(), error) {
