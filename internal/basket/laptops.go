@@ -634,11 +634,11 @@ func (v LaptopsView) LaptopName(id string) string {
 func (v LaptopsView) Active() bool { return len(v.Laptops)+v.Pending+v.Codes > 0 }
 
 // Busy reports whether an answer is expected soon, so letters are fetched
-// more often.
-func (v LaptopsView) Busy() bool {
-	return v.Pending+v.Codes+len(v.Work) > 0 ||
-		slices.ContainsFunc(v.Asked, func(a Asked) bool { return a.State.Open() }) ||
-		slices.ContainsFunc(v.Laptops, func(l Laptop) bool { return l.State != Joined })
+// more often. Public relays are free, so this ends after half an hour.
+func (v LaptopsView) Busy(now time.Time) bool {
+	return v.Pending+v.Codes > 0 ||
+		slices.ContainsFunc(v.Asked, func(a Asked) bool { return a.State.Open() && now.Sub(a.Changed) < 30*time.Minute }) ||
+		slices.ContainsFunc(v.Laptops, func(l Laptop) bool { return l.State != Joined && now.Sub(l.Since) < PairingLasts })
 }
 
 func (l *Laptops) View() (LaptopsView, error) {

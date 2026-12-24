@@ -65,7 +65,7 @@ func (m Model) panelNavigation(panel uisnapshot.Panel) string {
 		return "following"
 	case "context", "knowledge", "history", "learnings", "routines":
 		return "saved"
-	case "models", "appearance", "memory", "settings", "connections", "browser", "computer", "permissions", "usage", "data", "recovery", "extensions", "basket", "noids":
+	case "models", "appearance", "memory", "settings", "connections", "browser", "computer", "permissions", "usage", "data", "recovery", "extensions", "basket", "laptops", "noids":
 		return "settings"
 	default:
 		return "chat"

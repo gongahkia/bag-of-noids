@@ -31,20 +31,20 @@ func openBasket(stateDir string) (*basket.Basket, error) {
 	return basket.Open(stateDir, keychain.ForProcess())
 }
 
-// basketRounds delivers letters one round at a time. It keeps one mailbox, so
-// letters already read are not opened again on each round.
-type basketRounds struct {
+// mailRounds runs one kind of delivery one round at a time. It keeps one
+// mailbox, so letters already read are not opened again on each round.
+type mailRounds struct {
 	mu   sync.Mutex
 	last time.Time
 	box  *basket.Nostr
+	run  func(ctx context.Context, stateDir string, box **basket.Nostr) error
 }
 
-var basketMail basketRounds
+var basketMail = mailRounds{run: basketRound}
 
 // start runs a round in the background when one is due, or at once when the
-// person has just done something. Someone with an empty basket never contacts
-// a relay.
-func (r *basketRounds) start(ctx context.Context, stateDir string, now time.Time, atOnce bool) {
+// person has just done something.
+func (r *mailRounds) start(ctx context.Context, stateDir string, now time.Time, atOnce bool) {
 	if !r.mu.TryLock() {
 		return
 	}
@@ -57,11 +57,22 @@ func (r *basketRounds) start(ctx context.Context, stateDir string, now time.Time
 		defer r.mu.Unlock()
 		ctx, stop := context.WithTimeout(ctx, 50*time.Second)
 		defer stop()
-		_ = r.round(ctx, stateDir)
+		_ = r.run(ctx, stateDir, &r.box)
 	}()
 }
 
-func (r *basketRounds) round(ctx context.Context, stateDir string) error {
+// basketRelays are the ones tests and local trials name, or none for the
+// public ones.
+func basketRelays() []string {
+	if named := strings.TrimSpace(os.Getenv("BAG_OF_NOIDS_BASKET_RELAYS")); named != "" {
+		return strings.Split(named, ",")
+	}
+	return nil
+}
+
+// basketRound delivers friends' letters. Someone with an empty basket never
+// contacts a relay.
+func basketRound(ctx context.Context, stateDir string, box **basket.Nostr) error {
 	mine, err := openBasket(stateDir)
 	if err != nil {
 		return err
@@ -69,18 +80,13 @@ func (r *basketRounds) round(ctx context.Context, stateDir string) error {
 	if active, err := mine.Active(); err != nil || !active {
 		return err
 	}
-	if r.box == nil {
-		// Tests and local trials name their own relay.
-		var relays []string
-		if named := strings.TrimSpace(os.Getenv("BAG_OF_NOIDS_BASKET_RELAYS")); named != "" {
-			relays = strings.Split(named, ",")
-		}
-		if r.box, err = mine.Nostr(relays); err != nil {
+	if *box == nil {
+		if *box, err = mine.Nostr(basketRelays()); err != nil {
 			return err
 		}
 	}
-	defer r.box.Close()
-	return mine.Deliver(ctx, r.box, basketAnswer)
+	defer (*box).Close()
+	return mine.Deliver(ctx, *box, basketAnswer)
 }
 
 // basketAnswer looks up what the person allowed. An error leaves the question
@@ -434,7 +440,9 @@ func basketFriend(view basket.View, friend basket.Friend, notice string) workapp
 
 // Notes names the people in the basket, so "tell Ben yes" is not taken for a
 // text or an email. The names are theirs, so they are quoted as data.
-func (c appController) Notes() string {
+func (c appController) Notes() string { return c.basketNotes() + c.laptopNotes() }
+
+func (c appController) basketNotes() string {
 	mine, err := openBasket(c.stateDir)
 	if err != nil {
 		return ""

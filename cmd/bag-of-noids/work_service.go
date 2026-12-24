@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -88,12 +89,20 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	if request.ForegroundApp {
 		request.ExternalAgents = settings.ExternalAgents
 	}
-	if err := applyLearningContext(stateDir, request); err != nil {
-		return workrun.Service{}, err
+	// A task from another laptop gets its folder and nothing personal: no
+	// learnings, memory, notes or plugin tools (docs/YOUR-LAPTOPS.md).
+	forLaptop := laptopTaskID(request.ScheduledJobID) != ""
+	if !forLaptop {
+		if err := applyLearningContext(stateDir, request); err != nil {
+			return workrun.Service{}, err
+		}
 	}
 	request.ContextRefs, request.ContextItems, request.RecallStatus = nil, nil, ""
 	if err := applyUpdateContext(stateDir, request); err != nil {
 		return workrun.Service{}, err
+	}
+	if forLaptop {
+		settings.Extensions = setExtensionSetting(slices.Clone(settings.Extensions), "memory", false)
 	}
 	request.Features = currentFeatures(stateDir, settings)
 	if !request.Features.On("memory") {
@@ -129,7 +138,7 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	// user always allowed; foreground chat reviews the rest per call.
 	// The app's own plugins join chats and scheduled tasks only, so other
 	// runs keep their room in small context windows.
-	if instructions, builtin, tools := chatExtensions(stateDir, settings, request.ForegroundApp || request.ScheduledJobID != ""); tools != nil {
+	if instructions, builtin, tools := chatExtensions(stateDir, settings, request.ForegroundApp || request.ScheduledJobID != ""); tools != nil && !forLaptop {
 		request.ExtensionTools = tools
 		request.PluginGuidance = builtin
 		if instructions != "" {

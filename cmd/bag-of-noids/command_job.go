@@ -796,6 +796,11 @@ Return only a JSON decision even when quiet. No Markdown or chat reply. Cite exa
 
 func preparedJobWorkRequest(definition jobs.Definition, stateDir string) (workrun.Request, error) {
 	request := jobWorkRequest(definition)
+	if laptopTaskID(definition.ID) != "" {
+		// Its answer leaves this laptop, so nothing personal goes in.
+		request.System = laptopTaskGuidance
+		return request, nil
+	}
 	if err := addReviewedScheduledFeedback(stateDir, definition, &request, time.Now()); err != nil {
 		return request, err
 	}
@@ -912,6 +917,9 @@ func runJobProcessWith(ctx context.Context, definition jobs.Definition, stateDir
 		result.Image, text = inbox.TakeImage(outcome.Result.FinalText)
 		result.Summary = summarizeJobResult(text, outcome.Manifest.Artifacts)
 		result.ResultSHA256 = digestJobResult(outcome.Result.FinalText, outcome.Manifest.Artifacts)
+		if task := laptopTaskID(definition.ID); task != "" {
+			return result, sendLaptopResult(stateDir, task, text, outcome.Work.ManifestPath)
+		}
 		if definition.GoalWatch || definition.AlertWhen != "" {
 			var plan goal.Plan
 			var dependencyStates map[string]goal.StepStatus
@@ -1119,6 +1127,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 	var pluginRounds pluginChecks
 	pluginRounds.start(ctx, stateDir, time.Now())
 	basketMail.start(ctx, stateDir, time.Now(), false)
+	startLaptopRound(ctx, stateDir, time.Now())
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -1134,6 +1143,7 @@ func runJobSupervisor(arguments []string, out io.Writer) error {
 			_, _ = lifecycle.Maintain(ctx, stateDir, now)
 			pluginRounds.start(ctx, stateDir, now)
 			basketMail.start(ctx, stateDir, now, false)
+			startLaptopRound(ctx, stateDir, now)
 			runScheduledJobs(ctx, store, stateDir, notifications, now, runJobProcessContext)
 			runDueGoalReviews(stateDir, notifications.enabled(), time.Now())
 			if _, err := runDueMemoryMaintenance(ctx, stateDir, now); err != nil {
@@ -1273,6 +1283,9 @@ func runClaimedJob(ctx context.Context, store jobs.Store, stateDir string, notif
 
 func recordJobInbox(stateDir string, definition jobs.Definition, attempt jobs.Attempt) (inbox.Entry, error) {
 	var health inbox.Entry
+	if laptopTaskID(definition.ID) != "" {
+		return health, nil // reported on the laptop that asked
+	}
 	if attempt.Status == "interrupted" {
 		if store, err := jobs.Open(stateDir); err == nil {
 			if again, err := store.RunsAgain(definition, attempt, time.Now()); err == nil && again {

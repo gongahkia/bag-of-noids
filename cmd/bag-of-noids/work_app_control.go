@@ -136,6 +136,8 @@ func (c appController) Inspect(ctx context.Context, query workrun.AppQuery) (any
 		return status, err
 	case "basket":
 		return c.inspectBasket(ctx)
+	case "laptops":
+		return c.inspectLaptops(ctx, query.ID)
 	case "noids":
 		return c.inspectNoids()
 	case "look":
@@ -189,6 +191,9 @@ func (c appController) Prepare(ctx context.Context, change workrun.AppChange) (w
 	}
 	if change.Setting == "basket" {
 		return c.prepareBasket(change)
+	}
+	if change.Setting == "laptop" {
+		return c.prepareLaptop(change)
 	}
 	if change.Setting == "feature" {
 		return c.prepareFeature(change)

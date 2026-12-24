@@ -394,6 +394,23 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 			}
 		}
 	}
+	// So does a laptop that wants to pair, or a task from one that asks first.
+	if mine, err := basket.OpenLaptops(stateDir, nil); err == nil {
+		seen, readErr := mine.View()
+		if readErr != nil {
+			issue("your laptops", readErr)
+		}
+		for _, laptop := range seen.Laptops {
+			if laptop.State == basket.Waiting {
+				add(1, OverviewItem{ID: "laptop-" + laptop.ID(), Kind: "laptops", Title: laptop.Name + " wants to pair", Detail: "Say yes only if it shows " + laptop.Check + ".", At: laptop.Since})
+			}
+		}
+		for _, work := range seen.Work {
+			if work.State == basket.NeedsYes {
+				add(1, OverviewItem{ID: "laptop-" + work.ID, Kind: "laptops", Title: seen.LaptopName(work.From) + " asks for a task: " + work.Task.Title, Detail: work.Task.Prompt, At: work.Sent})
+			}
+		}
+	}
 	steerOverview(&view, stateDir)
 	for i := range view.Sections {
 		for j := range view.Sections[i].Items {

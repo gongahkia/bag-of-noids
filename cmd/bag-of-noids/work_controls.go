@@ -34,6 +34,8 @@ func workControlsWithConnections(stateDir string, connections *connectionControl
 			return noidsControl(ctx, stateDir, action, args)
 		case "basket":
 			return basketControl(ctx, stateDir, action, args)
+		case "laptops":
+			return laptopControl(ctx, stateDir, action, args)
 		case "check-timing":
 			return checkTimingControl(ctx, stateDir, action, args)
 		case "search":

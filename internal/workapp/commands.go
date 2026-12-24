@@ -228,6 +228,7 @@ func commandPaletteEntries() []entry {
 		{title: "Plugins", subtitle: "Switch plugins on or off, and change their settings, checks and always-allowed tools", kind: "command", command: "/extensions"},
 		{title: "Noids", subtitle: "Make helpers with their own purpose and look", kind: "command", command: "/noids"},
 		{title: "Friends’ bags", subtitle: "Let your bag talk to the bags of people you know", kind: "command", command: "/basket"},
+		{title: "Your laptops", subtitle: "Ask on one laptop and have another of yours do it", kind: "command", command: "/laptops"},
 		{title: "/learnings", subtitle: "Review guidance from earlier work", kind: "command", command: "/learnings"},
 		{title: "/feedback", subtitle: "Rate or correct this result", kind: "command-input", command: "/feedback"},
 		{title: "/review", subtitle: "Preview the latest output", kind: "command", command: "/review"},
@@ -363,7 +364,7 @@ func (m Model) commandAvailable(command string) bool {
 		return m.config.PilotAction != nil
 	case "/note":
 		return m.config.NoteAction != nil
-	case "/routines", "/extensions", "/basket", "/noids":
+	case "/routines", "/extensions", "/basket", "/laptops", "/noids":
 		return m.config.Controls != nil
 	case "/skill":
 		return m.config.SkillAction != nil
@@ -417,7 +418,7 @@ func (m Model) runLocalCommand(command string) (tea.Model, tea.Cmd) {
 	var result string
 	var err error
 	switch fields[0] {
-	case "/usage", "/data", "/recovery", "/overview", "/connections", "/browser", "/computer", "/search", "/routines", "/extensions", "/basket", "/noids":
+	case "/usage", "/data", "/recovery", "/overview", "/connections", "/browser", "/computer", "/search", "/routines", "/extensions", "/basket", "/laptops", "/noids":
 		if m.config.Controls == nil {
 			err = errorsUnavailable("product controls")
 			break
