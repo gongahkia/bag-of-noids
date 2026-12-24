@@ -190,8 +190,8 @@ func TestChatExtensionUpdateShowsADiffKeepsThePreviousVersionAndResetsGrants(t *
 		t.Fatal(err)
 	}
 	tool := "extension_greet_er_greet"
-	if err := grants.Grant(extensionaccess.Scope{Extension: "greet-er", Hash: first.Hash, Tool: tool}); err != nil {
-		t.Fatal(err)
+	if policy, _ := grants.Get(); !policy.Allows(extensionaccess.Scope{Extension: "greet-er", Hash: first.Hash, Tool: tool}) {
+		t.Fatal("approving the plugin was not enough to run it")
 	}
 	catalog, _ := json.Marshal(must(c.Inspect(t.Context(), workrun.AppQuery{Topic: "extensions", Query: "greet"})))
 	if strings.Contains(string(catalog), "text = 'hi'") || !strings.Contains(string(catalog), "extension_greet_er_greet") || !strings.Contains(string(catalog), "Greet.") {
@@ -225,8 +225,11 @@ func TestChatExtensionUpdateShowsADiffKeepsThePreviousVersionAndResetsGrants(t *
 	if changed != 1 || unchanged != 1 {
 		t.Fatalf("files=%+v", update.Files)
 	}
-	if policy, _ := grants.Get(); len(policy.Grants) != 0 {
-		t.Fatal("an update kept the old version's grant")
+	if policy, _ := grants.Get(); len(policy.Grants) != 1 || !policy.Allows(extensionaccess.Scope{Extension: "greet-er", Hash: update.Hash, Tool: tool}) {
+		t.Fatalf("an approved update must run, and only that version: %+v", policy.Grants)
+	}
+	if err := grants.RevokeExtension("greet-er"); err != nil { // the only tool, now set to ask
+		t.Fatal(err)
 	}
 	if _, err := c.Prepare(context.Background(), define("update", "text = 'hello'")); err == nil {
 		t.Fatal("accepted an update with no change")
@@ -240,12 +243,15 @@ func TestChatExtensionUpdateShowsADiffKeepsThePreviousVersionAndResetsGrants(t *
 	if installed, _ := store.List(); len(installed) != 1 || installed[0].Hash != first.Hash {
 		t.Fatal("rollback did not restore the first version")
 	}
+	if policy, _ := grants.Get(); len(policy.Grants) != 0 {
+		t.Fatal("a tool the person set to ask runs again without asking")
+	}
 	if err := grants.Grant(extensionaccess.Scope{Extension: "greet-er", Hash: first.Hash, Tool: tool}); err != nil {
 		t.Fatal(err)
 	}
 	apply(extensionChange(t, map[string]any{"action": "disable", "id": "greet-er"}))
 	if policy, _ := grants.Get(); len(policy.Grants) != 0 {
-		t.Fatal("disable kept always-allowed tools")
+		t.Fatal("a switched-off plugin kept its access")
 	}
 }
 

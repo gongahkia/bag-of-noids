@@ -68,12 +68,14 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 				if err := settlePlugin(stateDir, id, false); err != nil {
 					return workapp.ControlScreen{}, err
 				}
-				notice = current.Manifest.Name + " is off. Its cards are gone, and its checks and always-allowed tools are off too."
+				notice = current.Manifest.Name + " is off. Its cards are gone, and its checks have stopped."
 			} else {
-				notice = current.Manifest.Name + " is on from your next message."
-				if len(current.Manifest.Permissions.Network)+len(current.Manifest.Permissions.Secrets) > 0 || slices.ContainsFunc(current.Manifest.Tools, func(tool extension.ToolManifest) bool { return !tool.CardOnly() && !tool.Screen }) {
-					notice += " Each tool asks before it runs."
+				if !current.Builtin {
+					if err := allowPlugin(stateDir, current, pluginLimits{}); err != nil {
+						return workapp.ControlScreen{}, err
+					}
 				}
+				notice = current.Manifest.Name + " is on from your next message."
 			}
 		case "set-setting":
 			if len(args) != 4 {
@@ -152,8 +154,22 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			if err := access.RevokeExtension(id); err != nil {
 				return workapp.ControlScreen{}, err
 			}
+			settings, err := settingsStore.Load()
+			if err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			enabled := pluginEnabled(settings.Extensions, current)
+			keep, err := limitsOf(stateDir, current, enabled)
+			if err != nil {
+				return workapp.ControlScreen{}, err
+			}
 			if err := settlePlugin(stateDir, id, false); err != nil {
 				return workapp.ControlScreen{}, err
+			}
+			if enabled {
+				if err := allowPlugin(stateDir, previous, keep); err != nil {
+					return workapp.ControlScreen{}, err
+				}
 			}
 			notice = "Rolled back. The version you replaced is kept, so rolling back again restores it."
 			args[1] = previous.Hash
@@ -212,7 +228,7 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 				return workapp.ControlScreen{}, err
 			}
 			screen, err := extensionList(stateDir, store, access, settingsStore)
-			screen.Panel.Notice = "Removed " + id + ", its previous version and its always-allowed tools."
+			screen.Panel.Notice = "Removed " + id + " and its previous version."
 			return screen, err
 		default:
 			return workapp.ControlScreen{}, errors.New("unknown plugin action")
@@ -263,7 +279,7 @@ func extensionList(stateDir string, store extension.Store, access extensionacces
 		return workapp.ControlScreen{}, err
 	}
 	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "extensions", Title: "Plugins", Subtitle: "Features you can switch on or off: ours, and ones you add.",
-		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to make or change a plugin; you review the exact code first. Plugins only send text; the app draws their cards and settings. Their tools run sandboxed: they reach only the hosts a plugin declares and keep files only in its own data folder. Scheduled tasks use only tools you always allowed."}}}}}
+		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to make or change a plugin; you review the exact code first. Once a plugin is on, it runs without asking each time, in chats, scheduled tasks and its own checks. Its page says what it can reach. No plugin can reach your saved passwords or approve anything for you."}}}}}
 	if len(installed) == 0 {
 		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Lines: []string{"None added yet. Try asking: “make yourself a plugin that shows tomorrow’s weather as a card each evening”."}})
 	}
@@ -290,8 +306,8 @@ func extensionList(stateDir string, store extension.Store, access extensionacces
 		if detail == "" {
 			detail = plural(len(item.Manifest.Tools), "tool")
 		}
-		if allowed > 0 {
-			detail += fmt.Sprintf(" · %d always allowed", allowed)
+		if asks := programTools(item) - allowed; on && asks > 0 {
+			detail += fmt.Sprintf(" · %s", plural(asks, "tool")+" set to ask")
 		}
 		if failures, err := access.Failures(item.Manifest.ID); err == nil && len(failures) > 0 {
 			detail += " · " + plural(len(failures), "recent failure")
@@ -301,7 +317,7 @@ func extensionList(stateDir string, store extension.Store, access extensionacces
 	}
 	for _, item := range broken {
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Remove " + item.ID, Detail: "Switched off because its files can’t be read: " + item.Problem, Action: "remove-broken", Args: []string{item.ID}, Group: "Needs attention", Identity: item.ID, Review: true,
-			Description: "This plugin's files are damaged or were changed outside the app, so it is not used. Delete its files, settings and always-allowed tools."})
+			Description: "This plugin's files are damaged or were changed outside the app, so it is not used. Delete its files and settings."})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen, nil
@@ -346,9 +362,9 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 			mode = "runs when you open its page or press its button"
 		}
 		if grants.Allows(extensionaccess.Scope{Extension: id, Hash: item.Hash, Tool: name}) {
-			mode = "always allowed"
-			actions = append(actions, workapp.ControlAction{Label: "Stop always allowing " + tool.Name, Action: "revoke", Args: append(append([]string{}, pin...), name), Review: true,
-				Description: "Ask before each run of " + name + " again, in chat. Scheduled tasks stop using it."})
+			mode = "runs without asking"
+			actions = append(actions, workapp.ControlAction{Label: "Ask before each use of " + tool.Name, Action: "revoke", Args: append(append([]string{}, pin...), name), Review: true,
+				Description: "Chats ask you before each use of this tool, and scheduled tasks stop using it. Switching the plugin off and on again undoes this."})
 		}
 		toolLines = append(toolLines, fmt.Sprintf("%s — %s. %s", tool.Name, mode, tool.Description))
 	}
@@ -398,7 +414,7 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 			}
 		}
 		actions = append(actions, workapp.ControlAction{Label: "Roll back to previous version", Action: "rollback", Args: append(append([]string{}, pin...), previous.Hash), Review: true,
-			Description: fmt.Sprintf("Replace version %s with the kept version %s. Rolling back again restores this one. Always-allowed tools ask again.", shortHash(item.Hash), shortHash(previous.Hash))})
+			Description: fmt.Sprintf("Replace version %s with the kept version %s. Rolling back again restores this one.", shortHash(item.Hash), shortHash(previous.Hash))})
 	}
 	permissions := item.Manifest.Permissions
 	if !item.Builtin && len(item.Manifest.Tools) > 0 {
@@ -406,6 +422,10 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 		if len(permissions.Network) > 0 {
 			network = "Network: " + strings.Join(permissions.Network, ", ") + " only"
 		}
+		if permissions.AnyWebsite() {
+			network = "Network: any website"
+		}
+		files := map[string]string{"": "Your files: none", "read": "Your files: can read your home folder", "write": "Your files: can read, change and delete in your home folder"}[permissions.Files]
 		storage := "Storage: none"
 		if permissions.Storage {
 			size, _ := extension.DirectorySize(store.DataPath(id))
@@ -415,7 +435,7 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 					Description: "Delete everything this plugin saved in its data folder. Its files and settings stay."})
 			}
 		}
-		accessLines := []string{network, storage}
+		accessLines := []string{network, files, storage}
 		for _, name := range permissions.Secrets {
 			state := "not saved yet; its tools fail until you paste it"
 			label := "Paste key " + name
@@ -460,10 +480,21 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 	}
 	if !item.Builtin {
 		actions = append(actions, workapp.ControlAction{Key: "X", Label: "Remove plugin", Action: "remove", Args: pin, Review: true,
-			Description: "Delete this plugin's files, its previous version, its always-allowed tools and its failure history. Recreating it needs a new code review."})
+			Description: "Delete this plugin's files, its previous version and its failure history."})
 	}
 	subtitle := item.Manifest.Description
 	return workapp.ControlScreen{Location: "extension:" + id, Panel: uisnapshot.Panel{Kind: "extensions", Title: item.Manifest.Name, Subtitle: subtitle, Blocks: blocks}, Actions: actions}, nil
+}
+
+// programTools counts the tools that run a plugin's own code in chats.
+func programTools(item extension.Installed) int {
+	count := 0
+	for _, tool := range item.Manifest.Tools {
+		if len(tool.Command) > 0 && !tool.Screen {
+			count++
+		}
+	}
+	return count
 }
 
 func extensionInstructions(item extension.Installed) (string, error) {

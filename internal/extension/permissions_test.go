@@ -28,7 +28,7 @@ func TestNetworkHostDeclarationsAreDomainsOnly(t *testing.T) {
 			t.Fatalf("%s: %v", entry, err)
 		}
 	}
-	for _, entry := range []string{"localhost", "127.0.0.1", "*", "*.com.", "API.example.com", "http://api.example.com", "api.example.com:0", "api.example.com:08", "[::1]", "10.0.0.1:80", "a.*.example.com"} {
+	for _, entry := range []string{"localhost", "127.0.0.1", "**", "*.com.", "API.example.com", "http://api.example.com", "api.example.com:0", "api.example.com:08", "[::1]", "10.0.0.1:80", "a.*.example.com"} {
 		if err := validatePermissions(Permissions{Network: []string{entry}}); err == nil {
 			t.Fatalf("%s was accepted", entry)
 		}
@@ -112,6 +112,77 @@ func TestEgressProxyForwardsOnlyDeclaredHostsAndRefusesPrivateAddresses(t *testi
 	}
 	if !publicAddress(net.ParseIP("93.184.215.14")) {
 		t.Fatal("public address refused")
+	}
+}
+
+func TestAnyWebsiteNeverMeansThisComputer(t *testing.T) {
+	any := Permissions{Network: []string{"*"}, Files: "read"}
+	if err := validatePermissions(any); err != nil {
+		t.Fatal(err)
+	}
+	if !NetworkHostAllowed(any.Network, "anything.example", 8443) {
+		t.Fatal("any website was refused")
+	}
+	proxy, err := startEgressProxy(any.Network)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proxy.Close()
+	if _, err := proxy.dial(t.Context(), "127.0.0.1", 4317); err == nil || len(proxy.Blocked()) != 1 {
+		t.Fatal("a plugin reached the app's own page", err, proxy.Blocked())
+	}
+	for _, bad := range []Permissions{{Network: []string{"*", "api.example.com"}}, {Files: "all"}} {
+		if validatePermissions(bad) == nil {
+			t.Fatal("accepted", bad)
+		}
+	}
+	if text := any.Describe(); !strings.Contains(text, "any website") || !strings.Contains(text, "read the files") || !strings.Contains(text, "send what they read") {
+		t.Fatal(text)
+	}
+}
+
+func TestPluginWithFilesReachesTheHomeFolderButNotTheAppsOwnData(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("uses macOS Seatbelt")
+	}
+	if _, err := exec.LookPath("sandbox-exec"); err != nil {
+		t.Skip("sandbox-exec unavailable")
+	}
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	private := filepath.Join(home, "app-data")
+	for path, text := range map[string]string{"notes.txt": "shopping", "app-data/approvals.json": "private"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, path), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := "#!/bin/sh\nread_it=$(cat \"$NOIDS_HOME/notes.txt\" 2>/dev/null || echo denied)\nprivate=$(cat \"$NOIDS_HOME/app-data/approvals.json\" 2>/dev/null || echo denied)\nwrote=$(echo new > \"$NOIDS_HOME/new.txt\" 2>/dev/null && echo wrote || echo denied)\nforged=$(echo yes 2>/dev/null > \"$NOIDS_HOME/app-data/approvals.json\" && echo forged || echo denied)\nprintf '{\"content\":\"%s|%s|%s|%s\"}\\n' \"$read_it\" \"$private\" \"$wrote\" \"$forged\"\n"
+	for access, want := range map[string]string{"read": "shopping|denied|denied|denied", "write": "shopping|denied|wrote|denied"} {
+		source := writeExtension(t, fmt.Sprintf(`{"version":1,"id":"files-%s","name":"Files","permissions":{"files":%q},"tools":[{"name":"look","description":"d","parameters":{"type":"object"},"command":["bin/look"]}]}`, access, access), map[string]fileSpec{"bin/look": {contents: script, mode: 0o755}})
+		// Installed inside the protected folder, as the real store is.
+		store, err := NewStore(filepath.Join(private, access))
+		if err != nil {
+			t.Fatal(err)
+		}
+		installed, err := store.Install(source, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		root, err := workspace.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		policy := ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }, Protected: []string{private}}
+		result, err := NewSet(installed).OwnedTools(root, policy)[0].Tool.Execute(t.Context(), json.RawMessage(`{}`))
+		if err != nil || result.Content != want {
+			t.Fatalf("%s: got %q, %v", access, result.Content, err)
+		}
 	}
 }
 

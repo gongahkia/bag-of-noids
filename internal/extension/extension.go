@@ -126,6 +126,9 @@ type ToolPolicy struct {
 	Approve func(context.Context, string, string) error
 	// Settings returns the values the person chose for one extension.
 	Settings func(id string) map[string]json.RawMessage
+	// Protected are the folders a plugin that may use the person's files still
+	// cannot open: the app's own data, the Keychain and login items.
+	Protected []string
 }
 
 // Command is a prepared extension prompt template for the terminal UI.
@@ -248,7 +251,7 @@ type SidecarTool struct {
 // network requests even if their process fails before returning a result.
 func (t SidecarTool) MayHaveSideEffects() bool {
 	permissions := t.installed.Manifest.Permissions
-	return permissions.Storage || len(permissions.Network) != 0
+	return permissions.Storage || len(permissions.Network) != 0 || permissions.Files == "write"
 }
 
 func (t SidecarTool) Definition() agent.ToolDefinition {
@@ -362,6 +365,28 @@ func (t SidecarTool) Execute(ctx context.Context, arguments json.RawMessage) (ag
 		}
 		policy.WritableRoots = append(policy.WritableRoots, dataDir)
 		policy.Values = append(policy.Values, "HCB_EXTENSION_DATA="+dataDir)
+	}
+	if permissions.Files != "" {
+		home, err := os.UserHomeDir()
+		if err == nil {
+			home, err = filepath.EvalSymlinks(home)
+		}
+		if err != nil {
+			return agent.ToolResult{}, err
+		}
+		if len(t.policy.Protected) == 0 {
+			return agent.ToolResult{}, errors.New("this plugin's file access is not available here")
+		}
+		own, err := filepath.EvalSymlinks(t.installed.Root)
+		if err != nil {
+			return agent.ToolResult{}, err
+		}
+		live := &sandbox.LiveFilesystem{Read: []string{home}, Protected: t.policy.Protected, Readable: []string{own}, Fingerprint: "plugin:" + t.installed.Hash}
+		if permissions.Files == "write" {
+			live.Write = []string{home}
+		}
+		policy.LiveFiles = live
+		policy.Values = append(policy.Values, "NOIDS_HOME="+home)
 	}
 	secretEnv, secretValues, err := secretEnvironment(t.installed.Manifest.ID, permissions.Secrets)
 	if err != nil {

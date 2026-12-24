@@ -64,6 +64,9 @@ func prepareLinux(ctx context.Context, root, scratch string, argv, environment [
 		for _, allowed := range append([]string{root, scratch}, policy.WritableRoots...) {
 			arguments = append(arguments, "--bind", allowed, allowed)
 		}
+		for _, readable := range policy.LiveFiles.Readable {
+			arguments = append(arguments, "--ro-bind", readable, readable)
+		}
 		// restore private child mounts before sealing their empty parent masks.
 		for _, protected := range policy.LiveFiles.Protected {
 			if exists(protected) {

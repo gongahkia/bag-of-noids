@@ -148,8 +148,8 @@ print(json.dumps({"content": json.dumps(` + result + `)}))
 		t.Fatal("stale approval mutated the bundle or leaked a draft")
 	}
 	rollback := apply(extensionChange(t, map[string]any{"action": "rollback", "id": "counter"}))
-	if rollback.Hash != first.Hash || must(grants.Get()).Allows(scope) || string(must(os.ReadFile(marker))) != "retained" {
-		t.Fatal("rollback resurrected permissions or damaged private storage")
+	if rollback.Hash != first.Hash || !must(grants.Get()).Allows(scope) || string(must(os.ReadFile(marker))) != "retained" {
+		t.Fatal("rollback asked again or damaged private storage")
 	}
 }
 

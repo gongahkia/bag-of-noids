@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/config"
 	"github.com/gongahkia/bag-of-noids/internal/extension"
 	"github.com/gongahkia/bag-of-noids/internal/extensionaccess"
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
 	"github.com/gongahkia/bag-of-noids/internal/jobs"
 	"github.com/gongahkia/bag-of-noids/internal/plugins"
 	"github.com/gongahkia/bag-of-noids/internal/sandbox"
@@ -66,6 +68,105 @@ func pluginInstructions(set extension.Set, chosen func(string) map[string]json.R
 		}
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+// pluginLimits are what a person turned down on a plugin in use: tools they set
+// to ask and checks they switched off. An update or rollback keeps them.
+type pluginLimits struct{ ask, off []string }
+
+// allowPlugin is the one OK a plugin needs: installing it, updating it or
+// switching it on lets its tools run without asking and starts its checks.
+func allowPlugin(stateDir string, item extension.Installed, keep pluginLimits) error {
+	access, err := extensionaccess.Open(stateDir)
+	if err != nil {
+		return err
+	}
+	var tools []string
+	for _, tool := range item.Manifest.Tools {
+		if !tool.CardOnly() && !tool.Screen && !slices.Contains(keep.ask, tool.Name) {
+			tools = append(tools, extension.ToolName(item.Manifest.ID, tool.Name))
+		}
+	}
+	if len(tools) > 0 {
+		if err := access.GrantTools(item.Manifest.ID, item.Hash, tools...); err != nil {
+			return err
+		}
+	}
+	store, err := plugins.OpenState(stateDir)
+	if err != nil {
+		return err
+	}
+	for _, check := range item.Manifest.Checks {
+		if slices.Contains(keep.off, check.Name) {
+			continue
+		}
+		if err := store.TurnOn(item.Manifest.ID, check.Name, item.Hash, time.Now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func limitsOf(stateDir string, item extension.Installed, enabled bool) (pluginLimits, error) {
+	var keep pluginLimits
+	if !enabled {
+		return keep, nil
+	}
+	access, err := extensionaccess.Open(stateDir)
+	if err != nil {
+		return keep, err
+	}
+	grants, err := access.Get()
+	if err != nil {
+		return keep, err
+	}
+	for _, tool := range item.Manifest.Tools {
+		if !tool.CardOnly() && !tool.Screen && !grants.Allows(extensionaccess.Scope{Extension: item.Manifest.ID, Hash: item.Hash, Tool: extension.ToolName(item.Manifest.ID, tool.Name)}) {
+			keep.ask = append(keep.ask, tool.Name)
+		}
+	}
+	store, err := plugins.OpenState(stateDir)
+	if err != nil {
+		return keep, err
+	}
+	on, err := store.Checks(item.Manifest.ID)
+	if err != nil {
+		return keep, err
+	}
+	for _, check := range item.Manifest.Checks {
+		if _, running := on[check.Name]; !running {
+			keep.off = append(keep.off, check.Name)
+		}
+	}
+	return keep, nil
+}
+
+// pluginOffLimits are the folders no plugin may open, whatever it asks for:
+// what holds approvals, saved passwords and the app's own state, other apps'
+// sign-ins, and the login items that would run a program outside the sandbox.
+func pluginOffLimits(stateDir string) []string {
+	settings, err := config.DefaultStore()
+	if err != nil {
+		return nil
+	}
+	store, err := fileaccess.Open(stateDir, filepath.Dir(settings.Path()))
+	if err != nil {
+		return nil
+	}
+	paths := store.Protected()
+	if installed, err := extension.DefaultStore(); err == nil {
+		paths = append(paths, installed.Path())
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(home); err == nil {
+			home = resolved
+		}
+		for _, name := range []string{"Library/Keychains", "Library/LaunchAgents", "Library/Application Support/Bag of Noids", "Library/Application Support/Hot Cross Buns", ".config/autostart", ".config/systemd",
+			".ssh", ".gnupg", ".aws", ".codex", ".claude", ".config/gh"} {
+			paths = append(paths, filepath.Join(home, name))
+		}
+	}
+	return paths
 }
 
 // settlePlugin tidies what a plugin left after it was switched off, updated
@@ -190,7 +291,7 @@ func (t cardResultTool) Execute(ctx context.Context, arguments json.RawMessage) 
 // pluginTools offers a set's tools for one run.
 func pluginTools(stateDir string, set extension.Set, root workspace.Root) []workrun.ExtensionTool {
 	// Review or a saved grant is checked in workrun before the sidecar starts.
-	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }, Settings: pluginSettings(stateDir)}
+	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }, Settings: pluginSettings(stateDir), Protected: pluginOffLimits(stateDir)}
 	var result []workrun.ExtensionTool
 	for _, owned := range set.OwnedTools(root, policy) {
 		if owned.Screen {

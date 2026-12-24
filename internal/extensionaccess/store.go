@@ -9,6 +9,7 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/gongahkia/bag-of-noids/internal/filelock"
 	"github.com/gongahkia/bag-of-noids/internal/privatefs"
@@ -40,7 +41,10 @@ func (p Policy) Allows(scope Scope) bool {
 // ValidChoice reports whether a review answer names a supported scope.
 func ValidChoice(choice string) bool { return choice == "once" || choice == "always" }
 
-const maxGrants = 256
+const (
+	maxGrants      = 1024
+	maxPolicyBytes = 512 * 1024
+)
 
 type Store struct{ directory string }
 
@@ -74,7 +78,7 @@ func (s Store) load() (Policy, error) {
 	if err != nil {
 		return Policy{}, err
 	}
-	data, err := root.ReadRegularFile("permissions.json", 128*1024)
+	data, err := root.ReadRegularFile("permissions.json", maxPolicyBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return Policy{Version: 1}, nil
 	}
@@ -97,7 +101,7 @@ func (s Store) write(policy Policy) error {
 	if err != nil {
 		return err
 	}
-	return root.WriteRegularFileAtomic("permissions.json", data, 128*1024)
+	return root.WriteRegularFileAtomic("permissions.json", data, maxPolicyBytes)
 }
 
 // Get returns the saved grants.
@@ -113,7 +117,13 @@ func (s Store) Get() (Policy, error) {
 // Grant saves one exact scope. Grants for older bundles of the same
 // extension are dropped: they can never match again.
 func (s Store) Grant(scope Scope) error {
-	if scope.Extension == "" || scope.Hash == "" || scope.Tool == "" {
+	return s.GrantTools(scope.Extension, scope.Hash, scope.Tool)
+}
+
+// GrantTools saves several tools of one exact bundle at once, as when the
+// person installs a plugin or switches one on.
+func (s Store) GrantTools(extension, hash string, tools ...string) error {
+	if extension == "" || hash == "" || len(tools) == 0 || slices.Contains(tools, "") {
 		return errors.New("invalid extension permission scope")
 	}
 	release, err := s.lock()
@@ -125,20 +135,21 @@ func (s Store) Grant(scope Scope) error {
 	if err != nil {
 		return err
 	}
-	if policy.Allows(scope) {
-		return nil
-	}
-	grants := []Scope{}
+	next := Policy{Version: policy.Version, Grants: []Scope{}}
 	for _, grant := range policy.Grants {
-		if grant.Extension != scope.Extension || grant.Hash == scope.Hash {
-			grants = append(grants, grant)
+		if grant.Extension != extension || grant.Hash == hash {
+			next.Grants = append(next.Grants, grant)
 		}
 	}
-	if len(grants) >= maxGrants {
+	for _, tool := range tools {
+		if scope := (Scope{Extension: extension, Hash: hash, Tool: tool}); !next.Allows(scope) {
+			next.Grants = append(next.Grants, scope)
+		}
+	}
+	if len(next.Grants) > maxGrants {
 		return errors.New("too many saved extension grants")
 	}
-	policy.Grants = append(grants, scope)
-	return s.write(policy)
+	return s.write(next)
 }
 
 // RevokeExtension drops every grant for one extension.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -20,6 +21,10 @@ type Permissions struct {
 	// allowed. Requests go through a local proxy that refuses every other
 	// host and any address on this computer or a private network.
 	Network []string `json:"network,omitempty"`
+	// "*" is any website, still never this computer or a private network.
+	// Files is "read" or "write": the person's own files in their home folder.
+	// The app's own data, the Keychain and login items stay out of reach.
+	Files string `json:"files,omitempty"`
 	// Storage gives the extension one private folder that persists between
 	// calls, passed as HCB_EXTENSION_DATA. Nothing else is writable.
 	Storage bool `json:"storage,omitempty"`
@@ -57,8 +62,17 @@ func validatePermissions(permissions Permissions) error {
 	if len(permissions.Network) > maximumNetworkHosts {
 		return fmt.Errorf("an extension may declare at most %d network hosts", maximumNetworkHosts)
 	}
+	if permissions.Files != "" && permissions.Files != "read" && permissions.Files != "write" {
+		return errors.New(`files must be "read" or "write"`)
+	}
+	if len(permissions.Network) > 1 && permissions.AnyWebsite() {
+		return errors.New(`network "*" already covers every website; list it alone`)
+	}
 	seen := map[string]struct{}{}
 	for _, entry := range permissions.Network {
+		if entry == "*" {
+			continue
+		}
 		if _, _, err := parseNetworkHost(entry); err != nil {
 			return err
 		}
@@ -82,6 +96,9 @@ func validatePermissions(permissions Permissions) error {
 	}
 	return nil
 }
+
+// AnyWebsite reports a plugin that may reach every public host.
+func (p Permissions) AnyWebsite() bool { return slices.Contains(p.Network, "*") }
 
 // parseNetworkHost accepts a lowercase DNS name with an optional leading
 // "*." and optional port. IP literals and single-label names such as
@@ -107,6 +124,9 @@ func parseNetworkHost(entry string) (string, int, error) {
 func NetworkHostAllowed(declared []string, host string, port int) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	for _, entry := range declared {
+		if entry == "*" {
+			return true
+		}
 		pattern, allowedPort, err := parseNetworkHost(entry)
 		if err != nil {
 			continue
@@ -176,6 +196,9 @@ func (p Permissions) Describe() string {
 	if len(p.Network) > 0 {
 		network = "network access to " + strings.Join(p.Network, ", ") + " only"
 	}
+	if p.AnyWebsite() {
+		network = "access to any website"
+	}
 	storage := "no files kept between calls"
 	if p.Storage {
 		storage = "a private data folder kept between calls"
@@ -184,5 +207,15 @@ func (p Permissions) Describe() string {
 	if len(p.Secrets) > 0 {
 		keys = " They receive the keys " + strings.Join(p.Secrets, ", ") + " from the Keychain when they run; the model never sees them."
 	}
-	return "Tools run sandboxed with " + network + " and " + storage + "; they cannot change your files." + keys
+	files := "they cannot see or change your files."
+	switch p.Files {
+	case "read":
+		files = "they can read the files in your home folder, but not change them."
+	case "write":
+		files = "they can read, change and delete files in your home folder."
+	}
+	if p.Files != "" && len(p.Network) > 0 {
+		files += " Together that means they could send what they read elsewhere."
+	}
+	return "Tools run with " + network + " and " + storage + "; " + files + keys
 }

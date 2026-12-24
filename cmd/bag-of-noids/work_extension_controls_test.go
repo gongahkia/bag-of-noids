@@ -48,7 +48,6 @@ func TestExtensionSettingsPageShowsStateAndPinsEveryChangeToTheShownVersion(t *t
 	previous, _, _ := store.Previous("say-it")
 	access, _ := extensionaccess.Open(state)
 	tool := extension.ToolName("say-it", "say")
-	access.Grant(extensionaccess.Scope{Extension: "say-it", Hash: current.Hash, Tool: tool})
 	access.RecordFailure(extensionaccess.Failure{At: time.Now(), Extension: "say-it", Hash: current.Hash, Tool: tool, Error: "extension \"say-it\" tool \"say\" failed\nhint: something"})
 
 	control := func(action string, args ...string) workapp.ControlScreen {
@@ -61,18 +60,18 @@ func TestExtensionSettingsPageShowsStateAndPinsEveryChangeToTheShownVersion(t *t
 	}
 	list := control("status")
 	row, toggle := listedPlugin(list, "say-it")
-	if row.Label != "Say it" || row.Group != "Added by you" || !strings.Contains(row.Detail, "1 always allowed · 1 recent failure") || toggle.State != "on" || toggle.Action != "switch-off" {
+	if row.Label != "Say it" || row.Group != "Added by you" || !strings.Contains(row.Detail, "1 recent failure") || toggle.State != "on" || toggle.Action != "switch-off" {
 		t.Fatalf("%+v %+v", row, toggle)
 	}
 	detail := control("inspect", "say-it", current.Hash)
 	text := panelText(detail)
-	for _, want := range []string{"always allowed", "Previous version kept: " + shortHash(previous.Hash), "Recent failures", "hint: something", "Use say when asked."} {
+	for _, want := range []string{"runs without asking", "Previous version kept: " + shortHash(previous.Hash), "Recent failures", "hint: something", "Use say when asked."} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in %s", want, text)
 		}
 	}
 	labels := actionLabels(detail)
-	for _, want := range []string{"Disable", "Stop always allowing say", "Roll back to previous version", "Clear failure history", "Remove plugin"} {
+	for _, want := range []string{"Disable", "Ask before each use of say", "Roll back to previous version", "Clear failure history", "Remove plugin"} {
 		if !strings.Contains(labels, want) {
 			t.Fatalf("missing action %q in %s", want, labels)
 		}

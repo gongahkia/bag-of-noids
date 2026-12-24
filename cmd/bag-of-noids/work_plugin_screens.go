@@ -214,7 +214,7 @@ func callScreen(ctx context.Context, stateDir string, item extension.Installed, 
 	if err != nil {
 		return plugins.Screen{}, err
 	}
-	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }, Settings: pluginSettings(stateDir)}
+	policy := extension.ToolPolicy{Sandbox: sandbox.DefaultPolicy(), Approve: func(context.Context, string, string) error { return nil }, Settings: pluginSettings(stateDir), Protected: pluginOffLimits(stateDir)}
 	for _, owned := range extension.NewSet(item).OwnedTools(root, policy) {
 		if !owned.Screen || owned.Tool.Definition().Name != extension.ToolName(item.Manifest.ID, name) {
 			continue

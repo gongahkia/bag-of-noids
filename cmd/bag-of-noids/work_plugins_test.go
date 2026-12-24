@@ -92,7 +92,7 @@ func TestClashWarningsAreAPluginThatCanBeSwitchedOff(t *testing.T) {
 	}
 }
 
-func TestAPluginCheckRunsOnceSwitchedOnAndStopsAfterAnUpdate(t *testing.T) {
+func TestAPluginCheckStartsWithItsPluginAndKeepsWhatThePersonSwitchedOff(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("uses the macOS sandbox")
 	}
@@ -131,10 +131,6 @@ func TestAPluginCheckRunsOnceSwitchedOnAndStopsAfterAnUpdate(t *testing.T) {
 		return strings.Join(out, "; ")
 	}
 	later := time.Now().Add(2 * time.Hour)
-	runPluginChecks(context.Background(), c.stateDir, later)
-	if shown() != "" {
-		t.Fatal("a check ran before anyone switched it on")
-	}
 	control := func(action string, args ...string) {
 		t.Helper()
 		if _, err := extensionControl(context.Background(), c.stateDir, action, append([]string{"tides", item.Hash}, args...)); err != nil {
@@ -142,7 +138,6 @@ func TestAPluginCheckRunsOnceSwitchedOnAndStopsAfterAnUpdate(t *testing.T) {
 		}
 	}
 	control("set-setting", "beach", "Test Cove")
-	control("check-on", "morning")
 	runPluginChecks(context.Background(), c.stateDir, time.Now())
 	if shown() != "" {
 		t.Fatal("a check ran before its time")
@@ -153,7 +148,28 @@ func TestAPluginCheckRunsOnceSwitchedOnAndStopsAfterAnUpdate(t *testing.T) {
 	}
 	install("update", "Low tide")
 	runPluginChecks(context.Background(), c.stateDir, later.Add(2*time.Hour))
-	if shown() != "" {
-		t.Fatalf("an updated plugin ran unattended: %q", shown())
+	if shown() != "Low tide at Test Cove" {
+		t.Fatalf("an approved update stopped its check: %q", shown())
+	}
+	item = install("update", "Slack tide")
+	control("check-off", "morning")
+	install("update", "Spring tide")
+	runPluginChecks(context.Background(), c.stateDir, later.Add(6*time.Hour))
+	if strings.Contains(shown(), "Spring") {
+		t.Fatal("an update restarted a check the person switched off")
+	}
+}
+
+func TestNoPluginCanOpenApprovalsPasswordsOrOtherSignIns(t *testing.T) {
+	c := pluginProfile(t)
+	limits := pluginOffLimits(c.stateDir)
+	if len(limits) == 0 || len(limits) > 32 {
+		t.Fatalf("%d protected folders; the sandbox takes 1 to 32", len(limits))
+	}
+	joined := strings.Join(limits, "\n") + "\n"
+	for _, want := range []string{"/Library/Keychains\n", "/Library/LaunchAgents\n", "/.ssh\n", "/.codex\n", "/.claude\n", c.stateDir} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %s", want, joined)
+		}
 	}
 }

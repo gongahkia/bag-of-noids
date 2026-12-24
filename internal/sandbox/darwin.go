@@ -35,12 +35,18 @@ func prepareDarwin(ctx context.Context, root, scratch string, argv, environment 
 		// permission policy, credentials or other workers' private sessions.
 		exceptions := append([]string{root, scratch}, policy.WritableRoots...)
 		for _, protected := range policy.LiveFiles.Protected {
-			predicate := `(require-all (subpath "` + escapeSBPL(protected) + `")`
-			for _, allowed := range exceptions {
-				predicate += ` (require-not (subpath "` + escapeSBPL(allowed) + `"))`
+			predicate := func(exceptions []string) string {
+				value := `(require-all (subpath "` + escapeSBPL(protected) + `")`
+				for _, allowed := range exceptions {
+					value += ` (require-not (subpath "` + escapeSBPL(allowed) + `"))`
+				}
+				return value + ")"
 			}
-			profile += "\n(deny file-read* " + predicate + "))\n(deny file-write* " + predicate + "))"
+			profile += "\n(deny file-read* " + predicate(append(append([]string(nil), exceptions...), policy.LiveFiles.Readable...)) + ")\n(deny file-write* " + predicate(exceptions) + ")"
+			// A writable home folder must not open the app's own sockets.
+			profile += "\n(deny network-outbound (remote unix-socket (subpath \"" + escapeSBPL(protected) + "\")))"
 		}
+		profile += "\n" + `(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))`
 	}
 	command := exec.CommandContext(ctx, sandboxExec, "-p", profile, "--", executable)
 	command.Args = append(command.Args, argv[1:]...)
