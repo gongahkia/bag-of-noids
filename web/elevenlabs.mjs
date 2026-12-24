@@ -8,7 +8,7 @@ export const defaultElevenVoice = '21m00Tcm4TlvDq8ikWAM';
 export function elevenLabs(env, fetch = globalThis.fetch) {
   const key = env?.ELEVENLABS_API_KEY?.trim();
   const voice = env?.ELEVENLABS_VOICE_ID?.trim();
-  const issue = !key ? 'Add an ElevenLabs key in Settings → Voice to use ElevenLabs. Live voice works without it.' : !voiceID.test(voice || '') ? 'Set ELEVENLABS_VOICE_ID to the ElevenLabs voice you want to use.' : '';
+  const issue = !key ? 'Save an ElevenLabs key to use ElevenLabs. Live voice works without it.' : !voiceID.test(voice || '') ? 'Set ELEVENLABS_VOICE_ID to the ElevenLabs voice you want to use.' : '';
   async function request(path, signal, payload) {
     if (issue) throw new Error(issue);
     const headers = { 'xi-api-key': key };

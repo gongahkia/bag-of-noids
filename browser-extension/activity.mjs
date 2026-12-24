@@ -230,7 +230,7 @@ export function composer(send, suggestions) {
   const root = el('form', '', 'noids-compose');
   root.setAttribute('aria-label', 'Chat composer');
   const input = el('textarea');
-  input.placeholder = 'Ask Bag of Noids…';
+  input.placeholder = 'Message something…';
   input.setAttribute('aria-label', 'Message this chat');
   input.maxLength = 4000;
   input.rows = 2;

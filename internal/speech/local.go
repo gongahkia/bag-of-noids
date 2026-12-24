@@ -38,8 +38,15 @@ func ResolveLocalRuntime() (string, error) {
 		executable = "whisper-cli"
 	}
 	path, err := exec.LookPath(executable)
+	if err != nil && executable == "whisper-cli" { // Homebrew's folder may be missing from the PATH of an app started at sign-in
+		for _, folder := range []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"} {
+			if path, err = exec.LookPath(filepath.Join(folder, executable)); err == nil {
+				break
+			}
+		}
+	}
 	if err != nil {
-		return "", errors.New("install whisper.cpp (whisper-cli) once to use local dictation; model downloads are available below")
+		return "", errors.New("Whisper is not installed on this computer yet. Install it in Settings → Voice")
 	}
 	path, err = filepath.EvalSymlinks(path)
 	if err != nil {

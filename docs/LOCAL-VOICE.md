@@ -6,7 +6,7 @@ Electron supports **Whisper · local, no API key** alongside Gemini and OpenAI d
 
 ## Setup
 
-1. Install the optional [whisper.cpp runtime](https://github.com/ggml-org/whisper.cpp#quick-start) using its supported installation instructions. On macOS the Homebrew formula is `brew install whisper.cpp`. Bag of Noids does not install executable code or change the system toolchain. `whisper-cli` must be on the launcher’s PATH; a host administrator can instead set `BAG_OF_NOIDS_WHISPER_BINARY` to its executable. Packaged apps may have a different PATH from an interactive shell.
+1. In **Models → Voice**, press **Install Whisper**. It installs [whisper.cpp](https://github.com/ggml-org/whisper.cpp#quick-start) with Homebrew (`brew install whisper-cpp`) and the button goes away once `whisper-cli` is there. Without Homebrew, use Apple on-device or Parakeet, or install whisper.cpp yourself.
 2. Open the microphone’s **Voice** menu, choose **Whisper · local, no API key**, and select Tiny, Base (default), or Small.
 3. Click **Download local model** once. This explicitly fetches public multilingual model weights from Hugging Face. Tiny is approximately 74 MiB, Base 141 MiB, Small 465 MiB. A larger model uses more memory and may take longer. Downloading never starts recording. Cancel leaves any previous complete model intact.
 4. Click **Start recording**, then **Stop & transcribe**. Review the text appended to the existing draft before sending. Escape cancels. Recordings are limited to two minutes.

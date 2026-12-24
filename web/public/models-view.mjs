@@ -70,30 +70,16 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     const row = element('div', undefined, 'orchestrator-model-row');
     if (active) row.dataset.selected = 'true';
     const name = element('span', undefined, 'model-catalog-name');
-    const provider = element('small', undefined, 'model-catalog-provider');
     const source = modelSource(model);
-    provider.append(brandIcon(source.brand, source.fallback), document.createTextNode(source.provider));
-    name.append(element('strong', source.title), provider);
+    name.append(element('strong', source.title), element('small', source.provider));
     if (model.unavailable) name.append(element('small', model.unavailable, 'hint'));
     const select = button(undefined, () => setup ? providers(model.provider, model.model) : void selectModel(model), 'model-catalog-select');
     select.disabled = busy || !setup && (active || !!model.unavailable || !!current.composer?.disabled);
     select.setAttribute('aria-label', (setup ? 'Set up ' : active ? 'Selected ' : 'Use ') + (model.label || model.model) + ' · ' + providerLabel(model.provider));
-    const mark = element('span', undefined, 'model-catalog-mark'); mark.setAttribute('aria-hidden', 'true');
-    if (active) mark.append(icon('check'));
-    else if (setup) mark.append(icon('plus'));
-    select.append(mark, name, element('span', setup ? 'Set up' : active ? 'Selected' : 'Use model', 'model-catalog-action'));
+    const status = element('span', setup ? 'Set up' : active ? 'Selected' : 'Use model', 'model-catalog-action');
+    if (active) status.prepend(icon('check'));
+    select.append(brandIcon(source.brand, source.fallback), name, status);
     row.append(select);
-    const backups = inventory?.fallbacks;
-    if (assign && backups && !setup && !active && !model.unavailable) {
-      const listed = backups.some(item => item.provider === model.provider && item.model === model.model);
-      const backup = button(listed ? 'Backup' : 'Add as backup', () => void saveBackups(listed
-        ? backups.filter(item => item.provider !== model.provider || item.model !== model.model)
-        : [...backups, { provider: model.provider, model: model.model }]), 'quiet model-catalog-backup');
-      backup.disabled = busy || !listed && backups.length >= 3;
-      backup.setAttribute('aria-pressed', String(listed));
-      backup.setAttribute('aria-label', (listed ? 'Remove backup ' : 'Add backup ') + (model.label || model.model) + ' · ' + providerLabel(model.provider));
-      row.append(backup);
-    }
     // Approved models found on this computer can be rejected again.
     if (['pi', 'acp'].includes(model.provider) && !setup && !active && inventory?.agent_models?.some(item => item.provider === model.provider && item.model === model.model)) {
       const reject = button('Reject', () => void saveAgentModels(model, false), 'quiet model-catalog-backup');
@@ -108,10 +94,8 @@ export function modelsView({ state, request, choose, providers, assign, composeT
   function foundRow(model) {
     const row = element('div', undefined, 'orchestrator-model-row');
     const name = element('span', undefined, 'model-catalog-name');
-    const provider = element('small', undefined, 'model-catalog-provider');
     const source = modelSource(model);
-    provider.append(brandIcon(source.brand, source.fallback), document.createTextNode(source.provider));
-    name.append(element('strong', source.title), provider);
+    name.append(element('strong', source.title), element('small', source.provider));
     if (model.unavailable) name.append(element('small', model.unavailable, 'hint'));
     const title = (model.label || model.model) + ' · ' + providerLabel(model.provider);
     const actions = element('span', undefined, 'models-found-actions');
@@ -124,10 +108,8 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       reject.setAttribute('aria-label', 'Reject ' + title); reject.disabled = !ready;
       actions.append(reject);
     }
-    // Same layout as a configured model row: an empty mark, then the name.
     const body = element('div', undefined, 'model-catalog-found');
-    const mark = element('span', undefined, 'model-catalog-mark'); mark.setAttribute('aria-hidden', 'true');
-    body.append(mark, name, actions);
+    body.append(brandIcon(source.brand, source.fallback), name, actions);
     row.append(body);
     return row;
   }
@@ -141,50 +123,6 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     try { await assign({ action: 'agent_models', approved, rejected }); inventory.agent_models = approved; inventory.rejected_agent_models = rejected; }
     catch (error) { notice.textContent = error.message; notice.hidden = false; }
     finally { busy = false; render(); (results.querySelector('.models-found-actions button:not(:disabled)') || search).focus?.({ preventScroll: true }); }
-  }
-  async function saveBackups(next) {
-    if (busy) return;
-    // The list redraws; keep keyboard focus on the same control, or the list.
-    const label = document.activeElement?.getAttribute('aria-label');
-    busy = true; notice.hidden = true; render();
-    try { await assign({ action: 'fallbacks', fallbacks: next }); inventory.fallbacks = next; }
-    catch (error) { notice.textContent = error.message; notice.hidden = false; }
-    finally {
-      busy = false; render();
-      const same = label && [...root.querySelectorAll('button[aria-label]')].find(node => node.getAttribute('aria-label') === label);
-      (same || root.querySelector('.models-backups button') || root.querySelector('.models-backups'))?.focus?.();
-    }
-  }
-  // Backups run a step when the chosen model's provider is unavailable.
-  function backupSection() {
-    const backups = inventory?.fallbacks || [];
-    const section = element('section', undefined, 'models-backups');
-    section.tabIndex = -1;
-    const label = item => {
-      const known = (state().composer?.models || []).find(model => model.provider === item.provider && model.model === item.model);
-      return (known?.label || item.model) + ' · ' + providerLabel(item.provider);
-    };
-    section.append(element('strong', 'Backup models'), element('p', backups.length
-      ? 'If the chat model’s provider is unavailable, Noids tries these in order and says when it switched.'
-      : 'None yet. Add up to three from the list below; Noids uses them only when the chat model’s provider is unavailable.', 'hint'));
-    if (backups.length) {
-      const list = element('ol');
-      backups.forEach((item, index) => {
-        const entry = element('li');
-        entry.append(element('span', label(item)));
-        if (index > 0) {
-          const up = button(undefined, () => void saveBackups([...backups.slice(0, index - 1), item, backups[index - 1], ...backups.slice(index + 1)]), 'quiet icon-button');
-          up.append(icon('arrow-up')); up.setAttribute('aria-label', 'Try ' + label(item) + ' earlier'); up.disabled = busy;
-          entry.append(up);
-        }
-        const remove = button(undefined, () => void saveBackups(backups.filter((_, at) => at !== index)), 'quiet icon-button');
-        remove.append(icon('x')); remove.setAttribute('aria-label', 'Remove backup ' + label(item)); remove.disabled = busy;
-        entry.append(remove);
-        list.append(entry);
-      });
-      section.append(list);
-    }
-    return section;
   }
   function renderCatalog() {
     const choices = state().composer?.models || [];
@@ -316,7 +254,6 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     if(selected==='orchestrator') {
       body.append(element('h3', 'Chat models you can use', 'sr-only'));
       body.append(catalog); renderCatalog();
-      if (assign && inventory?.fallbacks) body.append(backupSection());
       if(composer?.disabled)body.append(element('p',composer.disabled,'hint'));
       if (searchFocused) search.focus({ preventScroll: true });
     } else {

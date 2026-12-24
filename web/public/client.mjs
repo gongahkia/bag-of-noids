@@ -249,6 +249,7 @@ const intro=introduction({request:body=>call({op:'introduction',...body})});
 document.querySelector('.paper').insertBefore(intro.element,$('transcript'));
 const voice = voiceInput({
   voiceKey: body => call({ op: 'voice-key', ...body, context: snapshot.context }),
+  whisperInstall: action => call({ op: 'whisper-install', action, context: snapshot.context }),
   closeSettings: () => dialog.close(),
   previewDraft: text => composer.preview(text),
   focusDraft: () => input.focus(),
@@ -1743,7 +1744,7 @@ function applyFrame(next, fromSaved = false) {
   }
   $("title").textContent = state.primary ? "Bag of Noids" : state.title && !["Bag of Noids","New chat"].includes(state.title) ? state.title : "Task details";
   if (!state.primary && state.task_thread && state.conversation_id) $('title').prepend(taskNoid(state.conversation_id, { look: state.noid?.look }), document.createTextNode(' '));
-  input.placeholder = state.primary ? "Message Bag of Noids…" : "Reply about this task…";
+  input.placeholder = state.primary ? "Message something…" : "Reply about this task…";
   $('title').classList.toggle('sr-only',!!state.primary);
   document.title = !state.primary && state.conversation_id ? $("title").textContent + " · Bag of Noids" : "Bag of Noids";
   reviews.observe(snapshot.connection === 'connected' && !snapshot.switching ? snapshot.context : undefined,

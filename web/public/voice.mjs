@@ -51,7 +51,7 @@ const shownCloudProviders = 5;
 // use the key from Provider setup.
 const keyedHere = ['deepgram', 'assemblyai', 'soniox', 'cartesia'];
 
-export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDraft, submit, closeSettings = () => {}, capture = captureSpeech, environment = globalThis, voiceKey }) {
+export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDraft, submit, closeSettings = () => {}, capture = captureSpeech, environment = globalThis, voiceKey, whisperInstall }) {
   const trigger = element('button', undefined, 'quiet icon-button'); trigger.type = 'button'; trigger.append(icon('mic'));
   const settings = element('section', undefined, 'voice-settings');
   const enabled = element('input'); enabled.type = 'checkbox'; enabled.id = 'voice-enabled';
@@ -67,11 +67,11 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const voiceIdInput = element('input'); voiceIdInput.type = 'text'; voiceIdInput.id = 'voice-eleven-voice'; voiceIdInput.maxLength = 64;
   const voiceIdLabel = element('label', 'ElevenLabs voice ID (optional)'); voiceIdLabel.htmlFor = voiceIdInput.id;
   const keyState = element('p', undefined, 'hint'); keyState.setAttribute('role', 'status');
-  const saveKey = element('button', 'Save key', 'quiet'); saveKey.type = 'submit';
-  const removeKey = element('button', 'Remove key', 'quiet'); removeKey.type = 'button';
+  const saveKey = element('button', 'Save key', 'outline-button'); saveKey.type = 'submit';
+  const removeKey = element('button', 'Remove key', 'outline-button'); removeKey.type = 'button';
   const keyActions = element('div', undefined, 'voice-actions'); keyActions.append(saveKey, removeKey);
   keyForm.append(keyLabel, keyInput, voiceIdLabel, voiceIdInput, keyActions, keyState);
-  const showKey = value => { keyState.textContent = value?.eleven_key === 'saved' ? 'An ElevenLabs key is saved in the Keychain.' : value?.eleven_key === 'environment' ? 'Using ELEVENLABS_API_KEY from the environment.' : 'No key: live voice uses this computer’s own transcription and voices.'; removeKey.hidden = value?.eleven_key !== 'saved'; };
+  const showKey = value => { keyState.textContent = value?.eleven_key === 'saved' ? 'An ElevenLabs key is saved in the Keychain.' : value?.eleven_key === 'environment' ? 'Using ELEVENLABS_API_KEY from the environment.' : ''; keyState.hidden = !keyState.textContent; removeKey.hidden = value?.eleven_key !== 'saved'; };
   const keyAction = async body => { problem.textContent = ''; try { await voiceKey(body); keyInput.value = ''; showKey(await voiceKey({ action: 'status' })); void load(); } catch (error) { problem.textContent = error.message; } };
   keyForm.addEventListener('submit', event => { event.preventDefault(); if (keyInput.value.trim()) void keyAction({ action: 'save', key: keyInput.value, voice: voiceIdInput.value.trim() }); });
   removeKey.addEventListener('click', () => void keyAction({ action: 'remove' }));
@@ -104,8 +104,8 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const serviceKey = element('input'); serviceKey.type = 'password'; serviceKey.id = 'voice-service-key'; serviceKey.autocomplete = 'off'; serviceKey.maxLength = 512;
   const serviceKeyLabel = element('label'); serviceKeyLabel.htmlFor = serviceKey.id;
   const serviceKeyState = element('p', undefined, 'hint'); serviceKeyState.setAttribute('role', 'status');
-  const saveServiceKey = element('button', 'Save key', 'quiet'); saveServiceKey.type = 'submit';
-  const removeServiceKey = element('button', 'Remove key', 'quiet'); removeServiceKey.type = 'button';
+  const saveServiceKey = element('button', 'Save key', 'outline-button'); saveServiceKey.type = 'submit';
+  const removeServiceKey = element('button', 'Remove key', 'outline-button'); removeServiceKey.type = 'button';
   const serviceKeyActions = element('div', undefined, 'voice-actions'); serviceKeyActions.append(saveServiceKey, removeServiceKey);
   serviceKeyForm.append(serviceKeyLabel, serviceKey, serviceKeyActions, serviceKeyState);
   let speechKeys = {};
@@ -119,7 +119,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const cloudModel = element('input'); cloudModel.type = 'text'; cloudModel.id = 'voice-cloud-model'; cloudModel.maxLength = 128;
   const cloudLabel = element('label', 'Cloud model ID (optional)'); cloudLabel.htmlFor = cloudModel.id;
   const cloudForm = element('form', undefined, 'voice-cloud-model');
-  const saveCloudModel = element('button', 'Save model', 'quiet'); saveCloudModel.type = 'submit';
+  const saveCloudModel = element('button', 'Save model', 'outline-button'); saveCloudModel.type = 'submit';
   cloudForm.append(cloudLabel, cloudModel, saveCloudModel);
   const routing = element('p', undefined, 'hint');
   const note = element('p', undefined, 'hint'), problem = element('p', undefined, 'issue'); problem.setAttribute('role', 'alert');
@@ -133,9 +133,20 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   });
   const conversation = action('Start voice conversation', () => start(true)); conversation.prepend(icon('audio-lines'));
   const refresh = action('Check availability', () => load());
+  for (const node of [download, refresh, conversation]) node.className = 'outline-button';
+  // Whisper models need a small free program. The laptop installs it here; the
+  // button goes away once it is there.
+  let installer, installTimer;
+  const install = action('Install Whisper', async () => { installer = await whisperInstall('install'); watchInstall(); if (!installer.installing) void load(); }); install.className = 'outline-button';
+  const installNote = element('p', undefined, 'hint'); installNote.setAttribute('role', 'status');
+  const installBox = element('div', undefined, 'voice-install'); installBox.append(install, installNote); installBox.hidden = true;
+  async function readInstaller() { try { installer = await whisperInstall('status'); } catch { installer = undefined; } } // a paired phone may not install
+  function watchInstall() {
+    render(); clearTimeout(installTimer);
+    if (installer?.installing) installTimer = setTimeout(async () => { await readInstaller(); if (installer?.installing) watchInstall(); else void load(); }, 3000);
+  }
   const actions = element('div', undefined, 'voice-actions'); actions.append(download, refresh, conversation);
-  settings.append(element('h3', 'Voice', 'sr-only'), enabledLabel, catalog, routing, serviceKeyForm, cloudForm, note, elevenLabel, elevenNote, keyForm, problem, actions,
-    element('p', 'Dictation adds text to your draft. Voice conversations send spoken turns to this chat.', 'hint'));
+  settings.append(element('h3', 'Voice', 'sr-only'), enabledLabel, catalog, installBox, routing, serviceKeyForm, cloudForm, note, elevenLabel, keyForm, elevenNote, problem, actions);
   const bar = element('div', undefined, 'voice-bar'); bar.hidden = true;
   const spinner = icon('loader-circle'); spinner.classList.add('voice-spinner'); spinner.toggleAttribute('hidden', true);
   const phaseLabel = element('span', undefined, 'voice-phase'); phaseLabel.setAttribute('role', 'status'); phaseLabel.setAttribute('aria-live', 'polite');
@@ -176,20 +187,18 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     const row = element('div', undefined, 'orchestrator-model-row'); rows.append(row);
     const select = action(undefined, () => configure(provider, id), false);
     select.className = 'model-catalog-select';
-    const mark = element('span', undefined, 'model-catalog-mark'); mark.setAttribute('aria-hidden', 'true');
-    const check = icon('check'), pending = icon('download'); mark.append(check, pending);
     const title = element('span', undefined, 'model-catalog-name');
-    // One line under the name, like the chat model rows: logo, company, details.
+    // One line under the name: company, then details.
     const detail = element('span', description);
     detail.id = 'voice-model-description-' + (id || provider);
     select.setAttribute('aria-describedby', detail.id);
     const brand = voiceBrands[provider] || '';
     const company = element('small', undefined, 'model-catalog-provider');
-    company.append(brandIcon(brand), document.createTextNode((brandLabel(brand) || 'Your endpoint') + ' · '), detail);
+    company.append(document.createTextNode((brandLabel(brand) || 'Your endpoint') + ' · '), detail);
     title.append(element('strong', name), company);
     const indicator = element('span', undefined, 'model-catalog-action');
-    select.append(mark, title, indicator); row.append(select);
-    return { row, select, check, pending, detail, indicator, provider, id, name, description };
+    select.append(brandIcon(brand), title, indicator); row.append(select);
+    return { row, select, detail, indicator, provider, id, name, description };
   }
   const browserReady = () => !!(environment.navigator?.mediaDevices?.getUserMedia && environment.MediaRecorder && environment.AudioContext && environment.OfflineAudioContext);
   function render() {
@@ -209,13 +218,13 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       const installed = localInventory.find(model => model.id === entry.id);
       const active = local && status.model === entry.id;
       const availability = installed ? installed.available ? 'Downloaded' : 'Download required' : 'Download status unknown';
-      renderRow(entry, active, locked, [entry.description, installed?.bytes ? Math.round(installed.bytes / 1e6) + ' MB' : '', availability].filter(Boolean).join(' · '), installed?.available === false);
+      renderRow(entry, active, locked, [entry.description, installed?.bytes ? Math.round(installed.bytes / 1e6) + ' MB' : '', availability].filter(Boolean).join(' · '));
     }
     const appleState = status?.apple;
-    renderRow(appleRow, apple, locked, [appleRow.description, apple && appleState ? appleState.installed ? 'Installed' : appleState.supported ? 'Download required' : 'Language not supported' : ''].filter(Boolean).join(' · '), apple && appleState?.supported && !appleState.installed);
+    renderRow(appleRow, apple, locked, [appleRow.description, apple && appleState ? appleState.installed ? 'Installed' : appleState.supported ? 'Download required' : 'Language not supported' : ''].filter(Boolean).join(' · '));
     for (const entry of parakeetRows) {
       const active = parakeet && status.model === entry.id, state = active ? status.parakeet : undefined;
-      renderRow(entry, active, locked, [entry.description, state ? state.installed ? 'Downloaded' : 'Download required' : ''].filter(Boolean).join(' · '), !!state && state.available && !state.installed);
+      renderRow(entry, active, locked, [entry.description, state ? state.installed ? 'Downloaded' : 'Download required' : ''].filter(Boolean).join(' · '));
     }
     const cloudSelectedLater = cloudRows.findIndex(entry => entry.provider === status?.provider) >= shownCloudProviders;
     cloudRows.forEach((entry, index) => {
@@ -231,7 +240,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     if (keyed) {
       serviceKeyLabel.textContent = cloud[1] + ' API key';
       const state = speechKeys[cloud[0]];
-      serviceKeyState.textContent = state === 'saved' ? 'A ' + cloud[1] + ' key is saved in the Keychain.' : state === 'environment' ? 'Using the key from the environment.' : 'No key saved yet.';
+      serviceKeyState.textContent = state === 'saved' ? 'A ' + cloud[1] + ' key is saved in the Keychain.' : state === 'environment' ? 'Using the key from the environment.' : ''; serviceKeyState.hidden = !serviceKeyState.textContent;
       removeServiceKey.hidden = state !== 'saved';
       serviceKey.disabled = saveServiceKey.disabled = removeServiceKey.disabled = locked;
     }
@@ -240,7 +249,8 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     cloudLabel.textContent = cloud?.[0] === 'openai-compatible' ? 'Transcription model ID' : 'Cloud model ID (optional)';
     cloudModel.disabled = saveCloudModel.disabled = enabled.disabled = elevenToggle.disabled = locked || !status;
     const usesEleven = !!status?.preferences?.realtime;
-    elevenNote.textContent = status?.realtime?.issue || 'Live conversation sends microphone audio and spoken replies to ElevenLabs. Speak during playback to interrupt.';
+    elevenNote.textContent = usesEleven ? status.realtime?.issue || 'Live conversation sends microphone audio and spoken replies to ElevenLabs. Speak during playback to interrupt.' : '';
+    elevenNote.hidden = !elevenNote.textContent;
     download.textContent = downloading ? 'Cancel download' : 'Download selected model';
     const appleDownload = apple && !!appleState?.supported && !appleState.installed || parakeet && !!status.parakeet?.available && !status.parakeet.installed;
     download.hidden = !downloading && !appleDownload && (!status?.local?.supported || !local || !!localInventory.find(row => row.id === status.model)?.available);
@@ -250,11 +260,17 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
       ? !status.preferences.enabled || !status.realtime?.ready || !realtimeVoiceAvailable(environment)
       : !status?.ready || !browserReady() || !environment.speechSynthesis);
     conversation.lastChild.textContent = usesEleven ? 'Start live conversation' : 'Start voice conversation';
-    routing.textContent = local ? 'Whisper processes recordings on this device.' : apple ? 'macOS transcribes recordings on this device. Nothing is sent anywhere.' : parakeet ? 'Parakeet transcribes recordings on this device. Nothing is sent anywhere.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud?.[0] === 'elevenlabs' ? 'Recordings are sent to ElevenLabs using the ElevenLabs key below.' : cloud && keyedHere.includes(cloud[0]) ? 'Recordings are sent to ' + cloud[1] + ' using the key you save here.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
+    routing.textContent = apple ? 'macOS transcribes recordings on this device. Nothing is sent anywhere.' : parakeet ? 'Parakeet transcribes recordings on this device. Nothing is sent anywhere.' : cloud?.[0] === 'openai-compatible' ? 'Recordings are sent to the custom endpoint set up in Models, using its API key.' : cloud?.[0] === 'elevenlabs' ? 'Recordings are sent to ElevenLabs using the ElevenLabs key below.' : cloud && keyedHere.includes(cloud[0]) ? 'Recordings are sent to ' + cloud[1] + ' using the key you save here.' : cloud ? 'Recordings are sent to ' + cloud[1] + ' using your provider API key.' : '';
     const message = downloading ? (apple ? 'Downloading Apple’s speech model…' : parakeet ? 'Downloading Parakeet (about 470 MB)…' : 'Downloading the selected Whisper model…') : loading ? 'Checking voice settings…' : status?.issue || (status?.ready ? 'Ready for transcription.' : '');
+    const missing = local && status.local?.supported && status.local.runtime_ready === false;
+    installBox.hidden = !missing || !installer;
+    install.hidden = !installer?.available; install.disabled = !!installer?.installing;
+    install.textContent = installer?.installing ? 'Installing Whisper…' : 'Install Whisper';
+    installNote.textContent = installer?.installing ? 'This can take a few minutes. You can keep using Bag of Noids.' : installer?.issue || (installer && !installer.available ? 'Whisper needs Homebrew, which is not on this computer. Apple on-device and Parakeet work without it.' : '');
+    installNote.hidden = !installNote.textContent;
     if (note.textContent !== message) note.textContent = message;
     routing.hidden = !routing.textContent;
-    note.hidden = !note.textContent;
+    note.hidden = !note.textContent || !installBox.hidden && !downloading;
     const recording = controller.state.phase === 'recording';
     trigger.hidden = !status?.ready;
     trigger.disabled = !recording && (!idle || !allowed || starting || loading || downloading || !status?.ready || !browserReady());
@@ -263,14 +279,12 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     trigger.title = !status?.preferences?.enabled ? 'Enable transcription in Settings → Voice' : !browserReady() ? 'Microphone capture is unavailable in this browser' : status?.issue || label;
     trigger.replaceChildren(icon(recording ? 'square' : 'mic'));
   }
-  function renderRow(entry, active, locked, description, needsDownload = false) {
+  function renderRow(entry, active, locked, description) {
     entry.row.dataset.selected = String(active);
     entry.select.disabled = locked || active || !status;
     entry.select.setAttribute('aria-label', (active ? 'Selected ' : 'Use ') + entry.name);
-    entry.check.toggleAttribute('hidden', !active);
-    entry.pending.toggleAttribute('hidden', active || !needsDownload);
     entry.detail.textContent = description;
-    entry.indicator.textContent = active ? 'Selected' : 'Use model';
+    entry.indicator.replaceChildren(...(active ? [icon('check'), 'Selected'] : ['Use model']));
   }
   const { speak, stopSpeaking } = voicePlayback(environment);
   const sendAudio = async (grant, audio, signal, interim = false) => {
@@ -356,7 +370,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   async function load() {
     if (loading || downloading) return;
     const version = ++revision, target = context; loading = true; problem.textContent = ''; render();
-    try { const value = await request({ action: 'status' }); if (version === revision && context === target) selectStatus(value); }
+    try { const value = await request({ action: 'status' }); if (whisperInstall && value.local?.runtime_ready === false) await readInstaller(); if (version === revision && context === target) selectStatus(value); if (installer?.installing) watchInstall(); }
     catch (error) { if (version === revision) problem.textContent = error.message; }
     finally { if (version === revision) { loading = false; render(); } }
   }
@@ -365,6 +379,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     const version = ++revision, target = context; loading = true; problem.textContent = ''; render();
     try {
       const value = await request({ action: 'configure', preferences: { enabled: active, provider, model, realtime: realtimePreference } });
+      if (whisperInstall && value.local?.runtime_ready === false) await readInstaller();
       if (version === revision && context === target) { selectStatus(value); return value; }
     } catch (error) { if (version === revision) { enabled.checked = !!status?.preferences?.enabled; elevenToggle.checked = !!status?.preferences?.realtime; problem.textContent = error.message; } }
     finally { if (version === revision) { loading = false; render(); } }

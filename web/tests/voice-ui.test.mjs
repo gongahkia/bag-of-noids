@@ -15,7 +15,7 @@ const { outputFiles } = await build({ entryPoints: [fileURLToPath(new URL('../pu
 const { voiceInput } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function fixture({ enabled = false, transcribing, voiceKey, open = true } = {}) {
+function fixture({ enabled = false, transcribing, voiceKey, whisperInstall, runtimeReady = () => true, open = true } = {}) {
   const calls = [], appended = [], submitted = [], previews = [];
   let appleInstalled = false, parakeetInstalled = false;
   let preferences = { enabled, provider: 'whisper-local', model: 'base' }, context = 'a', finish, rejectAudio, captured = 0, pendingStatus;
@@ -24,7 +24,7 @@ function fixture({ enabled = false, transcribing, voiceKey, open = true } = {}) 
     ...(preferences.provider === 'parakeet' ? { parakeet: { available: true, installed: parakeetInstalled } } : {}),
     ...(preferences.provider === 'apple-speech' ? { apple: { available: true, supported: true, installed: appleInstalled, locale: 'en_SG' } } : {}),
     model: preferences.model || (preferences.provider === 'openai' ? 'gpt-transcribe' : 'gemini-default'),
-    local: preferences.provider === 'whisper-local' ? { supported: true, models: localModels } : undefined,
+    local: preferences.provider === 'whisper-local' ? { supported: true, runtime_ready: runtimeReady(), models: localModels } : undefined,
     ready: preferences.enabled, route: JSON.stringify(preferences) });
   const environment = { document, navigator: { mediaDevices: { getUserMedia() {} } }, MediaRecorder() {}, AudioContext() {}, OfflineAudioContext() {}, speechSynthesis: { cancel() {} },
     fetch: async (url, request) => {
@@ -44,7 +44,7 @@ function fixture({ enabled = false, transcribing, voiceKey, open = true } = {}) 
   const view = voiceInput({ environment, capture: async ({ onLevel }) => {
     captured++; onLevel(.7);
     return { audio: new Promise((resolve, reject) => { finish = () => resolve(new Blob(['wav'])); rejectAudio = reject; }), stop: () => finish(), cancel: () => rejectAudio(new Error('Cancelled')) };
-  }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true), previewDraft: text => previews.push(text), voiceKey });
+  }, getDraft: () => ({ context, text: '', files: 0 }), append: text => appended.push(text), submit: () => submitted.push(true), previewDraft: text => previews.push(text), voiceKey, whisperInstall });
   document.body.replaceChildren(view.trigger, view.settings, view.bar);
   if (open) view.update({ context, connected: true }, true);
   return { view, calls, appended, submitted, previews, captured: () => captured, switchChat() { context = 'b'; view.update({ context, connected: true }, true); }, changeRoute() { preferences = { ...preferences, model: 'tiny' }; },
@@ -173,6 +173,20 @@ test('Parakeet models can be chosen and downloaded on request', async () => {
   assert.equal(action('Download selected model').hidden, true);
 });
 
+test('Install Whisper shows only while the program is missing, and shows the logo on every row', async () => {
+  let ready = false; const asked = [];
+  const { view } = fixture({ runtimeReady: () => ready, whisperInstall: async action => { asked.push(action); if (action === 'install') ready = true; return { available: true, installing: false, issue: '' }; } });
+  await turn(); await turn();
+  const install = [...view.settings.querySelectorAll('button')].find(button => button.textContent === 'Install Whisper');
+  assert.equal(install.closest('.voice-install').hidden, false);
+  assert.doesNotMatch(view.settings.textContent, /whisper-cli|Whisper processes recordings|Dictation adds text/);
+  for (const row of view.settings.querySelectorAll('.model-catalog-select')) assert.ok(row.firstElementChild.classList.contains('brand-mark'));
+  install.click(); await turn();
+  [...view.settings.querySelectorAll('button')].find(button => button.textContent === 'Check availability').click(); await turn(); await turn();
+  assert.ok(asked.includes('install'));
+  assert.equal(install.closest('.voice-install').hidden, true);
+});
+
 test('more cloud services wait behind Show more, and speech-only ones take their key in the Voice tab', async () => {
   const keyCalls = [], saved = {};
   const voiceKey = async body => {
@@ -195,7 +209,8 @@ test('more cloud services wait behind Show more, and speech-only ones take their
   model('Use Deepgram').click(); await turn();
   assert.equal(calls.at(-1).preferences.provider, 'deepgram');
   assert.equal(keyForm.hidden, false);
-  assert.match(keyForm.textContent, /Deepgram API key.*No key saved yet/);
+  assert.match(keyForm.textContent, /Deepgram API key/);
+  assert.equal(keyForm.querySelector('[role=status]').hidden, true, 'the key line waits until a key is saved');
   assert.match(view.settings.textContent, /using the key you save here/);
   view.settings.querySelector('#voice-service-key').value = 'dg-secret';
   keyForm.requestSubmit(); await turn(); await turn();

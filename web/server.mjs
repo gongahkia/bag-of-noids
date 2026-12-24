@@ -43,6 +43,7 @@ import { draftVersions } from './public/draft-merge.mjs';
 import { secretStore } from './secrets.mjs';
 import { credentialStore } from './credentials.mjs';
 import { codingClis } from './coding-clis.mjs';
+import { whisperInstaller } from './whisper-install.mjs';
 import { runSetup, setupChecklist } from './setup-checklist.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
 
@@ -302,6 +303,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const credentials = options.credentials || credentialStore(options.env ?? process.env);
   void credentials.load().catch(() => {});
   const clis = options.codingClis || codingClis({ env: options.env ?? process.env });
+  const whisper = options.whisperInstaller || whisperInstaller({ env: options.env ?? process.env });
   // The setup checklist raises the next missing setup step as a follow-up.
   // Tests that supply their own overview get it only by passing `setup`.
   const desktopNotifications = async action => JSON.parse((await helper(host.binary, ["desktop-notifications", action], { maxBytes: 4096,
@@ -987,6 +989,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         }
         throw new RequestError(400, 'This setup step is unavailable.');
       }
+      case 'whisper-install':
+        return body.action === 'install' ? whisper.install() : whisper.status();
       case 'voice-key':
         if (body.provider !== undefined && (typeof body.provider !== 'string' || body.provider.length > 64)) throw new RequestError(400, 'Choose a listed transcription service.');
         if (body.provider && body.action === 'save') return voice.saveSpeechKey(body.provider, body.key);
@@ -1241,7 +1245,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'setup', 'credentials', 'factory-reset']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'whisper-install', 'setup', 'credentials', 'factory-reset']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its
