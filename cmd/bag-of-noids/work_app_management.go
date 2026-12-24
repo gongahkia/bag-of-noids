@@ -84,6 +84,20 @@ func (c appController) prepareManagement(ctx context.Context, change workrun.App
 		}}, nil
 	case "data_action":
 		return c.prepareDataAction(change)
+	case "computer":
+		var v struct {
+			Action string `json:"action"`
+		}
+		if err := workrun.DecodeAppArguments(change.Value, &v); err != nil {
+			return workrun.AppMutation{}, err
+		}
+		if v.Action != "share_app" {
+			return workrun.AppMutation{}, errors.New("computer action must be share_app")
+		}
+		return workrun.AppMutation{AfterRun: true, Summary: "Opened the list of apps to share. Nothing is shared until the person chooses one.", Preview: map[string]any{"action": v.Action, "effect": "Opens the app chooser after this reply; no access is given by this change."}, Apply: func(ctx context.Context) (any, error) {
+			screen, err := computerControl(ctx, c.stateDir, "status", nil)
+			return appScreenResult{Family: "computer", Screen: screen}, err
+		}}, nil
 	case "recovery":
 		var v struct {
 			Action string `json:"action"`
@@ -224,6 +238,10 @@ func (c appController) prepareDataAction(change workrun.AppChange) (workrun.AppM
 		}
 		if v.Action == "relink" {
 			formAction = "relink-plan"
+			// The page itself only offers this for a folder that is missing.
+			if !slices.ContainsFunc(screen.Actions, func(a workapp.ControlAction) bool { return a.Action == formAction }) {
+				screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Missing folders", Label: "Point to a folder that moved", Action: formAction, Fields: relinkFields("")})
+			}
 		}
 		if formAction != "" && v.Path != "" {
 			for i := range screen.Actions {

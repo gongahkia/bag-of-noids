@@ -311,7 +311,7 @@ func (c *searchControls) screen(settings config.Store, credentials auth.Store, n
 	for _, p := range websearch.Providers() {
 		credential, err := searchCredential(credentials, p.ID)
 		if err != nil {
-			return workapp.ControlScreen{}, errors.New("saved search credentials could not be read; open Recovery")
+			return workapp.ControlScreen{}, errors.New("saved search credentials could not be read; paste the key again in Settings → Web search")
 		}
 		prior.credentials[p.ID] = credential
 		prior.environment[p.ID] = c.environment(p.Environment)

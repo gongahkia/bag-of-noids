@@ -332,6 +332,29 @@ func (s Store) selectRetention(ctx context.Context, now time.Time, p Policy) (Pl
 	plan.Items = items
 	return plan, nil
 }
+
+// PreviewPolicy counts what a changed policy would remove, without saving it.
+func (s Store) PreviewPolicy(ctx context.Context, now time.Time, p Policy) (Plan, error) {
+	if err := p.Validate(); err != nil {
+		return Plan{}, err
+	}
+	release, err := state.Guard(s.stateDir, true)
+	if err != nil {
+		return Plan{}, err
+	}
+	defer release()
+	plan, err := s.selectRetention(ctx, now, p)
+	if err != nil {
+		return plan, err
+	}
+	for _, item := range plan.Items {
+		if !item.Directory {
+			plan.Files++
+			plan.Bytes += item.Bytes
+		}
+	}
+	return plan, nil
+}
 func (s Store) PreviewRetention(ctx context.Context, now time.Time) (Plan, error) {
 	release, err := state.Guard(s.stateDir, true)
 	if err != nil {

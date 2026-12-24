@@ -36,7 +36,7 @@ func (c appController) prepareSettings(ctx context.Context, change workrun.AppCh
 		return c.prepareMemorySync(change)
 	case "work_effort":
 		return c.prepareWorkEffort(change)
-	case "connections", "data_action", "recovery", "output_action":
+	case "connections", "data_action", "recovery", "output_action", "computer":
 		return c.prepareManagement(ctx, change)
 	case "shortcuts", "voice":
 		return c.prepareDesktopPreferences(change)

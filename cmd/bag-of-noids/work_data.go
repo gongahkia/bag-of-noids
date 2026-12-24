@@ -8,6 +8,7 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/names"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -96,11 +97,11 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 			return workapp.ControlScreen{}, errors.New("choose one backup file path")
 		}
 		if action == "backup" {
-			m, err := s.Export(ctx, args[0])
+			_, err := s.Export(ctx, args[0])
 			if err != nil {
 				return workapp.ControlScreen{}, err
 			}
-			notice = fmt.Sprintf("Exported %d private content files to %s. Store the archive privately; it is not encrypted.", len(m.Files), args[0])
+			notice = "Backed up to " + args[0] + ". Keep it private: the file isn’t locked."
 		} else {
 			m, err := lifecycle.VerifyBackup(ctx, args[0])
 			if err != nil {
@@ -141,7 +142,17 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 		if err != nil {
 			return workapp.ControlScreen{}, err
 		}
+		if p.Scope == "chats" {
+			return deleteChatsScreen(p), nil
+		}
 		return dataPlanScreen(p), nil
+	case "keep":
+		if screen, err := keepScreen(ctx, s, args); err != nil || screen != nil {
+			if screen == nil {
+				screen = &workapp.ControlScreen{}
+			}
+			return *screen, err
+		}
 	case "apply":
 		if len(args) != 1 {
 			return workapp.ControlScreen{}, errors.New("preview data removal before applying it")
@@ -154,7 +165,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 		if err != nil {
 			return workapp.ControlScreen{}, fmt.Errorf("removed %d files before stopping: %w; refresh and preview remaining data", count, err)
 		}
-		notice = fmt.Sprintf("Removed %d selected private files. Original projects and external copies were preserved.", count)
+		notice = fmt.Sprintf("Deleted %s. Your own files were not touched.", countLabel(count, "file"))
 		reset = p.Scope == "all" || p.Scope == "history" || p.Scope == "chats"
 		clearGoal = p.Scope == "all"
 		if p.Scope == "retention" {
@@ -174,72 +185,151 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	lines := []string{"Private state: " + view.StateDir, "Original project directories are outside these controls.", "Saved knowledge and historical inputs have separate lifetimes. Forgetting removes future recall; history can still contain an earlier excerpt.", "Backups include local snapshots, transcripts, drafts, and selected connected data. They exclude credentials, provider settings, runtime tokens, browser profiles, and usage counters.", "Deletion removes local files; it cannot promise secure erasure on SSDs or remove provider-held data and external backups."}
+	var total int64
 	for _, group := range view.Groups {
-		lines = append(lines, fmt.Sprintf("%s: %d files · %s", group.Name, group.Files, byteLabel(group.Bytes)))
+		total += group.Bytes
 	}
-	var restored lifecycle.RestoreReceipt
-	if data, readErr := os.ReadFile(filepath.Join(view.StateDir, names.Data(view.StateDir), "data-control", "restored.json")); readErr == nil {
-		if err = json.Unmarshal(data, &restored); err != nil {
-			return workapp.ControlScreen{}, err
-		}
-		lines = append(lines, "Restored profile: "+restored.Plan.Target, "Original archive: "+restored.Plan.Archive, "Open this profile with "+profileLaunch(view.StateDir), "Use L to relink a moved source folder. Set up /model and connectors, then review /usage and paused /followup checks.")
-		sources, sourceErr := s.SourceFolders(ctx)
-		if sourceErr != nil {
-			return workapp.ControlScreen{}, sourceErr
-		}
-		for _, source := range sources {
-			status := "available"
-			if info, err := os.Stat(source.Destination); err != nil || !info.IsDir() {
-				status = "missing — relink this source with L"
-			}
-			lines = append(lines, source.Destination+" · "+status)
-		}
-	}
-	p := view.Policy
-	expected, _ := json.Marshal(p)
-	retention := []string{"Zero days means keep until explicitly deleted.", fmt.Sprintf("Completed history: %s · saved facts/notes: %s · unused snapshots: %s", daysLabel(p.HistoryDays), daysLabel(p.KnowledgeDays), daysLabel(p.SnapshotDays)), "Ongoing goals, their conversations, pending suggestions, the latest successful check per job, and referenced snapshots are protected.", "Automatic expiry of saved knowledge applies to facts and notes; skills and learnings remain until explicitly removed.", "Automatic cleanup runs on Bag of Noids startup and daily while the supervisor is active. It waits when Work is using the data."}
-	if !view.LastSweep.At.IsZero() {
-		retention = append(retention, fmt.Sprintf("Last automatic cleanup: %s · %d files removed", view.LastSweep.At.Local().Format(time.RFC1123), view.LastSweep.Removed))
-	}
-	screen := workapp.ControlScreen{SourceMoves: sourceMoves, ResetConversation: reset, ClearGoal: clearGoal, RemovedConversations: removedConversations, Panel: uisnapshot.Panel{Kind: "data", Title: "Data & backups", Blocks: []uisnapshot.Block{{Title: "Storage and copies", Lines: lines}, {Title: "Retention", Lines: retention}}}}
-	var totalFiles int
-	var totalBytes int64
-	for _, group := range view.Groups {
-		totalFiles += group.Files
-		totalBytes += group.Bytes
-	}
-	retentionState := "Keep until deleted"
-	if p.HistoryDays > 0 || p.KnowledgeDays > 0 || p.SnapshotDays > 0 {
-		retentionState = "Automatic expiry configured"
-	}
-	screen.Panel.Summary = []uisnapshot.Field{{Label: "Retained files", Value: strconv.Itoa(totalFiles)}, {Label: "Local storage", Value: byteLabel(totalBytes)}, {Label: "Retention", Value: retentionState}}
-	for index := range screen.Panel.Blocks {
-		screen.Panel.Blocks[index].Collapsible = true
-	}
-	screen.Panel.Subtitle = "Manage Bag of Noids’ private content. Original project files stay outside these controls."
-	if notice != "" {
-		screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Action result", Lines: []string{notice}}}, screen.Panel.Blocks...)
-	}
+	screen := workapp.ControlScreen{SourceMoves: sourceMoves, ResetConversation: reset, ClearGoal: clearGoal, RemovedConversations: removedConversations,
+		Panel: uisnapshot.Panel{Kind: "data", Title: "Data & backups", Notice: notice, Summary: []uisnapshot.Field{{Label: "Storage used", Value: byteLabel(total)}}}}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return screen, err
 	}
 	destination := filepath.Join(home, "bag-of-noids-private-backup-"+time.Now().Format("20060102-150405")+".tar.gz")
 	screen.Actions = []workapp.ControlAction{
-		{Key: "L", Label: "Relink a moved source folder", Action: "relink-plan", Description: "Preview changes to source references in goals, conversations, checks, frozen source metadata, and historical workspace navigation. Original source files and sealed artifact bytes are untouched. Affected checks will be paused.", Fields: []workapp.ControlField{{Label: "Old source folder", Kind: "directory"}, {Label: "Existing new source folder", Kind: "directory"}}, Review: true},
-		{Key: "I", Label: "Restore into a new profile", Action: "restore-plan", Description: "Verify a backup and preview migration into a new profile directory. The current profile stays active. Review the exact destination and source mappings before final confirmation.", Fields: []workapp.ControlField{{Label: "Existing backup archive", Kind: "file"}, {Label: "New profile directory", Kind: "save", Value: filepath.Join(home, "bag-of-noids-restored-"+time.Now().Format("20060102-150405"))}, {Label: "Source folder mappings (optional)", Kind: "mappings", Help: "Match original folders to their existing replacements. Leave empty to retain original paths. Original folder paths cannot contain = or ;, and replacement paths cannot contain ;."}}, Review: true},
-		{Key: "B", Label: "Export private backup", Action: "backup", Description: "Write an unencrypted private archive containing retained Work, source snapshots, saved knowledge, and transcripts. Credentials and provider settings are excluded. Choose a path outside Bag of Noids' private data directory and keep the archive private.", Fields: []workapp.ControlField{{Label: "New backup file", Kind: "save", Value: destination}}, Review: true},
-		{Key: "V", Label: "Verify a backup", Action: "verify", Fields: []workapp.ControlField{{Label: "Existing backup file", Kind: "file"}}, Description: "Read the archive and validate its file list and checksums. This does not restore or overwrite any data.", Review: true},
-		{Key: "E", Label: "Edit retention", Action: "retention", Args: []string{string(expected)}, Description: "Review automatic deletion of eligible local files. Zero keeps data until explicitly deleted. Ongoing goals, pending suggestions, current job baselines and referenced snapshots are protected. Original projects and external backups remain.", Fields: []workapp.ControlField{{Label: "Completed history days (0 keep)", Kind: "number", Value: strconv.Itoa(p.HistoryDays)}, {Label: "Saved facts/notes days (0 keep)", Kind: "number", Value: strconv.Itoa(p.KnowledgeDays)}, {Label: "Unused snapshot days (0 keep)", Kind: "number", Value: strconv.Itoa(p.SnapshotDays)}}, Review: true},
-		{Key: "C", Label: "Preview retention cleanup", Action: "cleanup"},
-		{Key: "D", Label: "Choose content to delete", Action: "delete-options"},
-		{Key: "R", Label: "Refresh", Action: "status"},
+		{Group: "Backups", Label: "Back up now", Action: "backup", Detail: "Saves your chats, memory and files as one file. Passwords are left out, and the file isn’t locked, so keep it private.", Fields: []workapp.ControlField{{Label: "Save as", Kind: "save", Value: destination, Help: "Keep it somewhere private, such as an external drive."}}, Review: true},
+		{Group: "Backups", Label: "Restore a backup", Action: "restore-plan", Detail: "Opens as a separate copy, so nothing here is replaced.", Fields: []workapp.ControlField{{Label: "Backup file", Kind: "file"}, {Label: "Folder for the restored copy", Kind: "save", Value: filepath.Join(home, "bag-of-noids-restored-"+time.Now().Format("20060102-150405"))}, {Label: "Moved folders (optional)", Kind: "text", Help: "Only if a folder it used has moved: /old/folder=/new/folder; /old/two=/new/two"}}},
 	}
-	if restored.Plan.Target != "" {
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "F", Label: "Finish restore setup review", Action: "finish-restore-review", Review: true, Description: "Mark the restore checklist reviewed. This does not enable jobs, unpause usage, or grant any permissions. Source, model, and background issues remain visible in /overview."})
+	expected, err := json.Marshal(view.Policy)
+	if err != nil {
+		return screen, err
 	}
+	for _, keep := range keepKinds {
+		days, shown := keep.days(&view.Policy), false
+		screen.Panel.Summary = append(screen.Panel.Summary, uisnapshot.Field{Label: "Keep " + keep.plural, Value: keepLabel(*days)})
+		for _, choice := range keepChoices {
+			state := ""
+			if choice == *days {
+				state, shown = "chosen", true
+			}
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Keep", Identity: keep.id, Label: keep.label + ": " + keepLabel(choice), State: state, Action: "keep", Args: []string{string(expected), keep.id, strconv.Itoa(choice)}})
+		}
+		if !shown { // set in chat to a length the menu does not offer
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Keep", Identity: keep.id, Label: keep.label + ": " + keepLabel(*days), State: "chosen", Action: "status"})
+		}
+	}
+	if data, readErr := os.ReadFile(filepath.Join(view.StateDir, names.Data(view.StateDir), "data-control", "restored.json")); readErr == nil {
+		var restored lifecycle.RestoreReceipt
+		if err = json.Unmarshal(data, &restored); err != nil {
+			return workapp.ControlScreen{}, err
+		}
+		sources, err := s.SourceFolders(ctx)
+		if err != nil {
+			return workapp.ControlScreen{}, err
+		}
+		for _, source := range sources {
+			if info, err := os.Stat(source.Destination); err != nil || !info.IsDir() {
+				screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Missing folders", Label: source.Destination, Detail: "This folder isn’t on this computer. Choose where it is now.", Action: "relink-plan", Fields: relinkFields(source.Destination)})
+			}
+		}
+		if _, err := os.Stat(filepath.Join(view.StateDir, names.Data(view.StateDir), "data-control", "restore-reviewed.json")); errors.Is(err, os.ErrNotExist) {
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "This restored copy", Label: "Finish setting up", Detail: "Do this once your models and connections work again. Scheduled runs stay paused until you turn them on.", Action: "finish-restore-review"})
+		}
+	}
+	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "On this computer", Label: "Delete chats and memory", Action: "plan", Args: []string{"chats"}})
 	return screen, nil
+}
+
+func relinkFields(from string) []workapp.ControlField {
+	return []workapp.ControlField{{Label: "Folder that moved", Kind: "directory", Value: from}, {Label: "Where it is now", Kind: "directory"}}
+}
+
+// What Settings → Data & backups can keep for a set time, and for how long.
+var keepKinds = []struct {
+	id, label, plural string
+	days              func(*lifecycle.Policy) *int
+}{
+	{"history", "Chats and finished tasks", "chats and finished tasks", func(p *lifecycle.Policy) *int { return &p.HistoryDays }},
+	{"knowledge", "Memories", "memories", func(p *lifecycle.Policy) *int { return &p.KnowledgeDays }},
+	{"snapshots", "Old copies of your files", "old copies of your files", func(p *lifecycle.Policy) *int { return &p.SnapshotDays }},
+}
+var keepChoices = []int{0, 365, 90, 30}
+
+func keepLabel(days int) string {
+	switch days {
+	case 0:
+		return "Until I delete them"
+	case 365:
+		return "1 year"
+	}
+	return strconv.Itoa(days) + " days"
+}
+
+// keepScreen saves a longer time at once. A shorter one deletes things, so it
+// first says how much would go.
+func keepScreen(ctx context.Context, s lifecycle.Store, args []string) (*workapp.ControlScreen, error) {
+	if len(args) < 3 || len(args) > 4 {
+		return nil, errors.New("open Data & backups again before changing it")
+	}
+	var expected lifecycle.Policy
+	if err := json.Unmarshal([]byte(args[0]), &expected); err != nil {
+		return nil, err
+	}
+	days, err := strconv.Atoi(args[2])
+	if err != nil {
+		return nil, err
+	}
+	at := slices.IndexFunc(keepKinds, func(k struct {
+		id, label, plural string
+		days              func(*lifecycle.Policy) *int
+	}) bool {
+		return k.id == args[1]
+	})
+	if at < 0 {
+		return nil, errors.New("choose what to keep")
+	}
+	next := expected
+	before := *keepKinds[at].days(&next)
+	*keepKinds[at].days(&next) = days
+	if days > 0 && (before == 0 || days < before) && len(args) == 3 {
+		plan, err := s.PreviewPolicy(ctx, time.Now(), next)
+		if err != nil {
+			return nil, err
+		}
+		if plan.Files > 0 {
+			return &workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "keep-review", Title: "Keep for " + keepLabel(days), Blocks: []uisnapshot.Block{{Lines: []string{
+				fmt.Sprintf("From now on, %s older than %s are deleted for good.", keepKinds[at].plural, keepLabel(days)),
+				fmt.Sprintf("%s (%s) would go today. Anything an ongoing goal or scheduled run still needs is kept.", countLabel(plan.Files, "file"), byteLabel(plan.Bytes))}}}},
+				Actions: []workapp.ControlAction{{Key: "Enter", Label: "Delete after " + keepLabel(days), Action: "keep", Args: append(slices.Clone(args), "reviewed")}}}, nil
+		}
+	}
+	return nil, s.SaveReviewedPolicy(next, expected)
+}
+func countLabel(count int, noun string) string {
+	if count == 1 {
+		return "1 " + noun
+	}
+	return strconv.Itoa(count) + " " + noun + "s"
+}
+
+// deleteChatsScreen says in plain words what "Delete chats and memory" removes.
+func deleteChatsScreen(p lifecycle.Plan) workapp.ControlScreen {
+	chats, memories := map[string]bool{}, 0
+	for _, item := range p.Items {
+		parts := strings.Split(filepath.ToSlash(item.Path), "/")
+		if len(parts) > 1 && parts[0] == "conversations" {
+			chats[parts[1]] = true
+		}
+		if !item.Directory && (parts[0] == "memory" || parts[0] == "knowledge" || parts[0] == "learnings") {
+			memories++
+		}
+	}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "delete-chats", Title: "Delete chats and memory", Blocks: []uisnapshot.Block{
+		{Title: "Goes", Lines: []string{countLabel(len(chats), "chat") + ", with their attachments and results", strings.Replace(countLabel(memories, "memory"), "memorys", "memories", 1) + " and saved skills"}}}}}
+	if len(p.Items) > 0 {
+		screen.Actions = []workapp.ControlAction{{Key: "Enter", Label: "Delete chats and memory", Action: "apply", Args: []string{p.ID}}}
+	}
+	return screen
 }
 func dataPlanScreen(p lifecycle.Plan) workapp.ControlScreen {
 	lines := []string{"Scope: " + p.Scope, fmt.Sprintf("Selected: %d files · %d folders · %s", p.Files, p.Folders, byteLabel(p.Bytes)), "Review ID: " + p.ID, "This review expires after one hour and is rejected if selected data changes."}
@@ -275,9 +365,9 @@ func byteLabel(bytes int64) string {
 		return strconv.FormatInt(bytes, 10) + " B"
 	}
 	if bytes < 1<<20 {
-		return fmt.Sprintf("%.1f KiB", float64(bytes)/1024)
+		return fmt.Sprintf("%.1f KB", float64(bytes)/1024)
 	}
-	return fmt.Sprintf("%.1f MiB", float64(bytes)/(1<<20))
+	return fmt.Sprintf("%.1f MB", float64(bytes)/(1<<20))
 }
 
 func restorePlanScreen(p lifecycle.RestorePlan) workapp.ControlScreen {
