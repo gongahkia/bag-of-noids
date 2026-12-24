@@ -329,7 +329,7 @@ func addNativeConnection(d connector.Descriptor) error {
 }
 
 func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
-	screen := workapp.ControlScreen{Location: id, Panel: uisnapshot.Panel{Kind: "connections", Title: "Connections", NoticeTone: "info", Subtitle: "Bring your accounts into the work you choose."}}
+	screen := workapp.ControlScreen{Location: id, Panel: uisnapshot.Panel{Kind: "connections", Title: "Connections", NoticeTone: "info"}}
 	status := c.signIn.Status()
 	if id == "" || id == "@advanced" {
 		_, settings, err := connectorSettings()
@@ -345,14 +345,14 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 			if err != nil {
 				detail = "Credential status unavailable"
 			}
-			screen.Actions = append(screen.Actions, workapp.ControlAction{Label: d.Name, Icon: d.Service(), Detail: connectionServiceLabel(d.Kind) + " · " + detail, Action: "select", Args: []string{d.ID}, Group: "Connected"})
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Label: d.Name, Icon: d.Service(), Detail: detail, Action: "select", Args: []string{d.ID}, Group: "Connected"})
 		}
 		if status.ID != "" && !status.Done {
 			screen.Panel.Notice = "A browser sign-in is waiting. Open its connection to continue or cancel."
 		}
 		screen.Actions = append(screen.Actions,
-			workapp.ControlAction{Key: "G", Label: "Use your subscription's Gmail and Calendar", Icon: "codex", Detail: "Through Codex's own connectors. No Google Cloud project, client ID or key.", Action: "use-subscription-google", Description: "Gmail and Google Calendar are reached through the coding subscription you are signed in to (connect them once in Codex with /plugins). Reads work at once; sending an email or changing an event still waits for your exact approval."},
-			workapp.ControlAction{Label: "Use Claude Code's Gmail and Calendar instead", Icon: "claude-code", Detail: "Through the claude.ai connectors your Claude Code sign-in has. Each read is one short Claude Code turn.", Action: "use-claude-google", Description: "Gmail and Google Calendar are reached through Claude Code's claude.ai connectors (connect them once at claude.ai, Settings → Connectors). Each read runs one locked-down Claude Code turn that may call only that tool; Noids uses the tool's own result. Sending or changing anything still waits for your exact approval."},
+			workapp.ControlAction{Key: "G", Label: "Use your subscription's Gmail and Calendar", Icon: "codex", Detail: "Through your Codex sign-in. Nothing to set up.", Action: "use-subscription-google", Description: "Gmail and Google Calendar are reached through the coding subscription you are signed in to (connect them once in Codex with /plugins). Reads work at once; sending an email or changing an event still waits for your exact approval."},
+			workapp.ControlAction{Label: "Use Claude Code's Gmail and Calendar instead", Icon: "claude-code", Detail: "Through your Claude Code sign-in. Nothing to set up.", Action: "use-claude-google", Description: "Gmail and Google Calendar are reached through Claude Code's claude.ai connectors (connect them once at claude.ai, Settings → Connectors). Each read runs one locked-down Claude Code turn that may call only that tool; Noids uses the tool's own result. Sending or changing anything still waits for your exact approval."},
 			workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 		screen.Actions = append(screen.Actions, serviceConnectionActions()...)
 		// Connected accounts first, then what can be added by kind of work;
@@ -442,7 +442,10 @@ func (c *connectionControls) screen(id string) (workapp.ControlScreen, error) {
 
 func nativeCredentialStatus(d connector.Descriptor, s auth.Store) (string, error) {
 	if d.Authentication == connector.AuthNone {
-		return "No sign-in required · access not checked", nil
+		if d.Kind == connector.KindSubscription {
+			return "Through your subscription", nil
+		}
+		return "No sign-in needed", nil
 	}
 	c, err := connectionCredential(s, d)
 	if err != nil {
@@ -457,7 +460,7 @@ func nativeCredentialStatus(d connector.Descriptor, s auth.Store) (string, error
 		}
 		return "Sign-in expired", nil
 	}
-	return "Credentials saved · access not checked", nil
+	return "Sign-in saved", nil
 }
 
 // Probe only the granted read surfaces, never write permissions. One successful
