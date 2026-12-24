@@ -1038,11 +1038,14 @@ test('recovery access stays disabled until an exact review and preparation requi
   assert.match(pane.element.textContent, /Nothing has been approved or repeated/);
 });
 
-test('workspace browsing is explicit and activity badges update without replacing focused chat rows', async () => {
+test('workspace opens the native folder window and activity badges update without replacing focused chat rows', async () => {
   const requests = [], selected = [];
-  const workspace = workspaceView({ source: '/notes', request: async value => { requests.push(value); return { source: value.path, parent: '/', folders: [{ name: 'Reading', path: '/notes/reading' }], changed: true }; }, selected: value => selected.push(value) });
-  document.body.replaceChildren(workspace.element); await workspace.load(); assert.equal(requests[0].op, 'workspace-browse');
-  [...workspace.element.querySelectorAll('button')].find(node => node.textContent === 'Use this folder').click(); await new Promise(resolve => setTimeout(resolve, 0)); assert.equal(requests.at(-1).op, 'workspace-select'); assert.equal(selected.length, 1);
+  let picked = '';
+  const workspace = workspaceView({ source: '/Users/sam/notes', request: async value => { requests.push(value); return value.op === 'folder-picker' ? { path: picked } : { source: value.path, changed: true }; }, selected: value => selected.push(value) });
+  document.body.replaceChildren(workspace.element); assert.match(workspace.element.textContent, /notes~\/notes/);
+  const choose = [...workspace.element.querySelectorAll('button')].find(node => node.textContent === 'Choose folder…'), settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  choose.click(); await settle(); assert.deepEqual(requests.map(value => value.op), ['folder-picker'], 'cancelling keeps the folder'); assert.equal(selected.length, 0);
+  picked = '/Users/sam/reading'; choose.click(); await settle(); assert.deepEqual(requests.at(-1), { op: 'workspace-select', path: picked }); assert.equal(selected.length, 1);
   const menu = chatMenu({ request: async () => ({ items: [{ id: 'one', title: 'Notes', selection: 'one' }, { id: 'two', title: 'Dinner', selection: 'two' }] }), open() {} });
   document.body.replaceChildren(menu.element); await menu.load('current'); menu.updateCurrent('one');
   const row = menu.element.querySelector('.chat-row'); row.focus();

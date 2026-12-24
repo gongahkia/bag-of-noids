@@ -912,13 +912,13 @@ async function navigate(route, memoryOptions) {
   showHistory(false);
   if (route === '/folders') {
     const context=snapshot.context,nav=await call({op:'file-navigation',context,action:'status'});
-    const view=workspaceView({source:nav.working,navigation:nav,request:body=>body.op==='workspace-select'?call({op:'file-navigation',context,action:'focus',path:body.path}):call({context,...body}),selected:()=>{dialog.close();input.focus()}});
-    openDetail('Working folder',view.element);await view.load();return;
+    const view=workspaceView({source:nav.working,navigation:nav,canChoose:!onPhone,request:body=>body.op==='workspace-select'?call({op:'file-navigation',context,action:'focus',path:body.path}):call({context,...body}),selected:()=>{dialog.close();input.focus()}});
+    openDetail('Working folder',view.element);return;
   }
   if (route === '/workspace') {
     const context = snapshot.context;
-    const view = workspaceView({ source: snapshot.state?.source, request: body => call({ context, ...body }), selected: () => dialog.close() });
-    openDetail('Workspace', view.element); await view.load(); return;
+    const view = workspaceView({ source: snapshot.state?.source, canChoose: !onPhone, request: body => call({ context, ...body }), selected: () => dialog.close() });
+    openDetail('Workspace', view.element); return;
   }
   if (['/settings', '/devices', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
   if (route === '/settings') {

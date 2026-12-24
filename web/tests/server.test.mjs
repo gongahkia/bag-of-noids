@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { get } from "node:http";
+import { dirname } from "node:path";
 import test from "node:test";
 import brands from "../../internal/branding/catalog.json" with { type: "json" };
 import { fixture } from "./fixture.mjs";
@@ -172,12 +173,15 @@ test("local browser keeps the Go owner and draft across reconnects, with exact f
     assert.equal((await act({ op: "draft", context: ready.context })).text, "Keep this draft while changing models.");
     await act({op:'navigate',context:ready.context,route:'/search'});
     const search = await live.until(s => s.state?.panel?.kind === 'search', 'web search management');
-    const row = search.state.panel.rows.findIndex(row => row.label === 'Choose search service');
-    assert.ok(row >= 0);
-    await act({op:'frame',context:ready.context,frame:{type:'panel',panel:{id:search.state.panel.id,action:'activate',row}}});
-    const form = await live.until(s => s.state?.panel?.kind === 'settings-form', 'search service choices');
-    assert.deepEqual(form.state.panel.rows[0].input.options.map(option => option.brand), ['tinyfish','exa','tavily','brave']);
-    assert.equal(form.state.panel.brand, undefined);
+    const services = search.state.panel.rows.filter(row => row.group === 'Search with');
+    assert.deepEqual(services.map(row => row.brand), ['tinyfish','exa','tavily','brave']);
+    assert.ok(services.every(row => row.input?.secret && !row.input.value), 'each service takes its key on the page');
+    const exa = search.state.panel.rows.findIndex(row => row.label === 'Exa');
+    await act({op:'frame',context:ready.context,frame:{type:'panel',panel:{id:search.state.panel.id,action:'activate',row:exa,fields:{[exa]:'fixture-search-key'}}}});
+    const chosen = await live.until(s => s.state?.panel?.rows?.find(row => row.label === 'Exa')?.state === 'on', 'search service chosen in place');
+    assert.equal(chosen.state.panel.kind, 'search');
+    assert.ok(chosen.state.panel.rows.some(row => row.label === 'Remove Exa key'));
+    assert.doesNotMatch(JSON.stringify(chosen), /fixture-search-key/);
   } finally {
     live?.close();
     await app.close();
@@ -526,17 +530,17 @@ test('workspace selection confirms canonical folders without moving existing dra
   try {
     const initial = await live.until(s => s.connection === 'connected', 'connection'), context = initial.context;
     await action({ op: 'save', context, text: 'Keep my original draft' });
-    assert.equal((await action({ op: 'workspace-browse', context, path: 'relative' })).status, 400);
-    const folders = await action({ op: 'workspace-browse', context, path: app.seededChats[0].source_path });
-    assert.equal(folders.status, 200);
-    assert.equal((await action({ op: 'workspace-select', context, path: folders.value.source })).value.changed, false);
-    const changed = await action({ op: 'workspace-select', context, path: folders.value.parent });
+    assert.equal((await action({ op: 'workspace-select', context, path: 'relative' })).status, 400);
+    assert.equal((await action({ op: 'folder-picker', context, path: 'relative' })).status, 400);
+    const source = realpathSync(app.seededChats[0].source_path), parent = dirname(source);
+    assert.equal((await action({ op: 'workspace-select', context, path: source })).value.changed, false);
+    const changed = await action({ op: 'workspace-select', context, path: parent });
     assert.equal(changed.status, 200); assert.equal(changed.value.changed, true);
     const next = await live.until(s => s.context !== context && !s.switching, 'new workspace owner');
     // The app keeps the resolved folder; macOS temp folders are /var links to /private/var.
-    assert.equal(next.state.source, realpathSync(folders.value.parent));
+    assert.equal(next.state.source, realpathSync(parent));
     assert.equal((await action({ op: 'draft', context: next.context })).value.text, '');
-    assert.equal((await action({ op: 'workspace-select', context, path: folders.value.source })).status, 409);
+    assert.equal((await action({ op: 'workspace-select', context, path: source })).status, 409);
     const chats = await action({ op: 'chats', context: next.context }); const original = chats.value.items.find(item => item.id === initial.state.conversation_id);
     await action({ op: 'open-chat', context: next.context, selection: original.selection });
     const back = await live.until(s => s.state?.conversation_id === initial.state.conversation_id && !s.switching, 'original chat');

@@ -3,7 +3,7 @@ import { responseReferences, selectedResponse, quoteResponse, checkQuote } from 
 import { chatControl } from './public/chat-controls.mjs';
 import { validResponseQuote, quotedRequest } from "../app-host/src/response-reference.mjs";
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, readFile, readdir, stat } from "node:fs/promises";
+import { appendFile, readFile, stat } from "node:fs/promises";
 import { statSync, watch } from "node:fs";
 import { dirname, join, isAbsolute, resolve, basename } from 'node:path';
 import { createServer } from "node:http";
@@ -44,6 +44,7 @@ import { secretStore } from './secrets.mjs';
 import { credentialStore } from './credentials.mjs';
 import { codingClis } from './coding-clis.mjs';
 import { whisperInstaller } from './whisper-install.mjs';
+import { folderPicker } from './folder-picker.mjs';
 import { runSetup, setupChecklist } from './setup-checklist.mjs';
 import { announceReview, desktopNotify, notificationProfile, openNotification, registerNotificationHost, retainedUpdate } from './notifications.mjs';
 
@@ -303,6 +304,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const credentials = options.credentials || credentialStore(options.env ?? process.env);
   void credentials.load().catch(() => {});
   const clis = options.codingClis || codingClis({ env: options.env ?? process.env });
+  const picker = options.folderPicker || folderPicker();
   const whisper = options.whisperInstaller || whisperInstaller({ env: options.env ?? process.env });
   // The setup checklist raises the next missing setup step as a follow-up.
   // Tests that supply their own overview get it only by passing `setup`.
@@ -826,7 +828,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         await corrections.begin(body, context); broadcast(); return draft();
       case 'cancel-correction':
         corrections.cancel(body.correction); broadcast(); return draft();
-      case 'workspace-browse':
+      case 'folder-picker':
+        host.mutable();
+        if (typeof body.path !== 'string' || !isAbsolute(body.path) || Buffer.byteLength(body.path) > 8192 || /[\x00-\x1f\x7f]/.test(body.path)) throw new RequestError(400, 'Choose an absolute folder path.');
+        return picker.choose(body.path);
       case 'workspace-select': {
         host.mutable();
         if (typeof body.path !== 'string' || !isAbsolute(body.path) || Buffer.byteLength(body.path) > 8192 || /[\x00-\x1f\x7f]/.test(body.path)) throw new RequestError(400, 'Choose an absolute folder path.');
@@ -835,12 +840,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         requireContext(context);
         if (owner !== host.backend || result.conversation_id !== owner.state.conversation_id) throw new RequestError(409, 'The workspace owner changed. Choose the folder again.');
         if (result.error || !isAbsolute(result.source || '')) throw new RequestError(409, result.error || 'The folder could not be verified.');
-        if (op === 'workspace-select') {
-          if (result.new) await host.sessions.open({ new: true, source: result.source });
-          return { source: result.source, changed: result.new };
-        }
-        const entries = (await readdir(result.source, { withFileTypes: true })).filter(entry => entry.isDirectory() && !entry.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
-        return { source: result.source, parent: dirname(result.source), folders: entries.slice(0, 200).map(entry => ({ name: entry.name, path: join(result.source, entry.name) })), truncated: entries.length > 200 };
+        if (result.new) await host.sessions.open({ new: true, source: result.source });
+        return { source: result.source, changed: result.new };
       }
       case 'file-preview':
         return localFilePreview(host, body);
@@ -1245,7 +1246,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'whisper-install', 'setup', 'credentials', 'factory-reset']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'whisper-install', 'folder-picker', 'setup', 'credentials', 'factory-reset']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its
