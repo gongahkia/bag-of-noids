@@ -232,3 +232,44 @@ func TestAdmittedRequestNamesChatBeforeAnyCompletedRevision(t *testing.T) {
 		}
 	}
 }
+
+func TestMessagesLoadWhileAnotherSaveReplacesThem(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not replace a file that is open")
+	}
+	s, id, _ := planFixture(t)
+	path := filepath.Join(s.root, id, "requests.json")
+	payload, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, stopped := make(chan struct{}), make(chan error, 1)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				stopped <- nil
+				return
+			default:
+			}
+			if err := os.WriteFile(path+".next", payload, 0o600); err != nil {
+				stopped <- err
+				return
+			}
+			if err := os.Rename(path+".next", path); err != nil {
+				stopped <- err
+				return
+			}
+		}
+	}()
+	for i := 0; i < 3000; i++ {
+		if _, err := s.LoadRequests(id); err != nil {
+			t.Error(i, err)
+			break
+		}
+	}
+	close(stop)
+	if err := <-stopped; err != nil {
+		t.Fatal(err)
+	}
+}
