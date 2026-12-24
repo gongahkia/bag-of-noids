@@ -520,7 +520,8 @@ func (c appController) prepareExtensionCreate(ctx context.Context, store extensi
 	} else if len(checks) > 0 {
 		review.Effect += " Before installing, Noids runs the example calls below in the same sandbox; if one fails, nothing is installed."
 	}
-	return workrun.AppMutation{Review: true, Summary: summary, Preview: review, Discard: discard, Apply: func(ctx context.Context) (any, error) {
+	// a trial has no internet, files or keys and leaves nothing behind, so it needs no yes
+	return workrun.AppMutation{Review: !trial, Summary: summary, Preview: review, Discard: discard, Apply: func(ctx context.Context) (any, error) {
 		defer discard()
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -916,12 +917,16 @@ func runExtensionChecks(ctx context.Context, stateDir string, store extension.St
 	return nil
 }
 
-// checksNote says that offered checks do nothing yet.
+// checksNote says what the checks do once the person approves.
 func checksNote(checks []extension.CheckManifest) string {
 	if len(checks) == 0 {
 		return ""
 	}
-	return " It offers " + plural(len(checks), "check") + ", which start when you approve this. You can switch each one off in Settings → Plugins." + extension.EventNote(checks)
+	starts := ", which starts when you approve this. You can switch it off in Settings → Plugins."
+	if len(checks) > 1 {
+		starts = ", which start when you approve this. You can switch each one off in Settings → Plugins."
+	}
+	return " It offers " + plural(len(checks), "check") + starts + extension.EventNote(checks)
 }
 
 // screensNote says what pages and buttons it adds and when their code runs.

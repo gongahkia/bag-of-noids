@@ -198,13 +198,13 @@ setup proposals for that turn, including a renamed proposal. A fresh user
 request gets a fresh decision.
 
 For a dry run, propose `trial` with the complete candidate source and
-one to three example calls per tool. This operation requires explicit
-review. It runs offline in the sandbox, uses an empty working directory
+one to three example calls per tool. This needs no
+review, since it cannot reach anything: it runs offline in the sandbox, uses an empty working directory
 and discards the draft and temporary private storage. It cannot replace
 an installed version or grant future access. A separate create or update
 review is needed to install. Prefer `expect_exact` for the entire content
 string. The older `expect` checks a substring. A mismatch or schema
-error requires a corrected draft and new review. A failed comparison
+error requires a corrected draft. A failed comparison
 identifies the example without echoing its input or expected and actual
 output values into the error.
 

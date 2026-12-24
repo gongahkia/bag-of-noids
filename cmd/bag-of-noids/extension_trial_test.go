@@ -78,8 +78,8 @@ print(json.dumps({"content": json.dumps(` + result + `)}))
 	apply := func(change workrun.AppChange) ExtensionSetupReview {
 		t.Helper()
 		m := must(c.Prepare(t.Context(), change))
-		if !m.Review {
-			t.Fatal("missing review")
+		if m.Review == strings.Contains(string(change.Value), `"action":"trial"`) { // only installing needs a yes
+			t.Fatal("wrong review", m.Review)
 		}
 		if _, err := m.Apply(t.Context()); err != nil {
 			t.Fatal(err)
