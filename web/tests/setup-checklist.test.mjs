@@ -71,10 +71,11 @@ test('a dismissed setup step stays away while it is unchanged, and comes first o
 });
 
 test('signing in with ChatGPT gives a model to someone who has none, once', async () => {
-  let signing = false, signed = false, model = false; const reads = [];
+  let signing = false, signed = false, model = false, told = 0; const reads = [];
   const checklist = setupChecklist({
     clis: { list: async () => [{ kind: 'codex', name: 'Codex', installed: true, signed_in: signed, signing_in: signing }] },
     read: async args => { reads.push(args[0]); if (args[0] === 'use-codex') model = true; return { subscription_google: false, daily_brief: false, model }; },
+    gotModel: () => { told++; },
   });
   signing = true;
   assert.equal((await checklist.items())[0].title, 'Finish signing in');
@@ -83,4 +84,5 @@ test('signing in with ChatGPT gives a model to someone who has none, once', asyn
   assert.equal((await checklist.items())[0].id, 'setup:google');
   await checklist.items();
   assert.deepEqual(reads, ['check', 'use-codex', 'check', 'check']);
+  assert.equal(told, 1, 'the open chat hears about its model once');
 });

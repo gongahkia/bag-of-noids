@@ -307,6 +307,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const desktopNotifications = async action => JSON.parse((await helper(host.binary, ["desktop-notifications", action], { maxBytes: 4096,
     env: { ...host.env, BAG_OF_NOIDS_INTERNAL_COMMANDS: "1", BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot } })).toString("utf8"));
   const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args),
+    // The open chat reads its model again, so its box works without a reload.
+    gotModel: async () => { await host.backend.refreshPreferences(); broadcast(); },
     notifications: async () => ({ desktop: !!(await desktopNotifications('status')).enabled, phones: (await phone.pushTargets()).length }) }));
   // Follow-up outcomes go to the state folder's scorecard.jsonl, which the
   // Go scorecard topic reads ("how have you been doing this week?").

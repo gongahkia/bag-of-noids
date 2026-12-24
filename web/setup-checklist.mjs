@@ -32,7 +32,7 @@ export function runSetup(host, args) {
 // notifications(): { desktop, phones } — whether this computer shows
 // notifications and how many paired phones can receive them. Without it the
 // notifications step is not raised.
-export function setupChecklist({ clis, read, notifications, now = () => Date.now() }) {
+export function setupChecklist({ clis, read, notifications, now = () => Date.now(), gotModel = () => {} }) {
   let google, googleAt = -Infinity, modelled = false;
   return {
     // After a setup change, read Gmail and Calendar again on the next check.
@@ -54,7 +54,7 @@ export function setupChecklist({ clis, read, notifications, now = () => Date.now
       // Signing in is enough: someone who has no model yet gets their plan's.
       if (tools.some(tool => tool.kind === 'codex' && tool.signed_in) && !modelled) {
         const first = await read(['check', '--json']).catch(() => undefined);
-        if (first?.model === false) await read(['use-codex']).catch(() => {});
+        if (first?.model === false) await read(['use-codex']).then(() => gotModel()).catch(() => {});
         modelled = first !== undefined;
       }
       const fresh = now() - googleAt >= GOOGLE_EVERY;
