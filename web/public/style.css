@@ -1210,6 +1210,7 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .settings-panel > .hint:first-child { margin-top: 0; }
 .settings-view > .settings-permanent { margin-top: 1.6rem; }
 .settings-group .view-link > .settings-trail { display: inline-flex; align-items: center; gap: .6rem; flex: none; }
+.settings-row .settings-trail > .settings-value { max-width: min(18rem, 42vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #detail-body .settings-fold { margin: .8rem .25rem 0; }
 #detail-body .settings-fold > small { white-space: pre-wrap; }
 .settings-tools { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: -.5rem; }
@@ -1509,6 +1510,15 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .has-sidebar .history #history-toggle { width: 2.5rem; margin-bottom: .6rem; background: transparent; }
 .sidebar-arrow { transform-box: view-box; transform-origin: 15px 12px; transition: transform 260ms cubic-bezier(.2,0,0,1); }
 .sidebar-open .sidebar-arrow { transform: rotate(180deg); }
+/* The same menu on a phone or narrow window: it slides in over the chat. */
+body:not(.has-sidebar) .history { position: fixed; inset: 0 auto 0 0; width: min(17rem, 82vw); height: 100dvh; max-height: none; margin: 0; padding: calc(.9rem + env(safe-area-inset-top)) .6rem .9rem; border: 0; border-radius: 0; background: var(--wash); box-shadow: 0 0 2.5rem #0000001f; translate: -100% 0; transition: translate 240ms cubic-bezier(.2,0,0,1), opacity 140ms ease-out, display 240ms allow-discrete, overlay 240ms allow-discrete; }
+body:not(.has-sidebar) .history:popover-open { translate: 0 0; }
+@starting-style { body:not(.has-sidebar) .history:popover-open { translate: -100% 0; opacity: 1; } }
+body:not(.has-sidebar) .history::backdrop { background: #0000002e; }
+body:not(.has-sidebar) .history-settings { display: grid; gap: .15rem; }
+body:not(.has-sidebar) .history button { display: flex; align-items: center; justify-content: flex-start; gap: .8rem; width: 100%; min-height: 2.75rem; padding: 0 .75rem; border-radius: .45rem; color: #37352f; font-size: .95rem; }
+body:not(.has-sidebar) .history button svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { body:not(.has-sidebar) .history { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .has-sidebar, .has-sidebar .history, .noid-perch, .sidebar-arrow { transition: none; } }
 
 /* Pages with their own words (settings-pages.mjs): a text saved in place, and

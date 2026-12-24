@@ -1,6 +1,6 @@
 // The menu is a sidebar at the left of a wide window: a strip of icons that opens
 // to show their names. A narrow window (a phone, the browser's side panel) has no
-// room for it, so there the same menu stays a small popup behind the menu button.
+// room for it, so there the same menu slides in from the left when asked for.
 import { setIcon } from './icons.mjs';
 
 const KEPT = 'noids.sidebar.open';
@@ -20,7 +20,6 @@ export function sidebar({ menu, toggle, doc = document, storage = globalThis.loc
     if (wide.matches) {
       if (menu.matches(':popover-open')) menu.hidePopover();
       menu.removeAttribute('popover'); toggle.removeAttribute('popovertarget');
-      menu.inert = false; menu.style.removeProperty('height');
       toggle.innerHTML = PANEL; menu.prepend(toggle);
     } else {
       menu.setAttribute('popover', 'auto'); toggle.setAttribute('popovertarget', menu.id);

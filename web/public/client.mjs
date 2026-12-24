@@ -72,7 +72,6 @@ const composer = richComposer(input);
 const messageHint = () => { input.placeholder = nextHint.text() || (snapshot?.state?.primary !== false ? 'Message something…' : 'Reply about this task…'); composer.update(); };
 const nextHint = nextMessage({ input, box: composer.view.dom, shown: () => messageHint(), ask: async (context, reply) => (await call({ op: 'suggest-next', context, reply })).text });
 export const composerCaret = () => composer.caret();
-animateSurfaceHeight($('history'));
 const side = sidebar({ menu: $('history'), toggle: $('history-toggle') });
 animateSurfaceHeight(dialog);
 const detailMotion = viewTransition(detail);
