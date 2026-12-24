@@ -25,9 +25,9 @@ async function request(path, body, signal) {
 
 function render(phase, message = '') {
   popup.dataset.phase = phase;
-  phaseLabel.textContent = ({ connecting: 'Connecting…', starting: 'Opening microphone…', recording: 'Listening',
-    transcribing: 'Transcribing…', sending: 'Sending…', waiting: 'Working…', speaking: 'Speaking', idle: 'Voice ended',
-    review: 'Review in Bag of Noids', issue: 'Voice paused' })[phase];
+  phaseLabel.textContent = ({ connecting: 'Connecting…', starting: 'Turning on the microphone…', recording: 'Listening',
+    transcribing: 'Writing it down…', sending: 'Sending…', waiting: 'Working…', speaking: 'Speaking', idle: 'Voice ended',
+    review: 'Needs you in the chat', issue: 'Voice paused' })[phase];
   detail.textContent = message;
   detail.hidden = !message;
   native?.postMessage(message ? 'expand' : 'compact');
@@ -106,13 +106,13 @@ async function start(current) {
     const status = await request('/api/voice', { action: 'status', context: current.context });
     if (session !== current || current.context !== state.context || !state.connected) return;
     if (status.preferences?.realtime) {
-      if (!status.preferences.enabled || !status.realtime?.ready) throw new Error(status.realtime?.issue || 'Enable live voice in Models → Voice.');
+      if (!status.preferences.enabled || !status.realtime?.ready) throw new Error(status.realtime?.issue || 'Turn on live voice in Settings → Voice.');
       if (!realtimeVoiceAvailable()) throw new Error('Live voice capture or playback is unavailable in this window.');
       void realtime.update(state);
       await realtime.listen(status.route);
       return;
     }
-    if (!status.ready) throw new Error(status.issue || 'Set up transcription in Bag of Noids → Settings → Voice.');
+    if (!status.ready) throw new Error(status.issue || 'Set up voice in Settings → Voice.');
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !window.speechSynthesis) {
       throw new Error('Voice capture or playback is unavailable in this window.');
     }
