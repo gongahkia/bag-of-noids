@@ -215,7 +215,7 @@ test('A plugin from a friend shows what it does and its code before Add', () => 
   byText(list, 'Look at Tides').click();
   const look = basketPage({ kind: 'basket', title: 'Tides', subtitle: 'Ana sent you this plugin.', blocks: [{ title: 'What it does', lines: ['Shows the tide.', 'Any website.'] }, { title: 'tools/tide.sh', lines: ['#!/bin/sh', 'echo <b>high</b>'] }],
     rows: [{ label: 'Everyone' }, { label: 'Add plugin' }, { label: 'No thanks' }] }, run);
-  assert.match(look.textContent, /Shows the tide\.Any website\./);
+  assert.match(look.textContent, /What it doesShows the tide\.What it can reachAny website\.Its files/);
   assert.equal(look.querySelector('details pre').textContent, '#!/bin/sh\necho <b>high</b>');
   byText(look, 'Add plugin').click(); byText(look, 'No thanks').click();
   const friend = basketPage({ kind: 'basket', title: 'Ben', rows: [{ label: 'Everyone' }, { group: 'Send a plugin', identity: 'tides', label: 'Send Tides', detail: 'Shows the tide.' }, { label: 'Ask a question' }, { label: 'Remove from basket' }] }, run);

@@ -314,7 +314,8 @@ export function basketPage(panel, run) {
   const no = back && one('No thanks');
   if (no) { // a plugin a friend sent
     const [about, ...files] = panel.blocks || [];
-    if (about) settingsSection(root, about.title, about.lines.filter(Boolean).map(line => element('p', line, 'hint')));
+    if (about) settingsSection(root, '', [settingsRow({ title: 'What it does', detail: about.lines[0] }), settingsRow({ title: 'What it can reach', detail: about.lines[1]?.trim() })]);
+    if (files.length) root.append(element('h3', 'Its files'));
     for (const file of files) {
       const fold = element('details', undefined, 'settings-more settings-fold');
       fold.append(element('summary', file.title), element('pre', file.lines.join('\n'), 'settings-code'));
