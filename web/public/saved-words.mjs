@@ -8,12 +8,12 @@ export function wordsBox({ label, value = '', limit, readOnly = false, rows = 1,
   box.value = value; box.rows = rows; box.readOnly = readOnly; box.dataset.words = label; box.dataset.saved = value;
   if (limit) box.maxLength = limit;
   box.setAttribute('aria-label', label);
-  box.addEventListener('change', () => { if (box.value !== box.dataset.saved) save(box.value); });
+  box.addEventListener('change', () => { delete box.dataset.retry; if (box.value !== box.dataset.saved) save(box.value); });
   return box;
 }
 
 export function savedWords({ panel, busy, run }) {
-  let send, timer;
+  let send, timer, tried;
   const later = () => { clearTimeout(timer); timer = setTimeout(() => busy() ? later() : void run(settle), 250); };
   async function settle() {
     if (!send) return;
@@ -29,13 +29,22 @@ export function savedWords({ panel, busy, run }) {
   }
   return {
     waiting: () => !!send, settle,
-    hold(next) { send = next; later(); },
+    hold(next, words) { send = next; tried = words && { ...words, title: panel()?.title }; later(); },
     // The row an action was meant for, on the page as it is after the save.
     async place(from, row) {
       await settle();
       const next = panel(), at = row === undefined ? undefined : next?.rows?.findIndex(item => item.label === from.rows[row].label);
       if (!next || next.title !== from.title || at === -1) throw Error('This view changed. Review it and try again.');
       return { id: next.id, ...(at === undefined ? {} : { row: at }) };
+    },
+    // Words whose save failed stay in their box, ready to try again, until the
+    // saved text changes or another page opens.
+    restore() {
+      const page = panel();
+      if (!tried || /^Working/.test(page?.notice || '') && page.title !== tried.title) return;
+      const box = page?.title === tried.title && [...document.querySelectorAll('textarea[data-words]')].find(item => item.dataset.words === tried.label);
+      if (!box || box.dataset.saved !== tried.was) { tried = undefined; return; }
+      box.value = tried.text; box.dataset.retry = 'true';
     },
     // A page drawn again keeps what is being typed.
     keep() {

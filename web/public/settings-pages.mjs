@@ -367,10 +367,10 @@ export function noidsPage(panel, run, { say, compose } = {}) {
   const about = settingsSection(root, 'About', take(row => row.group === 'About').map(row => settingsRow({ title: row.label, detail: row.detail, run: () => run(row), label: row.label })));
   if (look?.input) {
     const text = element('span', undefined, 'settings-text'), row = element('div', undefined, 'view-link settings-row settings-static');
-    // Other words draw it again as that; the button tries its job once more.
+    // Other words draw it again as that; the button tries its job, or words that failed, once more.
     const box = wordsBox({ label: look.label, value: look.input.value, limit: 200, rows: 2, save: value => say(look, value) });
     text.append(element('strong', look.label), box);
-    row.append(text, rowAction(drawing ? 'Drawing…' : 'Draw again', 'Draw it again', () => { if (box.value === box.dataset.saved) say(look, box.value, true); }));
+    row.append(text, rowAction(drawing ? 'Drawing…' : 'Draw again', 'Draw it again', () => { if (box.value === box.dataset.saved || box.dataset.retry) say(look, box.value, true); }));
     about.append(row);
   }
   const remove = one('Remove noid');

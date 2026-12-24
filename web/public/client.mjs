@@ -1244,7 +1244,7 @@ function renderPanel(panel) {
   panelKey = key;
   panelMode = true;
   const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing, words, compose });
-  const typed = words.keep(); showDetail(title, ...nodes); typed();
+  const typed = words.keep(); showDetail(title, ...nodes); words.restore(); typed();
   if (panel.brand) $("detail-title").prepend(brandIcon(panel.brand, "link"));
   $('back-detail').hidden = false; $('back-detail').title = panel.back_label || 'Back';
   $('back-detail').onclick = () => void execute(() => panel.kind === 'memory' ? navigate('/memory') : act('key', {}, 'esc'));

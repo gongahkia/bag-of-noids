@@ -115,7 +115,7 @@ export function panelNodes(panel, deps) {
   const send = (action, rest = {}, key) => frame({ type: "panel", ...(key ? { key } : {}), panel: { id, action, ...rest } }, context);
   const act = async (action, rest = {}, key) => send(action, words?.waiting() ? { ...rest, ...await words.place(panel, rest.row) } : rest, key);
   // Text saved on the page goes after a moment, so a button pressed right after typing still works.
-  const say = (row, text, now) => { const save = () => send('activate', { row: row.index, fields: { [row.index]: text } }); if (now || !words) void execute(save); else words.hold(save); };
+  const say = (row, text, now) => { const save = () => send('activate', { row: row.index, fields: { [row.index]: text } }); if (now || !words) void execute(save); else words.hold(save, { label: row.label, text, was: row.input?.value ?? '' }); };
   if (panel.subtitle) nodes.push(element("p", panel.subtitle, "hint"));
   if (panel.notice) nodes.push(element("p", panel.notice, "hint"));
   if (panel.summary?.length) {
