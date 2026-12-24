@@ -197,7 +197,11 @@ export function richComposer(input) {
       view.dispatch({ effects: setCitation.of(node ? { node, position: Math.min(position, view.state.doc.length) } : null) });
     },
     citationPosition() { return view.state.field(citation)?.position; },
-    reset() { dictationText = null; parent.classList.remove('dictating'); view.setState(EditorState.create({ doc: input.value, extensions })); accessKey = undefined; },
+    // A chat's draft can arrive after typing began: the same text keeps its caret.
+    reset() {
+      const kept = input.value === view.state.doc.toString() ? { selection: view.state.selection } : {};
+      dictationText = null; parent.classList.remove('dictating'); view.setState(EditorState.create({ doc: input.value, ...kept, extensions })); accessKey = undefined;
+    },
     update,
     preview(text) {
       if (dictationText === text) return;

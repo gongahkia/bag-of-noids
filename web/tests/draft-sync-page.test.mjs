@@ -146,3 +146,17 @@ test('the message being replied to shows on both devices, and removing it clears
   assert.equal(await text(phone), 'Which dates work?');
   assert.deepEqual(errors, []);
 });
+
+test('typing before the draft has loaded keeps the caret where it is', options, async t => {
+  const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' }); t.after(() => app.close());
+  const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
+  const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--no-first-run'] }); t.after(() => browser.close());
+  const page = await browser.newPage(); let release, asked; const held = new Promise(resolve => { release = resolve; }), waiting = new Promise(resolve => { asked = resolve; });
+  await page.route('**/api/action', async route => { if (route.request().postDataJSON()?.op === 'draft') { asked(); await held; } await route.continue(); });
+  await page.goto(app.url); await waiting; await ready(page);
+  await page.locator('.rich-composer').click(); await page.keyboard.type('Remind Sam');
+  const saved = page.waitForResponse(response => response.request().postDataJSON?.()?.op === 'save');
+  release(); await saved;
+  await page.keyboard.type(' about Friday');
+  await until(page, 'Remind Sam about Friday');
+});
