@@ -1,7 +1,7 @@
-// The window for a noid: a large live preview and its name. The noid turns into
-// what it is called. Saying what it is instead is done in the chat. Pressing the preview shows its next mood. Used by the app
-// and the browser extension's side panel, so it brings its own small stylesheet.
-import { DEFAULT_LOOK, MOODS, MOOD_LABELS, NAME_LENGTH, normalLook } from './noid-look.mjs';
+// The window for a noid: its name, as the title, over a large live preview. The
+// noid turns into what it is called. Saying what it is instead is done in the
+// chat. Used by the app and the browser extension's side panel, so it brings its own small stylesheet.
+import { DEFAULT_LOOK, NAME_LENGTH, normalLook } from './noid-look.mjs';
 import { mountNoid, noidElement } from './noid.mjs';
 
 const STYLE = `
@@ -10,12 +10,12 @@ const STYLE = `
 .noid-dialog::backdrop { background: rgba(30, 28, 40, .32); }
 .noid-dialog form { display: grid; gap: .9rem; padding: 1.1rem 1.2rem 1.2rem; margin: 0; }
 .noid-dialog header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.noid-dialog h2 { margin: 0; font-size: 1.05rem; }
-.noid-dialog .noid-stage { display: grid; justify-items: center; gap: .2rem; width: 100%; padding: .8rem; border: 0; border-radius: .9rem; cursor: pointer; font: inherit; color: var(--muted, #706f6b); background: var(--wash, #f7f7f5); }
+.noid-dialog .noid-title { flex: 1; min-width: 0; margin: 0; padding: .4rem .7rem; border: 1px solid var(--line, #ddd); border-radius: .6rem; font: inherit; font-size: 1.05rem; font-weight: 700; color: inherit; background: transparent; }
+.noid-dialog .noid-title:focus { outline: 2px solid var(--accent, currentColor); outline-offset: 1px; }
+.noid-dialog .noid-stage { display: grid; justify-items: center; gap: .2rem; padding: .8rem; border-radius: .9rem; color: var(--muted, #706f6b); background: var(--wash, #f7f7f5); }
 .noid-dialog .noid-stage svg { width: 12rem; height: 12rem; }
 .noid-dialog .noid-stage span { font-size: .82rem; }
-.noid-dialog .noid-name-field { display: grid; gap: .35rem; font-size: .82rem; color: var(--muted, #706f6b); }
-.noid-dialog .noid-name-field input { font: inherit; font-size: .95rem; color: inherit; padding: .5rem .75rem; border-radius: .6rem; border: 1px solid var(--line, #ddd); background: var(--paper, #fff); }
+.noid-dialog .noid-stage span:empty { display: none; }
 .noid-dialog .noid-tool { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: .6rem; cursor: pointer; font: inherit; font-size: .85rem;
   border: 1px solid var(--line, #ddd); background: var(--wash, #f7f7f5); color: inherit; }
 .noid-dialog .noid-tool svg { width: 1.1rem; height: 1.1rem; }
@@ -41,25 +41,25 @@ const make = (doc, tag, props = {}, ...children) => { const node = Object.assign
 // last saved look, or undefined if nothing was saved.
 export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = globalThis.document, motion = true }) {
   if (!doc.getElementById('noid-dialog-style')) doc.head.append(make(doc, 'style', { id: 'noid-dialog-style', textContent: STYLE }));
-  let chosen = normalLook(look), mood = 'idle';
+  let chosen = normalLook(look);
   const dialog = make(doc, 'dialog', { className: 'noid-dialog' });
-  dialog.setAttribute('aria-labelledby', 'noid-dialog-title');
-  const svg = noidElement(doc), caption = make(doc, 'span', { textContent: MOOD_LABELS[mood] });
-  const stage = make(doc, 'button', { type: 'button', className: 'noid-stage', title: 'Show the next mood' }, svg, caption);
+  dialog.setAttribute('aria-label', title);
+  const svg = noidElement(doc), caption = make(doc, 'span');
+  const stage = make(doc, 'div', { className: 'noid-stage' }, svg, caption);
   const preview = mountNoid(svg, { look: chosen, motion, weight: 3.4 });
   const issue = make(doc, 'p', { className: 'noid-issue' });
   issue.setAttribute('role', 'alert');
-  const nameField = make(doc, 'input', { type: 'text', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
-  // Under the preview: its mood, or that it is being drawn.
+  const nameField = make(doc, 'input', { type: 'text', className: 'noid-title', value: chosen.name, maxLength: NAME_LENGTH, placeholder: DEFAULT_LOOK.name, autocomplete: 'off' });
+  nameField.setAttribute('aria-label', 'Name');
+  // Under the preview, only while a new line is being drawn or if that failed.
   let drawing = '';
-  const explain = () => { caption.textContent = drawing === 'drawing' ? 'Turning into it…' : drawing === 'failed' ? 'It could not be drawn just now' : MOOD_LABELS[mood]; };
+  const explain = () => { caption.textContent = drawing === 'drawing' ? 'Turning into it…' : drawing === 'failed' ? 'It could not be drawn just now' : ''; };
   caption.setAttribute('aria-live', 'polite');
   const tool = (label, innerHTML) => { const node = make(doc, 'button', { type: 'button', className: 'noid-tool', title: label, innerHTML }); node.setAttribute('aria-label', label); return node; };
-  const closeButton = tool('Close', CLOSE);
+  const closeButton = tool('Close', CLOSE); closeButton.autofocus = true; // so a phone's keyboard waits for a tap on the name
   const form = make(doc, 'form', { method: 'dialog' },
-    make(doc, 'header', {}, make(doc, 'h2', { id: 'noid-dialog-title', textContent: title }), closeButton),
+    make(doc, 'header', {}, nameField, closeButton),
     stage,
-    make(doc, 'label', { className: 'noid-name-field' }, 'Name', nameField),
     issue);
   dialog.append(form);
   doc.body.append(dialog);
@@ -93,7 +93,6 @@ export function openNoidDialog({ look, save, watch, title = 'Your noid', doc = g
       chosen = normalLook({ ...next, ...words() });
       preview.setLook(chosen); drawing = status; explain();
     });
-    stage.addEventListener('click', () => { mood = MOODS[(MOODS.indexOf(mood) + 1) % MOODS.length]; explain(); preview.setMood(mood); preview.nudge(.5); });
     // Enter in the field is done with it rather than closing the window.
     form.addEventListener('submit', event => { event.preventDefault(); void settle(); });
     let closing = false;

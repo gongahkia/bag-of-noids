@@ -8,8 +8,8 @@ out what the app is doing.
 ## Yours becomes what you call it
 
 The noid over the chat turns into whatever its name brings to mind: call it
-Breadsworth and it becomes a loaf. Clicking it opens **Your noid**, where it can be
-renamed. In the chat a person can also say outright what it is ("a red fox");
+Breadsworth and it becomes a loaf. Clicking it opens a live preview with the name at the
+top, where it can be changed. In the chat a person can also say outright what it is ("a red fox");
 that wins until they rename it. It takes the shape of the thing: a loaf is
 loaf-shaped, and only something round is round.
 
@@ -27,8 +27,6 @@ and when someone asks for more in the chat, the chat says it cannot be done
 (`ownLook` and `lookFixed` in `cmd/bag-of-noids/work_noid_line.go`). The noids a
 person makes are drawn from their purpose; name, purpose and instructions can
 be changed.
-
-**Your noid** also has a live preview. Pressing it shows the next mood.
 
 ## Which line a noid gets
 
