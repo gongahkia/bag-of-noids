@@ -463,7 +463,7 @@ function pairedRows(root, take, run, group, yes, no, glyph) {
 export function basketPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const back = one('Everyone');
-  const root = page(panel, [tool(back || one('Refresh'), run)]);
+  const root = page(panel, [back ? undefined : tool(one('Refresh'), run)]);
   const no = back && one('No thanks');
   if (no) { // a plugin a friend sent
     const [about, ...files] = panel.blocks || [];
@@ -494,7 +494,7 @@ export function basketPage(panel, run) {
       answer.append(...block.lines.map(line => element('small', line)));
       return settingsRow({ glyph: 'message-circle', title: block.title, detail: answer });
     });
-    settingsSection(root, 'What you asked', [...asked, linkRow(one('Ask a question'), run, 'Ask a question', 'plus')], 'You can also ask in chat, such as “ask when they’re free on Saturday”.');
+    settingsSection(root, 'What you asked', [...asked, linkRow(one('Ask a question'), run, 'Ask a question', 'plus')]);
     const remove = one('Remove from basket');
     leftovers(root, rest(), run);
     if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove from basket', 'trash-2')]);
@@ -517,7 +517,7 @@ export function basketPage(panel, run) {
     ...friends.map(row => settingsRow({ glyph: 'message-circle', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
     linkRow(one('Invite someone'), run, 'Invite someone', 'plus'),
     linkRow(one('Use an invite'), run, 'Use an invite', 'link'),
-  ], note(undefined, lines('About')));
+  ]);
   leftovers(root, rest(), run);
   return root;
 }
@@ -526,7 +526,7 @@ export function basketPage(panel, run) {
 export function laptopsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const back = one('All laptops');
-  const root = page(panel, [tool(back || one('Refresh'), run)]);
+  const root = page(panel, [back ? undefined : tool(one('Refresh'), run)]);
   if (back) {
     const choices = take(row => row.group === 'Tasks');
     const chosen = choices.find(row => row.state === 'chosen') || choices[0];
@@ -535,7 +535,7 @@ export function laptopsPage(panel, run) {
       trail: rowSelect('When it sends a task', choices.map(row => [String(row.index), label(row)]), String(chosen.index),
         value => run(choices.find(row => String(row.index) === value))) })]);
     const folders = lines('Folders it shares');
-    if (folders.length) settingsSection(root, 'Folders it shares', folders.map(name => settingsRow({ glyph: 'folder', title: name })), 'Tasks you send there can read these.');
+    if (folders.length) settingsSection(root, 'Folders it shares', folders.map(name => settingsRow({ glyph: 'folder', title: name })));
     const remove = one('Remove laptop');
     leftovers(root, rest(), run);
     if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove laptop', 'trash-2')]);
@@ -545,29 +545,28 @@ export function laptopsPage(panel, run) {
   if (code) {
     const copy = rowAction('Copy', 'Copy the pairing code', () => navigator.clipboard.writeText(code).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; }));
     settingsSection(root, 'Pairing code', [settingsRow({ glyph: 'link', title: 'Use this on your other laptop', detail: element('small', code, 'basket-invite'), trail: copy })],
-      'There, open Settings → Your laptops → Use a pairing code. It works once, for ten minutes.');
+      'There, open Settings → Your laptops → Use a pairing code. It works for ten minutes.');
   }
   const pairs = (group, yes, no, glyph = 'cpu') => pairedRows(root, take, run, group, yes, no, glyph);
   pairs('Wants to pair', ['Pair ', 'Pair'], ['Refuse ', 'Refuse']);
   pairs('Say yes on the other laptop', ['Cancel ', 'Cancel'], ['\0', '']);
   pairs('Waiting for your yes', ['Do ', 'Do it'], ['Decline ', 'Decline'], 'message-circle');
-  const about = lines('About');
   settingsSection(root, 'Paired', [
     ...take(row => row.group === 'Paired').map(row => settingsRow({ glyph: 'cpu', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
     linkRow(one('Pair a laptop'), run, 'Pair a laptop', 'plus'),
     linkRow(one('Use a pairing code'), run, 'Use a pairing code', 'link'),
-  ], note(undefined, about));
+  ]);
   settingsSection(root, 'Folders shared from this laptop', [
     ...take(row => row.group === 'Folders shared from this laptop').map(row => settingsRow({ glyph: 'folder', title: row.identity, detail: row.detail, label: row.label,
       trail: rowAction('Stop sharing', row.label, () => run(row), 'danger') })),
     linkRow(one('Share a folder'), run, 'Share a folder', 'plus'),
-  ], 'Tasks from your other laptops can read these, and nothing else here.');
+  ]);
   const given = take(row => row.group === 'Tasks you gave away').map(row => {
     const verb = row.label.split(' ', 1)[0];
     return settingsRow({ glyph: 'message-circle', title: row.label.slice(verb.length + 1), detail: row.detail, label: row.label,
       trail: rowAction(verb, row.label, () => run(row), verb === 'Cancel' ? 'danger' : undefined) });
   });
-  const ended = (panel.blocks || []).filter(block => !['About', 'Pairing code'].includes(block.title)).map(block => settingsRow({ glyph: 'message-circle', title: block.title, detail: block.lines.join(' ') }));
+  const ended = (panel.blocks || []).filter(block => block.title !== 'Pairing code').map(block => settingsRow({ glyph: 'message-circle', title: block.title, detail: block.lines.join(' ') }));
   if (given.length + ended.length) settingsSection(root, 'Tasks you gave away', [...given, ...ended]);
   leftovers(root, rest(), run);
   return root;

@@ -368,12 +368,7 @@ func basketControl(ctx context.Context, stateDir, act string, args []string) (wo
 }
 
 func basketList(view basket.View, notice, code string) workapp.ControlScreen {
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "basket", Title: "Friends’ bags", Notice: notice,
-		Subtitle: "Let your bag talk to the bags of people you know.",
-		Blocks: []uisnapshot.Block{{Title: "About", Lines: []string{
-			"You choose what each person’s bag may find out. Passwords, files, chats and memory are never shared.",
-			"Messages are locked so only the other bag can read them. They wait on free public relays run by others until the other laptop is awake. A relay can see that a bag got a message and when, but not what it says or who sent it.",
-			"Both of you need Bag of Noids open now and then. Messages wait for up to a week."}}}}}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "basket", Title: "Friends’ bags", Notice: notice}}
 	if code != "" {
 		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Title: "Your invite", Lines: []string{code}})
 	}
@@ -409,8 +404,8 @@ func basketList(view basket.View, notice, code string) workapp.ControlScreen {
 	}
 	name := workapp.ControlField{Label: "Your name", Help: "What they will see you called."}
 	screen.Actions = append(screen.Actions,
-		workapp.ControlAction{Key: "I", Label: "Invite someone", Action: "invite", Fields: []workapp.ControlField{name}, Description: "Makes a code for one person. It works once, for a day. Send it to them yourself."},
-		workapp.ControlAction{Key: "U", Label: "Use an invite", Action: "accept", Fields: []workapp.ControlField{{Label: "Invite code", Help: "Starts with bun1."}, name}},
+		workapp.ControlAction{Key: "I", Label: "Invite someone", Action: "invite", Save: true, Fields: []workapp.ControlField{name}, Description: "Makes a code for one person. It works once, for a day. You choose what their bag may find out; passwords, files, chats and memory are never shared. Messages are locked, and travel over public relays that can see when one was sent but not what it says."},
+		workapp.ControlAction{Key: "U", Label: "Use an invite", Action: "accept", Save: true, Fields: []workapp.ControlField{{Label: "Invite code", Help: "Starts with bun1."}, name}},
 		workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen
 }
@@ -430,7 +425,7 @@ func basketShares(friend basket.Friend) string {
 
 func basketFriend(view basket.View, friend basket.Friend, notice string) workapp.ControlScreen {
 	id := friend.ID()
-	screen := workapp.ControlScreen{Location: "basket:" + id, Panel: uisnapshot.Panel{Kind: "basket", Title: friend.Name, Notice: notice, Subtitle: "What " + friend.Name + "’s bag may find out from yours."}}
+	screen := workapp.ControlScreen{Location: "basket:" + id, Panel: uisnapshot.Panel{Kind: "basket", Title: friend.Name, Notice: notice}}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "B", Label: "Everyone", Action: "status"})
 	for _, kind := range basket.Kinds {
 		text := basketKinds[kind]

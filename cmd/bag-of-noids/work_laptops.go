@@ -467,12 +467,7 @@ func laptopControl(ctx context.Context, stateDir, act string, args []string) (wo
 }
 
 func laptopList(stateDir string, view basket.LaptopsView, notice, code string) workapp.ControlScreen {
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "laptops", Title: "Your laptops", Notice: notice,
-		Subtitle: "Ask on one laptop, and another of yours does the work.",
-		Blocks: []uisnapshot.Block{{Title: "About", Lines: []string{
-			"A task from another laptop can read only the folder it asks for, out of those you share here. It can write one new file to send back. It can’t change your files, send messages, or use your accounts, passwords or memory.",
-			"What a laptop reads goes to the model chosen on that laptop, as in any chat there.",
-			"Messages are locked so only your other laptop can read them. They travel over free public relays run by others, which can see that something was sent and when, but not what. Both laptops need Bag of Noids open."}}}}}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "laptops", Title: "Your laptops", Notice: notice}}
 	if code != "" {
 		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Title: "Pairing code", Lines: []string{code}})
 	}
@@ -529,7 +524,7 @@ func laptopList(stateDir string, view basket.LaptopsView, notice, code string) w
 		called = strings.ReplaceAll(strings.TrimSuffix(host, ".local"), "-", " ")
 	}
 	name := workapp.ControlField{Label: "This laptop’s name", Value: called, Help: "What your other laptops call it, such as Work or Home."}
-	add(workapp.ControlAction{Key: "P", Label: "Pair a laptop", Action: "pair", Save: true, Fields: []workapp.ControlField{name}, Description: "Makes a code to type into your other laptop. It works once, for ten minutes."},
+	add(workapp.ControlAction{Key: "P", Label: "Pair a laptop", Action: "pair", Save: true, Fields: []workapp.ControlField{name}, Description: "Makes a code to type into your other laptop. It works once, for ten minutes. Tasks sent here can only read folders you share, and what they read goes to this laptop’s chat model. Messages are locked, and travel over public relays that can see when one was sent but not what it says."},
 		workapp.ControlAction{Key: "U", Label: "Use a pairing code", Action: "use", Save: true, Fields: []workapp.ControlField{{Label: "Pairing code", Help: "Starts with laptop1. Use only one you made yourself: whoever made it will be able to send tasks here."}, name}},
 		workapp.ControlAction{Key: "S", Label: "Share a folder", Action: "share", Save: true, Fields: []workapp.ControlField{{Label: "Folder", Help: "Such as ~/Documents/Reports. Tasks from your other laptops can read everything in it."}, {Label: "Name", Help: "What your other laptops call it. Leave empty to use the folder’s own name."}}},
 		workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
@@ -538,7 +533,7 @@ func laptopList(stateDir string, view basket.LaptopsView, notice, code string) w
 
 func laptopPage(laptop basket.Laptop, notice string) workapp.ControlScreen {
 	id := laptop.ID()
-	screen := workapp.ControlScreen{Location: "laptops:" + id, Panel: uisnapshot.Panel{Kind: "laptops", Title: laptop.Name, Notice: notice, Subtitle: "What happens when " + laptop.Name + " sends a task here."}}
+	screen := workapp.ControlScreen{Location: "laptops:" + id, Panel: uisnapshot.Panel{Kind: "laptops", Title: laptop.Name, Notice: notice}}
 	if len(laptop.Folders) > 0 {
 		screen.Panel.Blocks = []uisnapshot.Block{{Title: "Folders it shares", Lines: laptop.Folders}}
 	}
