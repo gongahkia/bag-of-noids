@@ -581,6 +581,8 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 		}
 		if _, err := m.saveDialogue(turn); err != nil {
 			m.dialogueIssue = err.Error()
+		} else if m.config.Replied != nil {
+			m.config.Replied(m.conversation, turn.Text, turn.Response)
 		}
 		return m.startConversationRoute()
 	}

@@ -185,6 +185,9 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 	nativeProviders := &nativeProviderBackend{settings: settingsStore, stateDir: stateDir}
 	connections := &connectionControls{stateDir: stateDir}
 	application := workapp.New(workapp.Config{
+		Replied: func(conversation, message, reply string) {
+			tellPlugins(stateDir, "reply", map[string]string{"chat": conversation, "message": message, "reply": reply})
+		},
 		MaintainHistory:          func(ctx context.Context) error { return runSummaryMaintenance(ctx, stateDir) },
 		CaptureConversationInput: captureConversationAdmission,
 		ReviewRequestAccess:      reviewRequestAccess,

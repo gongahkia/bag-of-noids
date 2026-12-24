@@ -34,15 +34,65 @@ type SettingManifest struct {
 	Maximum *float64        `json:"maximum,omitempty"`
 }
 
-// CheckManifest is one tool run on a schedule. It is off until the person
-// switches it on, and only for the exact version they saw.
+// CheckManifest is one tool the app runs by itself, on a schedule or when
+// something happens.
 type CheckManifest struct {
 	Name        string          `json:"name"`
 	Title       string          `json:"title"`
 	Description string          `json:"description,omitempty"`
 	Tool        string          `json:"tool"`
 	Arguments   json.RawMessage `json:"arguments,omitempty"`
-	Schedule    string          `json:"schedule"` // five-field cron, in the computer's time zone
+	Schedule    string          `json:"schedule,omitempty"` // five-field cron, in the computer's time zone
+	// On runs it when something happens instead (see Events). Its tool is given
+	// {"event": the name, "items": [each new thing, in full]}.
+	On      string `json:"on,omitempty"`
+	Minutes int    `json:"minutes,omitempty"` // how long before a meeting; 15 unless set
+}
+
+// Events are what a check can wait for, in words that follow "Runs ".
+var Events = map[string]string{
+	"new_mail":       "when new mail arrives",
+	"before_meeting": "before a meeting",
+	"reply":          "after each chat reply",
+	"task_done":      "when a scheduled task finishes",
+}
+
+// eventContent says what each event hands over, for the review.
+var eventContent = map[string]string{
+	"new_mail":       "every new email in full",
+	"before_meeting": "each meeting's details as it is about to start",
+	"reply":          "every chat message you send and the reply to it",
+	"task_done":      "the result of each scheduled task",
+}
+
+// Lead is how long before a meeting the check runs.
+func (c CheckManifest) Lead() time.Duration {
+	if c.Minutes > 0 {
+		return time.Duration(c.Minutes) * time.Minute
+	}
+	return 15 * time.Minute
+}
+
+// When says in words what starts an event check.
+func (c CheckManifest) When() string {
+	if c.On == "before_meeting" {
+		return fmt.Sprintf("Runs %d minutes before a meeting", int(c.Lead()/time.Minute))
+	}
+	return "Runs " + Events[c.On]
+}
+
+// EventNote says what the event checks are given, for the review.
+func EventNote(checks []CheckManifest) string {
+	var given []string
+	for _, check := range checks {
+		if content := eventContent[check.On]; content != "" && !slices.Contains(given, content) {
+			given = append(given, content)
+		}
+	}
+	if len(given) == 0 {
+		return ""
+	}
+	return " It is given " + strings.Join(given, "; and ") + "."
 }
 
 const (
@@ -90,8 +140,20 @@ func validatePlugin(manifest Manifest) error {
 			return fmt.Errorf("extension check %q needs a title of at most 128 bytes", check.Name)
 		}
 		index := slices.IndexFunc(manifest.Tools, func(tool ToolManifest) bool { return tool.Name == check.Tool })
-		if index < 0 || len(manifest.Tools[index].Command) == 0 || !manifest.Tools[index].Cards {
-			return fmt.Errorf("extension check %q must run one of its own tools that has a program and shows cards", check.Name)
+		if index < 0 || len(manifest.Tools[index].Command) == 0 || manifest.Tools[index].Screen {
+			return fmt.Errorf("extension check %q must run one of its own tools that has a program and draws no page", check.Name)
+		}
+		if check.On != "" {
+			if Events[check.On] == "" || check.Schedule != "" || len(check.Arguments) > 0 {
+				return fmt.Errorf("extension check %q needs either a schedule or one event (new_mail, before_meeting, reply or task_done) without arguments", check.Name)
+			}
+			if check.Minutes != 0 && (check.On != "before_meeting" || check.Minutes < 5 || check.Minutes > 1440) {
+				return fmt.Errorf("extension check %q minutes is 5-1440, for before_meeting only", check.Name)
+			}
+			if err := manifest.Tools[index].ValidateArguments(json.RawMessage(`{"event":"` + check.On + `","items":[{}]}`)); err != nil {
+				return fmt.Errorf("extension check %q: its tool must accept {event, items}: %w", check.Name, err)
+			}
+			continue
 		}
 		if err := manifest.Tools[index].ValidateArguments(check.ToolArguments()); err != nil {
 			return fmt.Errorf("extension check %q arguments: %w", check.Name, err)

@@ -523,7 +523,11 @@ func executeJobContext(ctx context.Context, definition jobs.Definition, attempt 
 }
 
 func executeJobContextWith(ctx context.Context, definition jobs.Definition, attempt jobs.Attempt, stateDir string, notify bool, execute func(context.Context, jobs.Definition, string, ...string) (jobResult, error)) jobs.Attempt {
-	return executeJobAttempt(ctx, definition, attempt, stateDir, notify, execute, tools.HTTPFetchOptions{})
+	attempt = executeJobAttempt(ctx, definition, attempt, stateDir, notify, execute, tools.HTTPFetchOptions{})
+	if attempt.Status == "completed" || attempt.Status == "failed" {
+		tellPlugins(stateDir, "task_done", map[string]string{"task": definition.ID, "title": definition.Name, "status": attempt.Status, "result": attempt.Summary, "error": attempt.Error})
+	}
+	return attempt
 }
 
 func executeJobAttempt(ctx context.Context, definition jobs.Definition, attempt jobs.Attempt, stateDir string, notify bool, execute func(context.Context, jobs.Definition, string, ...string) (jobResult, error), web tools.HTTPFetchOptions) jobs.Attempt {

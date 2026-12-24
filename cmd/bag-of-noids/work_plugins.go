@@ -100,7 +100,7 @@ func allowPlugin(stateDir string, item extension.Installed, keep pluginLimits) e
 		if slices.Contains(keep.off, check.Name) {
 			continue
 		}
-		if err := store.TurnOn(item.Manifest.ID, check.Name, item.Hash, time.Now()); err != nil {
+		if err := store.TurnOn(item.Manifest.ID, check.Name, item.Hash, check.On, time.Now()); err != nil {
 			return err
 		}
 	}
@@ -344,6 +344,7 @@ func runPluginChecks(ctx context.Context, stateDir string, now time.Time) {
 	if err != nil {
 		return
 	}
+	round, listening := newEventRound(stateDir, now), []plugins.Check{}
 	for _, item := range set.Installed() {
 		if len(item.Manifest.Checks) == 0 {
 			continue
@@ -354,6 +355,18 @@ func runPluginChecks(ctx context.Context, stateDir string, now time.Time) {
 		}
 		for _, check := range item.Manifest.Checks {
 			chosen, ok := on[check.Name]
+			if ok && chosen.Hash == item.Hash && check.On != "" {
+				if ctx.Err() != nil {
+					return
+				}
+				runPluginEvent(ctx, stateDir, store, item, check, chosen, round)
+				if after, err := store.Checks(item.Manifest.ID); err == nil {
+					listening = append(listening, after[check.Name])
+				} else {
+					return
+				}
+				continue
+			}
 			since := chosen.Since
 			if chosen.LastRun.After(since) {
 				since = chosen.LastRun
@@ -364,20 +377,61 @@ func runPluginChecks(ctx context.Context, stateDir string, now time.Time) {
 			if ctx.Err() != nil {
 				return
 			}
-			runPluginCheck(ctx, stateDir, store, item, check, now)
+			runPluginCheck(ctx, stateDir, store, item, check, check.ToolArguments(), now)
 		}
+	}
+	if events, err := plugins.OpenEvents(stateDir); err == nil {
+		_ = events.Clear(now, func(event plugins.Event) bool {
+			return slices.ContainsFunc(listening, func(check plugins.Check) bool { return check.Wants(event) })
+		})
 	}
 }
 
-func runPluginCheck(ctx context.Context, stateDir string, store plugins.State, item extension.Installed, check extension.CheckManifest, now time.Time) {
+// runPluginEvent hands a check what happened since it last looked. An event
+// counts as had only once the tool worked, so a failed one is tried again.
+func runPluginEvent(ctx context.Context, stateDir string, store plugins.State, item extension.Installed, check extension.CheckManifest, chosen plugins.Check, round *eventRound) {
+	id := item.Manifest.ID
+	events, more, err := round.next(ctx, check, chosen)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		why := "Could not look for this: " + err.Error()
+		if waiting := errWaiting(""); errors.As(err, &waiting) {
+			why = string(waiting)
+		}
+		_ = store.Waits(id, check.Name, item.Hash, why, round.now)
+		return
+	}
+	if len(events) == 0 {
+		if check.On == "new_mail" || check.On == "before_meeting" {
+			if round.now.Sub(chosen.Looked) >= accountLookGap {
+				_ = store.Waits(id, check.Name, item.Hash, "", round.now)
+			}
+		}
+		return
+	}
+	if chosen.Failures > 0 && round.now.Sub(chosen.LastRun) < time.Minute {
+		return // give a failed event a moment before trying it again
+	}
+	arguments, err := eventArguments(check.On, events)
+	if err != nil {
+		return
+	}
+	if runPluginCheck(ctx, stateDir, store, item, check, arguments, round.now) {
+		_ = store.Looked(id, check.Name, item.Hash, round.now, events, more)
+	}
+}
+
+func runPluginCheck(ctx context.Context, stateDir string, store plugins.State, item extension.Installed, check extension.CheckManifest, arguments json.RawMessage, now time.Time) (worked bool) {
 	release, err := state.Guard(stateDir, false)
 	if err != nil {
-		return // data is being reset or restored
+		return false // data is being reset or restored
 	}
 	defer release()
 	id := item.Manifest.ID
 	if started, err := store.Started(id, check.Name, item.Hash, now); err != nil || !started {
-		return
+		return false
 	}
 	name := extension.ToolName(id, check.Tool)
 	failure := func() error {
@@ -392,28 +446,29 @@ func runPluginCheck(ctx context.Context, stateDir string, store plugins.State, i
 		}
 		for _, tool := range pluginTools(stateDir, extension.NewSet(item), root) {
 			if tool.Tool.Definition().Name == name {
-				_, err := tool.Tool.Execute(ctx, check.ToolArguments())
+				_, err := tool.Tool.Execute(ctx, arguments)
 				return err
 			}
 		}
 		return errors.New("the check's tool is missing")
 	}()
 	if failure != nil && ctx.Err() != nil {
-		return // the app is closing; that is not the plugin's fault
+		return false // the app is closing; that is not the plugin's fault
 	}
 	if failure != nil {
 		if access, err := extensionaccess.Open(stateDir); err == nil {
-			_ = access.RecordFailure(extensionaccess.Failure{At: time.Now().UTC(), Extension: id, Hash: item.Hash, Tool: name, Arguments: extension.DiagnosticArguments(check.ToolArguments()), Error: failure.Error()})
+			_ = access.RecordFailure(extensionaccess.Failure{At: time.Now().UTC(), Extension: id, Hash: item.Hash, Tool: name, Arguments: extension.DiagnosticArguments(arguments), Error: failure.Error()})
 		}
 	}
 	off, err := store.Finished(id, check.Name, item.Hash, failure)
 	if err != nil || !off {
-		return
+		return failure == nil
 	}
 	if cards, err := plugins.OpenCards(stateDir); err == nil {
 		_, _ = cards.Add(id, plugins.HostTool, plugins.Card{ID: "off-" + check.Name, Title: "Switched off: " + item.Manifest.Name + " · " + check.Title,
 			Detail: "It failed three times in a row. Settings → Plugins shows why and can switch it back on."}, time.Now())
 	}
+	return false
 }
 
 // pluginSwitch is the on/off switch beside a plugin in the list.
@@ -472,8 +527,11 @@ func pluginControls(stateDir string, item extension.Installed, enabled bool) ([]
 	for _, check := range item.Manifest.Checks {
 		chosen, running := on[check.Name]
 		timing := jobs.Definition{Schedule: check.Schedule, Timezone: "Local"}.Timing()
+		if check.On != "" {
+			timing = check.When()
+		}
 		value := workapp.ControlAction{Label: "Switch on " + check.Title, Detail: timing, Action: "check-on", Args: pin(check.Name), Group: "Checks", Identity: check.Name, State: "off", Review: true,
-			Description: strings.TrimSpace(check.Description + " Runs this plugin's own code by itself (" + timing + "). Nothing asks first each time. " + item.Manifest.Permissions.Describe())}
+			Description: strings.TrimSpace(check.Description + " Runs this plugin's own code by itself (" + timing + "). Nothing asks first each time." + extension.EventNote([]extension.CheckManifest{check}) + " " + item.Manifest.Permissions.Describe())}
 		switch {
 		case running && chosen.Hash != item.Hash:
 			value.Detail = "Off since the plugin changed. Switch it on again to use this version. · " + timing
@@ -483,6 +541,8 @@ func pluginControls(stateDir string, item extension.Installed, enabled bool) ([]
 				value.Detail = "Waiting until the plugin is on · " + timing
 			} else if chosen.LastError != "" {
 				value.Detail = "Failed last time: " + chosen.LastError + " · " + timing
+			} else if chosen.Waiting != "" {
+				value.Detail = chosen.Waiting
 			} else if !chosen.LastRun.IsZero() {
 				value.Detail = timing + " · last ran " + chosen.LastRun.Local().Format("2 Jan 15:04")
 			}

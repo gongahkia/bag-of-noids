@@ -15,13 +15,19 @@ import (
 const FailuresBeforeOff = 3
 
 // Check is one switched-on check. Hash pins the exact plugin version the
-// person switched it on for: a changed plugin does not run until they look.
+// person approved: files changed any other way do not run.
 type Check struct {
 	Hash      string    `json:"bundle_sha256"`
 	Since     time.Time `json:"since"`
 	LastRun   time.Time `json:"last_run,omitzero"`
 	Failures  int       `json:"failures,omitempty"`
 	LastError string    `json:"last_error,omitempty"`
+	// On is the event the check waits for, if it has no schedule. Seen are the
+	// events it has had; Waiting is why it cannot look yet.
+	On      string    `json:"on,omitempty"`
+	Looked  time.Time `json:"looked,omitzero"`
+	Seen    []string  `json:"seen,omitempty"`
+	Waiting string    `json:"waiting,omitempty"`
 }
 
 type record struct {
@@ -108,8 +114,8 @@ func (s State) Checks(plugin string) (map[string]Check, error) {
 	return value.Checks, err
 }
 
-func (s State) TurnOn(plugin, check, hash string, now time.Time) error {
-	return s.change(plugin, func(r *record) { r.Checks[check] = Check{Hash: hash, Since: now.UTC()} })
+func (s State) TurnOn(plugin, check, hash, event string, now time.Time) error {
+	return s.change(plugin, func(r *record) { r.Checks[check] = Check{Hash: hash, Since: now.UTC(), On: event} })
 }
 
 func (s State) TurnOff(plugin, check string) error {
@@ -122,7 +128,7 @@ func (s State) Started(plugin, check, hash string, now time.Time) (bool, error) 
 	started := false
 	err := s.change(plugin, func(r *record) {
 		if value, on := r.Checks[check]; on && value.Hash == hash {
-			value.LastRun, started = now.UTC(), true
+			value.LastRun, value.Waiting, started = now.UTC(), "", true
 			r.Checks[check] = value
 		}
 	})

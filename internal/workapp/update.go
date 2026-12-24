@@ -409,6 +409,14 @@ func (m Model) updateRunDone(value runDone) (tea.Model, tea.Cmd) {
 		if text == "" {
 			text = "Finished the Work revision."
 		}
+		if m.config.Replied != nil {
+			for index := len(m.messages) - 1; index >= 0; index-- {
+				if m.messages[index].role == "You" {
+					m.config.Replied(m.conversation, m.messages[index].text, text)
+					break
+				}
+			}
+		}
 		m.messages = append(m.messages, message{role: "Bag of Noids", text: text, createdAt: time.Now().UTC()})
 	}
 	// A failed or stopped task can still have verified partial files and

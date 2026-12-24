@@ -107,7 +107,7 @@ func TestAChecksRunsOnlyForTheVersionItWasSwitchedOnForAndStopsAfterThreeFailure
 	if started, _ := state.Started("one", "daily", "v1", at); started {
 		t.Fatal("a check ran before anyone switched it on")
 	}
-	if err := state.TurnOn("one", "daily", "v1", at); err != nil {
+	if err := state.TurnOn("one", "daily", "v1", "", at); err != nil {
 		t.Fatal(err)
 	}
 	if started, _ := state.Started("one", "daily", "v2", at); started {

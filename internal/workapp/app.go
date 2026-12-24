@@ -197,6 +197,8 @@ type ModelStatus struct {
 type GoalState struct{ Title, SourcePath, ConversationID string }
 
 type Config struct {
+	// Replied hears each finished chat reply, for plugins that asked.
+	Replied                    func(conversation, message, reply string)
 	FileNavigation             func(operation, path, conversation, source string) (filenav.State, error)
 	MaintainHistory            func(context.Context) error
 	ConfigureHistoryEmbeddings func(provider string, enabled bool) error

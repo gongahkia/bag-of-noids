@@ -122,7 +122,8 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 			} else if !pluginEnabled(settings.Extensions, current) {
 				return workapp.ControlScreen{}, errors.New("switch the plugin on first")
 			}
-			if err := state.TurnOn(id, args[2], current.Hash, time.Now()); err != nil {
+			event := current.Manifest.Checks[slices.IndexFunc(current.Manifest.Checks, func(item extension.CheckManifest) bool { return item.Name == args[2] })].On
+			if err := state.TurnOn(id, args[2], current.Hash, event, time.Now()); err != nil {
 				return workapp.ControlScreen{}, err
 			}
 			if cards, err := plugins.OpenCards(stateDir); err == nil {

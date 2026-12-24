@@ -940,7 +940,7 @@ func checksNote(checks []extension.CheckManifest) string {
 	if len(checks) == 0 {
 		return ""
 	}
-	return " It offers " + plural(len(checks), "scheduled check") + ", which start when you approve this. You can switch each one off in Settings → Plugins."
+	return " It offers " + plural(len(checks), "check") + ", which start when you approve this. You can switch each one off in Settings → Plugins." + extension.EventNote(checks)
 }
 
 // screensNote says what pages and buttons it adds and when their code runs.
