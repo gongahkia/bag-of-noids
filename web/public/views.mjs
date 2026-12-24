@@ -1,5 +1,6 @@
 import { element, copyTextButton } from './text.mjs';
 import { icon } from './icons.mjs';
+import { brandIcon, modelSource } from './brands.mjs';
 import { settingsRow, settingsSection, statusDot, ago } from './settings-list.mjs';
 
 // One settings row with a switch: the label names the setting and the hint
@@ -198,9 +199,8 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, scheduled = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset }) {
+export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset }) {
   const root = element('section', undefined, 'settings-view');
-  root.append(element('p', 'Your assistant, models, and local data.', 'hint'));
   const group = title => {
     if (title) root.append(element('h3', title));
     const box = element('div', undefined, 'settings-group');
@@ -209,9 +209,11 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
   };
   // Show the model by the name the picker uses, not its internal identifier.
   const chosen = state.composer?.models?.find(item => item.provider === state.provider && item.model === state.model);
-  const status = element('dl', undefined, 'view-facts settings-facts');
-  for (const [name, value] of [['Chat model', chosen?.label || state.model || 'No model selected'], ['Local scheduler', scheduled.running ? 'Running' : 'Stopped']]) status.append(element('dt', name), element('dd', value));
-  group().append(status);
+  const source = modelSource(chosen || { provider: state.provider, model: state.model });
+  const current = element('span', undefined, 'settings-trail');
+  if (state.model) current.append(brandIcon(source.brand, source.fallback));
+  current.append(element('span', chosen?.label || state.model || 'No model selected', 'settings-value'), icon('chevron-right'));
+  group().append(settingsRow({ title: 'Chat model', trail: current, run: () => navigate('/model') }));
   const groups = [
     ['Assistant', [
       ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
@@ -241,18 +243,11 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
       ['Usage & limits', 'chart-no-axes-combined', 'Provider usage and shared request limits.', () => backend('/usage')],
       ['Data & backups', 'folder-search', 'Retained data, exports, and restore reviews.', () => backend('/data')],
       ['Recovery', 'rotate-ccw', 'Review interrupted work and setup that needs attention.', () => backend('/recovery')],
-      // Permanent: each opens a review before anything is deleted.
-      ['Delete chats and memory', 'trash-2', 'Every chat and what Bag of Noids remembered from them. Scheduled tasks and settings stay.', () => backend('/data plan chats'), 'danger'],
-      ...(factoryReset ? [['Factory reset', 'rotate-ccw', 'Delete everything Bag of Noids keeps on this computer and start fresh.', factoryReset, 'danger']] : []),
     ]],
   ];
   for (const [name, links] of groups) {
     const box = group(name);
-    for (const [label, glyph, description, run, tone] of links) {
-      const node = action(label, glyph, description, run);
-      if (tone) node.classList.add('settings-row-' + tone);
-      box.append(node);
-    }
+    for (const link of links) box.append(action(...link));
   }
   if (backgroundService || desktopNotifications || phoneNotifications) {
     const box = group('This device');
@@ -279,5 +274,9 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
     row.append(text, select);
     box.append(row);
   }
+  const last = group(); // permanent: each opens a review before anything is deleted
+  last.classList.add('settings-permanent');
+  last.append(settingsRow({ glyph: 'trash-2', title: 'Delete chats and memory', detail: 'Every chat and what Bag of Noids remembered from them. Scheduled tasks and settings stay.', tone: 'danger', trail: 'chevron', run: () => backend('/data plan chats') }));
+  if (factoryReset) last.append(settingsRow({ glyph: 'rotate-ccw', title: 'Factory reset', detail: 'Delete everything Bag of Noids keeps on this computer and start fresh.', tone: 'danger', trail: 'chevron', run: factoryReset }));
   return root;
 }

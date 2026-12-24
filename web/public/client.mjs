@@ -921,7 +921,7 @@ async function navigate(route, memoryOptions) {
   }
   if (['/settings', '/devices', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
   if (route === '/settings') {
-    openDetail('Settings', settingsView({ state: snapshot.state, scheduled: snapshot.scheduled,
+    openDetail('Settings', settingsView({ state: snapshot.state,
       // Laptop-only settings are hidden on a paired phone, which reaches the app
       // through its private HTTPS address rather than the loopback one.
       reactionMode, setReactionMode, ...(location.hostname === '127.0.0.1' ? {

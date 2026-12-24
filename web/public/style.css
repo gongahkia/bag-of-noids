@@ -1164,24 +1164,19 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .activity-reasoning { white-space: pre-wrap; color: var(--muted); font-style: italic; margin: .2rem 0; max-height: 14rem; overflow: auto; }
 
 /* Settings as grouped lists: a muted section label above a rounded group;
-   each row has an icon tile, a title with a one-line hint, and the value,
+   the group has no backing of its own, and each row has an icon tile, a title with a one-line hint, and the value,
    switch or chevron on the right. */
 .settings-view h3, .phone-access h3 { font-size: .8rem; font-weight: 500; color: var(--muted); margin: 1.6rem .25rem .5rem; }
-.settings-group { background: var(--wash); border-radius: .9rem; overflow: hidden; }
+.settings-group { border-radius: .9rem; overflow: hidden; }
 .settings-group > * + * { border-top: 1px solid var(--line); }
 .settings-group .view-link { padding: .8rem 1rem; border-bottom: 0; }
-.settings-group .view-link:hover { background: #efeeeb; }
+.settings-group .view-link:hover { background: var(--wash); }
 .settings-group .view-link > .app-icon:first-child,
 .phone-devices li > .app-icon:first-child,
 #detail-body .settings-group .settings-toggle > label > .app-icon:first-child { box-sizing: content-box; width: 1rem; height: 1rem; padding: .45rem; border-radius: .55rem; background: var(--paper); color: #37352f; box-shadow: 0 0 0 1px var(--line); flex: none; }
 .settings-group .view-link > .app-icon:last-child { color: var(--muted); }
 .settings-group .view-link strong { display: block; }
 .settings-group .view-link small { display: block; color: var(--muted); }
-.settings-facts { margin: 0; padding: .35rem 1rem; grid-template-columns: 1fr auto; gap: 0; }
-.settings-facts dt, .settings-facts dd { padding: .55rem 0; font-size: .88rem; }
-.settings-facts dt { color: inherit; }
-.settings-facts dd { color: var(--muted); text-align: right; }
-.settings-facts dt:not(:first-of-type), .settings-facts dt:not(:first-of-type) + dd { border-top: 1px solid var(--line); }
 #detail-body .settings-toggle > label, #detail-body label.settings-toggle { display: flex; align-items: center; gap: 1rem; margin: 0; padding: .8rem 1rem; cursor: pointer; }
 .settings-text { flex: 1; display: grid; gap: .15rem; min-width: 0; }
 .settings-text strong { font-size: .9rem; font-weight: 500; }
@@ -1197,7 +1192,7 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .phone-access .phone-steps { margin: 0; padding: .7rem 1rem .7rem 2.2rem; }
 .phone-access .phone-pairing { padding: .7rem 1rem; }
 .phone-access .phone-pairing:empty, .phone-access .phone-steps:empty { display: none; }
-.phone-access .phone-devices { margin: .8rem 0 0; background: var(--wash); border-radius: .9rem; overflow: hidden; }
+.phone-access .phone-devices { margin: .8rem 0 0; border-radius: .9rem; overflow: hidden; }
 .phone-access .phone-devices li { padding: .7rem 1rem; gap: .8rem; justify-content: flex-start; }
 .phone-access .phone-devices li:first-child { border-top: 0; }
 .settings-action { color: var(--accent); font-size: .85rem; font-weight: 500; padding: .3rem .4rem; border-radius: .4rem; }
@@ -1206,6 +1201,7 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-row .settings-value { color: var(--muted); font-size: .82rem; text-align: right; max-width: 40%; }
 .settings-row .settings-link { color: var(--accent); font-size: .85rem; font-weight: 500; }
 .settings-panel > .hint:first-child { margin-top: 0; }
+.settings-view > .settings-permanent { margin-top: 1.6rem; }
 .settings-group .view-link > .settings-trail { display: inline-flex; align-items: center; gap: .6rem; flex: none; }
 #detail-body .settings-fold { margin: .8rem .25rem 0; }
 #detail-body .settings-fold > small { white-space: pre-wrap; }

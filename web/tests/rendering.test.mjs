@@ -876,7 +876,9 @@ test('the chat menu pages inside its own scroll area and opens only returned sel
 test('settings routes to real management pages', () => {
   const destinations = [];
   const settings = settingsView({ state: { model: 'Configured model' }, navigate: route => destinations.push(route), backend: route => destinations.push(route) });
-  assert.match(settings.textContent, /Configured model/);
+  const current = settings.querySelector('button'); // the chat model leads and opens Models
+  assert.match(current.textContent, /^Chat modelConfigured model$/); current.click(); assert.equal(destinations.pop(), '/model');
+  assert.doesNotMatch(settings.textContent, /Local scheduler/);
   [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Memory & privacy')).click();
   [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Web search')).click();
   [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Skills and routines')).click();

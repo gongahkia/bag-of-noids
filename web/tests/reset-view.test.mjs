@@ -48,7 +48,7 @@ test('a started reset waits for the laptop, then forgets this browser and reopen
   assert.match(view.status.textContent, /Resetting/);
 });
 
-test('Settings offers both deletions under Data, and factory reset only on the laptop', () => {
+test('Settings offers both deletions last, and factory reset only on the laptop', () => {
   const routes = [];
   let reset = 0;
   const laptop = settingsView({ navigate() {}, backend: route => routes.push(route), factoryReset: () => { reset++; } });
@@ -57,6 +57,8 @@ test('Settings offers both deletions under Data, and factory reset only on the l
   row(laptop, 'Factory reset').click();
   assert.deepEqual(routes, ['/data plan chats']);
   assert.equal(reset, 1);
+  assert.equal(laptop.lastElementChild, row(laptop, 'Factory reset').parentElement);
+  assert.equal(laptop.lastElementChild, row(laptop, 'Delete chats and memory').parentElement);
   assert.ok(row(laptop, 'Factory reset').classList.contains('settings-row-danger'));
   const phone = settingsView({ navigate() {}, backend() {}, phoneNotifications: true });
   assert.equal(row(phone, 'Factory reset'), undefined);
