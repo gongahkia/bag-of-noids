@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -31,7 +32,7 @@ func TestAPluginTravelsWholeAndStaysInItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(filepath.Join(to, "tools", "run.py"))
-	if err != nil || info.Mode().Perm()&0o100 == 0 {
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 { // Windows files have no such mark
 		t.Fatal("the program cannot run", err)
 	}
 	for _, path := range []string{"../out", "/etc/x", "a/../../b", ""} {
