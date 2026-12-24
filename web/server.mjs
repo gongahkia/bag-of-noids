@@ -438,12 +438,12 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   if (avatar.file) setTimeout(() => { if (!closing) void avatar.redraw(); }, options.drawNoidAfter ?? 3000).unref();
   const followupTimer = setInterval(() => { if (!closing && followupsReadable()) void raised.refresh(true); }, options.followupEvery ?? 10 * 60 * 1000);
   followupTimer.unref?.();
-  // Friends' buns write to the basket in the background, and a cancelled task
-  // takes its cards with it: both show within seconds, not at the next check.
+  // Friends' bags and plugins write their news in the background, and a cancelled
+  // task takes its cards with it: all show within seconds, not at the next check.
   let basketNews;
   const basketTimer = setInterval(async () => {
     if (closing || !host.backendStateRoot) return;
-    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json', 'laptops/laptops.json', 'laptop-tasks/tasks.json', 'jobs/definitions'].map(name =>
+    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json', 'laptops/laptops.json', 'laptop-tasks/tasks.json', 'plugin-cards/cards.json', 'jobs/definitions'].map(name =>
       stat(join(host.backendStateRoot, dataFolder(host.backendStateRoot), name)).then(file => file.mtimeMs, () => 0)));
     const news = times.join();
     if (basketNews !== undefined && news !== basketNews) void raised.refresh(true);
