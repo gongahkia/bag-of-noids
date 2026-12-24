@@ -642,7 +642,7 @@ test('a chat can be read, paged and continued in both directions without sharing
   ]) {
     assert.deepEqual(await appearance(panel.locator(side), keys), await appearance(desktop.locator(main), keys), side);
   }
-  await desktop.locator('#close-detail').click();
+  await desktop.keyboard.press('Escape');
   const desktopInput = desktop.getByRole('textbox', { name: 'Message', exact: true });
   const colors = ['backgroundColor', 'color', 'opacity'];
   for (const draft of ['A draft', '']) {
@@ -759,7 +759,7 @@ test('an in-chat skill question saves on an explicit reply and reuses only text 
   t.after(() => { if (errors.length) t.diagnostic(errors.join('\n').slice(0, 300)); });
   const skillFiles = () => readdir(join(app.stateDir, 'bag-of-noids', 'knowledge', 'skills'));
   await pair(true);
-  await desktop.locator('#close-detail').click();
+  await desktop.keyboard.press('Escape');
   const input = panel.getByLabel('Message this chat');
   const tabs = panel.getByLabel('Use shared tabs');
   await input.fill('Make my pickup comparison a reusable skill. ' + text);
@@ -882,7 +882,7 @@ test('declining a conversational skill leaves Memory empty in both chats', optio
   const model = conversationalSkill(t, 'Deliveries', text);
   const { app, panel, desktop, pair, errors } = await companion(t, { startInSide: true, introductionStatus: 'skipped', respond: model.respond });
   await pair();
-  await desktop.locator('#close-detail').click();
+  await desktop.keyboard.press('Escape');
   const input = panel.getByLabel('Message this chat');
   await input.fill('Could we keep a skill for checking on deliveries?');
   await input.press('Enter');
@@ -925,7 +925,7 @@ test('the panel sees skills only after opt-in and rechecks versions after edits 
   await input.fill('/ daily');
   const option = panel.getByRole('option', { name: /daily-review/ });
   await option.waitFor();
-  await desktop.locator('#close-detail').click();
+  await desktop.keyboard.press('Escape');
   await desktop.keyboard.press('ControlOrMeta+k');
   await desktop.locator('#command-search').fill('Skills');
   await desktop.locator('#command-search').press('Enter');
