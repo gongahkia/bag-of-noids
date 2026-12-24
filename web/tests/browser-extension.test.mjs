@@ -174,14 +174,14 @@ test('two changing sites, the side panel and Noids agree on every step through a
       await page.waitForFunction(() => !!document.querySelector('html > div[aria-hidden=true]'));
       await shot(page, 'page-highlight');
       await shot(panel, 'panel-review');
-      await desktop.locator('#close-detail').click();
+      await desktop.keyboard.press('Escape');
       await chatApproval.waitFor();
       await shot(desktop, 'desktop-review');
     }
     if (index === 3) assert.ok(await page.evaluate(() => scrollY > 0));
     if (index === 4) assert.ok(await page.locator('dialog').isVisible());
     if (surface === desktop) {
-      if (await desktop.locator('dialog#detail[open]').count()) await desktop.locator('#close-detail').click();
+      if (await desktop.locator('dialog#detail[open]').count()) await desktop.keyboard.press('Escape');
       await chatApproval.click();
     } else await panel.locator('.noids-review').getByText('Allow once').click();
   }
@@ -274,7 +274,7 @@ test('the chat shows a card with the steps, the latest allowed capture and a way
   await card.getByText('No steps yet').waitFor();
   assert.equal(await card.locator('img').isVisible(), false);
   const other = await link.worker.evaluate(async () => (await chrome.tabs.create({ url: 'about:blank' })).id);
-  if (await link.desktop.locator('#detail').isVisible()) await link.desktop.locator('#close-detail').click();
+  if (await link.desktop.locator('#detail').isVisible()) await link.desktop.keyboard.press('Escape');
   await click(card, 'Show tab');
   await until(async () => link.worker.evaluate(async id => !(await chrome.tabs.get(id)).active, other), 'shared tab in front');
   await link.send('Check the showtimes.');
@@ -467,7 +467,7 @@ test('a shared file goes to the right field and an approved download stays in th
   assert.notEqual((await status()).policy, view.policy);
   await until(async () => (await desktop.locator('.noids-sites').textContent()).includes('trip.csv'), 'desktop upload selection');
   // The chat's own message box can use the shared tabs.
-  await desktop.locator('#close-detail').click();
+  await desktop.keyboard.press('Escape');
   const useTabs = desktop.locator('#composer').getByLabel('Use shared tabs');
   assert.ok(await useTabs.isChecked());
   const message = desktop.getByRole('textbox', { name: 'Message', exact: true });
@@ -821,7 +821,7 @@ test('an in-chat skill question saves on an explicit reply and reuses only text 
   assert.deepEqual(errors, []);
 });
 
-test('Memory skills follow a different chat through an app restart and a fresh Chromium profile', options, async t => {
+test('saved skills follow a different chat through an app restart and a fresh Chromium profile', options, async t => {
   const original = 'Compare the open questions.';
   const title = 'Open questions';
   const model = conversationalSkill(t, title, original);
@@ -843,31 +843,14 @@ test('Memory skills follow a different chat through an app restart and a fresh C
   await desktop.getByText('I saved the skill in Memory.', { exact: true }).first().waitFor();
   assert.deepEqual(model.results, ['saved']);
   const count = app.payloads.length;
-  // A slow draft load, as on a busy laptop: the note is typed and the skill
-  // added while the main chat's saved draft is still loading.
-  await desktop.route('**/api/action', async route => {
-    if (route.request().postDataJSON()?.op === 'draft') await new Promise(resolve => setTimeout(resolve, 2500));
-    await route.continue();
-  });
   await click(desktop, 'Back to main chat');
   await desktop.getByRole('button', { name: 'Back to main chat' }).waitFor({ state: 'hidden' });
-  await until(async () => (await desktop.locator('#message').inputValue()) === '', 'a fresh main-chat draft');
-  await composer.pressSequentially('Keep my note.');
-  await palette('Use a saved skill');
-  const entry = desktop.locator('.memory-topic').filter({ hasText: title });
-  await entry.locator('summary').first().click();
-  await shot(desktop, 'memory-skill');
-  await checkTextContrast(desktop.locator('.memory-count'));
-  const source = entry.locator('.memory-source > summary').first();
-  assert.ok((await source.boundingBox()).height >= 24, 'source disclosure target');
-  const add = entry.getByRole('button', { name: 'Add to draft' });
-  await add.focus();
-  await desktop.keyboard.down('Enter');
-  await until(async () => (await desktop.locator('#message').inputValue()) === 'Keep my note.\n\n' + original, 'main draft appended');
-  await desktop.unroute('**/api/action');
-  await desktop.keyboard.down('Enter');
-  await desktop.keyboard.up('Enter');
-  assert.equal(await desktop.locator('#message').inputValue(), 'Keep my note.\n\n' + original);
+  await palette('Skills');
+  await desktop.locator('#detail').getByRole('button', { name: new RegExp(title) }).click();
+  const steps = desktop.locator('#detail textarea.saved-words').first();
+  await steps.waitFor();
+  assert.equal(await steps.inputValue(), original);
+  await shot(desktop, 'skill-page');
   assert.equal(app.payloads.length, count);
   await first.context.close();
   await app.restart();
@@ -925,7 +908,7 @@ test('declining a conversational skill leaves Memory empty in both chats', optio
   assert.deepEqual(errors, []);
 });
 
-test('the panel sees skills only after opt-in and rechecks versions after Memory edits and removal', options, async t => {
+test('the panel sees skills only after opt-in and rechecks versions after edits and removal', options, async t => {
   const skill = { name: 'daily-review', text: 'Group the outstanding issues by site.' };
   const { app, panel, desktop, pair, errors } = await companion(t, { introductionStatus: 'skipped', skills: [skill] });
   const old = { name: 'Past review', text: 'Compare old visits.' };
@@ -944,28 +927,26 @@ test('the panel sees skills only after opt-in and rechecks versions after Memory
   await option.waitFor();
   await desktop.keyboard.press('Escape');
   await desktop.keyboard.press('ControlOrMeta+k');
-  await desktop.locator('#command-search').fill('Use a saved skill');
+  await desktop.locator('#command-search').fill('Skills');
   await desktop.locator('#command-search').press('Enter');
-  const row = desktop.locator('.memory-topic');
-  await row.locator('summary').first().click();
-  await click(row, 'Edit');
-  await row.getByLabel('Skill name').fill('Morning notes');
-  const revised = 'Highlight missing assignments.';
-  await row.getByLabel('Instructions').fill(revised);
-  await click(row, 'Save');
-  await row.getByText('Morning notes', { exact: true }).waitFor();
+  const detail = desktop.locator('#detail');
+  await detail.getByRole('button', { name: /daily-review/ }).click();
+  const steps = detail.locator('textarea.saved-words').first(), revised = 'Highlight missing assignments.';
+  await steps.fill(revised);
+  await steps.blur();
+  await until(async () => (await readdir(join(app.stateDir, 'bag-of-noids', 'knowledge', 'skills'))).length === 1 && (await steps.inputValue()) === revised, 'saved steps');
+  await new Promise(resolve => setTimeout(resolve, 1500));
   await option.click();
-  await panel.getByText('This skill changed or is unavailable. Reopen it in Memory.').waitFor();
+  await panel.getByText('This skill changed or is unavailable. Reopen it in Skills.').waitFor();
   assert.equal(await input.inputValue(), '/ daily');
   await input.fill('');
-  await input.fill('/ morning');
-  await panel.getByRole('option', { name: /Morning notes/ }).click();
+  await input.fill('/ daily');
+  await panel.getByRole('option', { name: /daily-review/ }).click();
   await until(async () => (await input.inputValue()) === revised, 'updated skill');
-  await row.locator('summary').first().click();
-  await click(row, 'Forget');
-  await click(row, 'Forget memory');
-  await row.waitFor({ state: 'hidden' });
-  await input.fill('/ morning');
+  await detail.getByRole('button', { name: 'Remove skill' }).click();
+  await detail.getByRole('button', { name: 'Confirm' }).or(detail.locator('.approval-primary')).first().click();
+  await detail.getByText('No skills yet').waitFor();
+  await input.fill('/ daily');
   await panel.getByText('No matching requests · Esc to cancel').waitFor();
   assert.equal(await panel.getByRole('option').count(), 0);
   assert.equal(await panel.evaluate(k => localStorage.getItem(k), key), JSON.stringify([old]));

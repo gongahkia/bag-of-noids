@@ -37,7 +37,7 @@ func (s Store) ReviewTextSkill(action, id, revision, name, body string) (Documen
 	case "edit", "forget":
 		d, err = s.load("skill", id)
 		if err != nil || !d.StandaloneSkill() || d.Revision() != revision {
-			return Document{}, errors.New("the skill changed or needs another review. Reopen it in Memory")
+			return Document{}, errors.New("the skill changed or needs another review. Reopen it in Skills")
 		}
 		if action == "forget" {
 			return Document{}, s.remove("skill", id)

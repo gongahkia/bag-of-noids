@@ -21,7 +21,7 @@ async function post(binding, body) {
     cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
   });
   if (!res.ok && body.op === 'skills') fault(res.status === 403 ?
-    'Allow saved skills in Browser sharing in Noids.' : 'This skill is unavailable or changed. Reopen it in Memory.');
+    'Allow saved skills in Browser sharing in Noids.' : 'This skill is unavailable or changed. Reopen it in Skills.');
   if (res.status === 403) throw Object.assign(new Error('Pair again from the selected chat in Bag of Noids.'), { code: 'revoked' });
   if (!res.ok) fault('Check the current approval, scope or task in Bag of Noids.');
   return res.json();

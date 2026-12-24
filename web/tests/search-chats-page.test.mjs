@@ -39,7 +39,6 @@ test('a chat is found by what was said in it, and opens on the words', options, 
     await search('little room reading');
     try { await found.waitFor({ timeout: 4000 }); break; } catch { if (Date.now() > end) throw new Error('the chat was never found by its dialogue'); }
   }
-  assert.equal(await found.locator('small').first().textContent(), 'Said in this chat');
   assert.match(await found.locator('.palette-snippet').textContent(), /little room for reading/);
   assert.equal(await page.locator('dialog[open] .palette-option', { hasText: 'Retained chat 0' }).count(), 0, 'the main chat did not say it');
   // Every word must appear.

@@ -216,7 +216,7 @@ export function skillQuestion(answer) {
     root.replaceChildren();
     if (!question) return;
     const prompt = el('p');
-    prompt.append('Would you like me to save “', el('strong', question.name), '” as a skill in Memory?');
+    prompt.append('Would you like me to save “', el('strong', question.name), '” as a skill?');
     const choices = el('div');
     choices.append(button('Yes, save it', () => answer(question.id, true)), button('No thanks', () => answer(question.id, false)));
     root.append(prompt, el('p', question.text), choices);

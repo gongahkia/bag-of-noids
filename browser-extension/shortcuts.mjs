@@ -42,7 +42,7 @@ export function shortcuts(input, draft, send, redraw) {
     if (id !== selectionID || !grant || !visible) return;
     const skill = result?.skill;
     if (!shareableSkill(skill) || skill.id !== row.id || skill.revision !== row.revision) {
-      error = 'This skill changed or is unavailable. Reopen it in Memory.';
+      error = 'This skill changed or is unavailable. Reopen it in Skills.';
       redraw();
       return;
     }
