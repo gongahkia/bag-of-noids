@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -37,7 +38,7 @@ func BrowserSessionTools(options BrowserSessionOptions) []agent.Tool {
 	if strings.TrimSpace(options.SessionID) == "" || options.Controller == nil {
 		return nil
 	}
-	shared := browserSessionTool{sessionID: options.SessionID, controller: options.Controller, policy: options.Policy}
+	shared := browserSessionTool{sessionID: options.SessionID, controller: options.Controller, policy: options.Policy, pages: &sync.Map{}}
 	surface := []agent.Tool{
 		browserTabsTool{shared},
 		browserSnapshotTool{shared},
@@ -61,6 +62,36 @@ type browserSessionTool struct {
 	sessionID  string
 	controller noidsbrowser.Controller
 	policy     CommandPolicy
+	pages      *sync.Map // tab ID to the last snapshot the model was given
+}
+
+// shown keeps the snapshot so a later review can name what a ref points at.
+func (tool browserSessionTool) shown(snapshot noidsbrowser.Snapshot) (agent.ToolResult, error) {
+	if tool.pages != nil {
+		tool.pages.Store(snapshot.TabID, snapshot)
+	}
+	return browserSuccess(snapshot)
+}
+
+// target describes the element or page a review is about. Refs expire when a
+// page changes, so a name never describes a different element.
+func (tool browserSessionTool) target(tabID, detail string) ReviewTarget {
+	if tool.pages == nil {
+		return ReviewTarget{}
+	}
+	value, ok := tool.pages.Load(tabID)
+	if !ok {
+		return ReviewTarget{}
+	}
+	page := value.(noidsbrowser.Snapshot)
+	found := ReviewTarget{URL: page.URL, Title: page.Title, Text: strings.ToValidUTF8(page.Text[:min(len(page.Text), 2000)], "")}
+	ref, _, _ := strings.Cut(detail, " ")
+	for _, element := range page.Elements {
+		if element.Ref == ref {
+			found.Role, found.Name, found.Sensitive = element.Role, element.Name, element.Sensitive
+		}
+	}
+	return found
 }
 
 type browserTabsTool struct{ browserSessionTool }
@@ -127,7 +158,7 @@ func (tool browserSnapshotTool) Execute(ctx context.Context, raw json.RawMessage
 			seen = seen || strings.Contains(strings.ToLower(element.Name), needle)
 		}
 		if seen {
-			return browserSuccess(snapshot)
+			return tool.shown(snapshot)
 		}
 		if time.Now().After(deadline) {
 			return agent.ToolResult{}, errors.New("the expected text did not appear in time. Verify the current tab before deciding whether any action is still needed")
@@ -207,7 +238,7 @@ func (tool browserNavigateTool) Execute(ctx context.Context, raw json.RawMessage
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (browserClickTool) Definition() agent.ToolDefinition {
@@ -226,7 +257,7 @@ func (tool browserClickTool) Execute(ctx context.Context, raw json.RawMessage) (
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (browserFillTool) Definition() agent.ToolDefinition {
@@ -255,7 +286,7 @@ func (tool browserFillTool) Execute(ctx context.Context, raw json.RawMessage) (a
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (browserSelectTool) Definition() agent.ToolDefinition {
@@ -284,7 +315,7 @@ func (tool browserSelectTool) Execute(ctx context.Context, raw json.RawMessage) 
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (browserPressTool) Definition() agent.ToolDefinition {
@@ -312,7 +343,7 @@ func (tool browserPressTool) Execute(ctx context.Context, raw json.RawMessage) (
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (browserDownloadTool) Definition() agent.ToolDefinition {
@@ -362,7 +393,7 @@ func (tool browserUploadTool) Execute(ctx context.Context, raw json.RawMessage) 
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (browserSignInTool) Definition() agent.ToolDefinition {
@@ -394,7 +425,7 @@ func (tool browserSignInTool) Execute(ctx context.Context, raw json.RawMessage) 
 	if err != nil {
 		return agent.ToolResult{}, BrowserDispatchError{Tab: arguments.TabID, Err: err}
 	}
-	return browserSuccess(snapshot)
+	return tool.shown(snapshot)
 }
 
 func (tool browserSessionTool) approve(ctx context.Context, action, tabID, detail string) error {
@@ -411,7 +442,7 @@ func (tool browserSessionTool) approve(ctx context.Context, action, tabID, detai
 	if tool.policy.OnEvent != nil {
 		tool.policy.OnEvent(agent.Event{Kind: agent.EventCommandApprovalRequested, ToolCall: &agent.ToolCall{Name: "browser_" + action}, Text: strings.Join(eventArgs, " "), Argv: append([]string(nil), eventArgs...)})
 	}
-	decision, err := tool.policy.Approve(ctx, argv)
+	decision, err := tool.policy.Approve(withReviewTarget(ctx, tool.target(tabID, detail)), argv)
 	if tool.policy.OnEvent != nil {
 		decisionText := CommandDeny.String()
 		if err == nil {

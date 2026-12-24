@@ -6,6 +6,35 @@ Every review card in the web app offers the same choices:
 - **Allow once**: this exact request only.
 - **Always allow**: shown only where a lasting rule is safe. The card states
   what the rule covers before you choose it.
+- **Never allow**: refused from now on without asking. It is offered for
+  anything a rule can name, including kinds that can never be always allowed.
+
+A browser review names the button or field and the page it is on, in the page's
+own words.
+
+## The second check
+
+Before a review reaches you, the chat model looks at the step on its own
+(`internal/workrun/second_check.go`): what you asked for, the exact step and,
+in a browser, the page it is on. If the step is plainly part of what you asked
+for, routine and easy to undo, it goes ahead. Otherwise you are asked, and the
+card says why. A check that fails, takes over 20 seconds or answers anything
+unexpected also asks you.
+
+It may settle commands, reads from connected services, web research, plugin
+tools, MCP calls the server declares read-only, reading a folder, harmless app
+settings, and clicking, typing and moving around in a shared browser tab. It
+never settles anything else, whatever the model says: sends and other changes
+in an account, saved sign-ins, sensitive fields, uploads and downloads,
+computer control, writing to a new folder, schedules, memory, and settings that
+install, connect, remove or widen something.
+
+It is on by default for chats. Settings → Permissions turns it off and lists
+the last steps it allowed (20 are kept). Scheduled tasks do not use it.
+
+It lowers how often you are asked; it is not a guarantee. A page can label a
+button misleadingly, and the model can misjudge a step, which is why the list
+above is fixed in code.
 
 Request details are folded away under the card title. When a review can be
 corrected instead, a small "Request a correction instead" link sits under the
@@ -23,6 +52,12 @@ choices.
 | Connected-service reads | this connection and read operation | `approvalgrant` |
 | Web research | this scope, origin list and search provider | `approvalgrant` |
 | App settings changes | this setting and action | `approvalgrant` |
+| Sends and account changes | this action, in this service, to this recipient or item | `approvalgrant`, only while the second check agrees |
+| Browser steps | clicking, typing and moving around on this site | `approvalgrant`, only while the second check agrees |
+
+On a form, **Allow for this page** covers the page's other fields until it
+changes. A rule marked "only while the second check agrees" asks whenever the
+check does not agree, is off or cannot answer.
 
 `approvalgrant` keeps its rules in
 `<state>/bag-of-noids/approval-grants/grants.json`
@@ -32,10 +67,9 @@ choices.
 
 There is never an "Always allow" for:
 
-- sends, publishing, payments and any other change to a connected account
-  (`action` reviews; `connected_mutate` and `publish` capabilities are already
-  marked as requiring fresh approval);
-- browser and desktop control;
+- payments and passwords (the second check is told to ask, and saved sign-ins
+  never have a rule);
+- uploads, downloads and computer control;
 - settings changes that remove, forget, delete, reset, disable or cancel;
 - memory saves, which are reviewed because the host could not confirm the
   text is a lasting fact (a standing rule would let injected text from a page
@@ -54,7 +88,7 @@ Allowing the same rule-eligible request once three times
 
 Settings → Permissions starts with **Allowed**: every rule saved through
 `approvalgrant`, each with "Ask again", plus "Ask again for everything in
-Allowed". Folder, schedule and MCP rules keep their own sections on the same
+Allowed". **Never allowed** lists refusals the same way. Folder, schedule and MCP rules keep their own sections on the same
 page.
 
 ## Known limits

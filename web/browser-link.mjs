@@ -108,7 +108,9 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
       const unknownFile = action === 'upload' && !session.allowed_uploads?.some(file => file.id === upload);
       const stale = controller.stale.has(item.id) || controller.blocked || needsTarget && !target || unknownFile || action === 'sign_in' && !account;
       // A fill or option review can cover the rest of this page's form.
-      return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined, page: !!item.remember && ['fill', 'select'].includes(action),
+      return { owner, view: { id: item.id, action, tab, site, stale, focus: activation ? ref : undefined, page: !!item.remember && item.page === true && ['fill', 'select'].includes(action),
+        // Whole-site choices, in the words the chat card uses.
+        always: item.page ? '' : safeText(item.remember || ''), never: safeText(item.never || ''), reason: safeText(item.reason || ''),
         // Go has bounded and screened the proposed effect. Its exact text is
         // needed for this decision only. History records just the operation.
         target: account ? 'as ' + account.username : safeText(target || ''), detail } };
@@ -407,11 +409,12 @@ export function browserLink({ host, reviewFor, serialized, now = Date.now, onCha
         const pending = review();
         if (binding !== peer || c !== controller || !pending || body.id !== pending.view.id ||
             typeof body.approved !== 'boolean' || body.approved && (pending.view.stale || c.policy !== body.policy) ||
-            body.page !== undefined && (body.page !== true || !body.approved || !pending.view.page)) {
+            body.page !== undefined && (body.page !== true || !body.approved || !pending.view.page) ||
+            body.choice !== undefined && (body.page !== undefined || !(body.approved ? body.choice === 'always' && pending.view.always : body.choice === 'never' && pending.view.never))) {
           fail('The proposed action changed. Check the page and current review.');
         }
         const approval = pending.owner.state.pending_approval;
-        await pending.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved, ...(body.page ? { permission_choice: 'always' } : {}) });
+        await pending.owner.apply({ type: 'approval', interaction_id: approval.id, approval_token: approval.token, approved: body.approved, ...(body.page ? { permission_choice: 'always' } : body.choice ? { permission_choice: body.choice } : {}) });
         if (!body.approved && binding === peer && controller === c) record(pending.view.action, pending.view.tab, 'declined');
       });
     } else if (body.op === 'upload') {

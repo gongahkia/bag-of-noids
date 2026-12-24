@@ -195,7 +195,7 @@ function reviewFor(state, context) {
     preview.action === 'save_skill' && typeof preview.name === 'string' && typeof preview.instructions === 'string';
   return { id: digest([context, action, message]), result: message.result, kind: action.kind, permission: action.kind === "file_access", scheduling: action.kind === "schedule_change", mcp: action.kind === "mcp_call", extension: action.kind === "extension_call",
     ...(skill ? { skill: { name: preview.name, text: preview.instructions } } : {}),
-    remember: typeof action.remember === "string" ? action.remember : "", repeats: Number.isSafeInteger(action.repeats) ? action.repeats : 0, canCorrect: state.can_correct_action === true };
+    remember: typeof action.remember === "string" ? action.remember : "", repeats: Number.isSafeInteger(action.repeats) ? action.repeats : 0, page: action.page === true, ...Object.fromEntries(["never", "target", "reason"].map(key => [key, typeof action[key] === "string" ? action[key] : ""])), canCorrect: state.can_correct_action === true };
 }
 
 // Identifies the page files this server serves, so an open page can tell
@@ -1033,7 +1033,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         if (!review || body.id !== review.id || typeof body.approved !== "boolean") {
           throw new RequestError(409, "The request changed. Open the latest review.");
         }
-        if (body.permission_choice !== undefined && (!body.approved || !(review.permission ? ['once','always','full'] : (review.scheduling || review.mcp || review.extension || review.remember) ? ['once','always'] : []).includes(body.permission_choice))) throw new RequestError(400, 'Invalid permission choice for this review.');
+        if (body.permission_choice !== undefined && !(!body.approved ? (review.never ? ['never'] : []) : review.permission ? ['once','always','full'] : (review.scheduling || review.mcp || review.extension || review.remember) ? ['once','always'] : []).includes(body.permission_choice)) throw new RequestError(400, 'Invalid permission choice for this review.');
         await host.send({ type: "approval", interaction_id: state.pending_approval.id, approval_token: state.pending_approval.token, approved: body.approved, ...(body.permission_choice ? {permission_choice:body.permission_choice} : {}) });
         break;
       }

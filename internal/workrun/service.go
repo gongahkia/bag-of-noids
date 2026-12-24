@@ -147,6 +147,14 @@ type Interaction struct {
 	// Repeats counts earlier "Allow once" answers for the same scope, so the
 	// app can offer to stop asking.
 	Repeats int `json:"repeats,omitempty"`
+	// Page marks a Remember that lasts only until this browser page changes.
+	Page bool `json:"page,omitempty"`
+	// Never describes what "Never allow" would refuse from now on.
+	Never string `json:"never,omitempty"`
+	// Target names the button or page of a browser step, in the page's words.
+	Target string `json:"target,omitempty"`
+	// Reason is why the second check left this one to the person.
+	Reason string `json:"reason,omitempty"`
 }
 
 // InteractionRecord is the retained state of a foreground decision. A pending
@@ -312,7 +320,7 @@ func (o *Operation) respondBound(id int, digest string, approved bool) error {
 }
 
 func (o *Operation) RespondPermission(id int, choice string) error {
-	return o.respond(id, "", true, choice)
+	return o.respond(id, "", choice != approvalgrant.NeverChoice, choice)
 }
 
 func (o *Operation) respond(id int, digest string, approved bool, choices ...string) error {
@@ -330,7 +338,8 @@ func (o *Operation) respond(id int, digest string, approved bool, choices ...str
 	}
 	if len(choices) > 0 {
 		valid := pending.interaction.Kind == "file_access" && fileaccess.ValidChoice(choices[0]) || pending.interaction.Kind == "schedule_change" && scheduleaccess.ValidChoice(choices[0]) || pending.interaction.Kind == "mcp_call" && mcpaccess.ValidChoice(choices[0]) || pending.interaction.Kind == "extension_call" && extensionaccess.ValidChoice(choices[0]) || pending.interaction.Remember != "" && approvalgrant.ValidChoice(choices[0])
-		if pending.choice == nil || !valid || len(choices) != 1 || !approved {
+		never := choices[0] == approvalgrant.NeverChoice && pending.interaction.Never != ""
+		if pending.choice == nil || len(choices) != 1 || !(approved && valid || !approved && never) {
 			return errors.New("invalid permission choice for this review")
 		}
 		*pending.choice = choices[0]
@@ -383,31 +392,103 @@ func (s Service) start(ctx context.Context, request Request, execute func(contex
 		lockOnce.Do(func() { liveLock, lockErr = acquireInteractionRunLock(request.StateDir, request.RunID) })
 		return lockErr
 	}
-	var askWith func(ctx context.Context, kind string, preview any, remember string, repeats int, choices ...*string) (bool, error)
-	ask := func(ctx context.Context, kind string, preview any, choices ...*string) (bool, error) {
-		scope, label, rememberable := rememberScope(kind, preview)
-		if !rememberable || len(choices) > 0 {
-			return askWith(ctx, kind, preview, "", 0, choices...)
+	var askWith func(ctx context.Context, offered Interaction, choice *string) (bool, error)
+	// release rechecks what may have changed while a decision was made.
+	release := func() error {
+		if err := o.checkReviewFence(); err != nil {
+			return err
+		}
+		if request.TaskPlan != nil {
+			if _, err := loadReviewedTaskPlan(request); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	// decide settles one review: a saved "never" or "always" first, then the
+	// second check, then the person. choice belongs to kinds that keep their
+	// own rules, and pageLabel offers a rule for the current browser page only.
+	decide := func(ctx context.Context, kind string, preview any, choice *string, pageLabel string) (bool, string, error) {
+		offered := Interaction{Kind: kind, Preview: preview, Target: tools.ReviewTargetFrom(ctx).Label()}
+		answer := "once"
+		if choice == nil {
+			choice = &answer
 		}
 		grants, err := approvalgrant.Open(request.StateDir)
 		if err != nil {
-			return askWith(ctx, kind, preview, "", 0)
+			approved, err := askWith(ctx, offered, choice)
+			return approved, *choice, err
 		}
-		if grants.Allows(kind, scope) {
-			return true, nil
+		refuse, refusal, nameable := neverScope(ctx, kind, preview)
+		if nameable {
+			offered.Never = refusal
+			if grants.Denies(kind, refuse) {
+				return false, approvalgrant.NeverChoice, nil
+			}
 		}
-		choice := "once"
-		approved, err := askWith(ctx, kind, preview, label, grants.Repeats(kind, scope), &choice)
-		if err == nil && approved {
-			if choice == "always" {
+		var scope, label string
+		var rememberable, guarded bool
+		if choice == &answer {
+			if scope, label, rememberable = rememberScope(kind, preview); !rememberable {
+				scope, label, guarded = guardedScope(ctx, kind, preview)
+			}
+		}
+		allowed := (rememberable || guarded) && grants.Allows(kind, scope)
+		if allowed && rememberable {
+			return true, "always", nil
+		}
+		if s.Executor.SecondCheck && grants.CheckOn() && (allowed || checkable(kind, preview)) && !tools.ReviewTargetFrom(ctx).Sensitive {
+			model := s.Executor.Model
+			if request.Budget != nil {
+				model = agent.WithBudget(model, request.Budget)
+			}
+			verdict, err := checkStep(ctx, model, request.Objective, kind, preview)
+			if ctx.Err() != nil {
+				return false, "", ctx.Err()
+			}
+			if err == nil && verdict.Allow {
+				if err := release(); err != nil {
+					return false, "", err
+				}
+				what := refusal
+				if offered.Target != "" {
+					what = offered.Target
+				}
+				_ = grants.NoteChecked(approvalgrant.Checked{What: shorten(what, 240), Reason: verdict.Reason, At: time.Now().UTC()})
+				return true, "once", nil
+			}
+			offered.Reason = verdict.Reason
+		}
+		if pageLabel != "" {
+			offered.Remember, offered.Page = pageLabel, true
+		} else if rememberable || guarded {
+			offered.Remember, offered.Repeats = label, grants.Repeats(kind, scope)
+		}
+		approved, err := askWith(ctx, offered, choice)
+		if err != nil {
+			return approved, *choice, err
+		}
+		switch {
+		case !approved && *choice == approvalgrant.NeverChoice && nameable:
+			_ = grants.Refuse(kind, refuse, refusal, time.Now())
+		case approved && pageLabel == "" && (rememberable || guarded):
+			if *choice == "always" {
 				_ = grants.Add(kind, scope, label, time.Now())
 			} else {
 				_, _ = grants.NoteOnce(kind, scope, time.Now())
 			}
 		}
+		return approved, *choice, nil
+	}
+	ask := func(ctx context.Context, kind string, preview any, choices ...*string) (bool, error) {
+		var choice *string
+		if len(choices) > 0 {
+			choice = choices[0]
+		}
+		approved, _, err := decide(ctx, kind, preview, choice, "")
 		return approved, err
 	}
-	askWith = func(ctx context.Context, kind string, preview any, remember string, repeats int, choices ...*string) (bool, error) {
+	askWith = func(ctx context.Context, interaction Interaction, choice *string) (bool, error) {
 		if err := ensureLiveLock(); err != nil {
 			return false, err
 		}
@@ -415,16 +496,13 @@ func (s Service) start(ctx context.Context, request Request, execute func(contex
 		o.next++
 		id := o.next
 		response := make(chan bool, 1)
-		interaction := Interaction{ID: id, Kind: kind, Preview: preview, Remember: remember, Repeats: repeats}
+		interaction.ID = id
 		digest, err := InteractionDigest(interaction)
 		if err != nil {
 			o.mu.Unlock()
 			return false, err
 		}
-		pending := pendingInteraction{response: response, digest: digest, interaction: interaction}
-		if len(choices) > 0 {
-			pending.choice = choices[0]
-		}
+		pending := pendingInteraction{response: response, digest: digest, interaction: interaction, choice: choice}
 		o.pending[id] = pending
 		o.mu.Unlock()
 		defer func() { o.mu.Lock(); delete(o.pending, id); o.mu.Unlock() }()
@@ -450,23 +528,13 @@ func (s Service) start(ctx context.Context, request Request, execute func(contex
 			if ctx.Err() != nil {
 				return cancelReview()
 			}
-			if err := persistInteraction(InteractionRecord{Version: 1, Status: "resolved", Interaction: interaction, Approved: &approved, PermissionChoice: func() string {
-				if len(choices) > 0 {
-					return *choices[0]
-				}
-				return ""
-			}()}, id); err != nil {
+			if err := persistInteraction(InteractionRecord{Version: 1, Status: "resolved", Interaction: interaction, Approved: &approved, PermissionChoice: *choice}, id); err != nil {
 				return false, err
-			}
-			if approved {
-				if err := o.checkReviewFence(); err != nil {
-					return false, err
-				}
 			}
 			// An exact review can wait while its plan is revoked. Recheck the
 			// canonical dispatch after that wait, before releasing any effect.
-			if approved && request.TaskPlan != nil {
-				if _, err := loadReviewedTaskPlan(request); err != nil {
+			if approved {
+				if err := release(); err != nil {
 					return false, err
 				}
 			}
@@ -505,19 +573,16 @@ func (s Service) start(ctx context.Context, request Request, execute func(contex
 	pageFills := browserPageFills{}
 	request.ApproveBrowser = func(ctx context.Context, argv []string) (tools.CommandDecision, error) {
 		key, fill := pageFills.classify(argv)
-		if fill && pageFills.allows(key) {
-			return tools.CommandAllowOnce, nil
-		}
-		var approved bool
-		var err error
+		label := ""
 		if fill {
-			choice := "once"
-			approved, err = askWith(ctx, "browser", argv, browserPageFillLabel, 0, &choice)
-			if approved && err == nil && choice == "always" {
-				pageFills.grant(key)
+			if pageFills.allows(key) {
+				return tools.CommandAllowOnce, nil
 			}
-		} else {
-			approved, err = ask(ctx, "browser", argv)
+			label = browserPageFillLabel
+		}
+		approved, choice, err := decide(ctx, "browser", argv, nil, label)
+		if fill && approved && err == nil && choice == "always" {
+			pageFills.grant(key)
 		}
 		if approved {
 			return tools.CommandAllowOnce, err

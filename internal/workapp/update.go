@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gongahkia/bag-of-noids/internal/approvalgrant"
 	"sort"
 	"strings"
 	"time"
@@ -895,11 +896,13 @@ func (m Model) submitRunningInput() (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if (prompt == "/approve" || strings.HasPrefix(prompt, "/approve ") || prompt == "/deny") && m.operation != nil && m.interaction != nil {
+	if (prompt == "/approve" || strings.HasPrefix(prompt, "/approve ") || prompt == "/deny" || prompt == "/deny never") && m.operation != nil && m.interaction != nil {
 		var err error
 		approved := prompt == "/approve" || strings.HasPrefix(prompt, "/approve ")
 		if strings.HasPrefix(prompt, "/approve ") {
 			err = m.operation.RespondPermission(m.interaction.ID, strings.TrimPrefix(prompt, "/approve "))
+		} else if prompt == "/deny never" {
+			err = m.operation.RespondPermission(m.interaction.ID, approvalgrant.NeverChoice)
 		} else {
 			err = m.operation.Respond(m.interaction.ID, approved)
 		}

@@ -88,8 +88,6 @@ export function describeResult(result) {
   return content;
 }
 
-const alwaysAsks = new Set(['action', 'browser', 'desktop']);
-
 // What "Always allow" covers for this review, or '' when it always asks.
 export function alwaysScope(review) {
   if (review.permission) return 'Allow this access to this folder without asking';
@@ -144,7 +142,9 @@ export function inlineApproval({ choose, correct }) {
   const rule = element('p', undefined, 'inline-approval-rule hint');
   rule.hidden = true;
   const main = element('div', undefined, 'info-card-main');
-  main.append(header, scope, details, rule, actions);
+  const why = element('p', undefined, 'inline-approval-why');
+  why.hidden = true;
+  main.append(header, scope, why, details, rule, actions);
   root.append(main);
   let id, context;
   const corrections = [];
@@ -183,7 +183,7 @@ export function inlineApproval({ choose, correct }) {
     actions.replaceChildren();
     details.replaceChildren();
     for (const fix of corrections.splice(0)) fix.remove();
-    rule.hidden = true;
+    rule.hidden = why.hidden = true;
     if (!review) return;
 
     const result = review.result;
@@ -194,7 +194,10 @@ export function inlineApproval({ choose, correct }) {
       ? result.preview.reason || 'Review the exact memory statement before it can be saved.' : '';
     scope.textContent = review.permission && folder ? [access, folder].filter(Boolean).join(' · ')
       : result.summary || memoryReason;
+    // The page's own name for the button, and why the second check asked.
+    if (review.target) scope.textContent = review.target;
     scope.hidden = !scope.textContent;
+    if (review.reason) { why.textContent = 'Why I’m asking: ' + review.reason; why.hidden = false; }
     const { preview, ...reviewDetails } = result;
     if (reviewDetails.footer?.includes('/approve')) delete reviewDetails.footer;
     const browser = browserReview(preview);
@@ -218,18 +221,22 @@ export function inlineApproval({ choose, correct }) {
 
     // Every review offers the same choices: Decline, Allow once and, where it
     // is safe, Always allow. Full details stay one tap away.
+    // Never allow is there for anything a rule can name.
     const decide = (approved, choice) => () => choose(review, owner, approved, choice);
     const always = alwaysScope(review);
     const suggest = always && review.repeats >= 3;
     actions.append(textButton('Decline', decide(false)),
       textButton('Allow once', decide(true, always ? 'once' : undefined), !suggest));
     // On a shared tab the wider choice covers only the rest of this page's form.
-    const page = review.kind === 'browser';
+    const page = review.page;
     if (always) actions.append(textButton(page ? 'Allow for this page' : 'Always allow', decide(true, 'always'), suggest, always));
+    if (review.never) actions.append(textButton('Never allow', decide(false, 'never'), false, 'Refuse from now on: ' + review.never));
     rule.textContent = suggest ? `You've allowed this ${review.repeats} times. ${always}.`
       : always && page ? 'Allow for this page: ' + always.charAt(0).toLowerCase() + always.slice(1) + ', until Noids clicks, presses a key or leaves the page. Submitting always asks.'
       : always ? 'Always allow: ' + always + '.'
-      : alwaysAsks.has(review.kind) ? 'This always asks, because it sends, publishes or controls your browser or computer.' : '';
+      : 'This always asks.';
+    // These two kinds are only ever allowed for good while the second check agrees.
+    if (always && !page && ['action', 'browser'].includes(review.kind)) rule.textContent += ' Payments, passwords and anything unusual still ask.';
     rule.hidden = !rule.textContent;
     if (review.canCorrect) {
       const fix = element('button', 'Request a correction instead', 'link-button');

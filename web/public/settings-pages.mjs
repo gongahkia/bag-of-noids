@@ -62,6 +62,14 @@ const dangerRow = (row, run, title = row?.label, glyph) => row && settingsRow({ 
 export function permissionsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const root = page(panel, [tool(one('Refresh'), run)]);
+  const checkOn = one('Turn the second check on'), checkOff = one('Turn the second check off');
+  const check = lines('Second check');
+  if (checkOn || checkOff) settingsSection(root, 'Second check', [
+    settingsRow({ glyph: 'eye', title: 'Check routine steps for me', detail: 'Asks you less, and says why when it does',
+      trail: rowSwitch('Check routine steps for me', !!checkOff, () => run(checkOff || checkOn)) }),
+    ...check.slice(1, 6).map(line => settingsRow({ glyph: 'check', title: line.split(' · ')[0], detail: line.split(' · ').slice(1).join(' · ') || 'Allowed' })),
+  ], check[0]);
+
   const filesystem = lines('Filesystem');
   const folders = take(row => row.label.startsWith('Revoke ') && row.label !== 'Revoke all filesystem access');
   settingsSection(root, 'Allowed folders', [
@@ -94,6 +102,10 @@ export function permissionsPage(panel, run) {
     allowed.length ? null : settingsRow({ glyph: 'check', title: 'Nothing yet', detail: 'Choose Always allow in a review to add one here.' }),
     dangerRow(one('Ask again for everything in Allowed'), run, 'Ask again for everything', 'rotate-ccw'),
   ], allowedLines[0]);
+
+  const refused = take(row => row.label.startsWith('Ask again instead of refusing: '));
+  if (refused.length) settingsSection(root, 'Never allowed', refused.map(row =>
+    settingsRow({ glyph: 'x', title: row.label.slice('Ask again instead of refusing: '.length), trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })), lines('Never allowed')[0]);
 
   const servers = take(row => row.label.startsWith('Ask before calls to '));
   const mcp = lines('MCP servers');

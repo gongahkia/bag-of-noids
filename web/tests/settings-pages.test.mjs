@@ -54,6 +54,20 @@ test('Permissions groups folders, full access, schedules, allowed items and MCP 
   assert.ok(root.querySelectorAll('.settings-row').length >= 8);
 });
 
+test('Permissions switches the second check and lists what is never allowed', () => {
+  const panel = { kind: 'permissions', title: 'Permissions', rows: [{ label: 'Turn the second check off' }, { label: 'Ask again instead of refusing: Control this computer' }], blocks: [
+    { title: 'Second check', lines: ['A second look.', 'Run `git status` · Only reads'] }, { title: 'Never allowed', lines: ['Refused without asking you.', 'Control this computer'] }] };
+  const ran = [], root = permissionsPage(panel, row => ran.push(row.label));
+  assert.equal(headings(root)[0], 'Second check');
+  assert.ok(headings(root).includes('Never allowed'));
+  assert.match(root.textContent, /Run `git status`Only reads/);
+  const toggle = root.querySelector('input[role=switch]');
+  assert.equal(toggle.checked, true);
+  toggle.checked = false; toggle.dispatchEvent(new window.Event('change'));
+  byText(root, 'Ask again instead of refusing: Control this computer').click();
+  assert.deepEqual(ran, ['Turn the second check off', 'Ask again instead of refusing: Control this computer']);
+});
+
 test('Browser lists browsers on this device, then what an open window may do', async () => {
   const labels = ['Pause for private takeover', 'Use for next task', 'Add allowed site', 'Choose shared tab', 'Turn screenshots off',
     'Remove https://fixture.invalid', 'Stop browser', 'Clear next-task browser', 'Refresh', 'All browsers'];

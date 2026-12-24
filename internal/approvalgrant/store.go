@@ -3,9 +3,8 @@
 // reads, web research access and app settings changes), and counts repeated
 // "Allow once" answers so the app can offer to stop asking.
 //
-// Sends, publishing, connected-service writes, browser and desktop control,
-// and settings changes that remove or delete never get a grant: callers do not
-// offer "always" for them.
+// It also keeps "Never allow" answers, for any kind, whether the second check
+// is on, and what that check recently allowed (docs/APPROVALS.md).
 package approvalgrant
 
 import (
@@ -28,7 +27,18 @@ type Grant struct {
 	Scope     string    `json:"scope"`
 	Label     string    `json:"label"`
 	CreatedAt time.Time `json:"created_at"`
+	// Never turns the rule round: this is refused without asking.
+	Never bool `json:"never,omitempty"`
 }
+
+// Checked is one step the second check allowed without asking.
+type Checked struct {
+	What   string    `json:"what"`
+	Reason string    `json:"reason,omitempty"`
+	At     time.Time `json:"at"`
+}
+
+const maxChecked = 20
 
 type tally struct {
 	Kind  string    `json:"kind"`
@@ -41,6 +51,9 @@ type file struct {
 	Version int     `json:"version"`
 	Grants  []Grant `json:"grants"`
 	Tallies []tally `json:"tallies,omitempty"`
+	// CheckOff is stored negated so the second check is on for a new profile.
+	CheckOff bool      `json:"second_check_off,omitempty"`
+	Checked  []Checked `json:"checked,omitempty"`
 }
 
 type Store struct{ path string }
@@ -59,6 +72,9 @@ func Open(stateDir string) (Store, error) {
 }
 
 func ValidChoice(choice string) bool { return choice == "once" || choice == "always" }
+
+// NeverChoice goes with a refusal, not an approval.
+const NeverChoice = "never"
 
 func (s Store) load() (file, error) {
 	var value file
@@ -87,24 +103,75 @@ func (s Store) save(value file) error {
 	return os.Rename(temporary, s.path)
 }
 
-func (s Store) Allows(kind, scope string) bool {
+func (s Store) Allows(kind, scope string) bool { return s.has(kind, scope, false) }
+
+// Denies reports a saved "Never allow".
+func (s Store) Denies(kind, scope string) bool { return s.has(kind, scope, true) }
+
+func (s Store) has(kind, scope string, never bool) bool {
 	mu.Lock()
 	defer mu.Unlock()
 	value, err := s.load()
-	return err == nil && slices.ContainsFunc(value.Grants, func(g Grant) bool { return g.Kind == kind && g.Scope == scope })
+	return err == nil && slices.ContainsFunc(value.Grants, func(g Grant) bool { return g.Kind == kind && g.Scope == scope && g.Never == never })
 }
 
-func (s Store) Add(kind, scope, label string, now time.Time) error {
+// CheckOn reports whether the second check is on. Rules that cannot be read
+// turn it off, so everything asks.
+func (s Store) CheckOn() bool {
+	mu.Lock()
+	defer mu.Unlock()
+	value, err := s.load()
+	return err == nil && !value.CheckOff
+}
+
+func (s Store) SetCheck(on bool) error {
 	mu.Lock()
 	defer mu.Unlock()
 	value, err := s.load()
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(value.Grants, func(g Grant) bool { return g.Kind == kind && g.Scope == scope }) {
-		value.Grants = append(value.Grants, Grant{Kind: kind, Scope: scope, Label: label, CreatedAt: now.UTC()})
+	value.CheckOff = !on
+	return s.save(value)
+}
+
+func (s Store) NoteChecked(entry Checked) error {
+	mu.Lock()
+	defer mu.Unlock()
+	value, err := s.load()
+	if err != nil {
+		return err
 	}
-	value.Tallies = slices.DeleteFunc(value.Tallies, func(t tally) bool { return t.Kind == kind && t.Scope == scope })
+	value.Checked = append([]Checked{entry}, value.Checked...)
+	value.Checked = value.Checked[:min(len(value.Checked), maxChecked)]
+	return s.save(value)
+}
+
+func (s Store) RecentlyChecked() ([]Checked, error) {
+	mu.Lock()
+	defer mu.Unlock()
+	value, err := s.load()
+	return value.Checked, err
+}
+
+func (s Store) Add(kind, scope, label string, now time.Time) error {
+	return s.put(Grant{Kind: kind, Scope: scope, Label: label, CreatedAt: now.UTC()})
+}
+
+// Refuse saves a "Never allow". The latest answer for a scope wins.
+func (s Store) Refuse(kind, scope, label string, now time.Time) error {
+	return s.put(Grant{Kind: kind, Scope: scope, Label: label, CreatedAt: now.UTC(), Never: true})
+}
+
+func (s Store) put(grant Grant) error {
+	mu.Lock()
+	defer mu.Unlock()
+	value, err := s.load()
+	if err != nil {
+		return err
+	}
+	value.Grants = append(slices.DeleteFunc(value.Grants, func(g Grant) bool { return g.Kind == grant.Kind && g.Scope == grant.Scope }), grant)
+	value.Tallies = slices.DeleteFunc(value.Tallies, func(t tally) bool { return t.Kind == grant.Kind && t.Scope == grant.Scope })
 	return s.save(value)
 }
 
@@ -176,6 +243,6 @@ func (s Store) RevokeAll() error {
 	if err != nil {
 		return err
 	}
-	value.Grants = nil
+	value.Grants = slices.DeleteFunc(value.Grants, func(g Grant) bool { return !g.Never }) // refusals stay
 	return s.save(value)
 }

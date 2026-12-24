@@ -327,7 +327,9 @@ type CodeDelegate func(context.Context, CodeRequest) (CodeResult, error)
 // Executor combines a provider-independent model with private workspace
 // allocation and artifact sealing.
 type Executor struct {
-	DeferredTools       bool
+	DeferredTools bool
+	// SecondCheck lets a model settle routine reviews (second_check.go).
+	SecondCheck         bool
 	DisableGuidedDrafts bool // isolate the open agent loop in evaluation
 	// PolicyRevision changes whenever trusted policy behavior changes.
 	PolicyRevision    string

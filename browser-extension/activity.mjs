@@ -157,7 +157,11 @@ export function activity(send, { compact = false, reviews = true } = {}) {
         buttons.append(button('Decline', () => send({ ...binding, approved: false })));
         if (!stale && proposal.page) buttons.append(button('Allow for this page', () => send({ ...binding, approved: true, page: true })));
         if (!stale) buttons.append(button('Allow once', () => send({ ...binding, approved: true }), 'noids-main'));
+        if (!stale && proposal.always) buttons.append(button('Always allow', () => send({ ...binding, approved: true, choice: 'always' })));
+        if (!stale && proposal.never) buttons.append(button('Never allow', () => send({ ...binding, approved: false, choice: 'never' })));
+        if (!stale && proposal.reason) review.append(el('p', 'Why I’m asking: ' + proposal.reason, 'noids-note'));
         review.append(buttons);
+        if (!stale && proposal.always) review.append(el('p', 'Always allow: ' + proposal.always + '. Payments, passwords and anything unusual still ask.', 'noids-note'));
         if (!stale && proposal.page) review.append(el('p', 'Allow for this page also fills other fields here until Noids clicks, presses a key or leaves the page. Submitting always asks.', 'noids-note'));
       }
     }

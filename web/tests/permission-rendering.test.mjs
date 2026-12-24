@@ -97,4 +97,15 @@ test('inline scheduling, MCP and generic approvals preserve their choices', () =
  assert.match(approval.element.querySelector('.inline-approval-rule').textContent, /allowed this 3 times/);
  offered[2].click();
  assert.deepEqual(decisions.at(-1), ['command', true, 'always']);
+ approval.update({ id: 'click', kind: 'browser', remember: 'Click, type and move around on shop.test', never: 'Use shop.test in a shared tab',
+  target: 'button “Buy now” on Shop (https://shop.test/)', reason: 'This places an order', result: { title: 'Review', summary: 'browser click e12' } }, 'chat');
+ const choices = [...approval.element.querySelectorAll('.inline-approval-actions button')];
+ assert.deepEqual(choices.map(button => button.textContent), ['Decline', 'Allow once', 'Always allow', 'Never allow']);
+ assert.match(approval.element.querySelector('.inline-approval-scope').textContent, /Buy now/);
+ assert.equal(approval.element.querySelector('.inline-approval-why').textContent, 'Why I’m asking: This places an order');
+ assert.match(approval.element.querySelector('.inline-approval-rule').textContent, /Payments, passwords and anything unusual still ask/);
+ choices[3].click();
+ assert.deepEqual(decisions.at(-1), ['click', false, 'never']);
+ approval.update({ id: 'after', kind: 'command', result: { title: 'Review', summary: 'git status' } }, 'chat');
+ assert.equal(approval.element.querySelector('.inline-approval-why').hidden, true);
 });

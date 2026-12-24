@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,7 +60,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	if operation == "allowed-revoke" || operation == "allowed-revoke-all" {
+	if operation == "allowed-revoke" || operation == "refused-revoke" || operation == "allowed-revoke-all" {
 		if operation == "allowed-revoke-all" {
 			err = grants.RevokeAll()
 		} else if len(args) != 2 {
@@ -72,7 +73,14 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 		if err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		notice = "Removed from Allowed. Bag of Noids asks again next time."
+		notice = "Bag of Noids asks again next time."
+		operation = "status"
+		args = nil
+	}
+	if operation == "check-on" || operation == "check-off" {
+		if err := grants.SetCheck(operation == "check-on"); err != nil {
+			return workapp.ControlScreen{}, err
+		}
 		operation = "status"
 		args = nil
 	}
@@ -230,7 +238,9 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	allowedLines := []string{"Things you chose Always allow for in a review. Sends, publishing, account changes, browser and computer control, and changes that remove or delete always ask."}
+	refused := slices.DeleteFunc(slices.Clone(allowed), func(g approvalgrant.Grant) bool { return !g.Never })
+	allowed = slices.DeleteFunc(allowed, func(g approvalgrant.Grant) bool { return g.Never })
+	allowedLines := []string{"Things you chose Always allow for in a review. Sending and websites are only allowed while the second check agrees. Payments, passwords, computer control and changes that remove or delete always ask."}
 	if len(allowed) == 0 {
 		allowedLines = append(allowedLines, "Nothing yet.")
 	}
@@ -240,6 +250,28 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	for _, grant := range allowed {
 		allowedLines = append(allowedLines, grant.Label)
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Ask again: " + grant.Label, Action: "allowed-revoke", Args: []string{grant.Kind, hex.EncodeToString([]byte(grant.Scope))}})
+	}
+	refusedLines := []string{"Refused without asking you, whatever the second check says."}
+	for _, grant := range refused {
+		refusedLines = append(refusedLines, grant.Label)
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Ask again instead of refusing: " + grant.Label, Action: "refused-revoke", Args: []string{grant.Kind, hex.EncodeToString([]byte(grant.Scope))}})
+	}
+	checked, err := grants.RecentlyChecked()
+	if err != nil {
+		return workapp.ControlScreen{}, err
+	}
+	checkLines := []string{"A second look by your chat model at each step that would need your OK. Routine steps you asked for go ahead; it asks you about the rest. Sending asks unless you chose Always allow. Payments, passwords, deleting, installing and new accounts always ask."}
+	for _, entry := range checked {
+		line := entry.What
+		if entry.Reason != "" {
+			line += " · " + entry.Reason
+		}
+		checkLines = append(checkLines, line)
+	}
+	if grants.CheckOn() {
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Turn the second check off", Action: "check-off"})
+	} else {
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Turn the second check on", Action: "check-on"})
 	}
 	if len(allowed) > 1 {
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Ask again for everything in Allowed", Action: "allowed-revoke-all"})
@@ -253,7 +285,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 		scheduleMode = "Always allow scheduling"
 	}
 	screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Scheduled tasks", Lines: []string{scheduleMode, "Allow once approves only the exact proposed change. Always allow lets Noids create, edit, pause, resume and cancel saved tasks until revoked. This does not grant file, account, computer or external-action permissions. Returning to Ask affects future management, not tasks already scheduled."}}}, screen.Panel.Blocks...)
-	screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Allowed", Lines: allowedLines}}, screen.Panel.Blocks...)
+	screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Second check", Lines: checkLines}, {Title: "Allowed", Lines: allowedLines}, {Title: "Never allowed", Lines: refusedLines}}, screen.Panel.Blocks...)
 	if schedulePolicy.Always {
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Ask before schedule changes", Action: "schedule-ask", Args: []string{strconv.FormatUint(schedulePolicy.Revision, 10)}})
 	} else {
@@ -293,7 +325,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "X", Label: "Revoke all filesystem access", Action: "revoke-all", Args: []string{revision}}, workapp.ControlAction{Key: "C", Label: "Computer permissions", Command: "/computer"}, workapp.ControlAction{Key: "B", Label: "Browser permissions", Command: "/browser"}, workapp.ControlAction{Key: "A", Label: "Connected account permissions", Command: "/connections"}, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	// Each action sits with the section it changes; the other permission
 	// pages form their own list.
-	sections := map[string]string{"mcp-revoke": "MCP servers", "allowed-revoke": "Allowed", "allowed-revoke-all": "Allowed",
+	sections := map[string]string{"check-on": "Second check", "check-off": "Second check", "refused-revoke": "Never allowed", "mcp-revoke": "MCP servers", "allowed-revoke": "Allowed", "allowed-revoke-all": "Allowed",
 		"schedule-ask": "Scheduled tasks", "schedule-always": "Scheduled tasks", "preview": "Filesystem", "preview-scheduled": "Filesystem",
 		"full-off": "Filesystem", "full-on": "Filesystem", "revoke": "Filesystem", "revoke-all": "Filesystem"}
 	for i, action := range screen.Actions {
