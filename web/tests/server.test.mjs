@@ -90,6 +90,11 @@ test("local browser keeps the Go owner and draft across reconnects, with exact f
       }).on("error", reject);
     });
     assert.equal(foreignHost, 421);
+    const port = new URL(app.url).port, local = path => new Promise((resolve, reject) => {
+      get(app.url + path, { headers: { Host: "localhost:" + port } }, response => { resolve([response.statusCode, response.headers.location]); response.resume(); }).on("error", reject);
+    });
+    assert.deepEqual(await local("/"), [302, "http://127.0.0.1:" + port + "/"], "localhost opens the page");
+    assert.deepEqual(await local("/api/events"), [421, undefined], "and reaches nothing else");
     live = await stream(app.url);
     const { context } = await live.until(s => s.connection === "connected", "connection");
     assert.equal((await send({ op: "frame", context, frame: { type: "external_done", error: "" } })).status, 400);

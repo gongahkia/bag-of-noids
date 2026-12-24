@@ -1292,6 +1292,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         }
       } else {
         const expected = "127.0.0.1:" + server.address().port;
+        // "localhost" is what people type. Only the page itself forwards; every
+        // other request still has to use the exact address.
+        if (req.method === "GET" && req.url === "/" && req.headers.host === "localhost:" + server.address().port) {
+          res.writeHead(302, { ...headers, Location: "http://" + expected + "/" }); return res.end();
+        }
         if (req.headers.host !== expected) throw new RequestError(421, "Open the local address printed by the server.");
         origin = "http://" + expected;
       }
