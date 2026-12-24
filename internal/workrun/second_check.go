@@ -38,6 +38,9 @@ Answer "ask" whenever it might do any of these, however small:
 - give personal or private information to a place the request did not name.
 When unsure, answer "ask".
 
+A "file_access" step lets the assistant read one folder until this task ends. It saves no permission and changes no file. Allow it when the folder holds what the request is about.
+A "web_access" step lets the assistant search or read public pages until this task ends. Searching for what was asked is not a purchase, even if the search service bills for use. Ask only if the search or address would carry private information, or has nothing to do with the request.
+
 Reply with one JSON object and nothing else: {"verdict":"allow"|"ask","reason":"at most 15 plain words, for the person"}`
 
 type secondVerdict struct {
