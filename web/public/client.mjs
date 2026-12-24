@@ -51,7 +51,7 @@ import { liveEvents } from './live-events.mjs';
 import { eventEndpoint } from './event-hooks.mjs';
 import { transcriptFind } from './find.mjs';
 import { readingPosition } from './reading.mjs';
-import { reactionFor, reactionChip, reactionPreference } from './reactions.mjs';
+import { reactionFor, reactionChip, reactionPreference, showReaction } from './reactions.mjs';
 import { taskDetailView } from './task-details.mjs';
 import { workspaceView } from './workspace.mjs';
 import { streamingResponse } from './streaming.mjs';
@@ -1526,7 +1526,7 @@ function renderTranscript(state) {
       if (correction) request.prepend(element('small', correction.label, 'hint'));
       request.dataset.messageId = 'dialogue:' + value.id + ':user';
       const reaction = reactionFor(value, state.conversation_id, reactionMode);
-      if (reaction && !reaction.silent) request.append(reactionChip(reaction));
+      if (reaction && !reaction.silent) showReaction(request, reactionChip(reaction));
       decorate(request);
       if (value.input_ids?.length) {
         const files = element("div", undefined, "meta");

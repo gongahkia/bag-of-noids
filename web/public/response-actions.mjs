@@ -1,5 +1,6 @@
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { reactionFace, showReaction } from './reactions.mjs';
 
 const emojis = [['👍','Thumbs up'],['❤️','Heart'],['😂','Laugh'],['😮','Surprise'],['😢','Sad'],['🎉','Celebrate']];
 const storageKey = 'hot-cross-buns.web.response-reactions.v1';
@@ -30,11 +31,11 @@ export function responseInteractions({transcript, reply, quote, react = async ()
   const row=element('div',undefined,'reaction-choices');row.setAttribute('role','group');row.setAttribute('aria-label','React to this response');
   function currentReaction(ref){return records.find(item=>item.key===reactionKey(ref))?.emoji;}
   function paint(article,ref){
-    article.querySelector('.user-reaction')?.remove();const emoji=currentReaction(ref);if(!emoji)return;
-    const chip=element('button',emoji,'user-reaction quiet');chip.type='button';chip.title='Your reaction · click to change';chip.setAttribute('aria-label','Your reaction: '+emojis.find(item=>item[0]===emoji)?.[1]);chip.addEventListener('click',()=>openMenu(article,ref,chip.getBoundingClientRect(),chip));article.append(chip);
+    const old=article.querySelector('.user-reaction');if(old){const holder=old.parentElement;old.remove();if(!holder.childElementCount)holder.remove();}const emoji=currentReaction(ref);if(!emoji)return;
+    const chip=element('button',undefined,'user-reaction quiet');chip.append(reactionFace(emoji));chip.dataset.emoji=emoji;chip.type='button';chip.title='Your reaction · click to change';chip.setAttribute('aria-label','Your reaction: '+emojis.find(item=>item[0]===emoji)?.[1]);chip.addEventListener('click',()=>openMenu(article,ref,chip.getBoundingClientRect(),chip));showReaction(article,chip);
   }
   for(const [emoji,label] of emojis){
-    const button=element('button',emoji,'quiet');button.type='button';button.setAttribute('aria-label','React with '+label.toLowerCase());button.dataset.tooltip=label;
+    const button=element('button',undefined,'quiet');button.type='button';button.append(reactionFace(emoji));button.dataset.emoji=emoji;button.setAttribute('aria-label','React with '+label.toLowerCase());button.dataset.tooltip=label;
     button.addEventListener('click',async()=>{if(!target)return;const {article,ref}=target,key=reactionKey(ref),old=currentReaction(ref);
       for(const node of row.children)node.disabled=true; feedback.hidden=true; try { await react(ref,emoji,label); } catch(error) { feedback.textContent=error.message;feedback.hidden=false;return; } finally { for(const node of row.children)node.disabled=false; }
       records=records.filter(item=>item.key!==key);if(old!==emoji)records.push({key,emoji});records=records.slice(-256);try{storage.setItem(storageKey,JSON.stringify(records));}catch{}paint(article,ref);closeMenu();focusReturn?.focus({preventScroll:true});});row.append(button);
@@ -45,7 +46,7 @@ export function responseInteractions({transcript, reply, quote, react = async ()
   menu.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeMenu();focusReturn?.focus({preventScroll:true});return;}if(!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const buttons=[...row.children],index=buttons.indexOf(document.activeElement);buttons[(index+(event.key==='ArrowLeft'?-1:1)+buttons.length)%buttons.length].focus();});
   function position(node,rect){const box=node.getBoundingClientRect();node.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-box.width-8))+'px';node.style.top=Math.max(8,Math.min(rect.bottom+6,window.innerHeight-box.height-8))+'px';}
   function hideSelection(){selectionButton.hidePopover?.();selected=undefined;}
-  function openMenu(article,ref,rect,trigger){target={article,ref};focusReturn=trigger;menuQuote.hidden=selected?.ref.id!==ref.id;for(const button of row.children)button.setAttribute('aria-pressed',String(button.textContent===currentReaction(ref)));menu.showPopover();menuOpen=true;position(menu,rect);row.firstElementChild.focus({preventScroll:true});}
+  function openMenu(article,ref,rect,trigger){target={article,ref};focusReturn=trigger;menuQuote.hidden=selected?.ref.id!==ref.id;for(const button of row.children)button.setAttribute('aria-pressed',String(button.dataset.emoji===currentReaction(ref)));menu.showPopover();menuOpen=true;position(menu,rect);row.firstElementChild.focus({preventScroll:true});}
   function closeMenu(){menuOpen=false;menu.hidePopover?.();}
   function dismissMenu(event){if(menuOpen&&!menu.contains(event.target)&&!focusReturn?.contains(event.target))closeMenu();}
   document.addEventListener('pointerdown',dismissMenu);
