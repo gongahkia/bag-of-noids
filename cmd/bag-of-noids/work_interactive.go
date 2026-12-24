@@ -462,6 +462,7 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 		StartSupervisor:    func() error { return startLocalSupervisor(stateDir) },
 		PilotAction:        workPilotResult,
 		Controls:           workControlsWithConnections(stateDir, connections),
+		SkillTitle:         skillTitles(stateDir),
 		PendingConnection:  connections.signIn.Pending,
 		ReadOverview:       func(ctx context.Context) (workhome.Overview, error) { return readEverydayOverview(ctx, stateDir) },
 		ControlCommand:     func(args []string) *exec.Cmd { return overviewTerminalCommand(stateDir, args) },

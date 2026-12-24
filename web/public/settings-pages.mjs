@@ -6,6 +6,9 @@ import { element } from './text.mjs';
 import { icon } from './icons.mjs';
 import { brandIcon } from './brands.mjs';
 import { taskNoid } from './task-identity.mjs';
+import { lookFor } from './noid-look.mjs';
+import { mountNoid, noidElement } from './noid.mjs';
+import { wordsBox } from './saved-words.mjs';
 import { settingsRow, settingsSection, rowAction, rowSelect, rowSwitch, statusDot } from './settings-list.mjs';
 
 function rowsOf(panel) {
@@ -58,6 +61,28 @@ function leftovers(root, rows, run) {
 const linkRow = (row, run, title, glyph) => row && settingsRow({ glyph, title, tone: 'link', run: () => run(row), label: row.label });
 const dangerRow = (row, run, title = row?.label, glyph) => row && settingsRow({ glyph, title, tone: 'danger', run: () => run(row), label: row.label });
 
+// The button under a list that starts making another one in the chat.
+function addButton(text, prompt, compose) {
+  const foot = element('div', undefined, 'settings-foot'), node = element('button', undefined, 'settings-add');
+  node.type = 'button'; node.append(icon('plus'), text); node.addEventListener('click', () => compose?.(prompt));
+  foot.append(node); return foot;
+}
+// The noid of one thing, large. Its eyes follow the pointer and it reacts to a click.
+function noidStage(id, look, name, drawing) {
+  const root = element('div', undefined, 'noid-stage'), button = element('button'), svg = noidElement();
+  button.type = 'button'; button.setAttribute('aria-label', 'Play with ' + name); svg.setAttribute('class', 'noid-icon');
+  const noid = mountNoid(svg, { look: look?.line || look?.points ? look : lookFor(id), motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+  button.addEventListener('click', () => noid.poke(['wink', 'hop', 'startle', 'spin']));
+  if (drawing) setTimeout(() => noid.setBecoming(true), 400); // a quick save never shows it
+  button.append(svg); root.append(button); return root;
+}
+// A text saved on the page itself: one box under a heading.
+function wordsSection(root, row, say, readOnly) {
+  if (!row?.input) return;
+  const box = wordsBox({ label: row.label, value: row.input.value, limit: row.input.limit, readOnly: row.input.read_only, rows: 6, save: text => say(row, text) });
+  const card = settingsSection(root, row.label, [box]); card.classList.add('settings-box');
+}
+
 // Permissions: folders Noids may use, full access, schedule changes, what was
 // always allowed in a review, MCP servers, and the other permission pages.
 export function permissionsPage(panel, run) {
@@ -66,8 +91,8 @@ export function permissionsPage(panel, run) {
   const checkOn = one('Turn the second check on'), checkOff = one('Turn the second check off');
   const check = lines('Second check');
   if (checkOn || checkOff) settingsSection(root, 'Second check', [
-    settingsRow({ glyph: 'eye', title: 'Check routine steps for me', detail: 'Asks you less, and says why when it does',
-      trail: rowSwitch('Check routine steps for me', !!checkOff, () => run(checkOff || checkOn)) }),
+    settingsRow({ glyph: 'eye', title: 'Check small steps for me', detail: 'Asks you less, and says why when it does',
+      trail: rowSwitch('Check small steps for me', !!checkOff, () => run(checkOff || checkOn)) }),
     ...check.slice(1, 6).map(line => settingsRow({ glyph: 'check', title: line.split(' · ')[0], detail: line.split(' · ').slice(1).join(' · ') || 'Allowed' })),
   ], check[0]);
 
@@ -198,49 +223,82 @@ export function browserPage(panel, run, sharing) {
   return root;
 }
 
-// Plugins: the list, with a switch beside each one, or one plugin's page
-// with its settings and checks first and the technical parts folded away.
-export function pluginsPage(panel, run) {
+// A switch that shows the saved state again if its change needs a yes first.
+const flip = (row, run, label = row.label) => {
+  const node = rowSwitch(label, row.state === 'on', () => { node.checked = row.state === 'on'; run(row); });
+  return node;
+};
+// One thing that can be opened or switched off.
+function switchedRow(row, toggle, run, mark) {
+  const trail = element('span', undefined, 'settings-trail');
+  trail.append(rowAction('Open', 'Open ' + row.label, () => run(row)));
+  if (toggle) trail.append(flip(toggle, run, row.label));
+  return settingsRow({ mark, title: row.label, detail: row.detail, trail, label: row.label });
+}
+
+// Skills: the list, or one skill's page with its steps.
+export function skillsPage(panel, run, { say, compose } = {}) {
+  const { take, one, lines, rest } = rowsOf(panel);
+  if (!one('All skills')) {
+    const root = page(panel, [tool(one('Refresh'), run)]);
+    const switches = take(row => row.group === 'Switches'), skills = take(row => row.group === 'Skills');
+    if (skills.length) settingsSection(root, '', skills.map(row => switchedRow(row, switches.find(item => item.identity === row.identity), run)));
+    else root.append(element('p', 'No skills yet', 'hint pane-empty'));
+    leftovers(root, rest(), run);
+    root.append(addButton('Add skill', 'Create a skill that ', compose));
+    return root;
+  }
+  const root = page(panel, []);
+  const toggle = one('Disable') || one('Enable');
+  if (toggle) settingsSection(root, '', [settingsRow({ title: 'Use this skill', detail: toggle.detail, trail: flip(toggle, run, 'Use ' + panel.title), label: toggle.label })]);
+  wordsSection(root, one('What it does'), say);
+  for (const title of ['Needs attention', 'What it asks for', 'Scheduled runs', 'Paused scheduled runs']) {
+    const found = lines(title);
+    if (found.length) settingsSection(root, title, [], undefined).append(...found.map(line => element('p', line, 'settings-line')));
+  }
+  const remove = one('Remove skill');
+  leftovers(root, rest(), run);
+  if (remove) root.append(removeButton(remove, run));
+  return root;
+}
+function removeButton(row, run) {
+  const foot = element('div', undefined, 'settings-foot'), node = element('button', undefined, 'settings-add settings-remove');
+  node.type = 'button'; node.dataset.label = row.label; node.append(icon('trash-2'), row.label); node.addEventListener('click', () => run(row));
+  foot.append(node); return foot;
+}
+
+// Plugins: the list, each with its own noid and a switch, or one plugin's page.
+export function pluginsPage(panel, run, { say, compose } = {}) {
   const { take, one, rest } = rowsOf(panel);
-  // A switch shows the saved state again if its change needs a yes first.
-  const flip = (row, label = row.label) => {
-    const node = rowSwitch(label, row.state === 'on', () => { node.checked = row.state === 'on'; run(row); });
-    return node;
-  };
   const back = one('All plugins');
   if (!back) {
     const root = page(panel, [tool(one('Refresh'), run)]);
     const switches = take(row => row.group === 'Switches');
-    for (const group of ['Built in', 'Added by you']) {
+    for (const group of ['Added by you', 'Built in']) {
       const items = take(row => row.group === group);
-      if (items.length) settingsSection(root, group, items.map(row => {
-        const toggle = switches.find(item => item.identity === row.identity);
-        const trail = element('span', undefined, 'settings-trail');
-        trail.append(rowAction('Open', 'Open ' + row.label, () => run(row)));
-        if (toggle) trail.append(flip(toggle, row.label));
-        return settingsRow({ glyph: 'puzzle', title: row.label, detail: row.detail, trail, label: row.label });
-      }));
+      if (!items.length) continue;
+      settingsSection(root, group, items.map(row => switchedRow(row, switches.find(item => item.identity === row.identity), run, taskNoid(row.identity, { look: row.look }))));
+      root.lastElementChild.previousElementSibling.classList.add('settings-heading');
     }
     const broken = take(row => row.group === 'Needs attention');
     if (broken.length) settingsSection(root, 'Needs attention', broken.map(row =>
       settingsRow({ glyph: 'circle-alert', title: row.identity, detail: row.detail, trail: rowAction('Remove', row.label, () => run(row), 'danger'), label: row.label })));
-    const [about, ...empty] = panel.blocks || [];
-    for (const block of empty) root.append(...block.lines.map(line => element('p', line, 'hint')));
-    if (about?.lines.length) root.append(note('', about.lines));
     leftovers(root, rest(), run);
+    root.append(addButton('Add plugin', 'Make yourself a plugin that ', compose));
     return root;
   }
 
-  const root = page(panel, [tool(back, run)]);
+  const root = page(panel, []);
+  root.append(noidStage(back.identity, back.look, panel.title));
   const toggle = one('Disable') || one('Enable');
-  if (toggle) settingsSection(root, '', [settingsRow({ glyph: 'puzzle', title: 'Use this plugin', detail: toggle.state === 'on' ? 'On in chats and scheduled runs.' : 'Off everywhere. Its files stay.',
-    trail: flip(toggle, 'Use ' + panel.title), label: toggle.label })]);
+  if (toggle) settingsSection(root, '', [settingsRow({ title: 'Use this plugin', detail: toggle.state === 'on' ? 'On in chats and scheduled runs.' : 'Off everywhere. Its files stay.',
+    trail: flip(toggle, run, 'Use ' + panel.title), label: toggle.label })]);
 
   const settings = new Map();
   for (const row of take(row => row.group === 'Settings')) settings.set(row.identity, [...(settings.get(row.identity) || []), row]);
   if (settings.size) settingsSection(root, 'Settings', [...settings.values()].map(rows => {
     const [row] = rows, state = row.state || '';
-    if (state === 'on' || state === 'off') return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: flip(row), label: row.label });
+    if (state === 'on' || state === 'off') return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: flip(row, run), label: row.label });
     if (state.startsWith('value:')) return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: state.slice(6) || 'Not set', run: () => run(row), label: row.label });
     // One row per choice, titled "<setting>: <choice>".
     const chosen = rows.find(item => item.state === 'chosen') || row;
@@ -252,57 +310,102 @@ export function pluginsPage(panel, run) {
   const checks = take(row => row.group === 'Checks');
   if (checks.length) settingsSection(root, 'Checks', checks.map(row => {
     const title = row.label.replace(/^Switch (on|off) /, '');
-    return settingsRow({ glyph: 'calendar-days', title, detail: row.detail, trail: flip(row, title), label: row.label });
+    return settingsRow({ glyph: 'calendar-days', title, detail: row.detail, trail: flip(row, run, title), label: row.label });
   }), 'A check runs the plugin’s own code by itself while Bag of Noids is open.');
 
   // What a built-in feature tells the noid. Every change can be undone.
-  const words = take(row => row.group === 'Words'), undo = one('Undo last change'), reset = one('Back to original');
-  if (words.length) settingsSection(root, 'What it tells your noid', words.map(row => {
-    const node = settingsRow({ glyph: 'pencil', title: row.label + (row.state === 'changed' ? ' · changed' : ''), detail: row.detail, run: () => run(row), label: row.label });
-    node.classList.add('settings-words'); return node;
-  }), 'Changes count from your next message. You can also ask for them in chat.');
+  wordsSection(root, one('What it tells your noid'), say);
+  const undo = one('Undo last change'), reset = one('Back to original');
   const changes = [undo && settingsRow({ glyph: 'rotate-ccw', title: undo.label, detail: undo.detail, trail: rowAction('Undo', undo.label, () => run(undo)), label: undo.label }),
     reset && settingsRow({ glyph: 'history', title: reset.label, detail: reset.detail, trail: rowAction('Restore', reset.label, () => run(reset)), label: reset.label })].filter(Boolean);
   if (changes.length) settingsSection(root, '', changes);
 
   const remove = one('Remove plugin');
   leftovers(root, rest(), run);
-  for (const block of panel.blocks || []) {
+  // The technical parts stay behind two buttons; anything that went wrong shows.
+  const foot = element('div', undefined, 'settings-foot'), info = element('div', undefined, 'settings-info'), blocks = panel.blocks || [], picks = [];
+  info.setAttribute('aria-live', 'polite');
+  for (const [label, glyph, titles] of [['Tools', 'wrench', ['Tools', 'In the app', 'Access', 'Instructions']], ['Version', 'history', ['Version']]]) {
+    const shown = blocks.filter(block => titles.includes(block.title));
+    if (!shown.length) continue;
+    const node = element('button', undefined, 'settings-add settings-info-button'); node.type = 'button'; node.title = label;
+    node.setAttribute('aria-label', label); node.setAttribute('aria-expanded', 'false'); node.append(icon(glyph)); picks.push(node);
+    node.addEventListener('click', () => {
+      const open = node.getAttribute('aria-expanded') !== 'true';
+      for (const pick of picks) pick.setAttribute('aria-expanded', String(open && pick === node));
+      info.replaceChildren(...(open ? shown.flatMap(block => [...(shown.length > 1 ? [element('strong', block.title)] : []), ...(block.lines || []).map(line => element('small', line))]) : []));
+    });
+  }
+  for (const block of blocks.filter(block => block.title === 'Recent failures')) {
     const fold = element('details', undefined, 'settings-more settings-fold');
-    fold.append(element('summary', block.title || 'About'), ...(block.lines || []).map(line => element('small', line, 'hint')));
+    fold.append(element('summary', block.title), ...(block.lines || []).map(line => element('small', line, 'hint')));
     root.append(fold);
   }
-  if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove plugin', 'trash-2')]);
+  foot.append(info, ...picks);
+  if (remove) { const button = removeButton(remove, run).firstElementChild; foot.append(button); }
+  root.append(foot);
   return root;
 }
 
-// Noids: everyone in the bag, or one noid's page with its words and its drawing.
-export function noidsPage(panel, run) {
-  const { take, one, lines, rest } = rowsOf(panel);
+// Noids: everyone in the bag, or one noid's page with its words and its look.
+export function noidsPage(panel, run, { say, compose } = {}) {
+  const { take, one, rest } = rowsOf(panel);
   const back = one('All noids');
-  const root = page(panel, [tool(back || one('Refresh'), run)]);
   if (!back) {
+    const root = page(panel, [tool(one('Refresh'), run)]);
     const mine = take(row => row.group === 'Your noids'), ideas = take(row => row.group === 'Ideas');
-    settingsSection(root, 'Your noids', [
-      ...mine.map(row => settingsRow({ mark: taskNoid(row.identity, { look: row.look }), title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
-      linkRow(one('Make a noid'), run, 'Make a noid', 'plus'),
-    ], 'You can also ask in chat, such as “make me a noid that keeps an eye on my deadlines”.');
+    settingsSection(root, 'Your noids', mine.length ? mine.map(row => settingsRow({ mark: taskNoid(row.identity, { look: row.look }), title: row.label, detail: row.detail, run: () => run(row), label: row.label }))
+      : [element('p', 'No noids yet.', 'settings-line')]);
     if (ideas.length) settingsSection(root, 'Ideas', ideas.map(row => settingsRow({ mark: taskNoid(row.identity, { look: row.look }),
       title: row.label.slice('Add '.length), detail: row.detail, trail: rowAction('Add', row.label, () => run(row)), label: row.label })));
-    root.append(note('', lines('About')));
     leftovers(root, rest(), run);
+    root.append(addButton('Create a noid', 'Make me a noid that ', compose));
     return root;
   }
-  const stage = element('div', undefined, 'noid-stage');
-  stage.append(taskNoid(back.identity, { look: back.look, state: 'running' }));
-  root.append(stage);
-  settingsSection(root, 'About', take(row => row.group === 'About').map(row => settingsRow({ title: row.label, detail: row.detail, run: () => run(row), label: row.label })));
-  const line = one('Draw it again');
-  if (line) settingsSection(root, 'Its look', [settingsRow({ title: line.detail ? line.detail[0].toUpperCase() + line.detail.slice(1) : 'A shape of its own',
-    trail: rowAction('Draw again', 'Draw it again', () => run(line)) })], 'Every noid is one bold shape with two eyes, drawn from what it is for. That part stays the same.');
+  const root = page(panel, []), look = one('Its look'), drawing = /^Working/.test(panel.notice || '');
+  root.append(noidStage(back.identity, back.look, panel.title, drawing));
+  const about = settingsSection(root, 'About', take(row => row.group === 'About').map(row => settingsRow({ title: row.label, detail: row.detail, run: () => run(row), label: row.label })));
+  if (look?.input) {
+    const text = element('span', undefined, 'settings-text'), row = element('div', undefined, 'view-link settings-row settings-static');
+    // Other words draw it again as that; the button tries its job once more.
+    const box = wordsBox({ label: look.label, value: look.input.value, limit: 200, rows: 2, save: value => say(look, value) });
+    text.append(element('strong', look.label), box);
+    row.append(text, rowAction(drawing ? 'Drawing…' : 'Draw again', 'Draw it again', () => { if (box.value === box.dataset.saved) say(look, box.value, true); }));
+    about.append(row);
+  }
   const remove = one('Remove noid');
   leftovers(root, rest(), run);
-  if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove noid', 'trash-2')]);
+  if (remove) root.append(removeButton(remove, run));
+  return root;
+}
+
+const pickBox = (...args) => { const node = rowSelect(...args); node.classList.add('settings-pick'); return node; };
+// Memory & privacy settings. Each choice is one of the backend's keys.
+export function memorySettingsPage(panel, key, { models, sync }) {
+  const root = page({ notice: panel.notice }, [tool({ label: 'Refresh' }, () => key('r'))]);
+  const value = label => panel.summary?.find(field => field.label === label)?.value || '';
+  const toggle = (title, detail, press) => {
+    const node = rowSwitch(title, value(title) === 'On', () => { node.checked = value(title) === 'On'; key(press); });
+    node.disabled = !['On', 'Off'].includes(value(title));
+    return settingsRow({ title, detail, trail: node });
+  };
+  const summaries = { Automatic: 'auto', 'Review first': 'review', Off: 'off' }[value('Summarising memories')];
+  // v turns review on or back to automatic; d turns it off or back on.
+  const pick = next => { if (next !== summaries) key(next === 'off' || next === 'auto' && summaries === 'off' ? 'd' : 'v'); };
+  settingsSection(root, 'Learning', [
+    toggle('Learn from chats', 'Saves lasting facts and preferences you state.', 'a'),
+    toggle('Refer to earlier chats', 'Lets a new request search your other conversations.', 'h'),
+    settingsRow({ title: 'Summarising memories', detail: 'Your original memories stay as they are.', trail: pickBox('Summarising memories', [['auto', 'Automatic'], ['review', 'Review first'], ['off', 'Off']], summaries, pick) }),
+  ]);
+  const matching = value('Matching'), cloud = value('Chat history sent for cloud search');
+  const match = pickBox('Matching', [['basic', 'Basic'], ['openai', 'OpenAI'], ['gemini', 'Gemini']], matching, next => { match.value = matching; if (next !== matching) key({ basic: 'l', openai: 'o', gemini: 'g' }[next]); });
+  settingsSection(root, 'Finding things', [
+    settingsRow({ title: 'Matching', detail: 'Basic uploads nothing. OpenAI and Gemini work in the cloud.', trail: match }),
+    settingsRow({ title: 'Chat history sent for cloud search', detail: matching === 'basic' ? 'Off. Basic matching never sends it.' : cloud, trail: matching === 'basic' ? null : rowAction(cloud === 'On' ? 'Stop' : 'Review', cloud === 'On' ? 'Stop cloud history upload' : 'Review cloud history upload', () => key('u')) }),
+  ]);
+  const device = settingsRow({ title: 'Device sync', detail: 'Brings in memories from your other devices.', trail: element('span', 'Open', 'settings-action') });
+  sync.firstElementChild.className = device.className; sync.firstElementChild.replaceChildren(...device.childNodes);
+  settingsSection(root, 'Model and devices', [settingsRow({ title: 'Chat model', detail: value('Chat model') || 'None chosen', trail: rowAction('Open', 'Open Chat model', models) }), sync]);
   return root;
 }
 

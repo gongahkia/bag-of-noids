@@ -195,7 +195,7 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Title = "Use saved routine"
 		result.result.Summary = routine.Description
 		result.result.Preview = nil
-		result.result.Fields = []uisnapshot.Field{{Label: "Routine", Value: routine.Name}, {Label: "Source prerequisites", Value: strings.Join(routine.Sources, ", ")}, {Label: "Allowed future effects", Value: strings.Join(routine.Effects, ", ")}, {Label: "Additional limits", Value: fmt.Sprintf("%d model requests · %d reported tokens; existing lower task limits apply", routine.Requests, routine.Tokens)}}
+		result.result.Fields = []uisnapshot.Field{{Label: "Skill", Value: routine.Name}, {Label: "Source prerequisites", Value: strings.Join(routine.Sources, ", ")}, {Label: "Allowed future effects", Value: strings.Join(routine.Effects, ", ")}, {Label: "Additional limits", Value: fmt.Sprintf("%d model requests · %d reported tokens; existing lower task limits apply", routine.Requests, routine.Tokens)}}
 		names := []string{}
 		for name := range routine.Parameters {
 			names = append(names, name)

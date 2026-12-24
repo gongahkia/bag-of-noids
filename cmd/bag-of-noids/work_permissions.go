@@ -260,7 +260,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	checkLines := []string{"A second look by your chat model at each step that would need your OK. Routine steps you asked for go ahead; it asks you about the rest. Sending asks unless you chose Always allow. Payments, passwords, deleting, installing and new accounts always ask."}
+	checkLines := []string{"A second look by your chat model at each step that would need your OK. Small steps you asked for go ahead; it asks you about the rest. Sending asks unless you chose Always allow. Payments, passwords, deleting, installing and new accounts always ask."}
 	for _, entry := range checked {
 		line := entry.What
 		if entry.Reason != "" {

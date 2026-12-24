@@ -347,7 +347,6 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .memory-pane-content > .hint { margin-block: .4rem 1.2rem; }
 .memory-search { display: flex; gap: .5rem; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
 .memory-search input { min-width: 0; flex: 1; border: 0; background: transparent; padding: .3rem .1rem; outline-offset: 0; }
-.memory-tools { display: flex; justify-content: flex-end; gap: .5rem; margin-block: .5rem 1rem; }
 .memory-layout { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1.75rem; }
 .memory-topics { display: flex; flex-direction: column; gap: .25rem; }
 .memory-topics button { display: flex; justify-content: space-between; gap: .5rem; padding: .45rem .55rem; }
@@ -558,9 +557,8 @@ a.view-link small { display: block; color: var(--muted); }
 .memory-topic-title { font-size: .88rem; overflow-wrap: anywhere; }
 .memory-topic[open] .memory-excerpt { display: none; }
 .memory-text { font-size: .88rem; }
-.memory-tools { flex-wrap: wrap; justify-content: flex-start; }
-.memory-tools button, .memory-controls button { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; }
-.memory-tools button > .app-icon, .memory-controls button > .app-icon { width: .85rem; height: .85rem; }
+.memory-controls button { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; }
+.memory-controls button > .app-icon { width: .85rem; height: .85rem; }
 .memory-create { border: 1px solid var(--line); border-radius: .45rem; padding: .75rem; margin-block: .7rem 1rem; }
 .memory-create h3 { margin-top: 0; }
 .memory-create textarea, .memory-create select { margin-bottom: .6rem; }
@@ -1188,10 +1186,10 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-text strong { font-size: .9rem; font-weight: 500; }
 .settings-text small, .settings-toggle .hint { font-size: .78rem; color: var(--muted); margin: 0; }
 #detail-body .settings-choice select { width: auto; max-width: 14rem; flex: none; font-size: .82rem; padding: .35rem .5rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--paper); }
-input.switch { appearance: none; flex: none; width: 2.5rem; height: 1.45rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #d6d5d1; position: relative; cursor: pointer; transition: background .15s; }
-input.switch::before { content: ''; position: absolute; top: .15rem; left: .15rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
-input.switch:checked { background: var(--accent); }
-input.switch:checked::before { transform: translateX(1.05rem); }
+input.switch, #detail-body input.switch { appearance: none; flex: none; width: 2.5rem; height: 1.45rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #d6d5d1; position: relative; cursor: pointer; transition: background .15s; }
+input.switch::before, #detail-body input.switch::before { content: ''; position: absolute; top: .15rem; left: .15rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
+input.switch:checked, #detail-body input.switch:checked { background: var(--accent); }
+input.switch:checked::before, #detail-body input.switch:checked::before { transform: translateX(1.05rem); }
 input.switch:disabled { opacity: .5; cursor: default; }
 @media (prefers-reduced-motion: reduce) { input.switch, input.switch::before { transition: none; } }
 .phone-access { margin-top: 0; }
@@ -1493,8 +1491,6 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .noid-stage { display: grid; place-items: center; padding: 20px; border-radius: 14px; background: var(--hover, #f7f7f5); }
 .noid-stage > .noid-icon { width: 128px; height: 128px; }
 .settings-row > .noid-icon { width: 40px; height: 40px; margin: -4px; }
-/* What a built-in feature tells the noid: a few lines, all of it when opened. */
-#detail-body .settings-words .settings-text > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
 /* The menu as a sidebar on a wide window (sidebar.mjs). */
 .has-sidebar { --sidebar: 3.6rem; padding-left: var(--sidebar); transition: padding-left 260ms cubic-bezier(.2,0,0,1); }
@@ -1509,3 +1505,37 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .sidebar-arrow { transform-box: view-box; transform-origin: 15px 12px; transition: transform 260ms cubic-bezier(.2,0,0,1); }
 .sidebar-open .sidebar-arrow { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .has-sidebar, .has-sidebar .history, .noid-perch, .sidebar-arrow { transition: none; } }
+
+/* Pages with their own words (settings-pages.mjs): a text saved in place, and
+   the buttons that end a list. */
+#detail-body .settings-heading { font-size: 1rem; font-weight: 600; color: #37352f; }
+#detail-body .settings-line { margin: 0; padding: .8rem 1rem; color: var(--muted); font-size: .85rem; }
+.settings-foot { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: 1.2rem; }
+#detail-body .settings-add { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; flex: none; min-height: 2.75rem; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); color: #37352f; font-size: .85rem; font-weight: 500; }
+#detail-body .settings-add:hover { background: var(--wash); }
+#detail-body .settings-remove { color: #c03b2b; }
+#detail-body .settings-info-button { width: 2.75rem; padding: 0; color: var(--accent); }
+#detail-body .settings-info-button[aria-expanded="true"] { background: var(--wash); }
+.settings-info { flex: 1; min-width: 0; display: grid; gap: .15rem; font-size: .78rem; }
+.settings-info strong { font-weight: 500; } .settings-info strong:not(:first-child) { margin-top: .4rem; }
+.settings-info small { color: var(--muted); overflow-wrap: anywhere; }
+#detail-body textarea.saved-words { display: block; width: 100%; margin: 0; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); color: #37352f; font: inherit; font-size: .85rem; line-height: 1.6; resize: vertical; field-sizing: content; }
+#detail-body textarea.saved-words:read-only { background: var(--wash); color: var(--muted); }
+#detail-body .settings-box { overflow: visible; background: none; } #detail-body .settings-box > .saved-words { min-height: 9rem; max-height: 32rem; }
+#detail-body .settings-row .saved-words { margin-top: .3rem; min-height: 2.75rem; }
+.noid-stage > button { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 1rem; }
+.noid-stage > button > .noid-icon { width: 128px; height: 128px; }
+/* Dropdowns on Memory & privacy settings. */
+#detail-body .settings-pick { text-align: left; background-position: right .7rem center; width: 8.75rem; min-height: 2.75rem; padding: .3rem 2rem .3rem .85rem; border: 1px solid #dddcd8; border-radius: .55rem; background-color: var(--paper); color: #37352f; font-size: .85rem; font-weight: 500; box-shadow: 0 1px 2px #0000000d; }
+#detail-body .settings-pick:hover:not(:disabled) { background-color: var(--wash); border-color: #c9c8c3; }
+/* Memory */
+.modal-head > .noid-icon.detail-extra { width: 1.9rem; height: 1.9rem; }
+.modal-head > button.detail-extra { font-size: .75rem; }
+.memory-about { margin-bottom: 1.2rem; } .memory-about h3 { margin: 0; font-size: 1rem; font-weight: 550; } .memory-about p { margin: .3rem 0 0; font-size: .88rem; line-height: 1.6; }
+.memory-layout { margin-top: 1rem; }
+#detail-body .memory-empty-toggle { margin-top: .5rem; color: var(--muted); font-weight: 400; }
+.memory-pane-content > .memory-create { margin-top: 1.2rem; }
+/* Device sync is one row that opens in place. */
+#detail-body .settings-group > .memory-sync-settings { margin: 0; padding: 0; border-top: 1px solid var(--line); }
+#detail-body .settings-group > .memory-sync-settings > summary { list-style: none; gap: .8rem; } #detail-body .settings-group > .memory-sync-settings > summary::-webkit-details-marker { display: none; }
+#detail-body .settings-group > .memory-sync-settings > :not(summary) { margin-inline: 1rem; }

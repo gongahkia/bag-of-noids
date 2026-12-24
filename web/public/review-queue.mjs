@@ -1,7 +1,7 @@
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
 
-const kinds = { goal: 'Ongoing responsibility', schedule: 'Scheduled task', plan: 'Plan update', note: 'Saved note', skill: 'Skill or routine', conflict: 'Conflict review' };
+const kinds = { goal: 'Ongoing responsibility', schedule: 'Scheduled run', plan: 'Plan update', note: 'Saved note', skill: 'Skill', conflict: 'Conflict review' };
 const names = { body: 'Proposed content', goal_outcome: 'Intended outcome', goal_steps: 'Steps', goal_source_path: 'Workspace', goal_id: 'Goal', timing: 'Schedule', timezone: 'Time zone', task: 'Scheduled instruction', change_only: 'Notify only on changes', plan_change: 'Plan changes', source_refs: 'Source references', dependencies: 'Source dependencies', routine: 'Routine settings', conflict_sources: 'Conflicting sources', skill_id: 'Skill', description: 'Description', note_id: 'Existing note', expected_note_revision: 'Expected note revision', ends_at: 'Stops after', source_path: 'Workspace', work_id: 'Originating task' };
 function structured(value) {
   if (Array.isArray(value)) { const list = element('ul'); for (const item of value) { const row = element('li'); row.append(structured(item)); list.append(row); } return list; }

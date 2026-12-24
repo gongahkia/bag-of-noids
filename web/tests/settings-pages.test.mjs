@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 const { window } = new JSDOM('');
 globalThis.document = window.document; globalThis.window = window;
 const result = await build({
-  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage, basketPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
+  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
   bundle: true, write: false, platform: 'browser', format: 'esm',
   plugins: [{ name: 'icons', setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/render-deps\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../render-deps.mjs', import.meta.url)) }));
     builder.onResolve({ filter: /^\/vendor\/icons-entry\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../icons-entry.mjs', import.meta.url)) }));
   } }],
 });
-const { permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage, basketPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const { permissionsPage, browserPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 
 const headings = root => [...root.querySelectorAll('h3')].map(node => node.textContent);
 const byText = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text || node.getAttribute('aria-label') === text);
@@ -133,15 +133,16 @@ test('Plugins lists each one with a switch, and a plugin page shows its settings
     { label: 'Refresh' },
   ] }, row => ran.push(row.label));
   document.body.append(list); // a switch only reports changes once it is on the page
-  assert.deepEqual(headings(list), ['Built in', 'Added by you', 'Needs attention']);
+  assert.deepEqual(headings(list), ['Added by you', 'Built in', 'Needs attention']);
+  assert.equal(list.querySelectorAll('.noid-icon').length, 2);
   const switches = [...list.querySelectorAll('input.switch')];
-  assert.deepEqual(switches.map(node => node.checked), [true, false]);
-  switches[0].click(); switches[1].click();
+  assert.deepEqual(switches.map(node => node.checked), [false, true]);
+  switches[1].click(); switches[0].click();
   byText(list, 'Open Weather').click(); byText(list, 'Remove old-one').click();
   assert.deepEqual(ran.splice(0), ['Switch off Calendar clashes', 'Switch on Weather', 'Weather', 'Remove old-one']);
 
   const detail = pluginsPage({ kind: 'extensions', title: 'Weather', blocks: [{ title: 'Tools', lines: ['forecast'] }], rows: [
-    { label: 'All plugins' }, { label: 'Disable', state: 'on' },
+    { label: 'All plugins', identity: 'weather' }, { label: 'Disable', state: 'on' },
     { label: 'Rain only', group: 'Settings', identity: 'rain', state: 'off' },
     { label: 'City', group: 'Settings', identity: 'city', state: 'value:Fixtureville' },
     { label: 'Units: metric', group: 'Settings', identity: 'units', state: 'chosen' },
@@ -161,33 +162,69 @@ test('Plugins lists each one with a switch, and a plugin page shows its settings
   assert.equal(detail.querySelectorAll('input.switch')[2].checked, false); // stays off until confirmed
 });
 
-test('Noids lists the bag and its ideas, and opens one with its words and line', () => {
-  const look = { line: 'clock', color: '#3d6bff' }, ran = [];
-  const list = noidsPage({ kind: 'noids', title: 'Noids', blocks: [{ title: 'About', lines: ['One chat.'] }], rows: [
+test('Noids lists the bag and its ideas, and opens one with its words and look', () => {
+  const look = { line: 'clock', color: '#3d6bff' }, ran = [], said = [], written = [];
+  const deps = { say: (row, text, now) => said.push([row.label, text, !!now]), compose: text => written.push(text) };
+  const list = noidsPage({ kind: 'noids', title: 'Noids', rows: [
     { label: 'Scout', group: 'Your noids', identity: 'noid_scout', detail: 'Looks things up.', look },
-    { label: 'Add Audit', group: 'Ideas', identity: 'Audit', detail: 'Finds mistakes.' }, { label: 'Make a noid' }, { label: 'Refresh' }, { label: 'Something new' }] }, row => ran.push(row.label));
+    { label: 'Add Audit', group: 'Ideas', identity: 'Audit', detail: 'Finds mistakes.' }, { label: 'Refresh' }, { label: 'Something new' }] }, row => ran.push(row.label), deps);
   assert.deepEqual(headings(list), ['Your noids', 'Ideas', 'More']);
   assert.ok(list.querySelector('[data-label="Scout"] .noid-icon path[stroke="#3d6bff"]'));
-  list.querySelector('[data-label="Scout"]').click(); byText(list, 'Add Audit').click(); list.querySelector('[data-label="Make a noid"]').click();
-  assert.deepEqual(ran, ['Scout', 'Add Audit', 'Make a noid']);
+  list.querySelector('[data-label="Scout"]').click(); byText(list, 'Add Audit').click(); byText(list, 'Create a noid').click();
+  assert.deepEqual(ran, ['Scout', 'Add Audit']); assert.deepEqual(written, ['Make me a noid that ']);
 
   const page = noidsPage({ kind: 'noids', title: 'Scout', rows: [{ label: 'All noids', identity: 'noid_scout', look },
-    { label: 'Name', group: 'About', detail: 'Scout' }, { label: 'Draw it again', group: 'Drawing', detail: 'a clock, for deadlines' }, { label: 'Remove noid' }] }, row => ran.push(row.label));
-  assert.deepEqual(headings(page), ['About', 'Its look']);
-  assert.match(page.textContent, /A clock, for deadlines/); assert.equal(page.querySelector('select'), null);
-  byText(page, 'Draw again').click(); assert.equal(ran.at(-1), 'Draw it again');
+    { label: 'Name', group: 'About', detail: 'Scout' }, { label: 'Its look', group: 'Drawing', input: { value: 'a clock, for deadlines', limit: 800 } }, { label: 'Remove noid' }] }, row => ran.push(row.label), deps);
+  assert.deepEqual(headings(page), ['About']); assert.equal(page.querySelector('select'), null);
+  const box = page.querySelector('textarea'); assert.equal(box.value, 'a clock, for deadlines');
+  byText(page, 'Draw it again').click();
+  box.value = 'a teapot'; box.dispatchEvent(new window.Event('change'));
+  assert.deepEqual(said, [['Its look', 'a clock, for deadlines', true], ['Its look', 'a teapot', false]]);
   assert.ok(page.querySelector('.noid-stage .noid-icon'));
 });
 
-test('A built-in feature shows what it says, with undo and a way back', () => {
-  const ran = [];
-  const page = pluginsPage({ kind: 'extensions', title: 'Reply style', rows: [{ label: 'All plugins' }, { label: 'Disable', state: 'on' },
-    { label: 'How replies read', group: 'Words', identity: 'style', state: 'changed', detail: 'Talk like a pirate.' }, { label: 'Your own instructions', group: 'Words', identity: 'added', detail: 'Nothing added' },
-    { label: 'Undo last change', detail: 'Made 23 Dec 21:00' }, { label: 'Back to original' }] }, row => ran.push(row.label));
+test('A built-in feature shows what it says in one box, with undo and a way back', () => {
+  const ran = [], said = [];
+  const page = pluginsPage({ kind: 'extensions', title: 'Reply style', blocks: [{ title: 'Tools', lines: ['None.'] }, { title: 'Version', lines: ['Built in'] }], rows: [{ label: 'All plugins', identity: 'reply-style' }, { label: 'Disable', state: 'on' },
+    { label: 'What it tells your noid', group: 'Words', input: { value: '## How replies read\n\nTalk like a pirate.', limit: 48000 } },
+    { label: 'Undo last change', detail: 'Made 23 Dec 21:00' }, { label: 'Back to original' }] }, row => ran.push(row.label), { say: (row, text) => said.push([row.label, text]) });
   assert.deepEqual(headings(page), ['What it tells your noid']);
-  assert.match(page.textContent, /How replies read · changed/);
-  page.querySelector('[data-label="How replies read"]').click(); byText(page, 'Undo last change').click(); byText(page, 'Back to original').click();
-  assert.deepEqual(ran, ['How replies read', 'Undo last change', 'Back to original']);
+  const box = page.querySelector('textarea'); box.dispatchEvent(new window.Event('change')); // left as it was: nothing to save
+  box.value = 'Plain.'; box.dispatchEvent(new window.Event('change'));
+  assert.deepEqual(said, [['What it tells your noid', 'Plain.']]);
+  byText(page, 'Undo last change').click(); byText(page, 'Back to original').click();
+  assert.deepEqual(ran, ['Undo last change', 'Back to original']);
+  assert.doesNotMatch(page.textContent, /None\./); byText(page, 'Tools').click(); assert.match(page.textContent, /None\./);
+  byText(page, 'Version').click(); assert.match(page.textContent, /Built in/); assert.doesNotMatch(page.textContent, /None\./);
+});
+
+test('Skills lists each one with a switch, and a skill page saves its steps in place', () => {
+  const ran = [], said = [], written = [];
+  const deps = { say: (row, text) => said.push([row.label, text]), compose: text => written.push(text) };
+  const list = skillsPage({ kind: 'skills', title: 'Skills', rows: [{ label: 'Weekly review', group: 'Skills', identity: 'weekly-review' }, { label: 'Switch off Weekly review', group: 'Switches', identity: 'weekly-review', state: 'on' }, { label: 'Refresh' }] }, row => ran.push(row.label), deps);
+  document.body.append(list);
+  list.querySelector('.switch').click(); byText(list, 'Open Weekly review').click(); byText(list, 'Add skill').click();
+  assert.deepEqual(ran.splice(0), ['Switch off Weekly review', 'Weekly review']); assert.deepEqual(written, ['Create a skill that ']);
+  const page = skillsPage({ kind: 'skills', title: 'Weekly review', blocks: [{ title: 'Scheduled runs', lines: ['Friday review'] }], rows: [{ label: 'All skills' }, { label: 'Disable', state: 'on', detail: 'On in chats and scheduled runs.' },
+    { label: 'What it does', group: 'Words', input: { value: 'Look back.', limit: 32768 } }, { label: 'Remove skill' }] }, row => ran.push(row.label), deps);
+  assert.deepEqual(headings(page), ['What it does', 'Scheduled runs']);
+  const box = page.querySelector('textarea'); box.value = 'Look ahead.'; box.dispatchEvent(new window.Event('change'));
+  byText(page, 'Remove skill').click();
+  assert.deepEqual(said, [['What it does', 'Look ahead.']]); assert.deepEqual(ran, ['Remove skill']);
+});
+
+test('Memory & privacy settings sends the backend key for each choice', () => {
+  const keys = [], sync = document.createElement('details'); sync.append(document.createElement('summary'));
+  const page = memorySettingsPage({ kind: 'memory', title: 'Memory & privacy settings', summary: [{ label: 'Learn from chats', value: 'On' }, { label: 'Refer to earlier chats', value: 'Off' }, { label: 'Summarising memories', value: 'Automatic' },
+    { label: 'Matching', value: 'basic' }, { label: 'Chat history sent for cloud search', value: 'Off' }, { label: 'Chat model', value: 'sample' }] }, key => keys.push(key), { models: () => keys.push('models'), sync });
+  document.body.append(page);
+  assert.deepEqual(headings(page), ['Learning', 'Finding things', 'Model and devices']);
+  for (const node of page.querySelectorAll('.switch')) node.click();
+  const [summaries, matching] = page.querySelectorAll('select');
+  const pick = (node, value) => { node.value = value; node.dispatchEvent(new window.Event('change')); };
+  pick(summaries, 'review'); pick(summaries, 'off'); pick(matching, 'gemini'); byText(page, 'Open Chat model').click();
+  assert.deepEqual(keys, ['a', 'h', 'v', 'd', 'g', 'models']);
+  assert.equal(matching.value, 'basic'); // a cloud service is only shown once it is agreed to
 });
 
 test('Your laptops shows the check number, shared folders and tasks, and one laptop\'s rule', () => {

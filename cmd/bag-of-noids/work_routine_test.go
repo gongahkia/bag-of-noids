@@ -4,8 +4,13 @@ import (
 	"context"
 	"testing"
 
+	"github.com/gongahkia/bag-of-noids/internal/action"
+	"github.com/gongahkia/bag-of-noids/internal/artifact"
+	"github.com/gongahkia/bag-of-noids/internal/jobs"
 	"github.com/gongahkia/bag-of-noids/internal/knowledge"
 	"github.com/gongahkia/bag-of-noids/internal/suggestion"
+	"github.com/gongahkia/bag-of-noids/internal/workapp"
+	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
 
 func TestAcceptedRoutineUsesExistingSkillStoreAndExactMetadata(t *testing.T) {
@@ -50,20 +55,50 @@ func TestRoutineLibraryDisplaysActualProcedureAndPinsAvailabilityChanges(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.Panel.Title != skill.ID || detail.Panel.Blocks[0].Lines[0] != "Read {{topic}}." {
-		t.Fatal("library returned command hints instead of procedure text", detail)
+	words := browserAction(t, detail, "set-steps")
+	if detail.Up != "Skills" || words.Fields[0].Value != skill.Body || words.Fields[0].ReadOnly {
+		t.Fatalf("the page does not show the steps as they are: %+v", detail)
 	}
 	disable := browserAction(t, detail, "disable")
-	if !disable.Review {
-		t.Fatal("availability change skipped review")
+	saved, err := routineControl(ctx, state, "set-steps", append(words.Args, "Read {{topic}} and verify sources."))
+	if err != nil || browserAction(t, saved, "set-steps").Fields[0].Value != "Read {{topic}} and verify sources." {
+		t.Fatalf("the steps were not saved in place: %+v %v", saved, err)
 	}
-	if _, err = store.UpdateSkill(skill.ID, "Changed", "Read {{topic}} and verify sources."); err != nil {
+	for _, stale := range []workapp.ControlAction{disable, browserAction(t, detail, "remove")} {
+		if _, err = routineControl(ctx, state, stale.Action, stale.Args); err == nil {
+			t.Fatalf("%s changed a version that was not shown", stale.Action)
+		}
+	}
+	if remove := browserAction(t, saved, "remove"); !remove.Review {
+		t.Fatal("removing a skill asks nothing")
+	} else if _, err = routineControl(ctx, state, remove.Action, remove.Args); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = routineControl(ctx, state, "disable", disable.Args); err == nil {
-		t.Fatal("stale library review disabled a different revision")
+	if left, _ := store.ListSkills(false); len(left) != 0 {
+		t.Fatal("the skill was not removed")
 	}
-	if _, err = routineControl(ctx, state, "inspect", inspect.Args); err == nil {
-		t.Fatal("old selection displayed another revision")
+}
+
+func TestEditingASkillNamesTheScheduledRunsItPauses(t *testing.T) {
+	state := t.TempDir()
+	store, _ := knowledge.Open(state)
+	skill, err := store.AddSkill("weekly-review", "Weekly review", "Look back over the week.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scheduled, err := jobs.Open(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scheduled.CreateOnce(jobs.Definition{ID: "job-friday", Name: "Friday review", Objective: "Review my week", SourcePath: t.TempDir(), RefreshSnapshot: true, Mode: action.Inspect, Contract: artifact.InspectionContract(), Schedule: "0 16 * * 5", Timezone: "UTC", Enabled: true, Routine: &workrun.RoutineReference{Name: skill.ID, Revision: skill.Revision()}}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := skillPage(state, skill, "")
+	if err != nil || len(page.Panel.Blocks) != 1 || page.Panel.Blocks[0].Title != "Scheduled runs" || page.Panel.Blocks[0].Lines[0] != "Friday review" {
+		t.Fatalf("page = %+v %v", page.Panel, err)
+	}
+	page, err = routineControl(t.Context(), state, "set-steps", []string{skill.ID, skill.Revision(), "Look back over the month."})
+	if err != nil || len(page.Panel.Blocks) != 1 || page.Panel.Blocks[0].Title != "Paused scheduled runs" {
+		t.Fatalf("an edit did not say what it paused: %+v %v", page.Panel, err)
 	}
 }

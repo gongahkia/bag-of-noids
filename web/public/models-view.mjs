@@ -258,17 +258,17 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       if (searchFocused) search.focus({ preventScroll: true });
     } else {
       const cli=selected==='cli';const agents=inventory?.agents?.filter(agent=>(agent.kind==='cli')===cli)||[];
-      body.append(heading(cli?'Coding agents':'Helpers',cli?'Coding tools installed on this computer, such as Codex or Claude Code. They use their own sign-in and billing.':'Helpers take on parts of a task, such as research or files. They use the chat model unless you pick another.'));
+      body.append(heading(cli?'Coding agents':'Noid teamwork',cli?'Coding tools installed on this computer, such as Codex or Claude Code. They use their own sign-in and billing.':'Noids that take on parts of a task, such as research or files. They use the chat model unless you pick another.'));
       if (!cli && composeTeam) body.append(teamPicker());
       if(!inventory)body.append(element('p','Loading model assignments…','hint'));
-      else if(!agents.length&&!(cli&&subs?.length))body.append(element('p',cli?'No coding agents set up yet.':'No helpers available.','hint'));
+      else if(!agents.length&&!(cli&&subs?.length))body.append(element('p',cli?'No coding agents set up yet.':'No noids available.','hint'));
       if(cli)body.append(...codingAgentRows(agents));
       else for(const agent of agents)body.append(agentRow(agent));
       if(cli)body.append(element('p','Sign-in is checked here; the installed version is checked when a task starts.','hint'));
     }
   }
   async function selectModel(model) { if(busy)return;busy=true;notice.hidden=true;render();try{await choose(model); }catch(error){notice.textContent=error.message;notice.hidden=false;}finally{busy=false;render();} }
-  const categories = [['orchestrator', 'Chat model'], ['native', 'Helpers'], ['cli', 'Coding agents']];
+  const categories = [['orchestrator', 'Chat model'], ['native', 'Noid teamwork'], ['cli', 'Coding agents']];
   if (voice) categories.push(['voice', 'Voice']);
   for(const [id,label] of categories) {
     const tab=button(label,()=>{notice.hidden=true;selected=id;render();buttons.get(id).focus();motion.reveal();if (id === 'voice' || !inventory) void load();});tab.id='models-tab-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',body.id);buttons.set(id,tab);tabs.append(tab);

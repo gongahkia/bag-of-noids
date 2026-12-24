@@ -19,7 +19,7 @@ import { sendFlight } from './send-flight.mjs';
 import { displayCanvasRevision, element, prose, turn } from "./text.mjs";
 import { answerContextRun } from './answer-context.mjs';
 import { activityView } from "./activity.mjs";
-import { memoryPane } from "./memory.mjs";
+import { memoryLook, memoryPane } from "./memory.mjs";
 import { taskConversations, composerProgress, composerTask, workingNoids } from "./task-inspector.mjs";
 import { scheduledPane } from './scheduled.mjs';
 import { sidebar } from './sidebar.mjs';
@@ -60,6 +60,7 @@ import { icon, setIcon } from "./icons.mjs";
 import { richComposer } from '/vendor/composer-entry.mjs';
 import { composerAction } from './composer-action.mjs';
 import { nextMessage } from './next-message.mjs';
+import { savedWords } from './saved-words.mjs';
 import { fileMentions } from './file-mentions.mjs';
 import { pastPrompts, promptHistory } from './prompt-history.mjs';
 import { attachmentCard, downloadBlob, pastedFiles } from "./attachments.mjs";
@@ -235,6 +236,7 @@ inspector.trigger.before(agents.trigger);
 document.body.append(agents.element);
 const scheduled = scheduledPane({ request: body => call({ op: 'scheduled', ...body }),
   background: () => execute(() => backendRoute('/recovery')),
+  skill: task => void execute(() => backendRoute('/routines ' + task.skill_id)),
   events: task => void execute(async () => {const context=snapshot.context;const pane=eventEndpoint({id:task.id,request:body=>call({op:'event-hooks',context,...body})});openDetail('Event endpoint',pane.element);await pane.load();}) });
 document.querySelector('.top-actions').prepend(scheduled.trigger);
 document.body.append(scheduled.element);
@@ -912,7 +914,7 @@ $('history').addEventListener('toggle', event => {
   const open = event.newState === 'open';
   $('history-toggle').setAttribute('aria-expanded', String(open));
 });
-async function navigate(route, memoryOptions) {
+async function navigate(route) {
   await flush();
   showHistory(false);
   if (route === '/folders') {
@@ -959,28 +961,33 @@ async function navigate(route, memoryOptions) {
   if (route === '/memory') {
     const context = snapshot.context;
     const pane = memoryPane({
-      ...memoryOptions,
       request: body => call({ op: "memory", context, ...body }),
       manage: route => void execute(() => backendRoute(route)),
-      async useSkill(text) {
-        // Just after switching chats the box already takes typing while its
-        // saved draft loads: wait for that load instead of refusing.
-        if (draft?.context !== context && draftLoading === context) await draftReady;
-        if (context !== snapshot.context || draft?.context !== context || !dialog.open || !pane.element.isConnected ||
-            input.disabled || input.readOnly || pending || draft.correction) throw Error('Reopen Memory in a chat with an editable draft.');
-        const addition = (input.value ? '\n\n' : '') + text;
-        if (new TextEncoder().encode(input.value + addition).length > input.maxLength) throw Error('Shorten your draft before adding this skill.');
-        input.setRangeText(addition, input.value.length, input.value.length, 'end');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        dialog.close(); input.focus();
-      },
+      about: () => call({ op: 'about-you', context }),
     });
     openDetail('Memory', pane.element);
+    // Its own noid and the way to its settings sit in the header while it is open.
+    const face = taskNoid('memory', { look: memoryLook }), more = button('Memory & privacy settings', () => void execute(() => backendRoute('/memory')), 'quiet detail-extra');
+    face.classList.add('detail-extra'); $('detail-title').before(face); $('detail-title').after(more);
     await pane.load();
     return;
   }
   if (route === '/bag-of-noids' || route === '/new') dialog.close();
   await call({ op: "navigate", route });
+}
+const words = savedWords({ panel: () => snapshot.state?.panel, busy: () => busy, run: execute });
+// Starts a message in the chat, after anything already being written.
+function compose(text) {
+  void execute(async () => {
+    await words.settle();
+    if (panelMode) await navigate('/bag-of-noids'); else dialog.close();
+    await flush();
+  }).then(async () => { // the message box is closed while a page action runs
+    for (let i = 0; i < 100 && (!draft || draft.context !== snapshot.context || input.disabled); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    if (input.disabled || input.readOnly || !draft || draft.context !== snapshot.context || pending) return void execute(() => { throw Error('The message box is not ready. Try again in a moment.'); });
+    input.value += (input.value.trim() ? '\n\n' : '') + text;
+    input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  });
 }
 async function backendRoute(route) { await flush(); showHistory(false); await call({ op: 'navigate', route }); }
 for (const node of document.querySelectorAll("[data-route]")) node.addEventListener("click", () => void execute(() => navigate(node.dataset.route)));
@@ -996,6 +1003,7 @@ function showDetail(title, ...nodes) {
   dialog.classList.toggle('wide-pane', nodes.some(node => node.classList?.contains('settings-view') || node.classList?.contains('usage-dashboard') || node.classList?.contains('models-dashboard')));
   $("detail-title").textContent = title;
   delete detail.dataset.fileRun;
+  dialog.querySelectorAll('.modal-head > .detail-extra').forEach(node => node.remove());
   detail.replaceChildren(...nodes);
   if (previousTitle !== title) dialog.scrollTop = 0;
   if (!dialog.open) { dialog.showModal(); pushDetailHistory(); }
@@ -1189,7 +1197,8 @@ async function showTaskDetails(id = snapshot.state?.conversation_id, title = 'Ta
 }
 dialog.addEventListener("cancel", event => { event.preventDefault(); $("close-detail").click(); });
 $("close-detail").addEventListener("click", () => {
-  if (panelMode) void execute(() => navigate("/bag-of-noids"));
+  document.activeElement?.blur?.(); // text being edited counts as left, so it saves
+  if (panelMode) void execute(async () => { await words.settle(); await navigate("/bag-of-noids"); });
   else dialog.close();
 });
 function frame(value, context = snapshot.context) { return call({ op: "frame", frame: value, context }); }
@@ -1234,11 +1243,11 @@ function renderPanel(panel) {
   if (key === panelKey) return;
   panelKey = key;
   panelMode = true;
-  const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing });
-  showDetail(title, ...nodes);
+  const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing, words, compose });
+  const typed = words.keep(); showDetail(title, ...nodes); typed();
   if (panel.brand) $("detail-title").prepend(brandIcon(panel.brand, "link"));
   $('back-detail').hidden = false; $('back-detail').title = panel.back_label || 'Back';
-  $('back-detail').onclick = () => void execute(() => act('key', {}, 'esc'));
+  $('back-detail').onclick = () => void execute(() => panel.kind === 'memory' ? navigate('/memory') : act('key', {}, 'esc'));
 }
 
 async function beginCorrection(target, context) {
@@ -1790,8 +1799,7 @@ export function paletteCommands() {
     { label: 'Scheduled runs', action: scheduled.open },
     { label: 'What needs me', action: () => void execute(() => backendRoute('/overview')) },
     ...plugins.commands(),
-    { label: 'Use a saved skill', group: 'Memory', action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines' })) },
-    { label: 'Skills and routines', action: () => void execute(() => backendRoute('/routines')) },
+    { label: 'Skills', action: () => void execute(() => backendRoute('/routines')) },
   ];
   for (const node of document.querySelectorAll("[data-route]")) {
     if (!node.disabled && !commands.some(command=>command.label===node.textContent.trim())) commands.push({

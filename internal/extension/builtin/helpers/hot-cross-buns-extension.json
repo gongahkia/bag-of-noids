@@ -1,17 +1,17 @@
 {
   "version": 1,
   "id": "helpers",
-  "name": "Helpers",
-  "description": "Brings in sub-noids, including your own noids, to work on parts of a bigger task.",
+  "name": "Noid teamwork",
+  "description": "Noids work together on a bigger task, each taking a part.",
   "words": [
     {
       "name": "using",
-      "title": "When to use helpers",
+      "title": "When noids work together",
       "file": "prompts/using.md"
     },
     {
       "name": "making",
-      "title": "Making new helpers",
+      "title": "Making a noid for one task",
       "file": "prompts/making.md"
     }
   ],

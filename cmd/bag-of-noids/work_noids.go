@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -44,7 +45,7 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 		if err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		redrawNoid(ctx, stateDir, store, added)
+		redrawNoid(ctx, stateDir, store, added, "")
 		open = added.ID
 	case "idea":
 		at := slices.IndexFunc(noids.Ideas, func(n noids.Noid) bool { return n.Name == arg(0) })
@@ -72,7 +73,14 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 			if noid.Digest() != arg(1) {
 				return workapp.ControlScreen{}, noids.ErrChanged
 			}
-			if !redrawNoid(ctx, stateDir, store, *noid) {
+			asked := strings.Join(strings.Fields(arg(2)), " ")
+			if len([]rune(asked)) > 200 {
+				return workapp.ControlScreen{}, errors.New("describe its look in up to 200 characters")
+			}
+			if strings.EqualFold(asked, noid.Look["reason"]) {
+				asked = "" // the same words ask for another drawing of its job
+			}
+			if !redrawNoid(ctx, stateDir, store, *noid, asked) {
 				return workapp.ControlScreen{}, errors.New("it could not be drawn just now; it stays as it was")
 			}
 			break
@@ -85,7 +93,7 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 			return workapp.ControlScreen{}, err
 		}
 		if saved := store.Find(noid.ID); saved != nil && saved.Purpose != purpose {
-			redrawNoid(ctx, stateDir, store, *saved)
+			redrawNoid(ctx, stateDir, store, *saved, "")
 		}
 	default:
 		return workapp.ControlScreen{}, errors.New("unknown noid action")
@@ -99,12 +107,22 @@ func noidsControl(ctx context.Context, stateDir, action string, args []string) (
 	return noidList(list), nil
 }
 
-// redrawNoid draws a saved noid for its job and keeps it, unless the
-// noid was changed meanwhile.
-func redrawNoid(ctx context.Context, stateDir string, store noids.Store, noid noids.Noid) bool {
+// redrawNoid draws a saved noid for its job, or as the thing asked for, and
+// keeps it, unless the noid was changed meanwhile.
+func redrawNoid(ctx context.Context, stateDir string, store noids.Store, noid noids.Noid, asked string) bool {
 	others, _ := store.List()
 	next := noid
-	next.Look = drawNoid(ctx, stateDir, noid, others)
+	sketch := noid
+	if asked != "" {
+		sketch.Look = maps.Clone(noid.Look)
+		if sketch.Look == nil {
+			sketch.Look = map[string]string{}
+		}
+		sketch.Look["asked"] = asked
+	}
+	if next.Look = drawNoid(ctx, stateDir, sketch, others); next.Look["asked"] != "" {
+		return false // no answer: it stays as it was
+	}
 	return next.Digest() != noid.Digest() && store.Update(next, noid.Digest()) == nil
 }
 
@@ -131,13 +149,7 @@ func noidFields(noid noids.Noid) []workapp.ControlField {
 }
 
 func noidList(list []noids.Noid) workapp.ControlScreen {
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "noids", Title: "Noids",
-		Subtitle: "Helpers with a purpose of their own. Ask for one by name, or just ask and the right one takes it.",
-		Blocks: []uisnapshot.Block{{Title: "About", Lines: []string{
-			"Your main chat stays the one place you talk. When a request suits a noid, that noid does it as a task and answers there.",
-			"A noid at work can bring in your other noids to look things up at the same time.",
-			"Each noid is drawn from what it is for: one bold shape, one colour, two eyes. That part stays the same.",
-			"A noid has the same access as Bag of Noids and asks you the same questions. It never gets more."}}}}}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "noids", Title: "Noids"}}
 	have := map[string]bool{}
 	for _, noid := range list {
 		have[strings.ToLower(noid.Name)] = true
@@ -148,9 +160,7 @@ func noidList(list []noids.Noid) workapp.ControlScreen {
 			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Ideas", Identity: idea.Name, Label: "Add " + idea.Name, Detail: idea.Purpose, Look: startingLook(idea.Name, idea.Look["line"], list), Action: "idea", Args: []string{idea.Name}})
 		}
 	}
-	screen.Actions = append(screen.Actions,
-		workapp.ControlAction{Key: "N", Label: "Make a noid", Action: "add", Save: true, Fields: noidFields(noids.Noid{})},
-		workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
+	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "R", Label: "Refresh", Action: "status"})
 	return screen
 }
 
@@ -162,13 +172,14 @@ func noidPage(noid noids.Noid) workapp.ControlScreen {
 	if noid.Instructions != "" {
 		written = noid.Instructions
 	}
-	screen := workapp.ControlScreen{Location: "noid:" + noid.ID, Panel: uisnapshot.Panel{Kind: "noids", Title: noid.Name, Subtitle: noid.Purpose}}
+	screen := workapp.ControlScreen{Up: "Noids", Location: "noid:" + noid.ID, Panel: uisnapshot.Panel{Kind: "noids", Title: noid.Name, Subtitle: noid.Purpose}}
 	screen.Actions = append(screen.Actions,
 		workapp.ControlAction{Key: "B", Label: "All noids", Action: "status", Look: noid.Look, Identity: noid.ID},
 		workapp.ControlAction{Group: "About", Label: "Name", Detail: noid.Name, Action: "set", Args: set("name"), Save: true, Fields: fields[:1]},
 		workapp.ControlAction{Group: "About", Label: "What it’s for", Detail: noid.Purpose, Action: "set", Args: set("purpose"), Save: true, Fields: fields[1:2]},
 		workapp.ControlAction{Group: "About", Label: "Instructions", Detail: written, Action: "set", Args: set("instructions"), Save: true, Fields: fields[2:]})
-	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Drawing", Label: "Draw it again", Detail: noid.Look["reason"], Action: "draw", Args: []string{noid.ID, digest}})
+	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Drawing", Label: "Its look", Action: "draw", Args: []string{noid.ID, digest}, Inline: true,
+		Fields: []workapp.ControlField{{Label: "Its look", Kind: "multiline", Value: noid.Look["reason"], Limit: 800}}})
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Remove noid", Action: "remove", Args: []string{noid.ID, digest}, Review: true,
 		Description: noid.Name + " stops taking new work. Its past tasks stay in your chats."})
 	return screen
@@ -277,7 +288,7 @@ func (c appController) prepareNoid(change workrun.AppChange) (workrun.AppMutatio
 			return nil, err
 		}
 		if in.Action == "create" || noid.Purpose != before.Purpose {
-			redrawNoid(ctx, c.stateDir, store, saved)
+			redrawNoid(ctx, c.stateDir, store, saved, "")
 			if drawn := store.Find(saved.ID); drawn != nil {
 				saved = *drawn
 			}

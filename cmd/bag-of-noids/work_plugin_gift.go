@@ -39,7 +39,11 @@ func (c appController) installPrepared(store extension.Store, prepared extension
 			return extension.Installed{}, err
 		}
 	}
-	return installed, allowPlugin(c.stateDir, installed, keep)
+	if err := allowPlugin(c.stateDir, installed, keep); err != nil {
+		return extension.Installed{}, err
+	}
+	drawPlugin(context.Background(), c.stateDir, installed)
+	return installed, nil
 }
 
 // sharedPlugin is a plugin that can be sent: one the person added.

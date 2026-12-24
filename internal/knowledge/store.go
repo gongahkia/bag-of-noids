@@ -26,6 +26,9 @@ const Version = 1
 const maxNoteBytes = 64 * 1024
 const maxSkillBytes = 32 * 1024
 
+// MaxSkillBytes is the most one skill may say.
+const MaxSkillBytes = maxSkillBytes
+
 // Sixteen valid 512-byte source labels may need six JSON bytes per character.
 // Keep metadata bounded while permitting every value accepted by validate.
 const maxMetadataBytes = 64 * 1024
@@ -457,6 +460,23 @@ func (s Store) RemoveSkill(id string) error {
 		return err
 	}
 	defer release()
+	return s.remove("skill", id)
+}
+
+// RemoveSkillReviewed removes exactly the version that was shown.
+func (s Store) RemoveSkillReviewed(id, revision string) error {
+	release, err := s.lock(false)
+	if err != nil {
+		return err
+	}
+	defer release()
+	d, err := s.load("skill", id)
+	if err != nil {
+		return err
+	}
+	if revision == "" || d.Revision() != revision {
+		return errors.New("this skill changed; open it again before removing it")
+	}
 	return s.remove("skill", id)
 }
 func (s Store) NotePath(id string) (string, error) {

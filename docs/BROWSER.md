@@ -49,8 +49,8 @@ research, desktop control and extension tools. See the
    To keep a procedure, ask Noids in chat to save a skill. Read the name and
    instructions in its question. Answer **Yes, save it** or **No thanks** in
    either chat. You can also type a clear answer such as “yes please”.
-   Noids keeps accepted skills in **Memory → Skills and routines**. Edit or
-   forget them there. Keep private details out of reusable instructions.
+   Noids keeps accepted skills in **Settings → Skills**. Edit or
+   remove them there. Keep private details out of reusable instructions.
 
    To pick one by name using `/`, turn on **Share saved skills with this
    panel** in Browser sharing. This is optional for each pairing. Noids

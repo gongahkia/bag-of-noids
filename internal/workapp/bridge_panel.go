@@ -93,6 +93,9 @@ func (m Model) bridgeBackLabel(panel uisnapshot.Panel) string {
 	if m.section == "controls" && m.controlReturnFollowup && m.controlForm == nil {
 		return "Back to check details"
 	}
+	if m.section == "controls" && m.controlForm == nil && m.controlScreen.Up != "" {
+		return "Back to " + m.controlScreen.Up
+	}
 	if m.controlForm != nil && m.section == "controls" {
 		if m.controlReview && len(m.controlForm.Fields) > 0 {
 			return "Edit review details"

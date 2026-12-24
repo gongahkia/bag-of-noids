@@ -1,6 +1,10 @@
-# Skills and routines
+# Skills
 
-## Keep a skill in Memory
+A noid is who does the work, a skill is written steps for one job, and a plugin
+is a feature of the app. The code calls a skill that also has inputs and limits
+a routine.
+
+## Save a skill
 
 Describe a procedure in chat and ask Noids to remember it as a skill. For
 example, “Save a handover skill that lists pending decisions first and
@@ -11,17 +15,19 @@ please” or “no thanks”. A qualified answer such as “yes, but change the
 order” cannot authorize saving. Decline first and ask for the change.
 The question applies only to that offer. There is no “always allow”.
 
-An accepted skill lives in this Noids profile across restarts, chats and
-model changes. Ask for it by name in another chat, or open **Memory →
-Skills and routines** to search, **Edit**, **Forget** or **Add to draft**.
-The last option appends the instructions to your draft without sending
-it. Changes apply to future reads. Previous messages and copied drafts
-stay as they were. Use **Manage availability** to disable a skill without
-deleting it. A skill grants no browser access, tools, permissions or
-scheduled runs. See [the browser panel](BROWSER.md) for optional access
-to saved skills from a paired browser.
+An accepted skill lives in this profile across restarts, chats and model
+changes. Ask for it by name in another chat. **Settings → Skills** lists every
+skill with a switch. Its page shows the steps, which save when you leave the
+box, and **Remove skill**. **Add skill** starts a message in the chat. A skill
+grants no browser access, tools, permissions or scheduled runs. See
+[the browser panel](BROWSER.md) for optional access from a paired browser.
 
-## When to use a routine
+Any skill can be scheduled: ask in chat. A scheduled run uses the exact version
+you agreed to, and can read and draft but never send or post. Editing the skill
+or switching it off stops those runs until you review them again; the skill's
+page names them.
+
+## Skills with inputs and limits
 
 Routines extend the existing skills library with named parameters, source
 prerequisites, allowed future effects and Noids-managed model-request/token limits.
@@ -35,10 +41,7 @@ They are text procedures executed through ordinary Work tools and permissions.
    the proposal before it enters the enabled library. Saving does not schedule
    or execute it. The capture ID identifies the proposal's originating run; it
    is not certification that a procedure was independently verified.
-2. Find **Skills and routines** in the command palette or Settings, or ask which
-   routines are available. The inspector shows the actual procedure and supports
-   reviewed enabling/disabling of that exact revision for future tasks. Existing
-   skill list/show/enable/disable controls still apply. Skills with source
+2. Find it in **Settings → Skills**, or ask which skills are available. Skills with source
    dependencies and parameterized routines keep their specialized reviews.
 3. Ask Noids to use a named routine with the required values. The agent reads its
    metadata, then uses `skill_prepare`. The review shows the actual expanded

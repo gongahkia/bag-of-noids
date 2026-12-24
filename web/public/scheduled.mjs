@@ -53,7 +53,7 @@ export function scheduledPane({ request, events, background, skill }) {
     text.append(name, time);
     if (task.skill) {
       const uses = element('small', 'Skill: ');
-      uses.append(skill ? Object.assign(button(task.skill, () => { dismiss(); return skill(task.skill); }), { className: 'settings-link' }) : task.skill); text.append(uses);
+      uses.append(skill ? Object.assign(button(task.skill, () => { dismiss(); return skill(task); }), { className: 'settings-link' }) : task.skill); text.append(uses);
     } else if (task.watch_url) text.append(element('small', 'Watches: ' + task.watch_url));
     else if (task.prompt) text.append(element('small', 'Prompt: “' + task.prompt + '”', 'run-prompt'));
     if (slot && task.enabled && (task.catch_up || task.late)) text.append(element('small', 'Overdue since ' + when(slot, task.timezone) + '. ' + (task.catch_up ? 'One catch-up run is due when background checks resume.' : 'The scheduler has yet to start it.')));

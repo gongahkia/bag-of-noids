@@ -36,6 +36,7 @@ type record struct {
 	Texts    map[string]string          `json:"texts,omitempty"`
 	Added    string                     `json:"added,omitempty"`
 	Undo     []Step                     `json:"undo,omitempty"`
+	Look     map[string]string          `json:"look,omitempty"`
 }
 
 // State holds each plugin's chosen settings and checks.
@@ -166,6 +167,28 @@ func (s State) StopChecks(plugin string) error {
 }
 
 // Forget removes a plugin's settings and checks.
+// SetLook keeps the noid the app drew for a plugin.
+func (s State) SetLook(plugin string, look map[string]string) error {
+	return s.change(plugin, func(r *record) { r.Look = look })
+}
+
+// Looks returns the drawn noids by plugin.
+func (s State) Looks() (map[string]map[string]string, error) {
+	release, err := lockDirectory(s.directory)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	all, err := s.load()
+	looks := map[string]map[string]string{}
+	for id, value := range all {
+		if value.Look != nil {
+			looks[id] = value.Look
+		}
+	}
+	return looks, err
+}
+
 func (s State) Forget(plugin string) error {
 	return s.change(plugin, func(r *record) { *r = record{} })
 }

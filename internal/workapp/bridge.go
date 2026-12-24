@@ -11,6 +11,7 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/mcpaccess"
 	"github.com/gongahkia/bag-of-noids/internal/scheduleaccess"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -24,6 +25,8 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/workhome"
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 )
+
+var skillID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // BridgeState is a display-only projection for the desktop.
 // The Go model remains the sole owner of commands, runs, approvals and history.
@@ -218,6 +221,7 @@ type BridgeCheck struct {
 	WatchURL    string   `json:"watch_url,omitempty"`
 	Prompt      string   `json:"prompt,omitempty"`
 	Skill       string   `json:"skill,omitempty"`
+	SkillID     string   `json:"skill_id,omitempty"`
 	Connectors  []string `json:"connectors,omitempty"`
 	Timezone    string   `json:"timezone"`
 	Schedule    string   `json:"schedule"`
@@ -398,7 +402,10 @@ func (m Model) BridgeState() BridgeState {
 		row := &state.Checks[len(state.Checks)-1]
 		row.Prompt = singleLine(check.Definition.Objective)
 		if check.Definition.Routine != nil {
-			row.Skill = check.Definition.Routine.Name
+			row.Skill, row.SkillID = check.Definition.Routine.Name, check.Definition.Routine.Name
+			if m.config.SkillTitle != nil {
+				row.Skill = m.config.SkillTitle(row.SkillID, check.Definition.Routine.Revision)
+			}
 		}
 		row.OfflineSlot, row.Missed, row.CatchUp = bridgeCheckTime(check.OfflineSlot), check.Definition.Missed, check.CatchUp
 		if m.conversation != "" && check.Definition.OriginConversationID == m.conversation {
@@ -529,7 +536,8 @@ func (m Model) NavigateBridge(command string) (tea.Model, tea.Cmd) {
 	switch command {
 	case "/bag-of-noids", "/chat", "/knowledge", "/new", "/overview", "/goals", "/conversations", "/inbox", "/followup", "/history", "/memory", "/context", "/usage", "/data", "/data plan chats", "/recovery", "/connections", "/browser", "/computer", "/permissions", "/model", "/settings", "/help", "/search", "/routines", "/extensions", "/basket", "/laptops", "/noids":
 	default:
-		known := scopedContext
+		_, skill, one := strings.Cut(command, "/routines ") // one skill's page
+		known := scopedContext || one && skillID.MatchString(skill)
 		for _, entry := range m.availableCommandEntries() {
 			known = known || (entry.command == command && entry.kind == "command")
 		}

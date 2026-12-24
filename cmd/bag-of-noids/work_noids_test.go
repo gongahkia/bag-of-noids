@@ -68,7 +68,7 @@ func TestNoidsPageAddsChangesAndRemoves(t *testing.T) {
 	if research.Group != "Your noids" || research.Look["line"] != "magnifier" || research.Look["reason"] == "" || research.Look["color"] == "" {
 		t.Fatalf("research = %+v", research)
 	}
-	page = press(noidAction(t, page, "Make a noid"), "Chef", "Plans meals.", "")
+	page = press(workapp.ControlAction{Action: "add"}, "Chef", "Plans meals.", "")
 	if page.Panel.Title != "Chef" {
 		t.Fatalf("a new noid does not open: %q", page.Panel.Title)
 	}
@@ -82,11 +82,24 @@ func TestNoidsPageAddsChangesAndRemoves(t *testing.T) {
 	if saved = store.Find("noid_chef"); saved.Look["reason"] != "for Bakes sourdough." || saved.Look["color"] != color {
 		t.Fatalf("a new purpose keeps the old line: %+v", saved.Look)
 	}
+	asked := ""
+	noidArtist = func(_ context.Context, _ string, _ lookOptions, noid noids.Noid, _ []noids.Noid) (noidLine, error) {
+		asked = noid.Look["asked"]
+		return noidLine{Points: "10 80, 50 10!, 90 80 / @ 42 58, 58 58", Reason: "a teapot"}, nil
+	}
+	page = press(noidAction(t, page, "Its look"), "a teapot")
+	if saved = store.Find("noid_chef"); asked != "a teapot" || saved.Look["reason"] != "a teapot" || saved.Look["asked"] != "" || saved.Look["color"] != color {
+		t.Fatalf("described look: asked %q, %+v", asked, saved.Look)
+	}
+	page = press(noidAction(t, page, "Its look"), "a teapot")
+	if asked != "" {
+		t.Fatal("drawing again did not go back to its job")
+	}
 	noidArtist = func(context.Context, string, lookOptions, noids.Noid, []noids.Noid) (noidLine, error) {
 		return noidLine{}, errors.New("no model")
 	}
-	again := noidAction(t, page, "Draw it again")
-	if _, err := noidsControl(t.Context(), state, again.Action, again.Args); err == nil || store.Find("noid_chef").Look["points"] == "" {
+	again := noidAction(t, page, "Its look")
+	if _, err := noidsControl(t.Context(), state, again.Action, append(again.Args, "a kite")); err == nil || store.Find("noid_chef").Look["points"] == "" {
 		t.Fatal("a failed drawing is not said, or lost the old line")
 	}
 	press(workapp.ControlAction{Action: "add"}, "Plain", "Does things.", "")

@@ -7,7 +7,7 @@ import { brandIcon } from './brands.mjs';
 import { panelField } from './fields.mjs';
 import { usageView, usageLimits } from './usage.mjs';
 import { memorySyncView } from './memory-sync.mjs';
-import { permissionsPage, browserPage, pluginsPage, basketPage, laptopsPage, noidsPage, searchPage } from './settings-pages.mjs';
+import { permissionsPage, browserPage, pluginsPage, basketPage, laptopsPage, noidsPage, skillsPage, memorySettingsPage, searchPage } from './settings-pages.mjs';
 
 function button(label, action, className = "quiet") {
   const node = element("button", label, className);
@@ -99,7 +99,7 @@ export function settingsPanel(nodes, panel) {
 }
 // Returns the panel's nodes, its title, and `act`, which sends a panel action.
 export function panelNodes(panel, deps) {
-  const { context, external, frame, call, execute, navigate, sharing } = deps;
+  const { context, external, frame, call, execute, navigate, sharing, words, compose } = deps;
   const id = panel.id, nodes = [], fields = new Map();
   const customUsage = panel.kind === 'usage' && panel.usage;
   if (customUsage) nodes.push(usageView(panel.usage));
@@ -112,18 +112,19 @@ export function panelNodes(panel, deps) {
     nodes.push(element('h3', 'Your browser'), link);
   }
   const controlStart = nodes.length;
-  const act = (action, rest = {}, key) => frame({ type: "panel", ...(key ? { key } : {}), panel: { id, action, ...rest } }, context);
+  const send = (action, rest = {}, key) => frame({ type: "panel", ...(key ? { key } : {}), panel: { id, action, ...rest } }, context);
+  const act = async (action, rest = {}, key) => send(action, words?.waiting() ? { ...rest, ...await words.place(panel, rest.row) } : rest, key);
+  // Text saved on the page goes after a moment, so a button pressed right after typing still works.
+  const say = (row, text, now) => { const save = () => send('activate', { row: row.index, fields: { [row.index]: text } }); if (now || !words) void execute(save); else words.hold(save); };
   if (panel.subtitle) nodes.push(element("p", panel.subtitle, "hint"));
   if (panel.notice) nodes.push(element("p", panel.notice, "hint"));
   if (panel.summary?.length) {
     const summary = element('dl', undefined, 'view-facts');
     for (const field of panel.summary) {
-      if (panel.kind === 'memory' && ['Learn from chats', 'Refer to earlier chats'].includes(field.label)) continue;
       summary.append(element('dt', field.label), element('dd', field.value));
     }
     nodes.push(summary);
   }
-  const afterSummary = nodes.length;
   for (const block of customUsage ? [] : panel.blocks || []) {
     const section = element(block.collapsible ? 'details' : 'section', undefined, 'view-section');
     if (block.title) section.append(element(block.collapsible ? 'summary' : 'h3', block.title));
@@ -192,30 +193,13 @@ export function panelNodes(panel, deps) {
     const advanced = element('details', undefined, 'view-advanced'); advanced.append(element('summary', 'Advanced controls'));
     const shown = new Set((panel.rows || []).map(row => row.label.toLowerCase()));
     for (const hint of panel.hints || []) if (/^(ctrl\+[a-z]|[a-z])$/i.test(hint.shortcut)) {
-      if (panel.kind === 'memory' && hint.shortcut.toLowerCase() === 'k') continue;
       if (shown.has(hint.action.toLowerCase())) continue;
-      if (panel.kind === 'memory' && ['a', 'h'].includes(hint.shortcut.toLowerCase())) {
-        const name = hint.shortcut.toLowerCase() === 'a' ? 'Learn from chats' : 'Refer to earlier chats';
-        const value = panel.summary?.find(field => field.label === name)?.value;
-        const toggle = button(name, () => void execute(() => act('key', {}, hint.shortcut.toLowerCase())), 'setting-switch');
-        toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(value === 'On'));
-        toggle.disabled = !['On', 'Off'].includes(value);
-        const status = element('span', value || 'Checking…'); status.append(icon(value === 'On' ? 'check' : 'x')); toggle.append(status); nodes.push(toggle);
-        continue;
-      }
       const control = button(hint.action.charAt(0).toUpperCase() + hint.action.slice(1), () => void execute(() =>
-        panel.kind === 'memory' && hint.shortcut.toLowerCase() === 'c' ? navigate('/model') :
         act('key', {}, hint.shortcut.toLowerCase())));
       (hint.group === 'more' ? advanced : actions).append(control);
     }
     if (actions.childNodes.length) nodes.push(actions);
     if (advanced.childNodes.length > 1) nodes.push(advanced);
-  }
-  if (panel.kind === 'memory') {
-    // Memory switches sit under the summary rather than below every
-    // explanation; device sync is a separate, rarer setup and goes last.
-    nodes.splice(afterSummary, 0, ...nodes.splice(controlsFrom));
-    nodes.push(memorySyncView({request:body=>call({op:'memory-sync',context,...body})}).element);
   }
   for (const link of panel.links || []) if (/^https?:\/\//.test(link.url)) {
     const node = element('a', link.label); node.href = link.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; nodes.push(node);
@@ -232,13 +216,15 @@ export function panelNodes(panel, deps) {
   const activate = item => void execute(() => act('activate', { row: item.index }));
   const layout = panel.kind === 'permissions' ? permissionsPage(panel, activate)
     : panel.kind === 'browser' && panel.title === 'Browser' ? browserPage(panel, activate, sharing)
-    : panel.kind === 'extensions' ? pluginsPage(panel, activate)
+    : panel.kind === 'extensions' ? pluginsPage(panel, activate, { say, compose })
+    : panel.kind === 'skills' ? skillsPage(panel, activate, { say, compose })
+    : panel.kind === 'memory' ? memorySettingsPage(panel, key => void execute(() => act('key', {}, key)), { models: () => void execute(() => navigate('/model')), sync: memorySyncView({ request: body => call({ op: 'memory-sync', context, ...body }) }).element })
     : panel.kind === 'basket' ? basketPage(panel, activate)
     : panel.kind === 'laptops' ? laptopsPage(panel, activate)
-    : panel.kind === 'noids' ? noidsPage(panel, activate)
+    : panel.kind === 'noids' ? noidsPage(panel, activate, { say, compose })
     : panel.kind === 'search' ? searchPage(panel, activate, (action, rest) => void execute(() => act(action, rest))) : undefined;
-  if (layout) nodes.splice(0, nodes.length, layout, ...nodes.slice(controlsFrom));
+  if (layout) nodes.splice(0, nodes.length, layout, ...(panel.kind === 'memory' ? [] : nodes.slice(controlsFrom)));
   else if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
-  const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled runs' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;
+  const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled runs' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled run' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;
   return { nodes, title, act };
 }

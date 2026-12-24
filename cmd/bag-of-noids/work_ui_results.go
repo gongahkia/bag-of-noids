@@ -182,7 +182,7 @@ func workSkillResult(command string) (*uisnapshot.Result, error) {
 				state, tone = "disabled", "muted"
 			}
 			if skill.Routine != nil {
-				state += " · routine"
+				state += " · asks for inputs"
 			}
 			result.Items = append(result.Items, uisnapshot.ResultItem{Label: skill.ID, Detail: skill.Description, State: state, Tone: tone})
 		}

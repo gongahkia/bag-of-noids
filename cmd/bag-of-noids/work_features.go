@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gongahkia/bag-of-noids/internal/config"
@@ -58,29 +59,8 @@ func featureControls(stateDir string, item extension.Installed) ([]workapp.Contr
 	}
 	var actions []workapp.ControlAction
 	if item.Builtin {
-		for _, text := range extension.Texts(item.Manifest.ID) {
-			now, changed := shape.Texts[text.Name]
-			state := ""
-			if changed {
-				state = "changed"
-			} else {
-				now = text.Original
-			}
-			detail := now
-			if detail == "" {
-				detail = "Left out"
-			}
-			actions = append(actions, workapp.ControlAction{Group: "Words", Identity: text.Name, State: state, Label: text.Title, Detail: detail, Action: "set-words", Save: true, Args: pin(text.Name),
-				Description: "What this feature tells your noid. Clear it to leave it out.",
-				Fields:      []workapp.ControlField{{Label: text.Title, Value: now, Kind: "multiline"}}})
-		}
-		added := shape.Added
-		if added == "" {
-			added = "Nothing added"
-		}
-		actions = append(actions, workapp.ControlAction{Group: "Words", Identity: "added", Label: "Your own instructions", Detail: added, Action: "set-added", Save: true, Args: pin(),
-			Description: "Said as well as the words above. It cannot give extra access or skip an approval.",
-			Fields:      []workapp.ControlField{{Label: "Your own instructions", Value: shape.Added, Kind: "multiline"}}})
+		actions = append(actions, workapp.ControlAction{Group: "Words", Label: "What it tells your noid", Action: "set-all", Args: pin(), Inline: true,
+			Fields: []workapp.ControlField{{Label: "What it tells your noid", Kind: "multiline", Value: joinWords(item, shape.Tweak), Limit: 4 * extension.MaximumWords}}})
 	}
 	if len(steps) > 0 {
 		actions = append(actions, workapp.ControlAction{Label: "Undo last change", Detail: "Made " + steps[len(steps)-1].At.Local().Format("2 Jan 15:04"), Action: "undo-change", Args: pin()})
@@ -91,13 +71,51 @@ func featureControls(stateDir string, item extension.Installed) ([]workapp.Contr
 	return actions, nil
 }
 
+const ownWords = "Your own instructions"
+
+// joinWords shows everything a feature says as one Markdown text: a heading for
+// each of its texts, then what the person added.
+func joinWords(item extension.Installed, tweak extension.Tweak) string {
+	var parts []string
+	for _, text := range extension.Texts(item.Manifest.ID) {
+		now, changed := tweak.Texts[text.Name]
+		if !changed {
+			now = text.Original
+		}
+		parts = append(parts, strings.TrimSpace("## "+text.Title+"\n\n"+now))
+	}
+	return strings.Join(append(parts, "## "+ownWords+"\n\n"+tweak.Added), "\n\n")
+}
+
+// splitWords reads that text back. A heading that is gone leaves its text out;
+// anything before the first heading is the person's own.
+func splitWords(item extension.Installed, all string) (map[string]string, string) {
+	names := map[string]string{"## " + ownWords: ""}
+	texts, found := map[string]string{}, map[string][]string{}
+	for _, text := range extension.Texts(item.Manifest.ID) {
+		names["## "+text.Title], texts[text.Name] = text.Name, ""
+	}
+	at := ""
+	for _, line := range strings.Split(strings.ReplaceAll(all, "\r\n", "\n"), "\n") {
+		if name, ok := names[strings.TrimSpace(line)]; ok {
+			at = name
+			continue
+		}
+		found[at] = append(found[at], line)
+	}
+	for name := range texts {
+		texts[name] = strings.TrimSpace(strings.Join(found[name], "\n"))
+	}
+	return texts, strings.TrimSpace(strings.Join(found[""], "\n"))
+}
+
 // changeFeature runs one of the actions featureControls offers.
 func changeFeature(stateDir, action string, item extension.Installed, args []string) (string, error) {
 	store, err := plugins.OpenState(stateDir)
 	if err != nil {
 		return "", err
 	}
-	want := map[string]int{"set-words": 5, "set-added": 4, "undo-change": 3, "reset-changes": 3}[action]
+	want := map[string]int{"set-words": 5, "set-added": 4, "set-all": 4, "undo-change": 3, "reset-changes": 3}[action]
 	if len(args) != want {
 		return "", errors.New("open the plugin again before changing it")
 	}
@@ -115,6 +133,9 @@ func changeFeature(stateDir, action string, item extension.Installed, args []str
 			shape.Texts = map[string]string{}
 		}
 		shape.Texts[args[3]] = args[4]
+	case "set-all":
+		texts, added := splitWords(item, args[3])
+		shape.Texts, shape.Added = texts, added
 	case "set-added":
 		shape.Added = args[3]
 	case "reset-changes":
@@ -127,7 +148,10 @@ func changeFeature(stateDir, action string, item extension.Installed, args []str
 	} else if !shape.Tweak.Empty() {
 		return "", errors.New("change an added plugin by sending a new version")
 	}
-	return "Saved. It counts from your next message.", store.Reshape(id, shape, expected, time.Now())
+	if now, _, err := store.Shape(id); err == nil && action == "set-all" && now.Digest() == expected && shape.Digest() == expected {
+		return "", nil // nothing was changed
+	}
+	return "Saved.", store.Reshape(id, shape, expected, time.Now())
 }
 
 // prepareFeature changes a plugin's words or settings from the chat, or undoes

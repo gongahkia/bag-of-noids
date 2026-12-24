@@ -98,7 +98,7 @@ func extensionControl(ctx context.Context, stateDir, action string, args []strin
 				return workapp.ControlScreen{}, err
 			}
 			notice = "Saved."
-		case "set-words", "set-added", "undo-change", "reset-changes":
+		case "set-words", "set-added", "set-all", "undo-change", "reset-changes":
 			if notice, err = changeFeature(stateDir, action, current, args); err != nil {
 				return workapp.ControlScreen{}, err
 			}
@@ -279,11 +279,8 @@ func extensionList(stateDir string, store extension.Store, access extensionacces
 	if err != nil {
 		return workapp.ControlScreen{}, err
 	}
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "extensions", Title: "Plugins", Subtitle: "Features you can switch on or off: ours, and ones you add.",
-		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to make or change a plugin; you review the exact code first. Once a plugin is on, it runs without asking each time, in chats, scheduled runs and its own checks. Its page says what it can reach. No plugin can reach your saved passwords or approve anything for you."}}}}}
-	if len(installed) == 0 {
-		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Lines: []string{"None added yet. Try asking: “make yourself a plugin that shows tomorrow’s weather as a card each evening”."}})
-	}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "extensions", Title: "Plugins"}}
+	looks := pluginLooks(stateDir)
 	tweaks := map[string]extension.Tweak{}
 	if state, err := plugins.OpenState(stateDir); err == nil {
 		tweaks, _ = state.Tweaks()
@@ -313,7 +310,7 @@ func extensionList(stateDir string, store extension.Store, access extensionacces
 		if failures, err := access.Failures(item.Manifest.ID); err == nil && len(failures) > 0 {
 			detail += " · " + plural(len(failures), "recent failure")
 		}
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: item.Manifest.Name, Detail: detail, Action: "inspect", Args: []string{item.Manifest.ID, item.Hash}, Group: group, Identity: item.Manifest.ID})
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Key: fmt.Sprint(i + 1), Label: item.Manifest.Name, Detail: detail, Action: "inspect", Args: []string{item.Manifest.ID, item.Hash}, Group: group, Identity: item.Manifest.ID, Look: pluginLook(item, looks)})
 		screen.Actions = append(screen.Actions, pluginSwitch(item, on))
 	}
 	for _, item := range broken {
@@ -346,7 +343,7 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 	if enabled {
 		toggle.Label, toggle.Action, toggle.State = "Disable", "disable", "on"
 	}
-	actions := []workapp.ControlAction{{Key: "B", Label: "All plugins", Action: "status"}, toggle}
+	actions := []workapp.ControlAction{{Key: "B", Label: "All plugins", Action: "status", Look: pluginLook(item, pluginLooks(stateDir)), Identity: id}, toggle}
 	more, err := pluginControls(stateDir, item, enabled)
 	if err != nil {
 		return workapp.ControlScreen{}, err
@@ -484,7 +481,7 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 			Description: "Delete this plugin's files, its previous version and its failure history."})
 	}
 	subtitle := item.Manifest.Description
-	return workapp.ControlScreen{Location: "extension:" + id, Panel: uisnapshot.Panel{Kind: "extensions", Title: item.Manifest.Name, Subtitle: subtitle, Blocks: blocks}, Actions: actions}, nil
+	return workapp.ControlScreen{Up: "Plugins", Location: "extension:" + id, Panel: uisnapshot.Panel{Kind: "extensions", Title: item.Manifest.Name, Subtitle: subtitle, Blocks: blocks}, Actions: actions}, nil
 }
 
 // programTools counts the tools that run a plugin's own code in chats.

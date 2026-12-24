@@ -291,6 +291,7 @@ type Config struct {
 	ReviewQuietCheck         func(jobID, attemptID, verdict, note, revision string) error
 	StartSupervisor          func() error
 	Controls                 func(context.Context, string, string, []string) (ControlScreen, error)
+	SkillTitle               func(id, revision string) string
 	PendingConnection        func() string
 	BeforeLocalCommand       func() (func(), error)
 	ResetPrivateState        func() (GoalState, error)

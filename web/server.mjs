@@ -15,7 +15,7 @@ import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summar
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
 import { lastExchange } from "./public/transcript.mjs";
-import { drawNoid, drawOldNoids, pluginScreens, suggestReply } from "./plugin-screens.mjs";
+import { drawNoid, drawOldNoids, pluginScreens, suggestReply, aboutYou } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -75,6 +75,7 @@ const assets = new Map([
   ['/browser-activity.css', ['../../browser-extension/activity.css', 'text/css; charset=utf-8']],
  ["/file-types.mjs",["file-types.mjs","text/javascript; charset=utf-8"]],
  ...fileIconNames.map(name=>["/file-icons/"+name+".png",["file-icons/"+name+".png","image/png"]]),
+  ["/saved-words.mjs", ["saved-words.mjs", "text/javascript; charset=utf-8"]],
   ["/next-message.mjs", ["next-message.mjs", "text/javascript; charset=utf-8"]],
   ["/composer-action.mjs", ["composer-action.mjs", "text/javascript; charset=utf-8"]],
   ["/file-mentions.mjs", ["file-mentions.mjs", "text/javascript; charset=utf-8"]],
@@ -544,6 +545,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return json(res, 200, { added: file ? 'file' : 'text', chat: result.title || 'Main chat' });
   }
   const suggestions = new Map();
+  let about;
   function requireContext(context) {
     if (!context || context !== host.context || host.sessions.switching) {
       throw new RequestError(409, "The conversation changed. Return to it before trying again.");
@@ -759,6 +761,12 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       case 'followups-acted':
         if (typeof body.id === 'string' && body.id.length <= 300) raised.acted(body.id);
         return {};
+      case 'about-you': {
+        host.mutable();
+        // Kept only while this server runs, and written again once the memories change.
+        about = await aboutYou(host, about || { key: '', text: '' });
+        return { text: about.text };
+      }
       case 'suggest-next': {
         const { key, turns } = lastExchange(host.snapshot().state);
         if (!key || body.reply !== key) return { text: '' };
@@ -1033,7 +1041,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         return saveDraft(saved, false, body.origin);
       }
       case "navigate":
-        if (!routes.has(body.route)) throw new RequestError(400, "This page is unavailable.");
+        if (!routes.has(body.route) && !/^\/routines [a-z][a-z0-9-]{0,63}$/.test(body.route)) throw new RequestError(400, "This page is unavailable.");
         await host.send({ type: "navigate", text: body.route });
         break;
       case "open-work":

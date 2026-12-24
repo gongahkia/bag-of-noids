@@ -60,20 +60,7 @@ func suggestReplyCommand(ctx context.Context, args []string, in io.Reader, out i
 	if err != nil {
 		return err
 	}
-	chosen := settings.ChatDefaults()
-	if levels, err := autoLevels(stateDir); err != nil {
-		return err
-	} else if len(levels) > 0 {
-		chosen = levels[0].Use // a suggestion is a light job
-	}
-	if chosen.Provider == "" {
-		return errors.New("no chat model is chosen")
-	}
-	provider, name, err := resolveConfiguredProvider(chosen.Provider, chosen.Model)
-	if err != nil {
-		return err
-	}
-	model, err := nativeWorkModel(provider, name, "")
+	model, err := lightModel(stateDir, settings) // a suggestion is a light job
 	if err != nil {
 		return err
 	}

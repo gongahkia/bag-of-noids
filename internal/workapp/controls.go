@@ -20,7 +20,10 @@ type ControlField struct {
 	Label, Value string
 	Kind, Help   string
 	Secret       bool
-	Options      []uisnapshot.Option
+	// Limit is the most the field may hold; 0 is the usual limit.
+	Limit    int
+	ReadOnly bool
+	Options  []uisnapshot.Option
 }
 type ControlAction struct {
 	Icon                            string
@@ -38,7 +41,7 @@ type ControlAction struct {
 	// Save sends the fields at once, for an edit that needs no second look.
 	Save bool
 	// Inline shows a single field on the page itself; activating the row sends
-	// it at once, empty when nothing was typed.
+	// it at once, empty when nothing was typed. A longer text shows what is saved.
 	Inline          bool
 	ConnectorID     string
 	ConnectorReview string
@@ -57,10 +60,12 @@ type DesktopGrant struct{ SessionID, Policy, ConversationID string }
 type BrowserGrant struct{ SessionID, Policy, ConversationID string }
 
 type ControlScreen struct {
-	RefreshChecks        bool
-	BrowserGrant         *BrowserGrant
-	DesktopGrant         *DesktopGrant
-	Location             string
+	RefreshChecks bool
+	BrowserGrant  *BrowserGrant
+	DesktopGrant  *DesktopGrant
+	Location      string
+	// Up names the list this page belongs to; Back returns there.
+	Up                   string
 	SourceMoves          []SourceMove
 	ResetConversation    bool
 	ClearGoal            bool
@@ -247,6 +252,10 @@ func (m Model) updateControls(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		if m.controlScreen.Panel.Kind == "confirmation" {
 			return m, m.controlCommand("status", m.controlRootArgs)
+		}
+		if m.controlScreen.Up != "" {
+			m.controlRootArgs = nil
+			return m, m.controlCommand("status", nil)
 		}
 		m.section = ""
 		m.cancelControlBackground()
@@ -435,8 +444,16 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 	for _, a := range m.controlScreen.Actions {
 		row := uisnapshot.Row{Label: a.Label, Detail: a.Detail, Icon: a.Icon, Brand: branding.Service(a.Icon), Group: a.Group, Identity: a.Identity, State: a.State, Look: a.Look}
 		if a.Inline && len(a.Fields) == 1 {
-			input := bridgeInput("", 8192, false)
-			input.Kind, input.Help, input.Secret = a.Fields[0].Kind, a.Fields[0].Help, a.Fields[0].Secret
+			field := a.Fields[0]
+			limit := field.Limit
+			if limit == 0 {
+				limit = 8192
+			}
+			input := bridgeInput("", limit, field.Kind == "multiline")
+			if !field.Secret {
+				input.Value = field.Value
+			}
+			input.Kind, input.Help, input.Secret, input.ReadOnly = field.Kind, field.Help, field.Secret, field.ReadOnly
 			row.Input = input
 		}
 		if a.Action == "seen" || a.Action == "start" || a.Action == "retry" {

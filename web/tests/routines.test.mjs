@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './fixture.mjs';
 
-test('routine library opens through the browser gateway without model work or draft replacement', { timeout: 20000 }, async () => {
+test('the Skills page opens through the browser gateway without model work or draft replacement', { timeout: 20000 }, async () => {
   const app = await fixture(), abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 15000);
   try {
@@ -27,9 +27,10 @@ test('routine library opens through the browser gateway without model work or dr
     };
     assert.equal((await action({ op: 'save', text: 'Keep this unsent draft.' })).status, 200);
     assert.equal((await action({ op: 'navigate', route: '/routines' })).status, 200);
-    const opened = await until(value => value.state?.panel?.kind === 'routines');
-    assert.equal(opened.state.panel.title, 'Skills and routines');
-    assert.match(JSON.stringify(opened.state.panel), /No saved procedures yet/);
+    const opened = await until(value => value.state?.panel?.kind === 'skills');
+    assert.equal(opened.state.panel.title, 'Skills');
+    assert.deepEqual(opened.state.panel.rows.map(row => row.label), ['Refresh']);
+    assert.equal((await action({ op: 'navigate', route: '/routines ../x' })).status, 400);
     assert.equal((await action({ op: 'draft' })).value.text, 'Keep this unsent draft.');
     assert.equal((await action({ op: 'navigate', route: '/routines', context: 'conversation:other' })).status, 409);
     assert.equal(app.payloads.length, 0);

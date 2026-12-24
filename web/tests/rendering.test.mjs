@@ -699,9 +699,9 @@ test('scheduled task actions use the displayed digest and expose stale errors wi
   assert.deepEqual(calls[0], { action: 'pause', id: task.id, digest: 'original' });
   assert.match(pane.element.querySelector('[role="alert"]').textContent, /Schedule changed/);
   assert.equal(task.enabled, true);
-  pane.update({ entries: [{ ...task, prompt: 'Sum up my day.' }, { ...task, id: 'another', title: 'Evening notes', skill: 'weekly-review', enabled: false }], running: true });
+  pane.update({ entries: [{ ...task, prompt: 'Sum up my day.' }, { ...task, id: 'another', title: 'Evening notes', skill: 'Weekly review', skill_id: 'weekly-review', enabled: false }], running: true });
   assert.match(pane.element.querySelector('[data-task-id="job-sample"]').textContent, /Prompt: “Sum up my day.”/);
-  assert.match(pane.element.querySelector('[data-task-id="another"]').textContent, /Skill: weekly-review/);
+  assert.match(pane.element.querySelector('[data-task-id="another"]').textContent, /Skill: Weekly review/);
   assert.equal(pane.element.querySelector('[data-task-id="another"] .switch').checked, false);
   pane.update({ entries: [], running: true });
   assert.match(pane.element.textContent, /No scheduled runs/);
@@ -724,7 +724,7 @@ test('Memory editing, forgetting, filtering, and reset use the real pane', async
   const findButton = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text);
   const settle = () => new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(pane.element.querySelectorAll('.memory-section').length, 1);
-  assert.equal(pane.element.querySelectorAll('.memory-topics button').length, 7);
+  assert.equal(pane.element.querySelectorAll('.memory-topics button:not(.memory-empty-toggle)').length, Object.entries((await samples.request()).categories).filter(([name, count]) => count && name !== 'Routines').length);
   assert.doesNotMatch(pane.element.querySelector('.memory-topics').textContent, /Saved notes/);
   let topic = pane.element.querySelector('.memory-topic');
   findButton(topic, 'Edit').click();
@@ -759,64 +759,21 @@ test('Memory editing, forgetting, filtering, and reset use the real pane', async
   assert.equal(pane.element.querySelector('.memory-topic-title').textContent, 'I enjoy quiet places to read.');
 });
 
-test('Memory keeps one named skill and reads its current text each time a draft is requested', async () => {
-  let saved = { name: 'Date check', id: 'opaque', text: 'Confirm the active date.', revision: 'initial', enabled: true }, fail = false;
-  const drafts = [], calls = [];
-  const pane = memoryPane({
-    initialCategory: 'Routines', manage() {}, useSkill: text => drafts.push(text),
-    request: async call => {
-      calls.push(call);
-      if (call.action === 'list') return {
-        categories: { Routines: saved ? 1 : 0, Preferences: 2 }, page: 0, pages: 1, total: 2,
-        entries: saved ? [{ id: saved.id, revision: saved.revision, title: saved.name, text: saved.text, kind: 'skill',
-          status: saved.enabled ? 'Enabled' : 'Disabled', category: 'Routines' }] : [],
-      };
-      assert.equal(call.id, saved.id);
-      assert.equal(call.revision, saved.revision);
-      if (fail) throw Error('Skill changed. Review it again.');
-      if (call.action === 'skill_read') return { skills: [{ ...saved }] };
-      if (call.action === 'skill_forget') saved = undefined;
-      else saved = { name: call.name, text: call.text, revision: String(calls.length), enabled: true, id: 'opaque' };
-      return { skills: [] };
-    },
-  });
+test('Memory hides empty sections until asked, leaves skills to their own page and sums up the person', async () => {
+  let summaries = 0;
+  const pane = memoryPane({ manage() {}, about: async () => { summaries++; return { text: 'You prefer short answers.' }; },
+    request: async () => ({ categories: { Routines: 1, Preferences: 1 }, page: 0, pages: 1, total: 2,
+      entries: [{ id: 'one', revision: 'a', title: 'Preference', text: 'Prefers short answers', kind: 'preference', status: 'Active', category: 'Preferences', editable: true }] }) });
   document.body.replaceChildren(pane.element);
-  await pane.load();
-  const click = async label => {
-    const button = [...pane.element.querySelectorAll('button')].find(node => node.textContent === label);
-    assert.ok(button, label);
-    button.click(); await new Promise(resolve => setTimeout(resolve, 0));
-  };
-  assert.equal(pane.element.querySelector('.memory-content h3').textContent, 'Skills and routines');
-  assert.deepEqual(drafts, []);
-  await click('Add to draft');
-  assert.deepEqual(drafts, ['Confirm the active date.']);
-  await click('Edit');
-  const editor = pane.element.querySelector('.memory-topic textarea');
-  assert.equal(editor.value, saved.text);
-  pane.element.querySelector('.memory-topic input').value = 'Venue check';
-  editor.value = 'Check the venue as well.';
-  fail = true;
-  await click('Save');
-  assert.equal(editor.value, 'Check the venue as well.');
-  assert.match(pane.element.querySelector('[role=alert]').textContent, /changed/);
-  fail = false;
-  await click('Save');
-  await click('Add to draft');
-  assert.equal(saved.name, 'Venue check');
-  assert.deepEqual(drafts, ['Confirm the active date.', 'Check the venue as well.']);
-  fail = true;
-  await click('Add to draft');
-  assert.equal(drafts.length, 2);
-  fail = false;
-  saved.enabled = false;
-  await pane.load();
-  assert.doesNotMatch(pane.element.textContent, /Add to draft/);
-  await click('Forget');
-  assert.ok(saved);
-  await click('Forget memory');
-  assert.equal(saved, undefined);
-  assert.equal(pane.element.querySelector('.memory-topic'), null);
+  await pane.load(); await new Promise(resolve => setTimeout(resolve, 0));
+  const sections = () => [...pane.element.querySelectorAll('.memory-topics button')].map(node => node.textContent);
+  assert.deepEqual(sections(), ['Preferences1', 'Show empty sections']);
+  assert.match(pane.element.querySelector('.memory-about').textContent, /You prefer short answers/);
+  pane.element.querySelector('.memory-empty-toggle').click();
+  assert.equal(sections().length, 7); assert.equal(sections().at(-1), 'Hide empty sections');
+  assert.doesNotMatch(pane.element.textContent, /Skills|Refresh|Saved as a file/);
+  await pane.load(); assert.equal(summaries, 1); // nothing changed, so it is not written again
+  pane.element.remove();
 });
 
 test("Memory groups topics and keeps an unsuccessful correction available for editing", async () => {
@@ -885,7 +842,7 @@ test('settings routes to real management pages', () => {
   assert.doesNotMatch(settings.textContent, /Local scheduler/);
   [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Memory & privacy')).click();
   [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Web search')).click();
-  [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Skills and routines')).click();
+  [...settings.querySelectorAll('button')].find(node => node.textContent.startsWith('Skills')).click();
   assert.deepEqual(destinations, ['/memory', '/search', '/routines']);
 
 });
@@ -1525,7 +1482,7 @@ test('specialist models expose a real select and exact Save review while CLI log
  const state={provider:'openai',model:'manager',composer:{models:[{provider:'local-fixture',model:'reader',label:'Local reader'}]}};
  const view=modelsView({state:()=>state,request:async()=>({inventory:{agents:[{name:'source_researcher',kind:'native',inherits:true},{name:'codex',kind:'cli',auth:'Local Codex ChatGPT login'}]}}),assign:async body=>{calls.push(body);return body.action==='specialist_review'?{review:{id:'a'.repeat(48)}}:{confirmed:true}},choose(){},providers(){}});
  document.body.append(view.element);await view.load();
- [...view.element.querySelectorAll('[role=tab]')].find(node=>node.textContent==='Helpers').click();
+ [...view.element.querySelectorAll('[role=tab]')].find(node=>node.textContent==='Noid teamwork').click();
  const select=view.element.querySelector('select');assert.ok(select);select.value='1';
  view.element.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(calls.length,1);assert.equal(calls[0].model,'reader');assert.equal(calls[0].action,'specialist_review');

@@ -224,7 +224,7 @@ func commandPaletteEntries() []entry {
 		{title: "/memory", subtitle: "Set up recall and manage saved context", kind: "command", command: "/memory"},
 		{title: "/note", subtitle: "Save or search personal notes", kind: "command-input", command: "/note"},
 		{title: "/skill", subtitle: "Create or manage reusable procedures", kind: "command-input", command: "/skill"},
-		{title: "Skills and routines", subtitle: "Browse saved procedures and reviewed parameterized routines", kind: "command", command: "/routines"},
+		{title: "Skills", subtitle: "Saved steps for doing one job your way", kind: "command", command: "/routines"},
 		{title: "Plugins", subtitle: "Switch plugins on or off, and change their settings, checks and always-allowed tools", kind: "command", command: "/extensions"},
 		{title: "Noids", subtitle: "Make helpers with their own purpose and look", kind: "command", command: "/noids"},
 		{title: "Friends’ bags", subtitle: "Let your bag talk to the bags of people you know", kind: "command", command: "/basket"},

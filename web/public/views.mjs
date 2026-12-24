@@ -225,11 +225,11 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   const groups = [
     ['Assistant', [
       ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
-      ['Noids', 'users', 'Helpers with a purpose and look of their own.', () => backend('/noids')],
+      ['Noids', 'users', 'Agents with a job and a look of their own.', () => backend('/noids')],
       ['Your details & time zone', 'message-circle', 'Look over what I know about you, in the chat.', () => navigate('/introduction')],
       ['Voice', 'mic', 'Speak to Bag of Noids and hear replies: transcription and voice models.', () => navigate('/voice')],
-      ['Memory & privacy', 'brain', 'Chat learning, earlier-chat retrieval, and recall settings.', () => backend('/memory')],
-      ['Skills and routines', 'book-open', 'Inspect saved procedures and manage future availability.', () => backend('/routines')],
+      ['Memory & privacy settings', 'brain', 'What it learns from chats, and how it finds things again.', () => backend('/memory')],
+      ['Skills', 'book-open', 'Saved steps for doing one job your way.', () => backend('/routines')],
       ['Scheduled runs', 'calendar-days', 'Prompts and skills that run at a set time.', () => navigate('/scheduled')],
     ]],
     ['Connectors', [

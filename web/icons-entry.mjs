@@ -5,7 +5,7 @@ import {
   Lightbulb, ListChecks, BookOpen, Check, CircleDashed, CircleAlert, Pause,
   Square, WifiOff, Copy, LoaderCircle, Link, Bookmark, Settings, Eye, History,
   Quote, Reply, GitFork, Smile, Cpu, Trash2, RotateCcw, RefreshCw, Play, ArrowDown, ChevronUp, Power, Download, FolderCheck, ShieldCheck, Smartphone,
-  Camera, Menu, Star, Laptop, Folder, FolderPlus, HardDrive, Puzzle, Users, AppWindow, Monitor, Image, PanelTop, Ellipsis, Sparkles,
+  Camera, Menu, Star, Laptop, Folder, FolderPlus, HardDrive, Puzzle, Users, AppWindow, Monitor, Image, PanelTop, Ellipsis, Sparkles, Wrench,
 } from 'lucide';
 export { default as brandCatalog } from '../internal/branding/catalog.json' with { type: 'json' };
 import activityIcons from '../internal/workactivity/icon-names.json' with { type: 'json' };
@@ -26,7 +26,7 @@ const catalog = {
   link: Link, bookmark: Bookmark, settings: Settings, eye: Eye, history: History,
   power: Power, download: Download, cpu: Cpu, 'trash-2': Trash2, 'rotate-ccw': RotateCcw, 'refresh-cw': RefreshCw, play: Play, 'arrow-down': ArrowDown, 'chevron-up': ChevronUp, smartphone: Smartphone, star: Star,
   camera: Camera, menu: Menu, laptop: Laptop, folder: Folder, 'folder-plus': FolderPlus, 'hard-drive': HardDrive, puzzle: Puzzle, users: Users,
-  'app-window': AppWindow, monitor: Monitor, image: Image, 'panel-top': PanelTop, ellipsis: Ellipsis, sparkles: Sparkles,
+  'app-window': AppWindow, monitor: Monitor, image: Image, 'panel-top': PanelTop, ellipsis: Ellipsis, sparkles: Sparkles, wrench: Wrench,
 };
 const aliases = { microsoft365: 'mail', linear: 'list-checks', todoist: 'list-checks', dropbox: 'folder-search', remote_mcp: 'code', http_json: 'code', send: 'arrow-up', close: 'x', chevron: 'chevron-down', helpers: 'workflow', file: 'file-text' };
 export const activityIconNames = Object.freeze(activityIcons);

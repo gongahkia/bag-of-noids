@@ -12,6 +12,8 @@ export const drawNoid = (host, words) => command(host, ['noid-line'], words, 'Th
 // Noids the person made that were drawn in an older form get a new drawing.
 export const drawOldNoids = host => command(host, ['noid-line', 'old'], {}, 'The noids could not be drawn.');
 
+// The summary at the top of the Memory page (about_you.go).
+export const aboutYou = (host, have) => command(host, ['about-you'], have, 'No summary this time.');
 // The composer's suggested next message and its Settings switch (suggest_reply.go).
 export const suggestReply = (host, args, turns) => command(host, ['suggest-reply', ...args], turns && { turns }, 'No suggestion this time.');
 

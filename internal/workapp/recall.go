@@ -164,7 +164,7 @@ func (m Model) updateRecallKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) recallPanel() uisnapshot.Panel {
-	p := uisnapshot.Panel{Kind: "memory", Title: "Memory & privacy", Notice: m.sectionNotice, Subtitle: "Choose how Bag of Noids finds saved knowledge. You control what is stored and supplied."}
+	p := uisnapshot.Panel{Kind: "memory", Title: "Memory & privacy settings", Notice: m.sectionNotice, Subtitle: "Choose how Bag of Noids finds saved knowledge. You control what is stored and supplied."}
 	if m.recallConfirm != "" {
 		p.Kind, p.Title = "confirmation", "Review memory setup"
 		lines := []string{}
@@ -203,7 +203,11 @@ func (m Model) recallPanel() uisnapshot.Panel {
 	if m.recallChecking > 0 && m.recall.State == "" {
 		learning, history = "Checking…", "Checking…"
 	}
-	p.Summary = []uisnapshot.Field{{Label: "Summarising memories", Value: map[string]string{"": "Checking…", "auto": "Automatic", "off": "Off", "review": "Review first"}[m.recall.MemorySynthesisMode]}, {Label: "Chat history sent for cloud search", Value: map[bool]string{true: "On", false: "Off"}[m.recall.HistoryEmbeddings]}, {Label: "Finding things", Value: valueOrDefault(m.recall.State, fallback)}, {Label: "Learn from chats", Value: learning}, {Label: "Refer to earlier chats", Value: history}}
+	matching := m.recall.Provider
+	if matching == "" || matching == "ollama" {
+		matching = "basic"
+	}
+	p.Summary = []uisnapshot.Field{{Label: "Matching", Value: matching}, {Label: "Chat model", Value: valueOrDefault(m.options.ModelName, m.modelStatus.Model)}, {Label: "Summarising memories", Value: map[string]string{"": "Checking…", "auto": "Automatic", "off": "Off", "review": "Review first"}[m.recall.MemorySynthesisMode]}, {Label: "Chat history sent for cloud search", Value: map[bool]string{true: "On", false: "Off"}[m.recall.HistoryEmbeddings]}, {Label: "Finding things", Value: valueOrDefault(m.recall.State, fallback)}, {Label: "Learn from chats", Value: learning}, {Label: "Refer to earlier chats", Value: history}}
 	p.Blocks[0].Lines = []string{m.recall.Detail}
 	if len(m.recall.PersonalSummary) != 0 {
 		// What it knows comes first: it is what people open this screen to check.

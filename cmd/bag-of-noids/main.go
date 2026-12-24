@@ -82,6 +82,8 @@ func run(args []string, out io.Writer) error {
 		return overviewCommand(args[1:], out)
 	case "plugin-screen":
 		return pluginScreenCommand(context.Background(), args[1:], os.Stdin, out)
+	case "about-you":
+		return aboutYouCommand(context.Background(), args[1:], os.Stdin, out)
 	case "suggest-reply":
 		return suggestReplyCommand(context.Background(), args[1:], os.Stdin, out)
 	case "noid-line":

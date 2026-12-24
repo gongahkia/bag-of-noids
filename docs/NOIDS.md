@@ -42,6 +42,7 @@ stand for nothing in particular, and 33 things.
 | The one over the chat | A bag until it is named, then what it is called |
 | Research, Audit, Schedule | A magnifying glass, a badge with a tick, an alarm clock |
 | One a person makes | Whatever stands for its job, decided by their chat model |
+| A plugin | Its own drawing (`work_plugin_looks.go`); one a person adds is drawn from what it does when it is installed |
 | A task without a noid | One of the nine plain shapes, worked out from its id |
 
 For a noid someone makes, the model is given its name and purpose, the listed
@@ -49,7 +50,8 @@ drawings and what the other noids have. It names a listed one or draws a new
 one, and gives the reason, which is shown on the noid's page. The backend checks
 that the drawing can be made before keeping it: enough body, nothing off the
 page, both eyes on the shape. The same happens again when the purpose changes,
-or with **Draw again**. If no model answers, the noid keeps the shape it has; a
+or with **Draw again**. On its page a person can also describe another thing for
+it to be; the colour stays. If no model answers, the noid keeps the shape it has; a
 new one starts with a plain shape, so it is never lost. The colour comes from
 eleven that read well on the page and avoids those already in use.
 

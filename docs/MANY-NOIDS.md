@@ -6,7 +6,7 @@ for and optional standing instructions (`internal/noids`, saved in
 `noids.json` in the private data folder, at most 24).
 
 **Making one.** Settings → Noids lists them, with Research, Audit and Schedule
-as ideas to add with one press. Everything on a noid's page saves as it is
+as ideas to add with one press. **Create a noid** starts a message in the chat. Everything on a noid's page saves as it is
 changed. In chat, "make me a noid that…" uses topic `noids` and setting `noid`;
 words the model wrote are shown for review first. It is drawn from what it is
 for (`docs/NOIDS.md`).
@@ -18,7 +18,7 @@ and the request goes ahead without one. The choice is kept in the message's
 saved decision, so the task, its follow-ups and a task resumed after a restart
 stay with the same noid. Removing a noid leaves its past tasks in place.
 
-**Sub-noids.** A task can start helpers (`start_agent`, `delegate_agents`), and
+**Noid teamwork.** A task can start helpers (`start_agent`, `delegate_agents`), and
 the person's other noids are among them. As a helper a noid only reads and
 reports back. A task can also make a helper for one job with `create_agent`.
 Helpers do not start helpers of their own, and a task's limits (eight in all,
