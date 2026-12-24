@@ -13,6 +13,10 @@ function publicTodo(todo) {
     .map(item => ({ text: item.text.slice(0, 160), state: ['running', 'completed'].includes(item.state) ? item.state : 'pending' }));
   return items.length ? { note: typeof todo.note === 'string' ? todo.note.slice(0, 160) : '', items } : undefined;
 }
+const publicSteps = (entries = []) => entries.filter(entry => entry.kind === 'tool' || entry.kind === 'status').map(entry => ({
+  id: entry.id, tool: entry.tool, icon: entry.icon, brand: entry.brand, text: entry.kind === 'status' ? entry.text : undefined,
+  state: entry.state, started_at: entry.started_at, finished_at: entry.finished_at, details: publicDetails(entry.details), partial: entry.partial === true,
+}));
 export function taskSummaries(host) {
   const visible = new Set(host.sessions.activity().map(item => item.id));
   const tasks = [];
@@ -35,10 +39,7 @@ export function taskSummaries(host) {
       summary: !active && !waiting && !state.queued ? String(state.dialogue_task?.summary || retained?.text || '').slice(0, 700) : '',
       error: status === 'failed' && trace === retained?.activity ? String(retained.text || '').slice(0, 700) : undefined,
       started_at: trace?.started_at, finished_at: trace?.finished_at,
-      steps: (trace?.entries || []).filter(entry => entry.kind === 'tool' || entry.kind === 'status').map(entry => ({
-        id: entry.id, tool: entry.tool, icon: entry.icon, brand: entry.brand, text: entry.kind === 'status' ? entry.text : undefined,
-        state: entry.state, started_at: entry.started_at, finished_at: entry.finished_at, details: publicDetails(entry.details), partial: entry.partial === true,
-      })),
+      steps: publicSteps(trace?.entries),
       truncated: !!trace?.truncated,
       todo: active || waiting ? publicTodo(trace?.todo) : undefined,
       plans: plans.slice(-4).map(plan => ({ id: plan.id, task: plan.task, phase: plan.phase, steps: (plan.steps || []).map(step => step.text) })),
@@ -90,7 +91,7 @@ export function agentSummaries(host) {
       state: owner.closed ? 'disconnected' : ({awaiting_input:'waiting', answering:'running', cancelled:'stopped'}[card.status] || card.status),
       active: !owner.closed && ['running','queued','answering','awaiting_input'].includes(card.status),
       assignment: card.assignment, output: card.output, error: card.error,
-      started_at: card.started_at, finished_at: card.finished_at, steps: [], canOpen: true,
+      started_at: card.started_at, finished_at: card.finished_at, steps: publicSteps(card.steps), canOpen: true,
     });
   }
   return tasks.slice(0, 64);

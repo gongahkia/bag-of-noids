@@ -36,33 +36,21 @@ function observedStep(step, state, rows, owner) {
   return row.item;
 }
 
-export function taskInspector({ openChat, openOutput, description = '', title: headingText = 'Delegated work', iconName, showEmpty = false, emptyText = 'Nothing delegated right now. Work I hand off will appear here.', id = 'task-inspector', visibleWhen = () => true }) {
-  const root = element('aside', undefined, 'task-inspector');
-  root.id = id; root.setAttribute('popover', 'auto'); root.setAttribute('aria-labelledby', id + '-title');
-  const trigger = element('button', undefined, 'quiet task-trigger'); trigger.type = 'button'; trigger.hidden = true;
-  trigger.setAttribute('popovertarget', root.id); trigger.setAttribute('aria-label', 'Activity');
-  const pulse = element('span', undefined, 'task-pulse'); pulse.setAttribute('aria-hidden', 'true');
-  const triggerLabel = element('span', 'Activity'); trigger.append(pulse, triggerLabel);
-  if (iconName) { triggerLabel.remove(); pulse.remove(); trigger.prepend(icon(iconName)); trigger.classList.add('icon-button'); }
-  trigger.title = headingText;
-  const header = element('div', undefined, 'section-head');
-  const title = element('h2', headingText); title.id = id + '-title';
-  const close = element('button', undefined, 'quiet icon-button'); close.type = 'button'; close.append(icon('close'));
-  close.setAttribute('aria-label', 'Close ' + headingText.toLowerCase()); close.setAttribute('popovertarget', root.id); close.setAttribute('popovertargetaction', 'hide');
-  header.append(title, close);
-  const notice = element('p', description, 'hint'); notice.hidden = !description;
-  const connection = element('p', undefined, 'hint'); connection.setAttribute('role', 'status'); connection.hidden = true;
-  const list = element('div', undefined, 'task-list');
-  root.append(header, notice, connection, list);
+// What a noid is doing, in a few words: its current step, or how it ended.
+export function doing(task) {
+  const step = groupedSteps(task.steps).findLast(step => ['running', 'waiting'].includes(step.state));
+  if (task.state === 'running') return step ? step.tool ? activityEntryLabel(step) : step.text || 'Working' : 'Thinking';
+  return task.state === 'queued' ? 'Waiting for its turn' : task.state === 'completed' ? 'Done' : labels[task.state] || 'Waiting';
+}
+
+const clock = at => { const date = new Date(at); return Number.isNaN(date.getTime()) ? at : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+
+// One row for each task or helper: its noid, its name, what it is doing now and
+// for how long. Opening a row shows its job and every step. The Activity and
+// Tasks lists and the box above the composer all use this.
+function taskRows(list, { visit, openOutput, opened = true, noids = false } = {}) {
   const rows = new Map(), stepRows = new Map();
   let tasks = [], available = true;
-  function open() { root.showPopover(); }
-  async function visit(id, button) {
-    button.disabled = true;
-    try { await openChat(id); root.hidePopover(); }
-    catch (error) { connection.textContent = error.message; connection.hidden = false; }
-    finally { button.disabled = false; }
-  }
   function link(label, id) {
     const button = element('button', label, 'quiet'); button.type = 'button';
     button.addEventListener('click', () => void visit(id, button));
@@ -74,15 +62,8 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
       if (row) row.time.textContent = elapsed(task.started_at, task.active && available ? new Date().toISOString() : task.finished_at);
     }
   }
-  function update(values = [], { connected = true } = {}) {
+  function update(values, connected) {
     tasks = values; available = connected;
-    const active = tasks.filter(task => task.active).length;
-    const waiting = tasks.filter(task => task.state === 'waiting').length;
-    trigger.hidden = !connected || !visibleWhen(tasks) || !showEmpty && !tasks.length;
-    triggerLabel.textContent = !connected ? 'Activity' : waiting ? `Needs you · ${waiting}` : active ? `In progress · ${active}` : 'Activity';
-    trigger.dataset.active = String(connected && active > 0 && !waiting);
-    trigger.setAttribute('aria-label', headingText + (active ? ' · ' + active + ' active' : ''));
-    connection.textContent = 'Live updates paused. Showing the last received activity.'; connection.hidden = connected;
     const keep = new Set();
     for (const [index, task] of tasks.entries()) {
       keep.add(task.id);
@@ -90,19 +71,25 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
       if (!row) {
         const node = element('details', undefined, 'task-item');
         const head = element('summary');
+        const mark = element('span', undefined, 'task-noid');
         const heading = element('span', undefined, 'task-heading');
         const name = element('span', undefined, 'task-name');
         const status = element('span', undefined, 'task-status');
         const time = element('span', undefined, 'task-time');
-        heading.append(name, status); head.append(heading, time, disclosureIcon());
+        const job = element('span', undefined, 'task-job');
+        heading.append(name, status, job); head.append(mark, heading, time, disclosureIcon());
         const body = element('div', undefined, 'task-body'); node.append(head, body);
-        node.open = !!task.active;
-        row = { node, name, status, time, body, key: '' }; rows.set(task.id, row); list.append(node);
+        node.open = opened && !!task.active;
+        row = { node, mark, job, name, status, time, body, key: '' }; rows.set(task.id, row); list.append(node);
       }
       row.name.textContent = task.engine ? task.engine + ' · ' + task.title : task.title;
-      if ((task.parent || task.helper) && !task.engine) row.name.prepend(taskNoid(task.helper || task.id, { look: task.noid?.look, state: task.state }), document.createTextNode(' '));
+      const face = noids || (task.parent || task.helper) && !task.engine ? JSON.stringify([task.id, task.noid?.look, task.state]) : '';
+      // A noid under way moves, so it is only redrawn when it changes.
+      if (row.face !== face) { row.face = face; row.mark.replaceChildren(...(face ? [taskNoid(task.id, { look: task.noid?.look, state: task.state })] : [])); }
       if (task.brand) row.name.prepend(brandIcon(task.brand, 'workflow'));
-      row.status.textContent = (!connected ? 'Updates paused' : labels[task.state] || 'Waiting') + (task.current ? ' · This task' : ' · In the background');
+      // Helpers can share a name, so their job tells them apart.
+      row.job.textContent = task.helper || task.engine ? task.assignment || '' : ''; row.job.hidden = !row.job.textContent;
+      row.status.textContent = !connected ? 'Updates paused' : doing(task);
       row.node.dataset.state = !connected ? 'disconnected' : task.state;
       const key = JSON.stringify([task, connected]);
       if (row.key !== key) {
@@ -126,7 +113,7 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
           nodes.push(output);
         }
         if (task.error) nodes.push(element('p', task.error, 'issue'));
-        if (task.started_at) nodes.push(element('p', 'Started ' + task.started_at + (task.finished_at && !task.finished_at.startsWith('0001-') ? ' · Finished ' + task.finished_at : ''), 'hint'));
+        if (task.started_at) nodes.push(element('p', 'Started ' + clock(task.started_at) + (task.finished_at && !task.finished_at.startsWith('0001-') ? ' · Finished ' + clock(task.finished_at) : ''), 'hint'));
         if (task.truncated) nodes.push(element('p', 'Some earlier activity is no longer shown.', 'hint'));
         for (const plan of task.plans || []) if (plan.steps?.length) {
           const proposed = element('details', undefined, 'task-proposal');
@@ -140,9 +127,9 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
         const links = element('div', undefined, 'task-links');
         if (openOutput) {
           const output = element('button', 'Open terminal output', 'quiet'); output.type = 'button';
-          output.addEventListener('click', () => { root.hidePopover(); openOutput(task, trigger); }); links.append(output);
+          output.addEventListener('click', () => openOutput(task)); links.append(output);
         }
-        if (task.canOpen && !task.current) links.append(link('Open conversation', task.conversation || task.id));
+        if (task.canOpen && !task.current && !(noids && task.helper)) links.append(link('Open conversation', task.conversation || task.id));
         if (task.current && task.state === 'waiting') links.append(link('Review task', task.id));
         if (task.parent) links.append(link('Your request', task.parent));
         if (links.childNodes.length) nodes.push(links);
@@ -152,12 +139,53 @@ export function taskInspector({ openChat, openOutput, description = '', title: h
       if (list.children[index] !== row.node) list.insertBefore(row.node, list.children[index] || null);
     }
     for (const [id, row] of rows) if (!keep.has(id)) { row.node.remove(); rows.delete(id); }
-    list.querySelector('.task-empty')?.remove();
-    if (!tasks.length) list.append(element('p', emptyText, 'task-empty hint'));
     tick();
   }
+  return { update, tick };
+}
+
+export function taskInspector({ openChat, openOutput, description = '', title: headingText = 'Delegated work', iconName, showEmpty = false, emptyText = 'Nothing delegated right now. Work I hand off will appear here.', id = 'task-inspector', visibleWhen = () => true }) {
+  const root = element('aside', undefined, 'task-inspector');
+  root.id = id; root.setAttribute('popover', 'auto'); root.setAttribute('aria-labelledby', id + '-title');
+  const trigger = element('button', undefined, 'quiet task-trigger'); trigger.type = 'button'; trigger.hidden = true;
+  trigger.setAttribute('popovertarget', root.id); trigger.setAttribute('aria-label', 'Activity');
+  const pulse = element('span', undefined, 'task-pulse'); pulse.setAttribute('aria-hidden', 'true');
+  const triggerLabel = element('span', 'Activity'); trigger.append(pulse, triggerLabel);
+  if (iconName) { triggerLabel.remove(); pulse.remove(); trigger.prepend(icon(iconName)); trigger.classList.add('icon-button'); }
+  trigger.title = headingText;
+  const header = element('div', undefined, 'section-head');
+  const title = element('h2', headingText); title.id = id + '-title';
+  const close = element('button', undefined, 'quiet icon-button'); close.type = 'button'; close.append(icon('close'));
+  close.setAttribute('aria-label', 'Close ' + headingText.toLowerCase()); close.setAttribute('popovertarget', root.id); close.setAttribute('popovertargetaction', 'hide');
+  header.append(title, close);
+  const notice = element('p', description, 'hint'); notice.hidden = !description;
+  const connection = element('p', undefined, 'hint'); connection.setAttribute('role', 'status'); connection.hidden = true;
+  const list = element('div', undefined, 'task-list');
+  root.append(header, notice, connection, list);
+  const entries = taskRows(list, { openOutput: openOutput && (task => { root.hidePopover(); openOutput(task, trigger); }), visit });
+  let tasks = [];
+  function open() { root.showPopover(); }
+  async function visit(id, button) {
+    button.disabled = true;
+    try { await openChat(id); root.hidePopover(); }
+    catch (error) { connection.textContent = error.message; connection.hidden = false; }
+    finally { button.disabled = false; }
+  }
+  function update(values = [], { connected = true } = {}) {
+    tasks = values;
+    const active = tasks.filter(task => task.active).length;
+    const waiting = tasks.filter(task => task.state === 'waiting').length;
+    trigger.hidden = !connected || !visibleWhen(tasks) || !showEmpty && !tasks.length;
+    triggerLabel.textContent = !connected ? 'Activity' : waiting ? `Needs you · ${waiting}` : active ? `In progress · ${active}` : 'Activity';
+    trigger.dataset.active = String(connected && active > 0 && !waiting);
+    trigger.setAttribute('aria-label', headingText + (active ? ' · ' + active + ' active' : ''));
+    connection.textContent = 'Live updates paused. Showing the last received activity.'; connection.hidden = connected;
+    entries.update(tasks, connected);
+    list.querySelector('.task-empty')?.remove();
+    if (!tasks.length) list.append(element('p', emptyText, 'task-empty hint'));
+  }
   animateSurfaceHeight(root);
-  return { element: root, trigger, update, tick, open };
+  return { element: root, trigger, update, tick: entries.tick, open };
 }
 
 function disclosureIcon() { const node = icon('chevron-right'); node.classList.add('disclosure-icon'); return node; }
@@ -188,7 +216,17 @@ function todoList(todo) {
   return list;
 }
 
-export function composerProgress({ openFailure, approval, proposals } = {}) {
+// Everyone else at work for this chat: the heading task's helpers, then each
+// other task under way with its own helpers.
+export function workingNoids(tasks, agents, lead, state) {
+  if (!lead) return [];
+  // Helpers that finished before this work began belong to an earlier request.
+  const helpers = (id, since) => agents.filter(agent => agent.conversation === id && (agent.active || since && Date.parse(agent.finished_at) >= Date.parse(since)));
+  const others = tasks.filter(task => task.active && task.id !== lead.id && (task.current || task.parent && task.parent === state.conversation_id));
+  return [...(lead.active ? helpers(lead.id, lead.started_at) : []), ...others.flatMap(task => [task, ...helpers(task.id, task.started_at)])];
+}
+
+export function composerProgress({ openFailure, approval, proposals, openChat = async () => {} } = {}) {
   const container = element('div', undefined, 'composer-progress-card'); container.hidden = true;
   const root = element('details', undefined, 'composer-progress');
   container.append(root);
@@ -199,9 +237,12 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
   const label = element('span', undefined, 'progress-label');
   const time = element('span', undefined, 'task-time'); summary.append(mark, label, time, disclosureIcon());
   const body = element('div', undefined, 'progress-body'); root.append(summary, body);
+  const team = element('div', undefined, 'progress-team'); team.setAttribute('role', 'group'); team.setAttribute('aria-label', 'Noids at work'); team.hidden = true;
+  const members = taskRows(team, { opened: false, noids: true, visit: (id, button) => { button.disabled = true; return openChat(id).finally(() => { button.disabled = false; }); } });
   const stepRows = new Map();
   let latest, key = '', connected = true, rendering = '', wasActive = false;
   function tick() {
+    members.tick();
     if (latest) time.textContent = elapsed(latest.started_at, latest.active && connected ? new Date().toISOString() : latest.finished_at);
   }
   function update(task, options = {}) {
@@ -212,16 +253,18 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
     // the transcript. Failures, stops and pending proposals still show.
     const settled = task && !task.active && task.state === 'completed' && !needsApproval;
     // Before the first step, the transcript's own "Thinking" line is enough.
-    const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length && !task.todo;
+    const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length && !task.todo && !options.team?.length;
     container.hidden = (!task || settled || starting) && (!proposals || proposals.hidden);
     root.hidden = !task;
-    if (!task) { stepRows.clear(); key = ''; rendering = ''; wasActive = false; body.replaceChildren(); return; }
+    if (!task) { stepRows.clear(); key = ''; rendering = ''; wasActive = false; body.replaceChildren(); members.update([], connected); return; }
     const state = !connected ? 'disconnected' : task.state;
     const next = (task.dialogue_id || task.id) + ':' + (task.started_at || 'pending');
     if (next !== key) { stepRows.clear(); key = next; root.open = !!task.active || state === 'failed'; }
     if (wasActive && !task.active) root.open = state === 'failed';
     wasActive = !!task.active;
     root.dataset.state = state;
+    const working = task.active ? options.team || [] : [];
+    team.hidden = !working.length; members.update(working, connected);
     const current = groupedSteps(task.steps).findLast(step => step.state === 'running');
     const todo = task.active ? task.todo : undefined, done = todo?.items.filter(item => item.state === 'completed').length;
     const doing = todo && (todo.items.find(item => item.state === 'running') || todo.items.find(item => item.state !== 'completed'));
@@ -262,7 +305,10 @@ export function composerProgress({ openFailure, approval, proposals } = {}) {
         if (todo.note) contents.push(element('p', todo.note, 'todo-note'));
         contents.push(todoList(todo));
       } else if (list.childNodes.length) contents.push(list);
-      body.replaceChildren(...contents);
+      // The team goes last, and keeps whichever rows are open.
+      for (const node of [...body.childNodes]) if (node !== team) node.remove();
+      body.prepend(...contents);
+      if (!team.parentNode) body.append(team);
       if (!list.childNodes.length && state === 'waiting' && !needsApproval) body.append(element('p', 'Your review is needed in the conversation.', 'hint'));
       if (focused?.isConnected) focused.focus({ preventScroll: true });
 

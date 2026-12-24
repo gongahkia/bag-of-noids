@@ -77,7 +77,7 @@ func (m Model) startWork(source, conversation, prompt string, options RunOptions
 	m.cancel = cancel
 	m.suspend = func() { stop(agent.ErrSuspended) }
 	m.tasks = map[string]string{}
-	m.specialists = map[string]BridgeSpecialist{}
+	m.specialists, m.specialistSteps = map[string]BridgeSpecialist{}, nil
 	m.specialistActions = nil
 	m.bridgeSpecialistResult = nil
 	m.live = events

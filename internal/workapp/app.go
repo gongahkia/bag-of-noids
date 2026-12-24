@@ -470,6 +470,7 @@ type Model struct {
 	models                    ModelPanel
 	tasks                     map[string]string
 	specialists               map[string]BridgeSpecialist
+	specialistSteps           map[string]*workactivity.Trace
 	specialistActions         map[string]specialistActionReceipt
 	bridgeSpecialistResult    *BridgeSpecialistResult
 	quitting                  bool

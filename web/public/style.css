@@ -406,6 +406,15 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 .task-item { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .35rem; }
 .task-item > summary { display: flex; align-items: center; gap: .7rem; padding-block: .5rem; list-style: none; }
 .task-item > summary::-webkit-details-marker { display: none; }
+.task-noid:empty { display: none; }
+.task-noid { display: inline-flex; flex: none; width: 1.5rem; height: 1.5rem; }
+.task-noid svg { width: 100%; height: 100%; }
+.progress-team > .task-item { margin-top: .2rem; padding-top: .1rem; }
+.progress-team > .task-item > summary { padding-block: .3rem; }
+.progress-team .task-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6rem; }
+.task-job { flex-basis: 100%; font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-job[hidden] { display: none; }
+.task-item[data-state="running"] .task-status { color: #37352f; }
 .task-heading { display: grid; gap: .15rem; flex: 1; min-width: 0; }
 .task-name { color: #37352f; font-size: .85rem; overflow-wrap: anywhere; }
 .task-status, .task-time { font-size: .7rem; color: var(--muted); }

@@ -28,7 +28,7 @@ const { outputFiles } = await build({
     }));
   } }],
 });
-const { memorySyncView, sourceChip, taskConversations, technicalActivity, taskNoid, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+const { workingNoids, doing, memorySyncView, sourceChip, taskConversations, technicalActivity, taskNoid, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
 
 test('Plan is scoped to active retained planning rather than draft preferences or ordinary chat',()=>{
   assert.equal(currentPlan(),null);assert.equal(currentPlan({plans:[],peers:[]}),null);
@@ -1867,4 +1867,30 @@ test('user prompts expose the same reply and reaction controls as assistant mess
  const view=responseInteractions({transcript,reply:ref=>calls.push(ref.id),quote:()=>{},storage:{getItem:()=>null,setItem(){}}});
  const article=turn('My **prompt**',true,'You');transcript.append(article);view.decorate(article,{id:'user:one',digest:'a'.repeat(64),conversation:'chat',role:'user'});
  article.querySelector('[aria-label="Reply to this message"]').click();assert.deepEqual(calls,['user:one']);assert.ok(article.querySelector('[aria-label="React to this message"]'));assert.equal(article.querySelector('strong').textContent,'prompt');view.dispose();transcript.remove();
+});
+
+test('each noid at work has one row saying what it is doing now', () => {
+  const lead = { id: 'chat', title: 'Plan the trip', state: 'running', active: true, current: true, started_at: new Date().toISOString(), steps: [{ id: 'a', tool: 'delegate_agents', state: 'running' }] };
+  const other = { id: 'audit', parent: 'chat', title: 'Check the budget', state: 'running', active: true, steps: [], noid: { name: 'Audit' } };
+  const helper = (id, state, steps = []) => ({ id: 'chat:' + id, conversation: 'chat', title: id, helper: id, state, active: ['running', 'queued'].includes(state), assignment: 'Look at ' + id, steps, started_at: lead.started_at });
+  const agents = [helper('Trains', 'running', [{ id: 's1', tool: 'web_search', state: 'completed' }, { id: 's2', tool: 'http_fetch', state: 'running' }]), helper('Hotels', 'queued'), { ...helper('Weather', 'completed'), finished_at: new Date(Date.now() + 1000).toISOString() }, { ...helper('Last time', 'completed'), finished_at: '2026-01-01T10:00:00Z' }, { ...helper('Elsewhere', 'running'), conversation: 'unrelated' }];
+  const team = workingNoids([lead, other], agents, lead, { conversation_id: 'chat' });
+  assert.deepEqual(team.map(item => item.title), ['Trains', 'Hotels', 'Weather', 'Check the budget']);
+  const progress = composerProgress(); document.body.replaceChildren(progress.element);
+  progress.update(lead, { team });
+  const rows = [...progress.element.querySelectorAll('.progress-team .task-item')];
+  assert.equal(rows.length, 4);
+  assert.ok(rows.every(row => row.querySelector('.task-noid svg')), 'every row has its noid');
+  assert.deepEqual(rows.map(row => row.querySelector('.task-status').textContent), [doing(agents[0]), 'Waiting for its turn', 'Done', 'Thinking']);
+  assert.notEqual(doing(agents[0]), 'Thinking');
+  assert.deepEqual(rows.map(row => row.querySelector('.task-job').textContent), ['Look at Trains', 'Look at Hotels', 'Look at Weather', '']);
+  assert.ok(rows.every(row => !row.open));
+  // An open row and a noid that has not changed stay as they are.
+  rows[0].open = true; const face = rows[0].querySelector('.task-noid svg');
+  progress.update({ ...lead, steps: [...lead.steps, { id: 'b', tool: 'read_file', state: 'running' }] }, { team: [{ ...agents[0], steps: [{ id: 's3', tool: 'read_file', state: 'running' }] }, ...team.slice(1)] });
+  assert.equal(progress.element.querySelector('.progress-team .task-item'), rows[0]);
+  assert.equal(rows[0].open, true);
+  assert.equal(rows[0].querySelector('.task-noid svg'), face);
+  progress.update({ ...lead, active: false, state: 'completed' }, { team: [] });
+  assert.equal(progress.element.querySelector('.progress-team').hidden, true);
 });

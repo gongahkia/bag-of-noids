@@ -281,6 +281,7 @@ func (m Model) updateAgentEvent(value agent.Event) (tea.Model, tea.Cmd) {
 		return m, waitWorkEvent(m.live)
 	}
 	m.activity.Record(value)
+	m.recordSpecialistStep(value)
 	if value.Kind == agent.EventSubagent && value.TaskID != "" {
 		var task struct{ ID, Role, Status, Error string }
 		if json.Unmarshal([]byte(value.Text), &task) == nil {

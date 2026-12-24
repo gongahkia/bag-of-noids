@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -12,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/bag-of-noids/internal/agent"
 	"github.com/gongahkia/bag-of-noids/internal/noids"
+	"github.com/gongahkia/bag-of-noids/internal/workactivity"
 )
 
 // This projection deliberately excludes worker prompts, source captures,
@@ -31,7 +33,9 @@ type BridgeSpecialist struct {
 	CanGuide    bool   `json:"can_guide"`
 	CanStop     bool   `json:"can_stop"`
 	// Noid is set when the helper is one of the person's own noids.
-	Noid      *noids.Badge `json:"noid,omitempty"`
+	Noid *noids.Badge `json:"noid,omitempty"`
+	// Steps are the helper's latest finished and current steps, oldest first.
+	Steps     []workactivity.Entry `json:"steps,omitempty"`
 	parentRun string
 	steerable bool
 }
@@ -91,6 +95,44 @@ func (m *Model) recordBridgeSpecialist(event agent.Event) {
 	m.specialists[task.ID] = BridgeSpecialist{Noid: noid, Output: cardText(output, 16384), Error: cardText(task.Error, 4096), Engine: cardText(task.Configuration.Provider, 256), StartedAt: task.StartedAt, FinishedAt: task.FinishedAt, ID: task.ID, Name: task.Role, Description: cardText(task.Description, 1024), Assignment: cardText(task.Assignment, 2048), Status: task.Status, parentRun: task.ParentRun, steerable: task.Steerable}
 }
 
+const maxSpecialistSteps = 12
+
+// recordSpecialistStep keeps what a helper is doing: tool names and outcomes
+// only, never its words, arguments or results.
+func (m *Model) recordSpecialistStep(event agent.Event) {
+	switch event.Kind {
+	case agent.EventToolCalled, agent.EventToolFinished, agent.EventCommandApprovalRequested, agent.EventCommandApprovalResolved, agent.EventSteeringApplied:
+	default:
+		return
+	}
+	run, id, ok := strings.Cut(event.TaskID, "/")
+	if task, known := m.specialists[id]; !ok || !known || task.parentRun != run {
+		return
+	}
+	trace := m.specialistSteps[event.TaskID]
+	if trace == nil || trace.Truncated { // a long job starts a fresh list
+		if m.specialistSteps == nil {
+			m.specialistSteps = map[string]*workactivity.Trace{}
+		}
+		trace = workactivity.New(event.At)
+		m.specialistSteps[event.TaskID] = trace
+	}
+	event.TaskID = ""
+	trace.Record(event)
+}
+
+func (m Model) latestSpecialistSteps(task BridgeSpecialist) []workactivity.Entry {
+	trace := m.specialistSteps[task.parentRun+"/"+task.ID]
+	if trace == nil {
+		return nil
+	}
+	steps := slices.Clone(trace.Entries[max(0, len(trace.Entries)-maxSpecialistSteps):])
+	for i := range steps {
+		steps[i].Details, steps[i].Partial = nil, false
+	}
+	return steps
+}
+
 func cardText(text string, limit int) string {
 	if len(text) <= limit {
 		return text
@@ -144,6 +186,7 @@ func (m Model) bridgeAgentActivity() []BridgeSpecialist {
 		if task.parentRun != run {
 			continue
 		}
+		task.Steps = m.latestSpecialistSteps(task)
 		task.Token = ""
 		task.CanGuide = false
 		task.CanStop = false

@@ -130,3 +130,29 @@ func TestAgentActivityRetainsBoundedOutputWithoutControlAuthority(t *testing.T) 
 		t.Fatal("unrelated run projected")
 	}
 }
+
+func TestHelperStepsShowToolsOnlyAndBelongToTheirRun(t *testing.T) {
+	m := specialistModel(t)
+	step := func(task string, kind agent.EventKind, id, tool string) {
+		m.recordSpecialistStep(agent.Event{TaskID: task, Kind: kind, Text: "PRIVATE_WORDS", ToolResult: "PRIVATE_RESULT", ToolCall: &agent.ToolCall{ID: id, Name: tool, Arguments: json.RawMessage(`{"q":"PRIVATE_QUERY"}`)}})
+	}
+	step("run-one/subagent-001", agent.EventToolCalled, "a", "web_search")
+	step("run-one/subagent-001", agent.EventToolFinished, "a", "web_search")
+	step("run-one/subagent-001", agent.EventTextDelta, "", "")
+	step("run-one/subagent-001", agent.EventToolCalled, "b", "read_file")
+	step("run-old/subagent-001", agent.EventToolCalled, "c", "old_run")
+	step("run-one/subagent-009", agent.EventToolCalled, "d", "unknown_helper")
+	cards := m.bridgeAgentActivity()
+	if len(cards) != 1 || len(cards[0].Steps) != 2 || cards[0].Steps[0].State != "completed" || cards[0].Steps[1].Tool != "read_file" || cards[0].Steps[1].State != "running" {
+		t.Fatalf("steps = %+v", cards)
+	}
+	if data, err := json.Marshal(cards); err != nil || strings.Contains(string(data), "PRIVATE") {
+		t.Fatalf("private step content reached the page: %s %v", data, err)
+	}
+	for i := range 400 {
+		step("run-one/subagent-001", agent.EventToolCalled, strings.Repeat("x", i%50)+string(rune('a'+i%26)), "read_file")
+	}
+	if steps := m.bridgeAgentActivity()[0].Steps; len(steps) == 0 || len(steps) > maxSpecialistSteps {
+		t.Fatalf("a long job shows %d steps", len(steps))
+	}
+}

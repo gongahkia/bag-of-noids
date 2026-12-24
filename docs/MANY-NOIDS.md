@@ -22,8 +22,15 @@ stay with the same noid. Removing a noid leaves its past tasks in place.
 the person's other noids are among them. As a helper a noid only reads and
 reports back. A task can also make a helper for one job with `create_agent`.
 Helpers do not start helpers of their own, and a task's limits (eight in all,
-three at once) and token budget cover them together. Each has a noid of its own
-in the activity list.
+three at once) and token budget cover them together. Each has a noid of its own.
+
+**Seeing who does what.** While a task runs, the box above the composer has one
+row for each noid at work: its drawing, name, job, the step it is on now and
+how long it has taken. Opening a row shows its steps, and its answer once it is
+done. Other tasks this chat started are listed there too, each followed by its
+helpers. The Tasks and Terminals lists use the same rows. A helper reports only
+which tools it used and how they ended, never its words, searches or results
+(`internal/workapp/bridge_specialists.go`, `web/public/task-inspector.mjs`).
 
 **What a noid cannot do.** Its words are guidance added to the task's prompt.
 They never add tools, accounts, permission or approvals.

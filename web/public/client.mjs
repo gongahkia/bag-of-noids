@@ -20,7 +20,7 @@ import { displayCanvasRevision, element, prose, turn } from "./text.mjs";
 import { answerContextRun } from './answer-context.mjs';
 import { activityView } from "./activity.mjs";
 import { memoryPane } from "./memory.mjs";
-import { taskConversations, composerProgress, composerTask } from "./task-inspector.mjs";
+import { taskConversations, composerProgress, composerTask, workingNoids } from "./task-inspector.mjs";
 import { scheduledPane } from './scheduled.mjs';
 import { pluginScreens } from './plugin-screens.mjs';
 import { applyWindowLook } from './window-look.mjs';
@@ -202,7 +202,7 @@ const reviews = reviewQueue({
   request: body => call({ op: 'review-queue', ...body }),
   changed: () => updateComposerProgress(),
 });
-const progress = composerProgress({ approval: approvalReview.element, proposals: reviews.element, openFailure: task => {
+const progress = composerProgress({ approval: approvalReview.element, proposals: reviews.element, openChat: id => openTaskConversation(id), openFailure: task => {
   if (!task.dialogue_id) { void execute(() => showTaskDetails(task.id)); return; }
   const issue = $('dialogue-issue-' + task.dialogue_id);
   issue?.scrollIntoView({ block: 'center' });
@@ -276,7 +276,8 @@ document.querySelector('.compose-actions').before(voice.bar);
 function updateComposerProgress() {
   const state = snapshot.state || {};
   const connected = online && snapshot.connection === 'connected' && !snapshot.switching;
-  progress.update(state.approval?.skill ? undefined : composerTask(snapshot.tasks || [], state), { connected, context: connected ? snapshot.context : undefined });
+  const lead = state.approval?.skill ? undefined : composerTask(snapshot.tasks || [], state);
+  progress.update(lead, { connected, context: connected ? snapshot.context : undefined, team: workingNoids(snapshot.tasks || [], snapshot.agents || [], lead, state) });
 }
 
 function renderProgress() {
