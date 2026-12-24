@@ -127,7 +127,7 @@ func (c appController) prepareScheduledAccess(ctx context.Context, next *jobs.De
 	}
 	if change.ClearRoutine {
 		if change.Routine != nil {
-			return nil, "", errors.New("choose a routine or clear_routine, not both")
+			return nil, "", errors.New("choose a skill or clear_routine, not both")
 		}
 		next.Routine = nil
 	}
@@ -143,7 +143,7 @@ func (c appController) prepareScheduledAccess(ctx context.Context, next *jobs.De
 		if err != nil {
 			return nil, "", err
 		}
-		lines = append(lines, "Routine: "+skill.ID+" · "+skill.Revision(), "Procedure: "+procedure)
+		lines = append(lines, "Skill: "+skill.Title+" · "+skill.Revision(), "Steps: "+procedure, "It can read and draft. It cannot send or post. Editing the skill stops these runs until you review it again.")
 	}
 	lines = append(lines, "Notify when: "+next.AlertWhen, fmt.Sprintf("Budget: %d requests · %d tokens · %d seconds per run", next.Limits.ModelRequests, next.Limits.Tokens, next.Limits.WallSeconds))
 	data, _ := json.Marshal([]any{sources, settings.ConnectorPermissions, next.CredentialPins, next.OAuthAccountPins, next.ReadOperations, next.Routine})

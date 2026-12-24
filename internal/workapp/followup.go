@@ -546,7 +546,7 @@ func checkSourceLines(c workhome.Check) []string {
 		lines = append(lines, "Account: "+id+" · allowed reads: "+strings.Join(c.Definition.ReadOperations[id], ", "))
 	}
 	if routine := c.Definition.Routine; routine != nil {
-		lines = append(lines, "Routine: "+routine.Name+" · reviewed revision "+routine.Revision)
+		lines = append(lines, "Skill: "+routine.Name+" · reviewed version "+routine.Revision)
 	}
 	if trigger := c.Definition.Trigger; trigger != nil {
 		lines = append(lines, "Event types: "+strings.Join(trigger.Types, ", "))

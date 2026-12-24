@@ -114,8 +114,8 @@ func (c appController) inspectRoutines(query workrun.AppQuery) (any, error) {
 		}
 		routines := []map[string]any{}
 		for _, skill := range skills {
-			if skill.Routine != nil && strings.Contains(strings.ToLower(skill.ID+" "+skill.Description), strings.ToLower(query.Query)) {
-				routines = append(routines, map[string]any{"id": skill.ID, "description": skill.Description, "enabled": skill.Enabled})
+			if strings.Contains(strings.ToLower(skill.ID+" "+skill.Title+" "+skill.Description), strings.ToLower(query.Query)) {
+				routines = append(routines, map[string]any{"id": skill.ID, "title": skill.Title, "description": skill.Description, "enabled": skill.Enabled, "parameters": skill.Routine != nil && len(skill.Routine.Parameters) > 0})
 			}
 			if len(routines) == 30 {
 				break
@@ -127,8 +127,8 @@ func (c appController) inspectRoutines(query workrun.AppQuery) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if skill.Routine == nil {
-		return nil, errors.New("choose a parameterized saved routine")
+	if skill.Routine == nil && len(query.Examples) > 0 {
+		return nil, errors.New("this skill takes no parameters, so it has no examples to preview")
 	}
 	previews := []string{}
 	for i, values := range query.Examples {

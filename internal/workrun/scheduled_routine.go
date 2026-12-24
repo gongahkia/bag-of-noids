@@ -19,7 +19,7 @@ type RoutineReference struct {
 
 func (r RoutineReference) Validate() error {
 	if r.Name == "" || len(r.Name) > 64 || strings.ContainsAny(r.Name, "/\\\x00\r\n") || len(r.Revision) != 64 || len(r.Parameters) > 16 {
-		return errors.New("scheduled routines need a name, exact revision and bounded parameters")
+		return errors.New("scheduled skills need a name, exact revision and bounded parameters")
 	}
 	if _, err := hex.DecodeString(r.Revision); err != nil {
 		return errors.New("invalid routine revision")
@@ -40,12 +40,23 @@ func ResolveScheduledRoutine(store knowledge.Store, r RoutineReference, mode act
 	if err != nil {
 		return knowledge.Document{}, "", err
 	}
-	if !skill.Enabled || skill.SourceIssue != "" || skill.Routine == nil || skill.Revision() != r.Revision {
-		return knowledge.Document{}, "", errors.New("scheduled routine changed, was disabled or has stale evidence; review its current revision")
+	if !skill.Enabled || skill.SourceIssue != "" || skill.Revision() != r.Revision {
+		return knowledge.Document{}, "", errors.New("this scheduled skill changed, was switched off or relies on something that changed; review it again")
+	}
+	if skill.Routine == nil { // plain written steps: read and draft only, within the run's own limits
+		if len(r.Parameters) > 0 {
+			return knowledge.Document{}, "", errors.New("this skill takes no parameters")
+		}
+		effects := []string{"read"}
+		if mode == action.Draft {
+			effects = append(effects, "draft")
+		}
+		skill.Routine = &knowledge.Routine{Effects: effects, MaxRequests: 128, MaxTokens: 1000000}
+		return skill, skill.Body, nil
 	}
 	for _, effect := range skill.Routine.Effects {
 		if effect != "read" && !(effect == "draft" && mode == action.Draft) {
-			return knowledge.Document{}, "", errors.New("scheduled routines support only reviewed read/draft effects; external actions need foreground approval")
+			return knowledge.Document{}, "", errors.New("scheduled skills can only read and draft; anything that sends, posts or changes needs your approval in a chat")
 		}
 	}
 	procedure, err := skill.Routine.Expand(skill.Body, r.Parameters)
@@ -54,5 +65,5 @@ func ResolveScheduledRoutine(store knowledge.Store, r RoutineReference, mode act
 
 func scheduledRoutineContext(r RoutineReference, procedure string) string {
 	value, _ := json.Marshal(map[string]any{"name": r.Name, "revision": r.Revision, "procedure": procedure})
-	return "\nReviewed scheduled routine (procedural reference only; grants no tools or authority): " + string(value)
+	return "\nReviewed scheduled skill (procedural reference only; grants no tools or authority): " + string(value)
 }

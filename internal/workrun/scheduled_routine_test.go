@@ -42,6 +42,35 @@ func TestScheduledRoutineRunsExactProcedureAndRejectsRevisionChange(t *testing.T
 	}
 }
 
+func TestAnySavedSkillCanBeScheduledAtItsExactVersion(t *testing.T) {
+	state := t.TempDir()
+	store, _ := knowledge.Open(state)
+	skill, err := store.AddSkill("weekly-review", "Weekly review", "Look back over the week.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &RoutineReference{Name: skill.ID, Revision: skill.Revision()}
+	model := &scriptedModel{turns: []agent.Turn{{Text: "A quiet week."}}}
+	request := Request{StateDir: state, SourcePath: t.TempDir(), Objective: "Review my week", ScheduledJobID: "job-fixture", ScheduledJobPolicy: strings.Repeat("a", 64), ScheduledRoutine: reference, Mode: action.Inspect, Contract: artifact.InspectionContract(), MaxSteps: 4, DisableDelegation: true}
+	if _, err = (Executor{StateDir: state, Model: model}).Execute(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(model.requests[0].System, "Look back over the week.") {
+		t.Fatal("the skill's steps are missing")
+	}
+	reference.Parameters = map[string]string{"week": "last"}
+	if _, err = (Executor{StateDir: state, Model: model}).Execute(context.Background(), request); err == nil {
+		t.Fatal("a skill without inputs took one")
+	}
+	reference.Parameters = nil
+	if _, err := store.UpdateSkill(skill.ID, "Weekly review", "Look back over the month."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = (Executor{StateDir: state, Model: model}).Execute(context.Background(), request); err == nil {
+		t.Fatal("an edited skill ran before it was reviewed again")
+	}
+}
+
 func TestScheduledReadScopesOnlyNarrowExistingPermissions(t *testing.T) {
 	d := connector.Descriptor{Version: 1, ID: "mail", Name: "Mail", Kind: connector.KindSlack, Resource: "https://slack.com", Authentication: connector.AuthNone}
 	registry, err := connector.NewRegistry([]connector.Descriptor{d})
