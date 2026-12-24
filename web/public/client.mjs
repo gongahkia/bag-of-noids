@@ -22,6 +22,7 @@ import { activityView } from "./activity.mjs";
 import { memoryPane } from "./memory.mjs";
 import { taskConversations, composerProgress, composerTask, workingNoids } from "./task-inspector.mjs";
 import { scheduledPane } from './scheduled.mjs';
+import { sidebar } from './sidebar.mjs';
 import { pluginScreens } from './plugin-screens.mjs';
 import { applyWindowLook } from './window-look.mjs';
 import { shineOnCopy } from './copy-shine.mjs';
@@ -68,6 +69,7 @@ const input = $("message"), dialog = $("detail"), detail = $("detail-body");
 const composer = richComposer(input);
 export const composerCaret = () => composer.caret();
 animateSurfaceHeight($('history'));
+const side = sidebar({ menu: $('history'), toggle: $('history-toggle') });
 animateSurfaceHeight(dialog);
 const detailMotion = viewTransition(detail);
 const chatMotion = viewTransition(document.querySelector('.paper'));
@@ -897,6 +899,7 @@ $("model-picker").addEventListener("click", () => models.open($('model-picker'))
 
 function showHistory(open) {
   const history = $('history');
+  if (side.fixed) return; // a sidebar is always there
   if (open === history.matches(':popover-open')) return;
   if (open) history.showPopover(); else history.hidePopover();
 }

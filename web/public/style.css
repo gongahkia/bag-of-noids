@@ -846,7 +846,7 @@ a.view-link small { display: block; color: var(--muted); }
 .local-browser.browser-expanded { --sidepane-motion: 260ms cubic-bezier(.2, 0, 0, 1); clip-path: inset(0); opacity: 1; }
 @starting-style { .local-browser.browser-expanded { clip-path: inset(0 0 0 100%); opacity: 0; } }
 #main { max-width: 100%; transition: max-width var(--sidepane-motion); }
-.local-browser-open #main { --sidepane-motion: 260ms cubic-bezier(.2, 0, 0, 1); max-width: var(--browser-chat-width, 50vw); }
+.local-browser-open #main { --sidepane-motion: 260ms cubic-bezier(.2, 0, 0, 1); max-width: calc(var(--browser-chat-width, 50vw) - var(--sidebar, 0rem)); }
 .local-browser-open .compose-trailing { flex-wrap: wrap; justify-content: flex-end; }
 .browser-resize { position: absolute; z-index: 1; inset: 0 auto 0 -1px; width: .6rem; cursor: col-resize; touch-action: none; }
 .browser-resize::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity 120ms ease-out; }
@@ -1333,7 +1333,8 @@ input.switch:disabled { opacity: .5; cursor: default; }
    in a pill under it, and the chat scrolls under it (noid-avatar.mjs). It
    stays centred over the chat when the browser pane takes the right side. */
 .noid-perch { position: fixed; z-index: 4; top: .3rem; left: 50%; translate: -50% 0; display: grid; justify-items: center; pointer-events: none; }
-.local-browser-open .noid-perch { left: calc(var(--browser-chat-width, 50vw) / 2); }
+.noid-perch { left: calc(50% + var(--sidebar, 0rem) / 2); transition: left 260ms cubic-bezier(.2,0,0,1); }
+.local-browser-open .noid-perch { left: calc((var(--browser-chat-width, 50vw) + var(--sidebar, 0rem)) / 2); }
 .noid-perch > * { pointer-events: auto; }
 .noid-name { margin-top: -.5rem; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .12rem .6rem;
   border-radius: 999px; background: var(--paper); color: #37352f; font-size: .76rem; font-weight: 500; line-height: 1.35;
@@ -1485,3 +1486,17 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .settings-row > .noid-icon { width: 40px; height: 40px; margin: -4px; }
 /* What a built-in feature tells the noid: a few lines, all of it when opened. */
 #detail-body .settings-words .settings-text > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* The menu as a sidebar on a wide window (sidebar.mjs). */
+.has-sidebar { --sidebar: 3.6rem; padding-left: var(--sidebar); transition: padding-left 260ms cubic-bezier(.2,0,0,1); }
+.has-sidebar.sidebar-open { --sidebar: 14rem; }
+.has-sidebar .history { position: fixed; z-index: 5; inset: 0 auto 0 0; display: block; width: var(--sidebar); max-height: none; padding: .65rem .5rem; overflow: hidden auto; scrollbar-width: none;
+  opacity: 1; translate: none; pointer-events: auto; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: var(--wash); box-shadow: none; transition: width 260ms cubic-bezier(.2,0,0,1); }
+.has-sidebar .history-settings { display: grid; gap: .15rem; }
+.has-sidebar .history button { display: flex; align-items: center; justify-content: flex-start; gap: .7rem; width: 100%; height: 2.25rem; padding: 0 .625rem; border-radius: .45rem; color: #37352f; line-height: 1.4; white-space: nowrap; overflow: hidden; }
+.has-sidebar .history button:hover:not(:disabled) { background: #ecebe8; }
+.has-sidebar .history button svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--muted); }
+.has-sidebar .history #history-toggle { width: 2.5rem; margin-bottom: .6rem; background: transparent; }
+.sidebar-arrow { transform-box: view-box; transform-origin: 15px 12px; transition: transform 260ms cubic-bezier(.2,0,0,1); }
+.sidebar-open .sidebar-arrow { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .has-sidebar, .has-sidebar .history, .noid-perch, .sidebar-arrow { transition: none; } }

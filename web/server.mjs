@@ -145,6 +145,7 @@ const assets = new Map([
   ["/copy-shine.mjs", ["copy-shine.mjs", "text/javascript; charset=utf-8"]],
   ["/window-look.mjs", ["window-look.mjs", "text/javascript; charset=utf-8"]],
   ["/scheduled.mjs", ["scheduled.mjs", "text/javascript; charset=utf-8"]],
+  ["/sidebar.mjs", ["sidebar.mjs", "text/javascript; charset=utf-8"]],
   ["/review-queue.mjs", ["review-queue.mjs", "text/javascript; charset=utf-8"]],
   ["/queue-panel.mjs", ["queue-panel.mjs", "text/javascript; charset=utf-8"]],
   ["/introduction.mjs", ["introduction.mjs", "text/javascript; charset=utf-8"]],
