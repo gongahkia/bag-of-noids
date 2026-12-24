@@ -112,6 +112,11 @@ func usageControl(stateDir, action string, args []string) (workapp.ControlScreen
 		DailyRequestLimit: p.DailyRequests, DailyTokenLimit: p.DailyTokens, ConcurrentLimit: p.ConcurrentRequests,
 		KnownCostUSD: view.KnownCostUSD, History: view.History, Providers: view.Providers,
 	}
+	// Enough for "Last month" and two more behind it.
+	if usage.Days, err = s.Days(time.Now(), 125); err != nil {
+		return workapp.ControlScreen{}, err
+	}
+	usage.Today = time.Now().Format("2006-01-02")
 	previous, _ := json.Marshal(p)
 	status := "Requests allowed within the shared limits"
 	if p.Paused {
@@ -125,7 +130,7 @@ func usageControl(stateDir, action string, args []string) (workapp.ControlScreen
 		lines = append(lines, fmt.Sprintf("%s: %d requests", category, view.Categories[category]))
 		usage.Categories = append(usage.Categories, uisnapshot.UsageCategory{Name: category, Requests: view.Categories[category]})
 	}
-	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "usage", Title: "Shared usage and limits", Usage: usage, Blocks: []uisnapshot.Block{{Title: "All work on this computer", Lines: lines}}}}
+	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "usage", Title: "Usage", Usage: usage, Blocks: []uisnapshot.Block{{Title: "All work on this computer", Lines: lines}}}}
 	pauseLabel := "Pause provider requests"
 	if p.Paused {
 		pauseLabel = "Resume provider requests"
@@ -147,6 +152,28 @@ func usageCommand(args []string, out io.Writer) error {
 	root, err := state.ResolveDir("")
 	if err != nil {
 		return err
+	}
+	// Settings → Daily limit: requests a day, as JSON for the app window.
+	if len(args) > 0 && args[0] == "daily" {
+		s, err := sharedusage.Open(root)
+		if err != nil {
+			return err
+		}
+		p, err := s.Policy()
+		if err != nil {
+			return err
+		}
+		if len(args) > 1 {
+			next := p
+			if next.DailyRequests, err = strconv.Atoi(args[1]); err != nil {
+				return errors.New("choose a number of requests")
+			}
+			if err = s.SaveReviewedPolicy(next, p); err != nil {
+				return err
+			}
+			p = next
+		}
+		return json.NewEncoder(out).Encode(map[string]int{"requests": p.DailyRequests})
 	}
 	if len(args) > 0 && args[0] == "limits" {
 		s, err := sharedusage.Open(root)

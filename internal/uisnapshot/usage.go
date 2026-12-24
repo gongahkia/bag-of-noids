@@ -19,7 +19,10 @@ type Usage struct {
 	Categories        []UsageCategory       `json:"categories"`
 	History           []usage.DayUsage      `json:"history"`
 	Providers         []usage.ProviderUsage `json:"providers"`
-	KnownCostUSD      *float64              `json:"known_cost_usd,omitempty"`
+	// Days are on this computer's clock; Today is the current one.
+	Today        string            `json:"today"`
+	Days         []usage.PeriodDay `json:"days"`
+	KnownCostUSD *float64          `json:"known_cost_usd,omitempty"`
 }
 
 type UsageCategory struct {

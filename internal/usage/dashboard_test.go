@@ -1,6 +1,9 @@
 package usage
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -48,5 +51,32 @@ func TestDashboardAggregatesRetainedUTCWindowAndProviderModels(t *testing.T) {
 	empty, err := store.Dashboard(now.AddDate(0, 0, 8))
 	if err != nil || len(empty.History) != 7 || empty.Requests != 0 || len(empty.Providers) != 0 {
 		t.Fatalf("empty period: %+v %v", empty, err)
+	}
+}
+
+func TestDaysAreOnTheLocalClock(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone := time.FixedZone("ahead", 8*3600)
+	now := time.Date(2026, 11, 23, 10, 0, 0, 0, zone)
+	early := time.Date(2026, 11, 23, 1, 30, 0, 0, zone) // still the 22nd in UTC
+	ledger, err := json.Marshal(Day{Date: "2026-11-22", Charges: map[string]Charge{"a": {Category: "chat", Provider: "openai/gpt", StartedAt: early.UTC(), Tokens: 50, Failed: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(store.root, "days"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store.root, "days", "2026-11-22.json"), ledger, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	days, err := store.Days(now, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 || days[0].Day != "2026-11-23" || days[0].HourRequests[1] != 1 || days[0].HourTokens[1] != 50 || days[0].Failed != 1 || days[0].Categories["chat"] != 1 {
+		t.Fatalf("%+v", days)
 	}
 }
