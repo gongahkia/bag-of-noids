@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 const { window } = new JSDOM('');
 globalThis.document = window.document; globalThis.window = window;
+globalThis.matchMedia = () => ({ matches: true }); // reduced motion
 const result = await build({
   stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
   bundle: true, write: false, platform: 'browser', format: 'esm',
