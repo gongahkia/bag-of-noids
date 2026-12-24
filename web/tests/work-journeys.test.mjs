@@ -1012,7 +1012,7 @@ test('a paired phone that turned on notifications hears when a task finishes', {
   }
 });
 
-test('a tool trial, installation and each bound step have separate reviews across chats', { timeout: 100000 }, async () => {
+test('installing a tool is the one review it needs, and it then works across chats', { timeout: 100000 }, async () => {
   const schema = (key, type) => ({
     type: 'object', required: [key], properties: { [key]: { type } }, additionalProperties: false,
   });
@@ -1062,27 +1062,16 @@ test('a tool trial, installation and each bound step have separate reviews acros
       current = await live.until(s => s.state?.running, 'running extension request');
     };
     const answered = new Set();
-    const review = async (title, choice, expectedStep) => {
+    const review = async title => {
       const pending = s => s.state?.approval?.id && !answered.has(s.state.approval.id);
-      if (!pending(current)) {
-        current = await live.until(s => pending(s) || !s.state?.running && !steps.length, 'new review for ' + title);
-      }
+      if (!pending(current)) current = await live.until(s => pending(s) || !s.state?.running && !steps.length, 'new review for ' + title);
       const item = current.state.approval;
       assert.equal(item?.result.title, title, JSON.stringify({ missing, results: results.map(text => text.slice(-250)) }));
-      const fields = Object.fromEntries(item.result.fields.map(f => [f.label, f.value]));
-      if (expectedStep) {
-        assert.equal(item.extension, true);
-        assert.equal(fields.Step, expectedStep);
-        assert.match(fields.Version, /^[a-f0-9]{64}$/);
-      } else {
-        assert.equal(item.extension, false);
-        await action(app, { op: 'approve', context: current.context, id: item.id, approved: true, permission_choice: 'always' }, 400);
-      }
+      assert.equal(item.extension, false);
+      await action(app, { op: 'approve', context: current.context, id: item.id, approved: true, permission_choice: 'always' }, 400);
       answered.add(item.id);
-      const allow = choice !== 'deny';
-      await action(app, { op: 'approve', context: current.context, id: item.id, approved: allow,
-        ...(allow && expectedStep ? { permission_choice: choice } : {}) });
-      return { fields, id: item.id };
+      await action(app, { op: 'approve', context: current.context, id: item.id, approved: true });
+      return { fields: Object.fromEntries(item.result.fields.map(f => [f.label, f.value])), id: item.id };
     };
     const done = async () => {
       current = await live.until(s => !s.state?.running && !s.state?.approval, 'extension turn completed');
@@ -1098,13 +1087,14 @@ test('a tool trial, installation and each bound step have separate reviews acros
       await assert.rejects(readFile(manifest), { code: 'ENOENT' });
       return;
     }
-    const trial = await review('Try extension: parcel', 'once');
     await done();
+    assert.equal(answered.size, 0);
+    const tried = /\b[a-f0-9]{64}\b/.exec(results.at(-1))[0];
     await assert.rejects(readFile(manifest), { code: 'ENOENT' });
     assert.match(results.at(-1), /"examples_passed":\s*2/);
     await request('Install the reviewed parcel label tools.', [discover, change('create')]);
-    const install = await review('Install extension: parcel', 'once');
-    assert.equal(install.fields['Bundle SHA-256'], trial.fields['Bundle SHA-256']);
+    const install = await review('Install extension: parcel');
+    assert.equal(install.fields['Bundle SHA-256'], tried);
     await done();
     assert.equal(JSON.parse(await readFile(manifest, 'utf8')).id, 'parcel');
 
@@ -1118,30 +1108,15 @@ test('a tool trial, installation and each bound step have separate reviews acros
     assert.match(results.at(-1), /does not produce field/);
 
     await request('Use the parcel tools to format the letter count of mango.', [discover, compose('mango')]);
-    const first = await review('Run extension tool: parcel', 'always', '1 of 2');
-    assert.equal(first.fields.Tool, 'extension_parcel_count');
-    assert.equal(first.fields.Version, install.fields['Bundle SHA-256']);
-    const second = await review('Run extension tool: parcel', 'deny', '2 of 2');
-    assert.equal(second.fields.Tool, 'extension_parcel_format');
-    assert.deepEqual(JSON.parse(second.fields.Arguments), { count: 5 });
-    assert.notEqual(first.id, second.id);
     await done();
-    assert.match(results.at(-1), /declin/i);
-    assert.doesNotMatch(results.at(-1), /Label 5/);
-
-    await request('Use the parcel tools again with a different word, sunflower.', [discover, compose('sunflower')]);
-    const fresh = await review('Run extension tool: parcel', 'once', '2 of 2');
-    assert.deepEqual(JSON.parse(fresh.fields.Arguments), { count: 9 });
-    await done();
-    assert.match(results.at(-1), /Label 9/);
+    assert.match(results.at(-1), /Label 5/);
 
     const shorthand = compose('marigold');
     shorthand[1].steps[1].bind.count = '$.letters';
     await request('Now label the word marigold using the parcel tools.', [discover, shorthand]);
-    const again = await review('Run extension tool: parcel', 'once', '2 of 2');
-    assert.deepEqual(JSON.parse(again.fields.Arguments), { count: 8 });
     await done();
     assert.match(results.at(-1), /Label 8/);
+    assert.equal(answered.size, 1);
   } finally {
     live?.close();
     await app.close();
