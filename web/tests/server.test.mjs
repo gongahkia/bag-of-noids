@@ -238,7 +238,7 @@ test("composer effort is scoped to its conversation, preserves the draft, and re
   } finally { live.close(); await app.close(); }
 });
 
-test('scheduled tasks refresh through the canonical check API and reject unsupported or stale actions', { timeout: 20000 }, async () => {
+test('scheduled runs refresh through the canonical check API and reject unsupported or stale actions', { timeout: 20000 }, async () => {
   const app = await fixture({ startInSide: true }), live = await stream(app.url);
   try {
     const initial = await live.until(snapshot => snapshot.connection === 'connected', 'connection');

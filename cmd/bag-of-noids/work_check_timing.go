@@ -268,7 +268,7 @@ func checkTimingScreen(definition jobs.Definition) workapp.ControlScreen {
 			action("Missed-check behavior", "missed", workapp.ControlField{Label: "When this computer returns", Value: definition.Missed, Kind: "select", Options: []uisnapshot.Option{{Value: "skip", Label: "Skip work missed while offline"}, {Value: "run_once", Label: "Run one catch-up check after returning"}}}),
 			action("Change or remove start date", "start", workapp.ControlField{Label: "Start date and time (blank for no start)", Value: start, Kind: "datetime", Help: "The first eligible run is at or after this time."}),
 			action("Change or remove end date", "end", workapp.ControlField{Label: "End date and time (blank for no end)", Value: end, Kind: "datetime", Help: "Include a timezone, for example 2030-11-12T18:00:00+08:00. An existing check may finish."}),
-			{Label: "All scheduled tasks", Command: "/followup"},
+			{Label: "All scheduled runs", Command: "/followup"},
 		}}
 }
 

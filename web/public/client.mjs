@@ -229,7 +229,6 @@ const agents = taskConversations({ request: body => call({ op: 'chats', ...body 
 inspector.trigger.before(agents.trigger);
 document.body.append(agents.element);
 const scheduled = scheduledPane({ request: body => call({ op: 'scheduled', ...body }),
-  description: 'Things I’ll check or remind you about later.',
   background: () => execute(() => backendRoute('/recovery')),
   events: task => void execute(async () => {const context=snapshot.context;const pane=eventEndpoint({id:task.id,request:body=>call({op:'event-hooks',context,...body})});openDetail('Event endpoint',pane.element);await pane.load();}) });
 document.querySelector('.top-actions').prepend(scheduled.trigger);
@@ -1779,7 +1778,7 @@ export function paletteCommands() {
     { label: 'Tasks', action: agents.open },
     ...(!inspector.trigger.hidden ? [{ label: 'Terminals and servers', action: inspector.open }] : []),
     { label: 'Agent edits and commands', action: () => openAgentChanges() },
-    { label: 'Scheduled tasks', action: scheduled.open },
+    { label: 'Scheduled runs', action: scheduled.open },
     { label: 'What needs me', action: () => void execute(() => backendRoute('/overview')) },
     ...plugins.commands(),
     { label: 'Use a saved skill', group: 'Memory', action: () => void execute(() => navigate('/memory', { initialCategory: 'Routines' })) },

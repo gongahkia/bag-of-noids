@@ -284,12 +284,12 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	if schedulePolicy.Always {
 		scheduleMode = "Always allow scheduling"
 	}
-	screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Scheduled tasks", Lines: []string{scheduleMode, "Allow once approves only the exact proposed change. Always allow lets Noids create, edit, pause, resume and cancel saved tasks until revoked. This does not grant file, account, computer or external-action permissions. Returning to Ask affects future management, not tasks already scheduled."}}}, screen.Panel.Blocks...)
+	screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Scheduled runs", Lines: []string{scheduleMode, "Allow once approves only the exact proposed change. Always allow lets Noids create, edit, pause, resume and cancel saved tasks until revoked. This does not grant file, account, computer or external-action permissions. Returning to Ask affects future management, not tasks already scheduled."}}}, screen.Panel.Blocks...)
 	screen.Panel.Blocks = append([]uisnapshot.Block{{Title: "Second check", Lines: checkLines}, {Title: "Allowed", Lines: allowedLines}, {Title: "Never allowed", Lines: refusedLines}}, screen.Panel.Blocks...)
 	if schedulePolicy.Always {
 		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Ask before schedule changes", Action: "schedule-ask", Args: []string{strconv.FormatUint(schedulePolicy.Revision, 10)}})
 	} else {
-		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Always allow scheduling", Action: "schedule-always", Args: []string{strconv.FormatUint(schedulePolicy.Revision, 10)}, Review: true, Description: "Allow Noids to create, edit, pause, resume and cancel scheduled tasks in this local profile without another schedule-management prompt. Revoke this in Permissions at any time. This does not approve external actions or expand a task’s execution permissions."})
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Label: "Always allow scheduling", Action: "schedule-always", Args: []string{strconv.FormatUint(schedulePolicy.Revision, 10)}, Review: true, Description: "Allow Noids to create, edit, pause, resume and cancel scheduled runs in this local profile without another schedule-management prompt. Revoke this in Permissions at any time. This does not approve external actions or expand a task’s execution permissions."})
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Key: "N", Label: "Add folder permission", Action: "preview", Args: []string{revision}, Preview: true, Fields: []workapp.ControlField{{Label: "Folder", Kind: "text", Help: "Absolute folder path or ~/path"}, {Label: "Access", Kind: "select", Value: "read", Options: []uisnapshot.Option{{Value: "read", Label: "Read only"}, {Value: "write", Label: "Read, create, update and delete"}}}}})
 	jobStore, err := jobs.Open(stateDir)
@@ -326,7 +326,7 @@ func permissionControl(ctx context.Context, stateDir, operation string, args []s
 	// Each action sits with the section it changes; the other permission
 	// pages form their own list.
 	sections := map[string]string{"check-on": "Second check", "check-off": "Second check", "refused-revoke": "Never allowed", "mcp-revoke": "MCP servers", "allowed-revoke": "Allowed", "allowed-revoke-all": "Allowed",
-		"schedule-ask": "Scheduled tasks", "schedule-always": "Scheduled tasks", "preview": "Filesystem", "preview-scheduled": "Filesystem",
+		"schedule-ask": "Scheduled runs", "schedule-always": "Scheduled runs", "preview": "Filesystem", "preview-scheduled": "Filesystem",
 		"full-off": "Filesystem", "full-on": "Filesystem", "revoke": "Filesystem", "revoke-all": "Filesystem"}
 	for i, action := range screen.Actions {
 		if action.Command != "" {

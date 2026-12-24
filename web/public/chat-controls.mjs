@@ -8,7 +8,7 @@ const pages = new Map([
   ['connections', ['Connections', '/connections']],
   ['memory', ['Memory', '/memory']],
   ['memory and privacy', ['Memory & privacy', '/memory', true]],
-  ['scheduled tasks', ['Scheduled tasks', '/scheduled']],
+  ['scheduled runs', ['Scheduled runs', '/scheduled']],
   ['overview', ['Overview', '/overview', true]],
   ['attention', ['Overview', '/overview', true]],
   ['what needs me', ['Overview', '/overview', true]],

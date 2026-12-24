@@ -161,7 +161,7 @@ func approvalMessage(interaction workrun.Interaction) message {
 		if extensionCall.Hash != "" {
 			result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Version", Value: extensionCall.Hash})
 		}
-		result.result.Footer = "Allow once runs this call. Always allow runs this tool without asking, in chat and in scheduled tasks, until the extension's files change or you disable or remove it."
+		result.result.Footer = "Allow once runs this call. Always allow runs this tool without asking, in chat and in scheduled runs, until the extension's files change or you disable or remove it."
 	}
 	var skill struct{ Setting, Action, Name, Instructions string }
 	if interaction.Kind == "app_change" && json.Unmarshal(preview, &skill) == nil && skill.Setting == "memory" && skill.Action == "save_skill" {

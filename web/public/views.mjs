@@ -222,7 +222,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
       ['Voice', 'mic', 'Speak to Bag of Noids and hear replies: transcription and voice models.', () => navigate('/voice')],
       ['Memory & privacy', 'brain', 'Chat learning, earlier-chat retrieval, and recall settings.', () => backend('/memory')],
       ['Skills and routines', 'book-open', 'Inspect saved procedures and manage future availability.', () => backend('/routines')],
-      ['Scheduled tasks', 'calendar-days', 'Recurring checks and ongoing responsibilities.', () => navigate('/scheduled')],
+      ['Scheduled runs', 'calendar-days', 'Prompts and skills that run at a set time.', () => navigate('/scheduled')],
     ]],
     ['Connectors', [
       ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
@@ -276,7 +276,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   }
   const last = group(); // permanent: each opens a review before anything is deleted
   last.classList.add('settings-permanent');
-  last.append(settingsRow({ glyph: 'trash-2', title: 'Delete chats and memory', detail: 'Every chat and what Bag of Noids remembered from them. Scheduled tasks and settings stay.', tone: 'danger', trail: 'chevron', run: () => backend('/data plan chats') }));
+  last.append(settingsRow({ glyph: 'trash-2', title: 'Delete chats and memory', detail: 'Every chat and what Bag of Noids remembered from them. Scheduled runs and settings stay.', tone: 'danger', trail: 'chevron', run: () => backend('/data plan chats') }));
   if (factoryReset) last.append(settingsRow({ glyph: 'rotate-ccw', title: 'Factory reset', detail: 'Delete everything Bag of Noids keeps on this computer and start fresh.', tone: 'danger', trail: 'chevron', run: factoryReset }));
   return root;
 }

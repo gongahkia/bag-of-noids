@@ -27,13 +27,13 @@ test('Permissions groups folders, full access, schedules, allowed items and MCP 
   rows[5].detail = 'Read only';
   const panel = { kind: 'permissions', title: 'Permissions', subtitle: 'Manage access.', rows, blocks: [
     { title: 'Allowed', lines: ['Things you chose Always allow for.', 'Send email to fixture'] },
-    { title: 'Scheduled tasks', lines: ['Ask before each schedule change', 'Allow once approves only the exact proposed change. More.'] },
+    { title: 'Scheduled runs', lines: ['Ask before each schedule change', 'Allow once approves only the exact proposed change. More.'] },
     { title: 'Filesystem', lines: ['Ask when a folder is not already allowed', 'Allow once lasts for one task.', 'More detail.'] },
     { title: 'MCP servers', lines: ['MCP calls ask.', 'fixture-mcp · /fixture/repo'] },
   ] };
   const ran = [];
   const root = permissionsPage(panel, row => ran.push(row.label));
-  assert.deepEqual(headings(root), ['Allowed folders', 'All files', 'Scheduled tasks', 'Always allowed', 'MCP servers', 'Other permissions', 'More']);
+  assert.deepEqual(headings(root), ['Allowed folders', 'All files', 'Scheduled runs', 'Always allowed', 'MCP servers', 'Other permissions', 'More']);
   assert.match(root.textContent, /\/fixture\/notesRead only/);
   assert.match(root.textContent, /fixture-mcp\/fixture\/repo/);
   byText(root, 'Revoke /fixture/notes').click();

@@ -280,7 +280,7 @@ func extensionList(stateDir string, store extension.Store, access extensionacces
 		return workapp.ControlScreen{}, err
 	}
 	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "extensions", Title: "Plugins", Subtitle: "Features you can switch on or off: ours, and ones you add.",
-		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to make or change a plugin; you review the exact code first. Once a plugin is on, it runs without asking each time, in chats, scheduled tasks and its own checks. Its page says what it can reach. No plugin can reach your saved passwords or approve anything for you."}}}}}
+		Blocks: []uisnapshot.Block{{Lines: []string{"Ask in chat to make or change a plugin; you review the exact code first. Once a plugin is on, it runs without asking each time, in chats, scheduled runs and its own checks. Its page says what it can reach. No plugin can reach your saved passwords or approve anything for you."}}}}}
 	if len(installed) == 0 {
 		screen.Panel.Blocks = append(screen.Panel.Blocks, uisnapshot.Block{Lines: []string{"None added yet. Try asking: “make yourself a plugin that shows tomorrow’s weather as a card each evening”."}})
 	}
@@ -365,7 +365,7 @@ func extensionDetail(stateDir string, store extension.Store, access extensionacc
 		if grants.Allows(extensionaccess.Scope{Extension: id, Hash: item.Hash, Tool: name}) {
 			mode = "runs without asking"
 			actions = append(actions, workapp.ControlAction{Label: "Ask before each use of " + tool.Name, Action: "revoke", Args: append(append([]string{}, pin...), name), Review: true,
-				Description: "Chats ask you before each use of this tool, and scheduled tasks stop using it. Switching the plugin off and on again undoes this."})
+				Description: "Chats ask you before each use of this tool, and scheduled runs stop using it. Switching the plugin off and on again undoes this."})
 		}
 		toolLines = append(toolLines, fmt.Sprintf("%s — %s. %s", tool.Name, mode, tool.Description))
 	}

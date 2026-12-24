@@ -333,7 +333,10 @@ export function taskConversations({ request, openChat, openSelection }) {
   function apply() {
     const query = menu.query.toLocaleLowerCase();
     pane.update(tasks.filter(task => task.parent && task.active && (!query || task.title.toLocaleLowerCase().includes(query) || matched.has(task.id))), { connected });
-    pane.trigger.hidden = !connected || !(hasSaved || tasks.some(task => task.parent));
+    const any = hasSaved || tasks.some(task => task.parent);
+    pane.trigger.hidden = !connected || !any;
+    // nothing yet: no search or heading, just one centred line.
+    search.hidden = past.hidden = !any && !menu.query; empty.hidden = !search.hidden; pane.element.querySelector('.task-list').hidden = search.hidden;
     if (!chosen && !searching) past.open = !tasks.some(task => task.parent && task.active);
   }
   const menu = chatMenu({ tasksOnly: true, inactiveOnly: true,
@@ -353,10 +356,11 @@ export function taskConversations({ request, openChat, openSelection }) {
       searching = !!query; matched.clear(); apply();
     },
   });
-  const search = element('label', undefined, 'task-search');
+  const search = element('label', undefined, 'task-search'), empty = element('p', 'No past tasks', 'hint pane-empty');
   search.append(icon('search'), menu.search);
   pane.element.querySelector('.task-list').before(search);
-  past.append(menu.element); pane.element.querySelector('.task-list').after(past);
+  past.append(menu.element); pane.element.querySelector('.task-list').after(past, empty);
+  apply();
   pane.element.addEventListener('toggle', event => {
     if (event.target === pane.element && event.newState === 'open' && connected) void menu.load(context);
   });

@@ -81,7 +81,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
       option.id = "command-result-" + index;
       option.tabIndex = -1;
       option.setAttribute("role", "option");
-      option.append(element("span", item.label), element("small", item.group || "Command"));
+      option.append(element("span", item.label));
       // A chat found by what was said in it shows the passage.
       if (item.snippet) option.append(element("small", item.snippet, "palette-snippet hint"));
       option.addEventListener("click", () => run(index));

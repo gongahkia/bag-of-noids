@@ -26,7 +26,7 @@ import (
 // checker is running, the same checks an update makes (desktop_update.go).
 func factoryResetCommand(args []string, out io.Writer) error {
 	if len(args) != 1 || args[0] != "--yes" {
-		return errors.New("usage: bag-of-noids factory-reset --yes; this permanently deletes all chats, memory, scheduled tasks, connections and settings")
+		return errors.New("usage: bag-of-noids factory-reset --yes; this permanently deletes all chats, memory, scheduled runs, connections and settings")
 	}
 	root, err := state.ResolveDir("")
 	if err != nil {

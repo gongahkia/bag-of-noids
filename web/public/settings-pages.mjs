@@ -88,8 +88,8 @@ export function permissionsPage(panel, run) {
   ], 'Without full access, Noids asks before using a folder that is not listed above.');
 
   const always = one('Always allow scheduling'), ask = one('Ask before schedule changes');
-  const schedule = lines('Scheduled tasks');
-  if (always || ask) settingsSection(root, 'Scheduled tasks', [
+  const schedule = lines('Scheduled runs');
+  if (always || ask) settingsSection(root, 'Scheduled runs', [
     settingsRow({ glyph: 'calendar-days', title: 'Schedule changes', detail: 'Create, edit, pause, resume and cancel saved tasks',
       trail: rowSelect('Schedule changes', [['ask', 'Ask'], ['always', 'Always allow']], ask ? 'always' : 'ask',
         value => run(value === 'always' ? always : ask)) }),
@@ -233,7 +233,7 @@ export function pluginsPage(panel, run) {
 
   const root = page(panel, [tool(back, run)]);
   const toggle = one('Disable') || one('Enable');
-  if (toggle) settingsSection(root, '', [settingsRow({ glyph: 'puzzle', title: 'Use this plugin', detail: toggle.state === 'on' ? 'On in chats and scheduled tasks.' : 'Off everywhere. Its files stay.',
+  if (toggle) settingsSection(root, '', [settingsRow({ glyph: 'puzzle', title: 'Use this plugin', detail: toggle.state === 'on' ? 'On in chats and scheduled runs.' : 'Off everywhere. Its files stay.',
     trail: flip(toggle, 'Use ' + panel.title), label: toggle.label })]);
 
   const settings = new Map();

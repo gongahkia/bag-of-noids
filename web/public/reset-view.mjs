@@ -4,7 +4,7 @@
 // back, forgets what this browser kept, and opens the fresh app.
 import { element } from './text.mjs';
 
-const removed = ['Every chat, attachment and Work result', 'Everything Bag of Noids remembered or learned', 'Scheduled tasks, follow-ups and reminders', 'Connections, extensions and their saved keys',
+const removed = ['Every chat, attachment and Work result', 'Everything Bag of Noids remembered or learned', 'Scheduled runs, follow-ups and reminders', 'Connections, extensions and their saved keys',
   'Saved passwords in the Secure Store', 'Settings, chosen models, voice setup and your noid', 'Paired phones and the browser extension pairing'];
 const kept = 'Codex, Claude Code and other agent tools stay signed in. Files outside Bag of Noids, such as your projects and exported backups, are not touched.';
 

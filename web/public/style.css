@@ -431,7 +431,18 @@ details[open] > summary > .disclosure-icon { rotate: 90deg; }
 @media (prefers-reduced-motion: reduce) { .history, .task-inspector, .task-item > summary > .disclosure-icon { transition: none; } .task-trigger .task-pulse, .task-steps [data-state="running"] .task-check { animation: none; } }
 @media (max-width: 520px) { .top-actions { gap: .1rem; flex-wrap: wrap; justify-content: flex-end; } .task-trigger { font-size: .72rem; } }
 
-.scheduled-pane .task-item > p { margin: .45rem 0; }
+.scheduled-run { width: 100%; display: flex; align-items: center; gap: .8rem; border-bottom: 1px solid var(--line); padding: .7rem 0; min-height: 3.4rem; }
+.scheduled-run:last-child { border-bottom: 0; }
+.scheduled-run .settings-text { gap: .1rem; justify-items: start; overflow-wrap: anywhere; }
+.scheduled-run .settings-text button { padding: 0; text-align: left; font-size: .78rem; }
+.scheduled-run .settings-text .run-name { font-size: .9rem; font-weight: 500; }
+.scheduled-run .run-time { color: var(--muted); }
+.scheduled-run .settings-text button:hover, .scheduled-run .settings-link { text-decoration: underline; }
+.scheduled-run .settings-link { color: var(--accent); font-weight: 500; }
+.run-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pane-empty { display: grid; place-items: center; min-height: 9rem; margin: 0; padding: 0 1rem; text-align: center; text-wrap: balance; }
+.pane-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .55rem; }
+.pane-actions button { border: 1px solid #d6d5d1; border-radius: .45rem; min-height: 2.1rem; padding: .3rem .7rem; color: #37352f; font-size: .75rem; font-weight: 500; }
 .scheduled-pane .issue { font-size: .78rem; color: #9b6858; }
 .composer-progress-card { width: min(var(--measure), 100%); margin-inline: auto; padding: .45rem .8rem; border: 1px solid var(--line); border-bottom: 0; border-radius: .7rem .7rem 0 0; background: var(--paper); }
 .composer-progress-card:not([hidden]) + .composer { border-top-left-radius: 0; border-top-right-radius: 0; }
@@ -1168,12 +1179,12 @@ span:is(.file-edit-target, .file-edit-active):empty::after {
 .settings-text strong { font-size: .9rem; font-weight: 500; }
 .settings-text small, .settings-toggle .hint { font-size: .78rem; color: var(--muted); margin: 0; }
 #detail-body .settings-choice select { width: auto; max-width: 14rem; flex: none; font-size: .82rem; padding: .35rem .5rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--paper); }
-#detail-body input.switch { appearance: none; flex: none; width: 2.5rem; height: 1.45rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #d6d5d1; position: relative; cursor: pointer; transition: background .15s; }
-#detail-body input.switch::before { content: ''; position: absolute; top: .15rem; left: .15rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
-#detail-body input.switch:checked { background: var(--accent); }
-#detail-body input.switch:checked::before { transform: translateX(1.05rem); }
-#detail-body input.switch:disabled { opacity: .5; cursor: default; }
-@media (prefers-reduced-motion: reduce) { #detail-body input.switch, #detail-body input.switch::before { transition: none; } }
+input.switch { appearance: none; flex: none; width: 2.5rem; height: 1.45rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #d6d5d1; position: relative; cursor: pointer; transition: background .15s; }
+input.switch::before { content: ''; position: absolute; top: .15rem; left: .15rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
+input.switch:checked { background: var(--accent); }
+input.switch:checked::before { transform: translateX(1.05rem); }
+input.switch:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { input.switch, input.switch::before { transition: none; } }
 .phone-access { margin-top: 0; }
 .phone-access .phone-steps { margin: 0; padding: .7rem 1rem .7rem 2.2rem; }
 .phone-access .phone-pairing { padding: .7rem 1rem; }

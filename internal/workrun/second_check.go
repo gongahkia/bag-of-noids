@@ -189,7 +189,7 @@ func neverScope(ctx context.Context, kind string, preview any) (scope, label str
 	case fileaccess.Review:
 		return value.Folder, "Use the folder " + value.Folder, value.Folder != ""
 	case scheduleaccess.Review:
-		return "all", "Create or change scheduled tasks", true
+		return "all", "Create or change scheduled runs", true
 	case mcpaccess.Review:
 		return value.Connection.Repository + "\x00" + value.Connection.Server, "Use the MCP server " + value.Connection.Server, value.Connection.Server != ""
 	case ExtensionReview:

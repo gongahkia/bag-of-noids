@@ -196,7 +196,7 @@ func roots(scope string) ([]string, error) {
 	}
 	// Chats and memory: every transcript and everything learned from them,
 	// together, so no earlier copy of a remembered fact is left behind.
-	// Scheduled tasks, snapshots and settings stay.
+	// Scheduled runs, snapshots and settings stay.
 	if scope == "chats" {
 		seen := map[string]bool{}
 		var paths []string
@@ -365,7 +365,7 @@ func (s Store) PreviewDelete(ctx context.Context, scope string) (Plan, error) {
 		p.Notes = append(p.Notes, "Saved facts and source snapshots remain. Goal and job conversation links will be cleared so future work starts a fresh conversation. Retained attachment copies, file versions, file edit drafts and connected request receipts are deleted too; original local files and external exports remain. Deleting receipts does not undo external effects; verify any unconfirmed requests before removing them.")
 	}
 	if scope == "chats" {
-		p.Notes = append(p.Notes, "Every chat, its attachments and Work results, and everything Bag of Noids has remembered or learned from them are deleted together. Scheduled tasks stay and start a fresh conversation next time they run; connections, settings, saved passwords and source snapshots stay. Deleting receipts does not undo external effects.")
+		p.Notes = append(p.Notes, "Every chat, its attachments and Work results, and everything Bag of Noids has remembered or learned from them are deleted together. Scheduled runs stay and start a fresh conversation next time they run; connections, settings, saved passwords and source snapshots stay. Deleting receipts does not undo external effects.")
 	}
 	if scope == "snapshots" {
 		p.Notes = append(p.Notes, "Referenced snapshots are protected. Use all private content to delete snapshots and the retained Work that refers to them.")

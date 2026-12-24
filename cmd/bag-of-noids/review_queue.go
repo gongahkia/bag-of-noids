@@ -35,7 +35,7 @@ func applyReviewQueue(stateDir string, action suggestion.QueueAction) (result su
 		if err == nil {
 			result.Notice = "Proposal rejected."
 			if action.Action == "accept" {
-				result.Notice = "Proposal accepted. Check Scheduled tasks for any activated schedule."
+				result.Notice = "Proposal accepted. Check Scheduled runs for any activated schedule."
 			}
 		}
 	default:

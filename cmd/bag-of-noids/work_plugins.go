@@ -310,7 +310,7 @@ func pluginTools(stateDir string, set extension.Set, root workspace.Root) []work
 }
 
 // pluginChecks runs due plugin checks one round at a time, beside the
-// scheduler, so a slow plugin never holds up scheduled tasks.
+// scheduler, so a slow plugin never holds up scheduled runs.
 type pluginChecks struct{ running sync.Mutex }
 
 func (p *pluginChecks) start(ctx context.Context, stateDir string, now time.Time) {

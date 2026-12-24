@@ -93,7 +93,7 @@ export function alwaysScope(review) {
   if (review.permission) return 'Allow this access to this folder without asking';
   if (review.scheduling) return 'Allow schedule changes without asking';
   if (review.mcp) return 'Allow calls to this MCP server without asking';
-  if (review.extension) return 'Run this tool of this extension version without asking, including in scheduled tasks';
+  if (review.extension) return 'Run this tool of this extension version without asking, including in scheduled runs';
   return review.remember || '';
 }
 

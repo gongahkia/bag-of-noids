@@ -9,7 +9,7 @@ import (
 )
 
 // "Chats and memory" deletes transcripts and what was learned from them
-// together, and keeps scheduled tasks, snapshots and settings.
+// together, and keeps scheduled runs, snapshots and settings.
 func TestChatsScopeDeletesChatsAndMemoryOnly(t *testing.T) {
 	root := t.TempDir()
 	s, err := Open(root)

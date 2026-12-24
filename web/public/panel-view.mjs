@@ -239,6 +239,6 @@ export function panelNodes(panel, deps) {
     : panel.kind === 'search' ? searchPage(panel, activate, (action, rest) => void execute(() => act(action, rest))) : undefined;
   if (layout) nodes.splice(0, nodes.length, layout, ...nodes.slice(controlsFrom));
   else if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
-  const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled tasks' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;
+  const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled runs' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled task' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;
   return { nodes, title, act };
 }

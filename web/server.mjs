@@ -953,7 +953,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       case "scheduled": {
         host.mutable();
         if (!['refresh', 'inspect', 'edit', 'pause', 'resume'].includes(body.action) ||
-            body.action !== 'refresh' && (typeof body.id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(body.id) || typeof body.digest !== 'string' || !/^[a-f0-9]{64}$/.test(body.digest))) throw new RequestError(400, 'Refresh scheduled tasks before choosing an action.');
+            body.action !== 'refresh' && (typeof body.id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(body.id) || typeof body.digest !== 'string' || !/^[a-f0-9]{64}$/.test(body.digest))) throw new RequestError(400, 'Refresh scheduled runs before choosing an action.');
         const owner = host.backend;
         if (body.action === 'refresh' && (owner.state.running || owner.state.dialogue_busy || owner.state.pending_operation)) {
           return { entries: owner.state.checks || [], running: !!owner.state.supervisor_running, issue: owner.state.checks_issue };
@@ -962,7 +962,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
           ...(body.action === 'refresh' ? {} : { id: body.id, digest: body.digest }),
         });
         requireContext(context);
-        if (owner !== host.backend) throw new RequestError(409, 'The conversation changed. Reopen scheduled tasks.');
+        if (owner !== host.backend) throw new RequestError(409, 'The conversation changed. Reopen scheduled runs.');
         if (result.error) throw new RequestError(409, result.error);
         return { entries: owner.state.checks || [], running: !!owner.state.supervisor_running, issue: owner.state.checks_issue };
       }

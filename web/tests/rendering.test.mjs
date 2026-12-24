@@ -692,15 +692,19 @@ test('scheduled task actions use the displayed digest and expose stale errors wi
     return { entries: [task], running: true };
   } });
   pane.update({ entries: [task], running: true }); document.body.replaceChildren(pane.element);
-  [...pane.element.querySelectorAll('button')].find(button => button.textContent === 'Pause').click();
+  const flip = () => pane.element.querySelector('[data-task-id="job-sample"] .switch');
+  assert.equal(flip().checked, true); flip().click();
   await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(flip().checked, true); // a failed change puts the switch back
   assert.deepEqual(calls[0], { action: 'pause', id: task.id, digest: 'original' });
   assert.match(pane.element.querySelector('[role="alert"]').textContent, /Schedule changed/);
   assert.equal(task.enabled, true);
-  pane.element.querySelector('.task-item').open = true;
-  pane.update({ entries: [task, { ...task, id: 'another', title: 'Evening notes' }], running: true });
-  assert.equal(pane.element.querySelector('[data-task-id="job-sample"]').open, true);
-  assert.equal(pane.element.querySelector('[data-task-id="another"]').open, false);
+  pane.update({ entries: [{ ...task, prompt: 'Sum up my day.' }, { ...task, id: 'another', title: 'Evening notes', skill: 'weekly-review', enabled: false }], running: true });
+  assert.match(pane.element.querySelector('[data-task-id="job-sample"]').textContent, /Prompt: “Sum up my day.”/);
+  assert.match(pane.element.querySelector('[data-task-id="another"]').textContent, /Skill: weekly-review/);
+  assert.equal(pane.element.querySelector('[data-task-id="another"] .switch').checked, false);
+  pane.update({ entries: [], running: true });
+  assert.match(pane.element.textContent, /No scheduled runs/);
 });
 
 test('live chat activity can remain collapsed while its status updates', () => {
@@ -1467,19 +1471,19 @@ test('the introduction starts one chat by itself, and Settings opens it again',a
  await view.open();assert.equal(calls.at(-1),'intro_open');
 });
 
-test('scheduled tasks show every task without type filters or manual management links',()=>{
+test('scheduled runs show every task without type filters or manual management links',()=>{
  const pane=scheduledPane({request:async()=>({})});document.body.append(pane.element);
  pane.update({running:false,entries:[{id:'once',kind:'once',title:'A one-time task',timing:'Once tomorrow at 8:00 PM',enabled:true,state:'completed'},{id:'repeat',kind:'recurring',title:'A recurring task',schedule:'0 20 * * *',timing:'At 8:00 PM, every day',enabled:true},{id:'event',kind:'event',title:'An event task',enabled:true}]});
  assert.equal(pane.trigger.hidden,false);assert.equal(pane.trigger.textContent,'');
  assert.doesNotMatch(pane.element.textContent,/0 20 \* \* \*/);assert.match(pane.element.textContent,/Background checks are stopped/);
- assert.equal(pane.element.querySelectorAll('.task-item').length,3);
+ assert.equal(pane.element.querySelectorAll('.scheduled-run').length,3);
  assert.equal(pane.element.querySelector('[aria-label="Task type"]'),null);
  assert.doesNotMatch(pane.element.textContent,/All tasks|Create or manage schedules|Ongoing responsibilities/);
- assert.equal(pane.element.querySelector('[data-task-id="once"]').textContent.includes('Pause'),false);
+ assert.equal(pane.element.querySelector('[data-task-id="once"] .switch'),null);
  pane.update({entries:[],running:false});assert.equal(pane.trigger.hidden,true);pane.element.remove();
 });
 
-test('scheduled tasks show a conditional catch-up and open the reviewed background settings', () => {
+test('scheduled runs show a conditional catch-up and open the reviewed background settings', () => {
   let opened = 0;
   const pane = scheduledPane({ request: async () => ({}), background: () => opened++ });
   document.body.replaceChildren(pane.element);
@@ -1487,7 +1491,7 @@ test('scheduled tasks show a conditional catch-up and open the reviewed backgrou
   pane.update({ running: false, entries: [task] });
   assert.match(pane.element.textContent, /Overdue.*One catch-up run is due when background checks resume/);
   pane.update({ running: false, entries: [{ ...task, catch_up: false, missed: 'skip' }] });
-  assert.match(pane.element.textContent, /Scheduled while offline.*skips runs missed while offline/);
+  assert.match(pane.element.querySelector('.run-time').title, /Skips runs missed while offline/);
   const control = [...pane.element.querySelectorAll('button')].find(button => button.textContent.includes('start at login'));
   // The element may be outside the top layer in this DOM fixture.
   pane.element.hidePopover = () => {};

@@ -215,6 +215,8 @@ type BridgeCheck struct {
 	Outcome     string   `json:"outcome"`
 	Source      string   `json:"source"`
 	WatchURL    string   `json:"watch_url,omitempty"`
+	Prompt      string   `json:"prompt,omitempty"`
+	Skill       string   `json:"skill,omitempty"`
 	Connectors  []string `json:"connectors,omitempty"`
 	Timezone    string   `json:"timezone"`
 	Schedule    string   `json:"schedule"`
@@ -393,6 +395,10 @@ func (m Model) BridgeState() BridgeState {
 		digest, _ := check.Definition.PolicyDigest()
 		state.Checks = append(state.Checks, BridgeCheck{Kind: check.Definition.ScheduleKind(), Timing: check.Definition.Timing(), Late: check.DueNow && check.NextDue.Before(time.Now().Truncate(time.Minute)), ID: check.ID, Digest: digest, GoalID: check.GoalID, Title: singleLine(check.Title), Outcome: check.Outcome, Health: check.HealthLine(), State: check.State, Tone: checkTone(check.State), Source: check.Definition.SourcePath, WatchURL: check.Definition.WatchURL, Connectors: append([]string(nil), check.Definition.ConnectorIDs...), Timezone: check.Definition.Timezone, Schedule: check.Definition.Schedule, NextDue: bridgeCheckTime(check.NextDue), LastSuccess: bridgeCheckTime(check.LastSuccess), NextAction: check.NextAction, Issue: check.Issue, EndsAt: bridgeCheckTime(check.Definition.EndsAt), Enabled: check.Enabled, Editable: check.Definition.GoalWatch || m.config.Controls != nil})
 		row := &state.Checks[len(state.Checks)-1]
+		row.Prompt = singleLine(check.Definition.Objective)
+		if check.Definition.Routine != nil {
+			row.Skill = check.Definition.Routine.Name
+		}
 		row.OfflineSlot, row.Missed, row.CatchUp = bridgeCheckTime(check.OfflineSlot), check.Definition.Missed, check.CatchUp
 		if m.conversation != "" && check.Definition.OriginConversationID == m.conversation {
 			state.ChatChecks = append(state.ChatChecks, BridgeChatCheck{ID: check.ID, Title: singleLine(check.Title), State: check.State, Issue: check.Issue, NextAction: check.NextAction, LastSuccess: bridgeCheckTime(check.LastSuccess), NextDue: bridgeCheckTime(check.NextDue), GapFrom: bridgeCheckTime(check.CoverageGap.From), GapTo: bridgeCheckTime(check.CoverageGap.To), Unsuccessful: check.Unsuccessful, Quiet: bridgeQuietChecks(m.chatQuiet[check.ID])})

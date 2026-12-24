@@ -439,7 +439,7 @@ func (c appController) prepareSchedule(ctx context.Context, change workrun.AppCh
 				return map[string]any{"saved": true, "task": projectSchedule(check, true), "supervisor_running": online}, nil
 			}
 		}
-		return map[string]any{"saved": true, "id": saved.ID, "note": "Saved; refresh Scheduled tasks for its current state."}, nil
+		return map[string]any{"saved": true, "id": saved.ID, "note": "Saved; refresh Scheduled runs for its current state."}, nil
 	}
 	return c.withSchedulingPermission(workrun.AppMutation{Review: next.Reminder || accessChanged || v.Trigger != nil, Summary: "Schedule " + v.Action + ": " + next.Name, Apply: apply}, scheduleaccess.Review{Action: v.Action, Title: next.Name, Lines: lines})
 }

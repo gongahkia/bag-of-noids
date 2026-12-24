@@ -136,7 +136,7 @@ func configuredWorkService(provider, modelName, stateDir string, request *workru
 	}
 	// Scheduled and other background runs get only the extension tools the
 	// user always allowed; foreground chat reviews the rest per call.
-	// The app's own plugins join chats and scheduled tasks only, so other
+	// The app's own plugins join chats and scheduled runs only, so other
 	// runs keep their room in small context windows.
 	if instructions, builtin, tools := chatExtensions(stateDir, settings, request.ForegroundApp || request.ScheduledJobID != ""); tools != nil && !forLaptop {
 		request.ExtensionTools = tools

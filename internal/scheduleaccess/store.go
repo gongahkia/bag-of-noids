@@ -1,4 +1,4 @@
-// Package scheduleaccess owns permission to manage scheduled tasks. It never
+// Package scheduleaccess owns permission to manage scheduled runs. It never
 // grants the tools, account access or external effects of a scheduled run.
 package scheduleaccess
 
