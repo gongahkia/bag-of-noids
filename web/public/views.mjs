@@ -226,6 +226,7 @@ export function settingsView({ state = {}, scheduled = {}, navigate, backend, re
       ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
       ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
       ['Friends’ bags', 'message-circle', 'Let your bag talk to the bags of people you know.', () => backend('/basket')],
+      ['Your laptops', 'smartphone', 'Ask on one laptop and have another of yours do it.', () => backend('/laptops')],
       ['Plugins', 'puzzle', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
     ]],
     ['Access on this device', [

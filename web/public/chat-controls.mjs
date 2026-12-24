@@ -17,6 +17,7 @@ const pages = new Map([
   ['plugins', ['Plugins', '/extensions']],
   ['noids', ['Noids', '/noids']],
   ['friends’ bags', ['Friends’ bags', '/basket']],
+  ['your laptops', ['Your laptops', '/laptops']],
   ['web search', ['Web search', '/search']],
   ['browser access', ['Browser access', '/browser']],
   ['computer access', ['Computer access', '/computer']],

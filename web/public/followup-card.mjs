@@ -29,11 +29,13 @@ export function followupView(item, { ask, act, drop, correct, basket } = {}) {
         { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
       ] };
   }
-  // Something from a friend's bag is answered on its page, or in the chat.
-  if (item.kind === 'basket') {
+  // Something from a friend's bag, or one of the person's own laptops, is
+  // answered on its page.
+  if (item.kind === 'basket' || item.kind === 'laptops') {
+    const open = item.kind === 'basket' ? 'Open basket' : 'Open laptops';
     return { kind: item.kind, eyebrow: item.section, title: item.title, body: item.body || item.detail, image: item.image,
       actions: [
-        { label: 'Open basket', ariaLabel: 'Open basket: ' + item.title, onClick: () => basket?.(item) },
+        { label: open, ariaLabel: open + ': ' + item.title, onClick: () => basket?.(item) },
         { label: 'Dismiss', tone: 'quiet', ariaLabel: 'Dismiss ' + item.title, onClick: () => drop?.(item) },
       ] };
   }

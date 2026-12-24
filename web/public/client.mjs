@@ -1451,7 +1451,7 @@ function renderFollowups() {
     },
     basket: item => {
       void call({ op: 'followups-acted', id: item.id, context: snapshot.context }).catch(() => {});
-      void execute(() => backendRoute('/basket'));
+      void execute(() => backendRoute(item.kind === 'laptops' ? '/laptops' : '/basket'));
     },
     dismiss: ids => void execute(() => call({ op: 'followups-dismiss', ids, context: snapshot.context })),
     drop: item => void execute(() => call({ op: 'followups-drop', id: item.id, context: snapshot.context })),

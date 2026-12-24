@@ -38,7 +38,7 @@ export function updateCard(update, { rate, openEvidence } = {}) {
   article.classList.add('update-card');
   article.dataset.messageId = 'update:' + update.id;
   article.prepend(element('h3', update.title));
-  if (unfinished.includes(update.status)) article.append(element('p', 'This check did not finish. It does not confirm that nothing changed.', 'hint'));
+  if (update.job_id && unfinished.includes(update.status)) article.append(element('p', 'This check did not finish. It does not confirm that nothing changed.', 'hint'));
   if (update.next_step) {
     const next = element('p', undefined, 'update-next');
     next.append(element('strong', 'Next step: '), document.createTextNode(update.next_step));

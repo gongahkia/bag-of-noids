@@ -159,7 +159,7 @@ const headers = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
-const routes = new Set(["/routines", "/extensions", "/basket", "/noids", "/bag-of-noids", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
+const routes = new Set(["/routines", "/extensions", "/basket", "/laptops", "/noids", "/bag-of-noids", "/chat", "/new", "/conversations", "/settings", "/browser", "/computer", "/permissions", "/connections", "/followup", "/goals", "/inbox", "/overview", "/usage", "/recovery", "/memory", "/learnings", "/model", "/data", "/data plan chats", "/search"]);
 const frames = new Set(["conversation", "composer", "panel", "task_plan", "sources", "dialogue_page", "queue", "update", "check"]);
 // Inline update and quiet-check feedback only; other check controls stay in their panels.
 const browserCheckActions = new Set(["quiet_review"]);
@@ -428,7 +428,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   let basketNews;
   const basketTimer = setInterval(async () => {
     if (closing || !host.backendStateRoot) return;
-    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json', 'jobs/definitions'].map(name =>
+    const times = await Promise.all(['basket/basket.json', 'basket-questions/questions.json', 'laptops/laptops.json', 'laptop-tasks/tasks.json', 'jobs/definitions'].map(name =>
       stat(join(host.backendStateRoot, dataFolder(host.backendStateRoot), name)).then(file => file.mtimeMs, () => 0)));
     const news = times.join();
     if (basketNews !== undefined && news !== basketNews) void raised.refresh(true);

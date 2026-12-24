@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 const { window } = new JSDOM('');
 globalThis.document = window.document; globalThis.window = window;
 const result = await build({
-  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
+  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
   bundle: true, write: false, platform: 'browser', format: 'esm',
   plugins: [{ name: 'icons', setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/render-deps\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../render-deps.mjs', import.meta.url)) }));
     builder.onResolve({ filter: /^\/vendor\/icons-entry\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../icons-entry.mjs', import.meta.url)) }));
   } }],
 });
-const { permissionsPage, browserPage, pluginsPage, noidsPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const { permissionsPage, browserPage, pluginsPage, noidsPage, laptopsPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 
 const headings = root => [...root.querySelectorAll('h3')].map(node => node.textContent);
 const byText = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text || node.getAttribute('aria-label') === text);
@@ -174,4 +174,34 @@ test('A built-in feature shows what it says, with undo and a way back', () => {
   assert.match(page.textContent, /How replies read · changed/);
   page.querySelector('[data-label="How replies read"]').click(); byText(page, 'Undo last change').click(); byText(page, 'Back to original').click();
   assert.deepEqual(ran, ['How replies read', 'Undo last change', 'Back to original']);
+});
+
+test('Your laptops shows the check number, shared folders and tasks, and one laptop\'s rule', () => {
+  const ran = [];
+  const run = row => ran.push(row.label);
+  const root = laptopsPage({ kind: 'laptops', title: 'Your laptops', subtitle: 'Ask on one laptop.', blocks: [
+    { title: 'About', lines: ['Only shared folders.'] }, { title: 'Pairing code', lines: ['laptop1.fixture'] }, { title: 'Old task', lines: ['Done · Work'] },
+  ], rows: [
+    { label: 'Pair Work', group: 'Wants to pair', identity: 'w', detail: 'Only if Work shows 123 456.' }, { label: 'Refuse Work', group: 'Wants to pair', identity: 'w' },
+    { label: 'Do Sum up', group: 'Waiting for your yes', identity: 't', detail: 'From Home.' }, { label: 'Decline Sum up', group: 'Waiting for your yes', identity: 't' },
+    { label: 'Studio', group: 'Paired', identity: 's', detail: 'Shares Reports' },
+    { label: 'Stop sharing Notes', group: 'Folders shared from this laptop', identity: 'Notes', detail: '/fixture/notes' },
+    { label: 'Save sum.csv', group: 'Tasks you gave away', identity: 'g', detail: 'Done · Studio' },
+    { label: 'Pair a laptop' }, { label: 'Use a pairing code' }, { label: 'Share a folder' }, { label: 'Refresh' },
+  ] }, run);
+  assert.deepEqual(headings(root), ['Pairing code', 'Wants to pair', 'Waiting for your yes', 'Paired', 'Folders shared from this laptop', 'Tasks you gave away']);
+  for (const text of ['laptop1.fixture', '123 456', 'Shares Reports', '/fixture/notes', 'Old task', 'sum.csv']) assert.ok(root.textContent.includes(text), text);
+  for (const label of ['Pair Work', 'Refuse Work', 'Do Sum up', 'Decline Sum up', 'Studio', 'Stop sharing Notes', 'Save sum.csv', 'Share a folder']) (byText(root, label) || root.querySelector(`[data-label="${label}"]`)).click();
+  assert.deepEqual(ran, ['Pair Work', 'Refuse Work', 'Do Sum up', 'Decline Sum up', 'Studio', 'Stop sharing Notes', 'Save sum.csv', 'Share a folder']);
+
+  ran.length = 0;
+  const one = laptopsPage({ kind: 'laptops', title: 'Studio', blocks: [{ title: 'Folders it shares', lines: ['Reports'] }], rows: [
+    { label: 'All laptops' }, { label: 'Tasks from Studio: Do them', group: 'Tasks', state: 'chosen' }, { label: 'Tasks from Studio: Never', group: 'Tasks' }, { label: 'Remove laptop' },
+  ] }, run);
+  const select = one.querySelector('select');
+  assert.deepEqual([...select.options].map(option => option.textContent), ['Do them', 'Never']);
+  select.value = select.options[1].value;
+  select.dispatchEvent(new window.Event('change'));
+  byText(one, 'Remove laptop').click();
+  assert.deepEqual(ran, ['Tasks from Studio: Never', 'Remove laptop']);
 });
