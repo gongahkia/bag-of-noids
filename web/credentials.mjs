@@ -11,6 +11,7 @@
 // module only through `signInFor`, which the browser link hands straight to
 // the extension's page code on the exact saved site, over HTTPS, after the
 // person approved that sign-in.
+import { testSecrets } from './test-secrets.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -100,7 +101,8 @@ function directory(root) {
 }
 
 function backendFor(env) {
-  if (env.NOIDS_TEST_SECRETS_DIR) return directory(join(env.NOIDS_TEST_SECRETS_DIR, 'passwords'));
+  const pretend = testSecrets(env);
+  if (pretend) return directory(join(pretend, 'passwords'));
   if (process.platform !== 'darwin') {
     const unavailable = async () => fail('Saving passwords needs the macOS Keychain.', 409);
     return { get: async () => null, set: unavailable, remove: async () => {} };

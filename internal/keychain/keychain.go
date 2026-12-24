@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"testing"
 )
 
 // Backend stores one secret string per name.
@@ -38,7 +40,27 @@ func check(name, value string, setting bool) error {
 type system struct{}
 
 // System is the macOS Keychain.
-func System() Backend { return system{} }
+// System is the real Keychain, or a stand-in inside a test.
+func System() Backend {
+	if underTest() {
+		return Directory(standIn())
+	}
+	return system{}
+}
+
+// underTest is true in a Go test and in anything a Node test starts. Neither
+// may reach the person's own Keychain, even when a test forgets to say where
+// its secrets go.
+func underTest() bool { return testing.Testing() || os.Getenv("NODE_TEST_CONTEXT") != "" }
+
+// standIn is an empty folder of this process's own.
+var standIn = sync.OnceValue(func() string {
+	root, err := os.MkdirTemp("", "noids-test-secrets-")
+	if err != nil {
+		panic(err)
+	}
+	return root
+})
 
 func quote(value string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(value, `\`, `\\`), `"`, `\"`) + `"`
@@ -123,6 +145,9 @@ func (d directory) Delete(name string) error {
 func ForProcess() Backend {
 	if root := os.Getenv("NOIDS_TEST_SECRETS_DIR"); root != "" {
 		return Directory(root)
+	}
+	if underTest() {
+		return System()
 	}
 	if _, err := os.Stat("/usr/bin/security"); err == nil {
 		return System()

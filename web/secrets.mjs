@@ -3,6 +3,7 @@
 // "hot-cross-buns". Writes go to `security -i` on stdin, so a secret never
 // appears in a process list, a log or a file. Tests pass a directory instead
 // (NOIDS_TEST_SECRETS_DIR) and never touch the real Keychain.
+import { testSecrets } from './test-secrets.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -54,7 +55,8 @@ function directory(root) {
 }
 
 export function secretStore(env = process.env) {
-  if (env.NOIDS_TEST_SECRETS_DIR) return directory(env.NOIDS_TEST_SECRETS_DIR);
+  const pretend = testSecrets(env);
+  if (pretend) return directory(pretend);
   if (process.platform !== 'darwin') {
     const unavailable = async () => { throw new Error('Saving keys needs the macOS Keychain.'); };
     return { get: async () => null, set: unavailable, remove: async () => {} };

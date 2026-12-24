@@ -47,6 +47,10 @@ func pairedLaptops(t *testing.T) twoLaptops {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(os.Getenv("HOME"), ".config"))
 	p := twoLaptops{t: t, mail: &basket.Memory{}, homeState: t.TempDir(), workState: t.TempDir()}
+	// A round the app starts by itself reaches no real relay, and ends before
+	// its folder goes.
+	t.Setenv("BAG_OF_NOIDS_BASKET_RELAYS", "ws://127.0.0.1:9")
+	t.Cleanup(func() { laptopMail.mu.Lock(); laptopMail.mu.Unlock() }) //nolint:staticcheck
 	var err error
 	p.home, err = basket.OpenLaptops(p.homeState, keychain.Directory(t.TempDir()))
 	must(err)

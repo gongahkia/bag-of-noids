@@ -11,6 +11,7 @@
 // the default workspace). Sign-ins of Codex, Claude Code and other agent tools
 // live in their own folders and stay. Tests use NOIDS_TEST_SECRETS_DIR and never
 // touch the real Keychain.
+import { testSecrets } from './test-secrets.mjs';
 import { dataFolder } from '../app-host/src/names.mjs';
 import { execFile } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
@@ -62,9 +63,10 @@ export async function factoryReset({ binary, workspace, userData, env = process.
   if (resolve(uploadsRoot) !== resolve(backendRoot)) {
     for (const name of ['uploads', 'files']) await rm(join(uploadsRoot, dataFolder(uploadsRoot), name), { recursive: true, force: true });
   }
-  if (env.NOIDS_TEST_SECRETS_DIR) {
-    await clearFiles(env.NOIDS_TEST_SECRETS_DIR);
-    await clearFiles(join(env.NOIDS_TEST_SECRETS_DIR, 'passwords'));
+  const pretend = testSecrets(env);
+  if (pretend) {
+    await clearFiles(pretend);
+    await clearFiles(join(pretend, 'passwords'));
   } else if (platform === 'darwin') {
     for (const service of services) await clearKeychain(service);
   }

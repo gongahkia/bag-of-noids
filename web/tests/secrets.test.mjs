@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { secretStore } from '../secrets.mjs';
@@ -16,4 +16,12 @@ test('secrets in tests go to a private folder, never the Keychain', async t => {
   await assert.rejects(store.set('../escape', 'x'), /secret name/);
   await store.remove('elevenlabs');
   assert.equal(await store.get('elevenlabs'), null);
+});
+
+test('a test that names no folder still never reaches the real Keychain', async () => {
+  const { testSecrets } = await import('../test-secrets.mjs');
+  assert.match(testSecrets({}), /noids-test-secrets-/);
+  const store = secretStore({});
+  await store.set('example', 'value');
+  assert.equal(await readFile(join(testSecrets({}), 'example'), 'utf8'), 'value');
 });
