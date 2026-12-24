@@ -1,7 +1,7 @@
 import { element, copyTextButton } from './text.mjs';
 import { icon } from './icons.mjs';
 import { brandIcon, modelSource } from './brands.mjs';
-import { settingsRow, settingsSection, statusDot, ago } from './settings-list.mjs';
+import { settingsRow, settingsSection, rowSelect, statusDot, ago } from './settings-list.mjs';
 
 // One settings row with a switch: the label names the setting and the hint
 // below it says what it does now.
@@ -31,7 +31,7 @@ function backgroundToggle(request) {
       : value.supported === false ? 'Not available on this system.'
       : value.installed ? (value.service ? 'Running in the background while you are signed in. Closing this window keeps it available.'
         : 'Starts at sign-in. It takes over after you close the window you started now.')
-      : 'Off. Bag of Noids stops when you close the window you started it from, and scheduled work waits.';
+      : 'Off. Scheduled runs wait while Bag of Noids is closed.';
   };
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
   input.addEventListener('change', () => {
@@ -49,12 +49,24 @@ function suggestToggle(request) {
   return box;
 }
 
+// Requests a day across everything on this computer. Saved as it changes.
+function dailyLimitRow(request) {
+  const row = settingsRow({ glyph: 'chart-no-axes-combined', title: 'Daily limit', detail: 'Stops new requests for the day once it is reached.' }), hint = row.querySelector('small');
+  const show = ({ requests }) => {
+    const amounts = [...new Set([0, 100, 250, 500, 1000, requests])].sort((a, b) => a - b);
+    row.querySelector('select')?.remove();
+    row.append(rowSelect('Daily limit', amounts.map(value => [String(value), value ? value.toLocaleString() + ' requests' : 'No limit']), String(requests), value => request({ requests: Number(value) }).then(show, failed)));
+  };
+  const failed = error => { hint.textContent = error.message; };
+  request({}).then(show, failed); return row;
+}
+
 function notificationToggle(request) {
   const { box, input, hint } = toggleRow('desktop-notifications', 'Notifications');
   const show = value => {
     input.checked = !!value.enabled; input.disabled = value.supported === false;
     hint.textContent = value.supported === false ? 'Not available on this system.' : value.enabled
-      ? 'Shows a system notification when a task finishes with no window open, when an action needs your review, and for scheduled results. Takes effect in chats you open next.'
+      ? 'Tells you when something finishes or needs you while this window is closed. Starts with the next chat you open.'
       : 'Off. Results wait in the app until you open it.';
   };
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
@@ -207,7 +219,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, suggestReplies }) {
+export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, suggestReplies, dailyLimit }) {
   const root = element('section', undefined, 'settings-view');
   const group = title => {
     if (title) root.append(element('h3', title));
@@ -227,7 +239,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
       ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
       ['Noids', 'users', 'Agents with a job and a look of their own.', () => backend('/noids')],
       ['Your details & time zone', 'message-circle', 'Look over what I know about you, in the chat.', () => navigate('/introduction')],
-      ['Voice', 'mic', 'Speak to Bag of Noids and hear replies: transcription and voice models.', () => navigate('/voice')],
+      ['Voice', 'mic', 'Talk to your noid and hear it reply.', () => navigate('/voice')],
       ['Memory & privacy settings', 'brain', 'What it learns from chats, and how it finds things again.', () => backend('/memory')],
       ['Skills', 'book-open', 'Saved steps for doing one job your way.', () => backend('/routines')],
       ['Scheduled runs', 'calendar-days', 'Prompts and skills that run at a set time.', () => navigate('/scheduled')],
@@ -240,22 +252,21 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
       ['Plugins', 'puzzle', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
     ]],
     ['Access on this device', [
-      ['Permissions', 'eye', 'Live filesystem access, saved folders, and app capabilities.', () => backend('/permissions')],
-      ['Browser access', 'globe', 'Choose a private browser, allowed sites, and tabs for a task.', () => backend('/browser')],
+      ['Permissions', 'eye', 'What your noid may do without asking.', () => backend('/permissions')],
+      ['Browser access', 'globe', 'The browsers, tabs and sites it can use.', () => backend('/browser')],
       // Laptop only: saved passwords stay in this Mac's Keychain (secure-store.mjs).
-      ...(secureStore ? [['Secure Store', 'shield-check', 'Passwords browser tasks can use to sign in, kept in this Mac’s Keychain.', secureStore]] : []),
-      ['Computer access', 'cpu', 'Share an app for one task and pause for private takeover.', () => backend('/computer')],
+      ...(secureStore ? [['Secure Store', 'shield-check', 'Passwords your noid can use to sign in.', secureStore]] : []),
       ...(phoneAccess ? [['Devices', 'smartphone', 'This computer, and the phones and browsers paired with it.', () => navigate('/devices')]] : []),
     ]],
     ['Data', [
-      ['Usage & limits', 'chart-no-axes-combined', 'Provider usage and shared request limits.', () => backend('/usage')],
-      ['Data & backups', 'folder-search', 'Retained data, exports, and restore reviews.', () => backend('/data')],
-      ['Recovery', 'rotate-ccw', 'Review interrupted work and setup that needs attention.', () => backend('/recovery')],
+      ['Usage', 'chart-no-axes-combined', 'How much your chat models have been asked.', () => backend('/usage')],
+      ['Data & backups', 'folder-search', 'Back up, restore, and choose how long things are kept.', () => backend('/data')],
     ]],
   ];
   for (const [name, links] of groups) {
     const box = group(name);
     for (const link of links) box.append(action(...link));
+    if (name === 'Data' && dailyLimit) box.append(dailyLimitRow(dailyLimit));
   }
   if (backgroundService || desktopNotifications || phoneNotifications) {
     const box = group('This device');
@@ -263,7 +274,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
     if (backgroundService) {
       // A local text file of recent logs and app status, for the person to read first.
       const save = element('a', undefined, 'view-link'); save.href = '/api/diagnostics'; save.download = '';
-      const text = element('span'); text.append(element('strong', 'Save diagnostics'), element('small', 'Recent logs and app status as a text file on this computer. Common token formats are masked; read it before sharing.'));
+      const text = element('span'); text.append(element('strong', 'Save diagnostics'), element('small', 'A text file to send when something goes wrong. Read it before you share it.'));
       save.append(icon('download'), text); box.append(save);
     }
     if (desktopNotifications) box.append(notificationToggle(desktopNotifications));
@@ -274,9 +285,9 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
     if (suggestReplies) box.append(suggestToggle(suggestReplies));
     const row = element('label', undefined, 'settings-toggle settings-choice');
     const text = element('span', undefined, 'settings-text');
-    text.append(element('strong', 'Quick acknowledgements'), element('small', 'Show confirmed conversational acknowledgements as small emoji beside your message. This only changes display in this browser; it never approves work or asks the model for reactions.', 'hint'));
-    const select = element('select'); select.setAttribute('aria-label', 'Quick acknowledgements');
-    for (const [value, text] of [['off', 'Off · keep text replies'], ['subtle', 'Subtle'], ['expressive', 'Expressive · include greetings']]) {
+    text.append(element('strong', 'Reactions'), element('small', 'Small noid reactions on your messages. Only changes this browser.', 'hint'));
+    const select = element('select', undefined, 'settings-select'); select.setAttribute('aria-label', 'Reactions');
+    for (const [value, text] of [['off', 'Off'], ['subtle', 'Subtle'], ['expressive', 'Expressive']]) {
       const option = element('option', text); option.value = value; select.append(option);
     }
     select.value = reactionMode; select.addEventListener('change', () => setReactionMode(select.value));

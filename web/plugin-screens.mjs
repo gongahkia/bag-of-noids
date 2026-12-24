@@ -17,6 +17,9 @@ export const aboutYou = (host, have) => command(host, ['about-you'], have, 'No s
 // The composer's suggested next message and its Settings switch (suggest_reply.go).
 export const suggestReply = (host, args, turns) => command(host, ['suggest-reply', ...args], turns && { turns }, 'No suggestion this time.');
 
+// Settings › Daily limit: reads it, or saves a new one (usage daily).
+export const dailyLimit = (host, requests) => command(host, ['usage', 'daily', ...(requests === undefined ? [] : [String(requests)])], undefined, 'The daily limit could not be changed.');
+
 function command(host, args, input, silent) {
   return new Promise((resolve, reject) => {
     const child = spawn(host.binary, args, { cwd: host.workspace,

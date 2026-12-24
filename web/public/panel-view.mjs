@@ -5,9 +5,9 @@ import { element } from './text.mjs';
 import { icon } from './icons.mjs';
 import { brandIcon } from './brands.mjs';
 import { panelField } from './fields.mjs';
-import { usageView, usageLimits } from './usage.mjs';
+import { usageView } from './usage.mjs';
 import { memorySyncView } from './memory-sync.mjs';
-import { permissionsPage, browserPage, pluginsPage, basketPage, laptopsPage, noidsPage, skillsPage, memorySettingsPage, searchPage } from './settings-pages.mjs';
+import { permissionsPage, browserPage, dataPage, deleteChatsPage, keepReviewPage, pluginsPage, basketPage, laptopsPage, noidsPage, skillsPage, memorySettingsPage, searchPage } from './settings-pages.mjs';
 
 function button(label, action, className = "quiet") {
   const node = element("button", label, className);
@@ -204,17 +204,14 @@ export function panelNodes(panel, deps) {
   for (const link of panel.links || []) if (/^https?:\/\//.test(link.url)) {
     const node = element('a', link.label); node.href = link.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; nodes.push(node);
   }
-  if (customUsage) {
-    const controls = element('details', undefined, 'usage-controls');
-    controls.append(element('summary', 'Limits & controls'), usageLimits(panel.usage), ...nodes.splice(controlStart));
-    controls.append(element('p', 'Limits are shared across this computer and reset at midnight UTC (' + new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + ' your time). Token counts include estimates until reported. They are admission limits, not a billing ceiling.', 'hint'));
-    nodes.push(controls);
-  }
   if (!nodes.length) nodes.push(element('p', 'This view has no items yet.', 'hint'));
   // Permissions and Browser have their own grouped layouts; anything else the
   // page holds (such as advanced controls) follows them.
   const activate = item => void execute(() => act('activate', { row: item.index }));
-  const layout = panel.kind === 'permissions' ? permissionsPage(panel, activate)
+  const layout = customUsage ? nodes[0] : panel.kind === 'data' && panel.title === 'Data & backups' ? dataPage(panel, activate)
+    : panel.kind === 'keep-review' ? keepReviewPage(panel, activate)
+    : panel.kind === 'delete-chats' ? deleteChatsPage(panel, activate)
+    : panel.kind === 'permissions' ? permissionsPage(panel, activate)
     : panel.kind === 'browser' && panel.title === 'Browser' ? browserPage(panel, activate, sharing)
     : panel.kind === 'extensions' ? pluginsPage(panel, activate, { say, compose })
     : panel.kind === 'skills' ? skillsPage(panel, activate, { say, compose })
@@ -223,7 +220,7 @@ export function panelNodes(panel, deps) {
     : panel.kind === 'laptops' ? laptopsPage(panel, activate)
     : panel.kind === 'noids' ? noidsPage(panel, activate, { say, compose })
     : panel.kind === 'search' ? searchPage(panel, activate, (action, rest) => void execute(() => act(action, rest))) : undefined;
-  if (layout) nodes.splice(0, nodes.length, layout, ...(panel.kind === 'memory' ? [] : nodes.slice(controlsFrom)));
+  if (layout) nodes.splice(0, nodes.length, layout, ...(customUsage || panel.kind === 'memory' ? [] : nodes.slice(controlsFrom)));
   else if (settingsPanels.has(panel.kind)) nodes.splice(0, nodes.length, settingsPanel(nodes, panel));
   const title = customUsage ? 'Usage' : panel.title === 'Follow-up checks' ? 'Scheduled runs' : panel.title === 'Set up a follow-up check' ? 'Set up a scheduled run' : panel.title === 'Following' ? 'Ongoing responsibilities' : panel.title;
   return { nodes, title, act };

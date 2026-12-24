@@ -936,7 +936,7 @@ async function navigate(route) {
         backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
         phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => void execute(() => navigate('/secure-store')),
         factoryReset: () => void execute(() => navigate('/factory-reset')) } : { phoneNotifications: true }),
-      suggestReplies: body => call({ op: 'suggest-replies', ...body }),
+      suggestReplies: body => call({ op: 'suggest-replies', ...body }), dailyLimit: body => call({ op: 'daily-limit', ...body }),
       navigate: route => void execute(() => navigate(route)), backend: route => void execute(() => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
     return;
   }

@@ -49,8 +49,7 @@ export function secureStoreView({ request }) {
       row.addEventListener('click', () => void act(async () => showForm(await request({ action: 'details', id: item.id }))));
       rows.append(row);
     }
-    if (!list.length) rows.append(element('p', 'No saved passwords yet.', 'secure-store-empty'));
-    root.replaceChildren(head, element('h3', 'Passwords'), rows, element('p', about, 'hint'), status);
+    root.replaceChildren(head, list.length ? rows : element('p', 'No saved passwords yet.', 'secure-store-empty'), status);
   }
 
   // A new sign-in, or the details of a saved one (its full username, never its password).

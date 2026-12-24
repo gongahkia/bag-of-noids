@@ -1115,16 +1115,21 @@ test('composer steps disclose public facts and preserve expansion while outcomes
   assert.match(row.textContent, /5s/); assert.equal(progress.element.querySelector('.progress-details'), null);
 });
 
-test('usage dashboard renders real series, provider logos, empty states and uncapped limits', () => {
-  const value = { day: '2026-11-23', requests: 4, tokens: 1200, active_requests: 1, failed_requests: 0, estimated_requests: 1, history: [{ day:'2026-11-22', requests:0, tokens:0 }, { day:'2026-11-23', requests:4, tokens:1200 }], providers:[{ name:'openai/gpt-5-mini', requests:4, tokens:1200 }], categories:[{name:'chat',requests:3},{name:'routing',requests:1}] };
-  const view = usageView(value); document.body.replaceChildren(view);
-  assert.equal(view.querySelectorAll('.usage-day').length, 2); assert.match(view.textContent,/gpt-5-mini/);
-  assert.equal(view.querySelector('.brand-logo').getAttribute('src'), '/brands/openai.png');
-  assert.match(view.querySelector('.usage-metric').textContent,/4/);
-  [...view.querySelectorAll('button')].find(button=>button.textContent==='Tokens').click();
-  assert.equal(view.querySelector('.usage-chart').getAttribute('aria-label').includes('tokens'), true);
-  assert.equal(view.querySelectorAll('table td').length,6); assert.match(usageLimits(value).textContent,/Uncapped/);
-  const empty=usageView({...value,requests:0,tokens:0,history:[],providers:[],categories:[]}); assert.match(empty.textContent,/No requests recorded/); assert.equal(empty.querySelectorAll('.usage-provider').length,0);
+test('Usage follows the chosen period, with provider logos and quiet empty periods', () => {
+  const day = (date, requests, extra = {}) => ({ day: date, requests, tokens: requests * 300, failed: 1, hour_requests: Array.from({ length: 24 }, (_, hour) => hour === 9 ? requests : 0), hour_tokens: Array(24).fill(0), providers: [{ name: 'openai/gpt-5-mini', requests, tokens: requests * 300 }], categories: { chat: requests }, ...extra });
+  const value = { today: '2026-11-23', days: [day('2026-10-05', 7), day('2026-11-15', 2), day('2026-11-22', 3), day('2026-11-23', 4)] };
+  const view = usageView(value, { period: 'week', back: 0, metric: 'requests' }); document.body.replaceChildren(view);
+  const press = name => [...view.querySelectorAll('button')].find(button => (button.getAttribute('aria-label') || button.textContent) === name).click();
+  const totals = () => [...view.querySelectorAll('.usage-metric strong')].map(node => node.textContent);
+  assert.deepEqual(totals(), ['7', '2.1K', '2']); assert.equal(view.querySelectorAll('tbody tr, table tr').length, 8);
+  assert.equal(view.querySelector('.brand-logo').getAttribute('src'), '/brands/openai.png'); assert.match(view.textContent, /gpt-5-mini7 requests/);
+  assert.equal(view.querySelector('[aria-label="Later"]').disabled, true);
+  press('Earlier'); assert.equal(totals()[0], '2'); assert.equal(view.querySelector('[aria-label="Later"]').disabled, false);
+  press('Tokens'); assert.match(view.querySelector('.usage-chart').getAttribute('aria-label'), /^Tokens by day/);
+  press('Last month'); assert.equal(totals()[0], '7'); assert.match(view.querySelector('.usage-step').textContent, /October/);
+  assert.equal(view.querySelector('[aria-label="Earlier"]').disabled, true, 'nothing was recorded before this');
+  press('Today'); press('Earlier'); press('Earlier'); assert.equal(totals()[0], '0'); assert.match(view.textContent, /Nothing in this period/);
+  assert.doesNotMatch(view.textContent, /limit/i);
 });
 
 

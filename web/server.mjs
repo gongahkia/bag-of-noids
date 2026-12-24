@@ -15,7 +15,7 @@ import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summar
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
 import { lastExchange } from "./public/transcript.mjs";
-import { drawNoid, drawOldNoids, pluginScreens, suggestReply, aboutYou } from "./plugin-screens.mjs";
+import { drawNoid, drawOldNoids, pluginScreens, suggestReply, aboutYou, dailyLimit } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -721,6 +721,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     if (op === "suggest-replies") {
       if (!["status", "on", "off"].includes(body.action)) throw new RequestError(400, "Choose whether to suggest the next message.");
       return suggestReply(host, [body.action]);
+    }
+    if (op === "daily-limit") {
+      if (body.requests !== undefined && !(Number.isInteger(body.requests) && body.requests >= 0 && body.requests <= 1000000)) throw new RequestError(400, "Choose a daily limit.");
+      return dailyLimit(host, body.requests);
     }
     if (op === "avatar") {
       await avatar.set(body.look);

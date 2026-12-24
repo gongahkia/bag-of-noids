@@ -9,22 +9,22 @@ const { window } = new JSDOM('');
 globalThis.document = window.document; globalThis.window = window;
 globalThis.matchMedia = () => ({ matches: true }); // reduced motion
 const result = await build({
-  stdin: { contents: 'export {permissionsPage, browserPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
+  stdin: { contents: 'export {permissionsPage, browserPage, dataPage, deleteChatsPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage} from "./public/settings-pages.mjs"; export {devicesView} from "./public/views.mjs"', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' },
   bundle: true, write: false, platform: 'browser', format: 'esm',
   plugins: [{ name: 'icons', setup(builder) {
     builder.onResolve({ filter: /^\/vendor\/render-deps\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../render-deps.mjs', import.meta.url)) }));
     builder.onResolve({ filter: /^\/vendor\/icons-entry\.mjs$/ }, () => ({ path: fileURLToPath(new URL('../icons-entry.mjs', import.meta.url)) }));
   } }],
 });
-const { permissionsPage, browserPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const { permissionsPage, browserPage, dataPage, deleteChatsPage, pluginsPage, noidsPage, skillsPage, memorySettingsPage, laptopsPage, basketPage, devicesView } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 
 const headings = root => [...root.querySelectorAll('h3')].map(node => node.textContent);
 const byText = (root, text) => [...root.querySelectorAll('button')].find(node => node.textContent === text || node.getAttribute('aria-label') === text);
 
 test('Permissions groups folders, full access, schedules, allowed items and MCP servers', () => {
   const rows = ['Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Always allow scheduling', 'Add folder permission',
-    'Enable full filesystem access', 'Revoke /fixture/notes', 'Revoke all filesystem access', 'Computer permissions', 'Browser permissions',
-    'Connected account permissions', 'Refresh', 'Something new'].map(label => ({ label, ...(label.endsWith(' permissions') ? { group: 'Manage permissions' } : {}) }));
+    'Enable full filesystem access', 'Revoke /fixture/notes', 'Revoke all filesystem access', 'Use apps on this Mac: Ask each time', 'Use apps on this Mac: Never', 'Browser permissions',
+    'Connected account permissions', 'Refresh', 'Something new'].map((label, index) => ({ label, index, ...(label.endsWith(' permissions') ? { group: 'Manage permissions' } : label.startsWith('Use apps') ? { group: 'Computer', state: label.endsWith('Never') ? '' : 'chosen' } : {}) }));
   rows[5].detail = 'Read only';
   const panel = { kind: 'permissions', title: 'Permissions', subtitle: 'Manage access.', rows, blocks: [
     { title: 'Allowed', lines: ['Things you chose Always allow for.', 'Send email to fixture'] },
@@ -34,23 +34,26 @@ test('Permissions groups folders, full access, schedules, allowed items and MCP 
   ] };
   const ran = [];
   const root = permissionsPage(panel, row => ran.push(row.label));
-  assert.deepEqual(headings(root), ['Allowed folders', 'All files', 'Scheduled runs', 'Always allowed', 'MCP servers', 'Other permissions', 'More']);
+  assert.deepEqual(headings(root), ['Allowed folders', 'All files', 'Scheduled runs', 'Always allowed', 'MCP servers', 'Computer', 'Browser', 'Connected accounts', 'More']);
   assert.match(root.textContent, /\/fixture\/notesRead only/);
   assert.match(root.textContent, /fixture-mcp\/fixture\/repo/);
   byText(root, 'Revoke /fixture/notes').click();
   byText(root, 'Add folder').click();
   byText(root, 'Enable full filesystem access').click();
-  byText(root, 'Revoke all filesystem access').click();
+  byText(root, 'Remove all file access').click();
   byText(root, 'Ask again: Send email to fixture').click();
   byText(root, 'Ask before calls to fixture-mcp').click();
-  byText(root, 'Connected accounts').click();
+  root.querySelector('[data-label="Connected account permissions"]').click();
   byText(root, 'Refresh').click();
   byText(root, 'Something new').click();
   const schedule = root.querySelector('select.settings-select');
   assert.equal(schedule.value, 'ask');
   schedule.value = 'always'; schedule.dispatchEvent(new window.Event('change'));
+  const computer = root.querySelector('[aria-label="Use apps on this Mac"]');
+  assert.equal(computer.selectedOptions[0].textContent, 'Ask each time');
+  computer.selectedIndex = 1; computer.dispatchEvent(new window.Event('change'));
   assert.deepEqual(ran, ['Revoke /fixture/notes', 'Add folder permission', 'Enable full filesystem access', 'Revoke all filesystem access',
-    'Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Connected account permissions', 'Refresh', 'Something new', 'Always allow scheduling']);
+    'Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Connected account permissions', 'Refresh', 'Something new', 'Always allow scheduling', 'Use apps on this Mac: Never']);
   assert.ok(root.querySelector('.settings-row-danger'), 'destructive rows are red');
   assert.ok(root.querySelectorAll('.settings-row').length >= 8);
 });
@@ -75,7 +78,7 @@ test('Browser lists browsers on this device, then what an open window may do', a
   const panel = { kind: 'browser', title: 'Browser', rows: labels.map(label => ({ label, group: label === 'Clear next-task browser' ? 'Next task in this chat' : 'Browser window' })), blocks: [
     { title: 'Current access', lines: ['Agent access: Enabled', 'Model-visible screenshots: true', 'Selected tab: t1 — Fixture page — https://fixture.invalid/a',
       'Allowed site: https://fixture.invalid', 'Sign in while paused.', 'Browser changes invalidate earlier grants.'] },
-    { title: 'Next task in this chat', lines: ['Selected browser: None', 'Consumed by one task.'] },
+    { title: 'Next task in this chat', lines: ['Selected browser: Private window', 'Consumed by one task.'] },
   ] };
   const ran = [], entered = [];
   const root = browserPage(panel, row => ran.push(row.label), { enter: () => entered.push(true), status: async () => ({ paired: true }) });
@@ -103,6 +106,28 @@ test('Browser without an open window offers install and keeps the next-task choi
   byText(root, 'Install browser').click();
   assert.deepEqual(ran, ['Install browser']);
   assert.match(root.textContent, /An update is available/);
+});
+
+test('Data & backups keeps things for a chosen time and leaves deleting last', () => {
+  const rows = [{ label: 'Back up now', group: 'Backups' }, { label: 'Restore a backup', group: 'Backups' },
+    ...['Until I delete them', '30 days'].map((text, i) => ({ label: 'Memories: ' + text, group: 'Keep', identity: 'knowledge', state: i ? 'chosen' : '' })),
+    { label: 'Delete chats and memory', group: 'On this computer' }].map((row, index) => ({ ...row, index }));
+  const ran = [], root = dataPage({ kind: 'data', rows, blocks: [], summary: [{ label: 'Storage used', value: '2 MB' }] }, row => ran.push(row.label));
+  assert.deepEqual(headings(root), ['Backups', 'Keep', 'On this computer']);
+  assert.match(root.textContent, /Storage used2 MBDelete chats and memory$/);
+  const keep = root.querySelector('select'); assert.equal(keep.selectedOptions[0].textContent, '30 days');
+  keep.selectedIndex = 0; keep.dispatchEvent(new window.Event('change'));
+  assert.equal(keep.selectedOptions[0].textContent, '30 days', 'shows the saved time until the new one is saved');
+  root.querySelector('[data-label="Delete chats and memory"]').click();
+  assert.deepEqual(ran, ['Memories: Until I delete them', 'Delete chats and memory']);
+});
+
+test('Delete chats and memory says what goes before its one button', () => {
+  const ran = [], panel = { kind: 'delete-chats', rows: [{ label: 'Delete chats and memory', index: 0 }], blocks: [{ title: 'Goes', lines: ['5 chats', '7 memories'] }] };
+  const root = deleteChatsPage(panel, row => ran.push(row.label));
+  assert.deepEqual([...root.querySelectorAll('li')].map(node => node.textContent), ['5 chats', '7 memories']);
+  root.querySelector('.reset-button').click(); assert.deepEqual(ran, ['Delete chats and memory']);
+  assert.equal(deleteChatsPage({ ...panel, rows: [] }, () => {}).querySelector('button'), null);
 });
 
 test('Devices shows this computer, then each paired phone with its actions', async () => {

@@ -83,72 +83,109 @@ function wordsSection(root, row, say, readOnly) {
   const card = settingsSection(root, row.label, [box]); card.classList.add('settings-box');
 }
 
-// Permissions: folders Noids may use, full access, schedule changes, what was
-// always allowed in a review, MCP servers, and the other permission pages.
+// One row with a menu, from a row per choice ("Name: choice", the current one chosen).
+function choiceRow(rows, run, extra = {}) {
+  if (!rows.length) return;
+  const at = rows[0].label.lastIndexOf(': '), title = rows[0].label.slice(0, at), current = rows.find(row => row.state === 'chosen') || rows[0];
+  const select = rowSelect(title, rows.map(row => [String(row.index), row.label.slice(at + 2)]), String(current.index), value => {
+    select.value = String(current.index); // a choice that needs a yes first has not changed anything yet
+    run(rows.find(row => String(row.index) === value));
+  });
+  return settingsRow({ title, trail: select, label: title, ...extra });
+}
+
+// Permissions: what Noids may do without asking.
 export function permissionsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
   const root = page(panel, [tool(one('Refresh'), run)]);
   const checkOn = one('Turn the second check on'), checkOff = one('Turn the second check off');
-  const check = lines('Second check');
   if (checkOn || checkOff) settingsSection(root, 'Second check', [
     settingsRow({ glyph: 'eye', title: 'Check small steps for me', detail: 'Asks you less, and says why when it does',
       trail: rowSwitch('Check small steps for me', !!checkOff, () => run(checkOff || checkOn)) }),
-    ...check.slice(1, 6).map(line => settingsRow({ glyph: 'check', title: line.split(' · ')[0], detail: line.split(' · ').slice(1).join(' · ') || 'Allowed' })),
-  ], check[0]);
+    ...lines('Second check').slice(1, 6).map(line => settingsRow({ glyph: 'check', title: line.split(' · ')[0], detail: line.split(' · ').slice(1).join(' · ') || 'Allowed' })),
+  ]);
 
-  const filesystem = lines('Filesystem');
   const folders = take(row => row.label.startsWith('Revoke ') && row.label !== 'Revoke all filesystem access');
   settingsSection(root, 'Allowed folders', [
     ...folders.map(row => settingsRow({ glyph: 'folder', title: row.label.slice('Revoke '.length), detail: row.detail,
-      trail: rowAction('Revoke', row.label, () => run(row), 'danger'), label: row.label })),
+      trail: rowAction('Remove', row.label, () => run(row), 'danger'), label: row.label })),
     linkRow(one('Add folder permission'), run, 'Add folder', 'folder-plus'),
-    linkRow(one('Allow a scheduled task to read a folder'), run, 'Let a scheduled task read a folder', 'calendar-days'),
-  ], note(filesystem[1], filesystem.slice(2)));
+    linkRow(one('Allow a scheduled task to read a folder'), run, 'Let a scheduled run read a folder', 'calendar-days'),
+  ]);
 
-  const on = one('Turn full filesystem access off'), off = one('Enable full filesystem access');
+  const on = one('Turn full filesystem access off'), off = one('Enable full filesystem access'), all = one('Revoke all filesystem access');
   settingsSection(root, 'All files', [
-    settingsRow({ glyph: 'hard-drive', title: 'Full filesystem access', detail: filesystem[0],
+    settingsRow({ glyph: 'hard-drive', title: 'Use any file or folder', detail: on ? 'On. Your noid doesn’t ask first.' : 'Off. Your noid asks before using a folder that isn’t listed above.',
       trail: on ? rowAction('Turn off', on.label, () => run(on), 'danger') : off ? rowAction('Turn on', off.label, () => run(off)) : undefined }),
-    dangerRow(one('Revoke all filesystem access'), run, 'Revoke all filesystem access', 'rotate-ccw'),
-  ], 'Without full access, Noids asks before using a folder that is not listed above.');
+    on || folders.length ? dangerRow(all, run, 'Remove all file access', 'rotate-ccw') : null,
+  ]);
 
   const always = one('Always allow scheduling'), ask = one('Ask before schedule changes');
-  const schedule = lines('Scheduled runs');
   if (always || ask) settingsSection(root, 'Scheduled runs', [
-    settingsRow({ glyph: 'calendar-days', title: 'Schedule changes', detail: 'Create, edit, pause, resume and cancel saved tasks',
-      trail: rowSelect('Schedule changes', [['ask', 'Ask'], ['always', 'Always allow']], ask ? 'always' : 'ask',
+    settingsRow({ glyph: 'calendar-days', title: 'Change scheduled runs', detail: 'Create, edit, pause and cancel them',
+      trail: rowSelect('Change scheduled runs', [['ask', 'Ask'], ['always', 'Always allow']], ask ? 'always' : 'ask',
         value => run(value === 'always' ? always : ask)) }),
-  ], note(schedule[1] && schedule[1].split('. ')[0] + '.', schedule.slice(1)));
+  ]);
 
   const allowed = take(row => row.label.startsWith('Ask again: '));
-  const allowedLines = lines('Allowed');
-  settingsSection(root, 'Always allowed', [
+  settingsSection(root, 'Always allowed', allowed.length ? [
     ...allowed.map(row => settingsRow({ glyph: 'check', title: row.label.slice('Ask again: '.length),
       trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })),
-    allowed.length ? null : settingsRow({ glyph: 'check', title: 'Nothing yet', detail: 'Choose Always allow in a review to add one here.' }),
     dangerRow(one('Ask again for everything in Allowed'), run, 'Ask again for everything', 'rotate-ccw'),
-  ], allowedLines[0]);
+  ] : [element('p', 'Nothing yet', 'settings-line')]);
 
   const refused = take(row => row.label.startsWith('Ask again instead of refusing: '));
   if (refused.length) settingsSection(root, 'Never allowed', refused.map(row =>
-    settingsRow({ glyph: 'x', title: row.label.slice('Ask again instead of refusing: '.length), trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })), lines('Never allowed')[0]);
+    settingsRow({ glyph: 'x', title: row.label.slice('Ask again instead of refusing: '.length), trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })));
 
-  const servers = take(row => row.label.startsWith('Ask before calls to '));
-  const mcp = lines('MCP servers');
-  settingsSection(root, 'MCP servers', [
-    ...servers.map(row => {
-      const name = row.label.slice('Ask before calls to '.length);
-      return settingsRow({ glyph: 'code', title: name, detail: mcp.find(line => line.startsWith(name + ' · '))?.slice(name.length + 3),
-        trail: rowAction('Ask again', row.label, () => run(row)), label: row.label });
-    }),
-    servers.length ? null : settingsRow({ glyph: 'code', title: 'Every MCP call asks', detail: 'No server is always allowed.' }),
-  ], mcp[0]);
+  const servers = take(row => row.label.startsWith('Ask before calls to ')), mcp = lines('MCP servers');
+  settingsSection(root, 'MCP servers', servers.length ? servers.map(row => {
+    const name = row.label.slice('Ask before calls to '.length);
+    return settingsRow({ glyph: 'code', title: name, detail: mcp.find(line => line.startsWith(name + ' · '))?.slice(name.length + 3),
+      trail: rowAction('Ask again', row.label, () => run(row)), label: row.label });
+  }) : [settingsRow({ glyph: 'code', title: 'Always asks', detail: 'No server is always allowed.' })]);
 
-  const glyphs = { 'Computer permissions': ['monitor', 'Computer'], 'Browser permissions': ['globe', 'Browser'], 'Connected account permissions': ['link', 'Connected accounts'] };
-  const other = take(row => row.group === 'Manage permissions');
-  if (other.length) settingsSection(root, 'Other permissions', other.map(row =>
-    settingsRow({ glyph: glyphs[row.label]?.[0] || row.icon, title: glyphs[row.label]?.[1] || row.label, detail: row.detail, run: () => run(row), label: row.label })));
+  const computer = choiceRow(take(row => row.group === 'Computer'), run, { glyph: 'monitor', detail: 'Your noid can click and type in an app you share. It asks for each task.' });
+  if (computer) settingsSection(root, 'Computer', [computer]);
+  for (const [label, heading, glyph, title, detail] of [
+    ['Browser permissions', 'Browser', 'globe', 'Browse websites', 'Your noid can read and use websites in its own browser, or in tabs you share.'],
+    ['Connected account permissions', 'Connected accounts', 'link', 'Mail, calendar and other accounts', 'See which accounts your noid can use, and disconnect any of them.']]) {
+    const row = one(label);
+    if (row) settingsSection(root, heading, [settingsRow({ glyph, title, detail, run: () => run(row), label })]);
+  }
   leftovers(root, rest(), run);
+  return root;
+}
+
+// Data & backups: a copy to keep, how long things stay, and what they take up.
+export function dataPage(panel, run) {
+  const { take, one, rest } = rowsOf(panel), root = page(panel, []);
+  const glyphs = { 'Back up now': 'download', 'Restore a backup': 'rotate-ccw', history: 'message-circle', knowledge: 'brain', snapshots: 'folder' };
+  const open = row => settingsRow({ glyph: glyphs[row.label] || 'folder-search', title: row.label, detail: row.detail, run: () => run(row), label: row.label });
+  settingsSection(root, 'Backups', take(row => row.group === 'Backups').map(open));
+  for (const group of ['Missing folders', 'This restored copy']) { const rows = take(row => row.group === group); if (rows.length) settingsSection(root, group, rows.map(open)); }
+  const keep = Map.groupBy(take(row => row.group === 'Keep'), row => row.identity);
+  settingsSection(root, 'Keep', [...keep].map(([id, rows]) => choiceRow(rows, run, { glyph: glyphs[id] })));
+  settingsSection(root, 'On this computer', [settingsRow({ glyph: 'hard-drive', title: 'Storage used', trail: panel.summary?.find(field => field.label === 'Storage used')?.value }),
+    dangerRow(one('Delete chats and memory'), run, 'Delete chats and memory', 'trash-2')]);
+  leftovers(root, rest(), run);
+  return root;
+}
+// Keeping things for less time deletes the older ones, so it says how much first.
+export function keepReviewPage(panel, run) {
+  const { rest } = rowsOf(panel), root = element('section', undefined, 'reset-view');
+  root.append(...(panel.blocks || []).flatMap(block => block.lines).map(line => element('p', line)));
+  for (const row of rest()) { const button = element('button', row.label, 'reset-button'); button.type = 'button'; button.addEventListener('click', () => { button.disabled = true; run(row); }); root.append(button); }
+  return root;
+}
+export function deleteChatsPage(panel, run) {
+  const { one, lines } = rowsOf(panel), root = element('section', undefined, 'reset-view'), go = one('Delete chats and memory');
+  if (panel.notice) root.append(element('p', panel.notice, 'hint'));
+  if (!go) { root.append(element('p', 'There are no chats or memories to delete.')); return root; }
+  const list = element('ul', undefined, 'reset-list'); list.append(...lines('Goes').map(line => element('li', line)));
+  const button = element('button', go.label, 'reset-button'); button.type = 'button'; button.addEventListener('click', () => { button.disabled = true; run(go); });
+  root.append(element('p', 'This permanently deletes every chat and everything Bag of Noids has remembered from them. It can’t be undone.'), list,
+    element('p', 'Your scheduled runs, connections, settings and saved passwords stay. Your own files and any backups are not touched.', 'hint'), button);
   return root;
 }
 
@@ -162,7 +199,7 @@ export function browserPage(panel, run, sharing) {
   const setup = lines('Setup');
   const browsers = [];
   if (sharing) {
-    const extension = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Share tabs from your own Chromium through its side panel.',
+    const extension = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Share tabs from the browser you already use.',
       run: sharing.enter, label: 'Share tabs with the browser extension' });
     sharing.status?.().then(state => {
       if (state.paired) extension.querySelector('small').replaceWith(statusDot(state.paused ? 'Connected · sharing paused' : 'Connected', state.paused ? 'paused' : 'on'));
@@ -171,7 +208,7 @@ export function browserPage(panel, run, sharing) {
   }
   const install = one('Install browser'), open = one('Open private browser');
   if (install || open) browsers.push(settingsRow({ glyph: 'app-window', title: 'Private browser',
-    detail: install ? setup[0] : 'A separate Chromium window with a temporary profile.',
+    detail: install ? 'A separate browser for your noid. Install it once.' : 'A separate window that forgets everything when it closes.',
     trail: rowAction(install ? 'Install' : 'Open', (install || open).label, () => run(install || open)), label: (install || open).label }));
   const known = new Set(['Resume agent access', 'Pause for private takeover', 'Use for next task', 'Add allowed site', 'Choose shared tab',
     'Turn screenshots off', 'Allow screenshots', 'Stop browser', 'Revoke browser access', 'Clear next-task browser']);
@@ -213,9 +250,9 @@ export function browserPage(panel, run, sharing) {
   const use = one('Use for next task'), clear = one('Clear next-task browser');
   const selected = next[0]?.match(/^Selected browser: (.*)$/)?.[1];
   settingsSection(root, 'Next task in this chat', [
-    selected !== undefined ? settingsRow({ glyph: 'play', title: 'Selected browser', detail: next[1], trail: selected }) : null,
+    selected !== undefined ? settingsRow({ glyph: 'play', title: 'Selected browser', detail: 'Used for one task, then cleared.', trail: selected }) : null,
     linkRow(use, run, 'Use this browser for the next task', 'play'),
-    dangerRow(clear, run, 'Clear next-task browser', 'x'),
+    selected === 'None' ? null : dangerRow(clear, run, 'Clear next-task browser', 'x'),
   ], selected === undefined ? next.join(' ') : undefined);
   const stop = one('Stop browser') || one('Revoke browser access');
   if (stop) settingsSection(root, '', [dangerRow(stop, run, stop.label, 'square')], access.at(-1));
