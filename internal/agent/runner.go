@@ -154,7 +154,7 @@ turnLoop:
 			return Result{Messages: messages, Steps: step - 1}, ErrPaused
 		default:
 		}
-		if step == maxSteps && maxSteps < ceiling && progress.keeps() {
+		if step == maxSteps && maxSteps < ceiling && progress.keeps(step == startStep && startStep > 1) {
 			maxSteps = min(maxSteps+stretch, ceiling)
 			progress.calls, progress.useful = 0, 0
 			r.emit(options.OnEvent, Event{Kind: EventRunExtended, At: now(), Step: step, Text: fmt.Sprintf("extended to %d steps", maxSteps)})

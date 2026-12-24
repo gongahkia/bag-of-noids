@@ -18,5 +18,8 @@ func (p *stretchProgress) record(call ToolCall, err error) {
 	p.seen[key] = true
 }
 
-// A run resumed at the very end of a stretch has made no calls yet.
-func (p *stretchProgress) keeps() bool { return p.useful*2 >= p.calls }
+// keeps also lets a run on that was resumed at the very end of a stretch, since
+// its calls were made before it stopped. Otherwise no calls is no progress.
+func (p *stretchProgress) keeps(resumedHere bool) bool {
+	return p.useful*2 >= p.calls && (p.calls > 0 || resumedHere)
+}

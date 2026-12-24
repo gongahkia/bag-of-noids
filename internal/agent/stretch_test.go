@@ -72,3 +72,13 @@ func TestAJobGoingRoundInCirclesHandsOver(t *testing.T) {
 		}
 	}
 }
+
+func TestAJobThatCalledNothingIsNotGettingSomewhere(t *testing.T) {
+	var p stretchProgress
+	if p.keeps(false) {
+		t.Fatal("a job without a single call went on")
+	}
+	if !p.keeps(true) {
+		t.Fatal("a job resumed at its last step was cut off")
+	}
+}
