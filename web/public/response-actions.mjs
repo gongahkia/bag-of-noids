@@ -61,7 +61,9 @@ export function responseInteractions({transcript, reply, quote, react = async ()
     return {ref,text,rect:range.getBoundingClientRect?.()||article.getBoundingClientRect()};
   }
   function refreshSelection(){const value=selection();if(!value){hideSelection();return;}selected=value;selectionButton.showPopover();position(selectionButton,value.rect);}
-  const changed=()=>{if(window.getSelection()?.isCollapsed)hideSelection();};
+  // a finger drags the selection's own handles, which sends no pointerup, so wait for it to stop moving.
+  const byTouch=window.matchMedia?.('(pointer: coarse)');let settling;
+  const changed=()=>{clearTimeout(settling);if(window.getSelection()?.isCollapsed)hideSelection();else if(byTouch?.matches)settling=setTimeout(refreshSelection,350);};
   document.addEventListener('selectionchange',changed);transcript.addEventListener('pointerup',refreshSelection);transcript.addEventListener('keyup',refreshSelection);
   const scrolled=()=>{hideSelection();closeMenu();};window.addEventListener('scroll',scrolled,{passive:true});
   document.body.append(selectionButton,menu);
@@ -76,6 +78,6 @@ export function responseInteractions({transcript, reply, quote, react = async ()
       article.addEventListener('contextmenu',event=>{if(event.shiftKey||event.target.closest('a,button,input,textarea,select'))return;event.preventDefault();selected=selection()||undefined;selectionButton.hidePopover?.();openMenu(article,ref,{left:event.clientX,bottom:event.clientY},react);});
     },
     reset(){hideSelection();closeMenu();target=undefined;},
-    dispose(){hideSelection();selectionButton.remove();menu.remove();document.removeEventListener('selectionchange',changed);transcript.removeEventListener('pointerup',refreshSelection);transcript.removeEventListener('keyup',refreshSelection);window.removeEventListener('scroll',scrolled);document.removeEventListener('pointerdown',dismissMenu);},
+    dispose(){clearTimeout(settling);hideSelection();selectionButton.remove();menu.remove();document.removeEventListener('selectionchange',changed);transcript.removeEventListener('pointerup',refreshSelection);transcript.removeEventListener('keyup',refreshSelection);window.removeEventListener('scroll',scrolled);document.removeEventListener('pointerdown',dismissMenu);},
   };
 }

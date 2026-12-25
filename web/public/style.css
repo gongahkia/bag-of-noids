@@ -1605,8 +1605,27 @@ body:not(.has-sidebar) .history button svg { flex: none; width: 1.25rem; height:
   :is(.top, .compose-actions) button::after { content: ''; position: absolute; inset: -.5rem -.35rem; }
   .settings-row:has(> .switch), .settings-static:has(> .switch) { position: relative; }
   .settings-row > .switch::after { content: ''; position: absolute; inset: -.8rem -.6rem; }
+  #detail .modal-head { touch-action: none; }
+  #detail-body summary { padding-block: .65rem; }
+  /* chat: message tools, reactions, files, tasks and the model menu. */
+  #command-search, .task-search input { font-size: 16px; }
+  .palette-option { min-height: 2.75rem; }
+  .response-tools .icon-button { width: 2.75rem; height: 2.75rem; }
+  .reaction-choices button { width: 2.75rem; height: 2.75rem; }
+  .reaction-choices button .noid-icon { width: 1.8rem; height: 1.8rem; }
+  .response-menu-quote, .selection-quote { min-height: 2.75rem; }
+  .attachments .attachment-remove { width: 1.75rem; height: 1.75rem; }
+  .attachment-remove::after { content: ''; position: absolute; inset: -.5rem; }
+  .assistant-task > .task-handoff { min-height: 2.75rem; }
+  .task-inspector .icon-button { width: 2.75rem; height: 2.75rem; }
+  .task-inspector .chat-row { min-height: 2.75rem; }
+  .model-provider-rail button, .model-provider-add { min-width: 2.75rem; min-height: 2.75rem; }
+  .model-provider-side { padding-inline: .25rem; }
+  .task-inspector summary { padding-block: .65rem; }
+  .jump-latest { min-height: 2.75rem; }
 }
 @media (hover: none) {
+  .model-menu-key, .reaction-choices button::after, .palette-footer:empty { display: none; }
   .settings-group .view-link:hover, .settings-group .settings-action:hover:not(:disabled), #detail-body .settings-select:hover:not(:disabled), body .history button:hover:not(:disabled) { background-color: transparent; }
 }
 
@@ -1622,3 +1641,6 @@ body .history button > .noid-icon { flex: none; width: 1.75rem; height: 1.75rem;
   :is(.history button, .settings-group button):hover > .noid-icon { animation: noid-hop 420ms cubic-bezier(.3,0,.3,1); }
 }
 @keyframes noid-hop { 0%, 100% { transform: none; } 35% { transform: translateY(-12%) rotate(-5deg); } 70% { transform: translateY(0) scale(1.06, .94); } }
+/* search and the command list open with keys on a laptop; the phone menu has them as rows. */
+body.has-sidebar .phone-only { display: none; }
+#open-palette { order: 1; }

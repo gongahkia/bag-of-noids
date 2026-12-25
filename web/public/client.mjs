@@ -15,7 +15,7 @@ import { voiceInput } from './voice.mjs';
 import { responseInteractions, parseQuotedRequest } from "./response-actions.mjs";
 import { chatControl } from './chat-controls.mjs';
 import { brandIcon, modelSource, setBrandIcon, providerBrand } from './brands.mjs';
-import { animateSurfaceHeight, viewTransition } from './surface-motion.mjs';
+import { animateSurfaceHeight, pullToClose, viewTransition } from './surface-motion.mjs';
 import { sendFlight } from './send-flight.mjs';
 import { displayCanvasRevision, element, prose, turn } from "./text.mjs";
 import { answerContextRun } from './answer-context.mjs';
@@ -74,7 +74,7 @@ const messageHint = () => { input.placeholder = nextHint.text() || (snapshot?.st
 const nextHint = nextMessage({ input, box: composer.view.dom, shown: () => messageHint(), ask: async (context, reply) => (await call({ op: 'suggest-next', context, reply })).text });
 export const composerCaret = () => composer.caret();
 const side = sidebar({ menu: $('history'), toggle: $('history-toggle') });
-animateSurfaceHeight(dialog);
+animateSurfaceHeight(dialog); pullToClose(dialog, dialog.querySelector('.modal-head'), () => $('close-detail').click());
 const detailMotion = viewTransition(detail), titleMotion = viewTransition($('detail-title'));
 const chatMotion = viewTransition(document.querySelector('.paper'));
 // The typed text flies from the box into its bubble (send-flight.mjs).
@@ -821,7 +821,10 @@ async function applyChatControl(control, context) {
     default: throw new Error('That browser control is unavailable.');
   }
 }
+const phoneKeys = window.matchMedia('(hover: none) and (pointer: coarse)');
 input.addEventListener("keydown", event => {
+  // a phone keyboard has no Shift+Enter, so there Return starts a new line and the arrow sends.
+  if (event.key === "Enter" && !event.metaKey && !event.ctrlKey && phoneKeys.matches) return;
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !$("send").disabled && $('send').dataset.action !== 'stop') {
     event.preventDefault();
     if (event.repeat) return;

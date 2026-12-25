@@ -49,3 +49,19 @@ export function viewTransition(content) {
   reduced?.addEventListener('change', cancel);
   return { reveal, cancel };
 }
+
+// On a phone a page fills the screen. Pulling its header down takes it away.
+export function pullToClose(sheet, handle, close) {
+  const view = sheet.ownerDocument.defaultView, full = view?.matchMedia?.('(max-width: 700px), (max-height: 480px)');
+  let from, pulled = 0;
+  const settle = () => { from = undefined; pulled = 0; sheet.style.removeProperty('transition'); sheet.style.removeProperty('translate'); };
+  handle.addEventListener('touchstart', event => { from = full?.matches && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; pulled = 0; }, { passive: true });
+  handle.addEventListener('touchmove', event => {
+    if (!from) return;
+    const x = event.touches[0].clientX - from.x, y = event.touches[0].clientY - from.y;
+    if (!pulled && Math.abs(x) > Math.abs(y)) { from = undefined; return; } // a sideways swipe is not ours
+    pulled = Math.max(0, y); sheet.style.transition = 'none'; sheet.style.translate = '0 ' + pulled + 'px';
+  }, { passive: true });
+  handle.addEventListener('touchend', () => { const done = from && pulled > 110; settle(); if (done) close(); });
+  handle.addEventListener('touchcancel', settle);
+}

@@ -1,6 +1,8 @@
 import { element } from "./text.mjs";
 
 export function installPalette(commands, chats = async () => ({ items: [] }), find) {
+  // the keys are no help where there is no keyboard.
+  const keys = window.matchMedia?.("(hover: none)").matches ? "" : "↑ ↓ to move · Enter to open · Esc to close";
   const dialog = element("dialog", undefined, "command-palette");
   dialog.setAttribute("aria-label", "Commands");
   dialog.inert = true;
@@ -18,7 +20,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
   results.id = "command-results";
   results.setAttribute("role", "listbox");
   const empty = element("p", "No matches", "palette-empty hint");
-  const footer = element("div", "↑ ↓ to move · Enter to open · Esc to close", "palette-footer hint");
+  const footer = element("div", keys, "palette-footer hint");
   empty.setAttribute("role", "status");
   dialog.append(label, input, results, empty, footer);
   document.body.append(dialog);
@@ -61,7 +63,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
         items = [...prior, ...page.items];
         nextPage = page.next || '';
         if (nextPage) items.push({ label: 'Load more past work', group: 'More', more: true });
-        footer.textContent = page.notice || "↑ ↓ to move · Enter to open · Esc to close";
+        footer.textContent = page.notice || keys;
       } catch (error) {
         if (owned !== generation) return;
         empty.textContent = error.message;
@@ -71,7 +73,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
     } else if (mode === "find") {
       const page = find.search(input.value);
       items = page.items;
-      footer.textContent = page.notice || "↑ ↓ to move · Enter to open · Esc to close";
+      footer.textContent = page.notice || keys;
     } else items = commands().filter(item => matches(item.label + " " + (item.group || ""))).slice(0, 30);
     results.removeAttribute("aria-busy");
     empty.textContent = mode === "find" ? "No matches in this chat" : mode === "chats" ? "No matching past work" : "No matching commands";
@@ -101,7 +103,7 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
     dialog.setAttribute("aria-label", title);
     label.textContent = title;
     input.placeholder = mode === "find" ? "Find in this chat…" : mode === "chats" ? "Search all chats: titles and what was said…" : "Search commands…";
-    footer.textContent = "↑ ↓ to move · Enter to open · Esc to close";
+    footer.textContent = keys;
     input.value = typeof initial === 'string' ? initial.slice(0, 512) : "";
     render();
     dialog.inert = false;
@@ -147,5 +149,6 @@ export function installPalette(commands, chats = async () => ({ items: [] }), fi
     });
   }
   document.getElementById("open-palette")?.addEventListener("click", () => open());
+  document.getElementById("open-search")?.addEventListener("click", () => open("chats"));
   return { open };
 }

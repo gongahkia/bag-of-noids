@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { animateSurfaceHeight, viewTransition } from '../public/surface-motion.mjs';
+import { animateSurfaceHeight, pullToClose, viewTransition } from '../public/surface-motion.mjs';
 
 function fixture() {
   const dom = new JSDOM('<aside><header>Tasks</header></aside>');
@@ -72,4 +72,18 @@ test('view changes cancel prior motion immediately and honor reduced-motion chan
     motion.reveal('forward'); assert.equal(effects[3].frames[0].translate, '18px 0');
     motion.reveal('back'); assert.equal(effects[4].frames[0].translate, '-18px 0');
   } finally { dom.window.close(); }
+});
+
+test('pulling a full-screen page down by its header closes it, and nothing less does', () => {
+  const { window } = new JSDOM('<dialog><header></header></dialog>'), sheet = window.document.querySelector('dialog'), header = sheet.firstChild;
+  let phone = true, closed = 0;
+  window.matchMedia = () => ({ get matches() { return phone; } });
+  pullToClose(sheet, header, () => closed++);
+  const touch = (name, x, y) => { const event = new window.Event(name); event.touches = x === undefined ? [] : [{ clientX: x, clientY: y }]; header.dispatchEvent(event); };
+  const drag = (x, y) => { touch('touchstart', 100, 20); touch('touchmove', 100 + x, 20 + y); const place = sheet.style.translate; touch('touchend'); assert.equal(sheet.style.translate, ''); return place; };
+  assert.equal(drag(0, 60), '0px 60px'); assert.equal(closed, 0);
+  drag(200, 20); drag(0, -200); assert.equal(closed, 0, 'sideways or up is not a pull');
+  drag(4, 160); assert.equal(closed, 1);
+  phone = false; drag(0, 200); assert.equal(closed, 1, 'a dialog on a laptop stays');
+  window.close();
 });

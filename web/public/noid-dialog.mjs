@@ -24,6 +24,7 @@ const STYLE = `
 .noid-dialog button:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
 .noid-dialog .noid-issue { margin: 0; color: #a2422e; font-size: .85rem; }
 .noid-dialog .noid-issue:empty { display: none; }
+@media (pointer: coarse) { .noid-dialog .noid-tool { width: 2.75rem; height: 2.75rem; } }
 @media (max-width: 34rem) {
   .noid-dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 1rem 1rem 0 0; }
   .noid-dialog .noid-stage svg { width: 10rem; height: 10rem; }

@@ -1,4 +1,4 @@
-// Going into a settings page and back, and the phone menu, in a real Chromium.
+// Going into a settings page and back, the phone menu, search and typing, in a real Chromium.
 // Skipped unless NOIDS_BROWSER_EVAL_RUNTIME names the pinned Playwright runtime.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { fixture } from './fixture.mjs';
 const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
 const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 120000 };
 
-test('a phone goes back a page at a time, and closes the menu with a swipe', options, async t => {
+test('a phone goes back a page at a time, swipes the menu away, searches and writes more than one line', options, async t => {
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
   const app = await fixture({ chatCount: 1, introductionStatus: 'skipped' }), browser = await chromium.launch({ channel: 'chromium', headless: true });
   t.after(async () => { await browser.close(); await app.close(); });
@@ -40,5 +40,16 @@ test('a phone goes back a page at a time, and closes the menu with a swipe', opt
   };
   await swipe(180); assert.equal(await menu(), true, 'a small move leaves it open');
   await swipe(80); assert.equal(await menu(), false);
+  // Search and the command list open with keys on a laptop, so a phone needs rows for them.
+  for (const [name, title] of [['#open-search', 'Past work'], ['#open-palette', 'Commands']]) {
+    await page.locator('#history-toggle').tap(); await page.locator(name).tap();
+    await page.locator('dialog.command-palette[aria-label="' + title + '"][open]').waitFor(); assert.equal(await menu(), false);
+    assert.equal(await page.locator('.palette-footer').isVisible(), false, 'no arrow keys to explain');
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  }
+  // There is no Shift+Enter on a phone: Return is a new line, and only the arrow sends.
+  await page.locator('.cm-content').tap(); await page.keyboard.type('milk'); await page.keyboard.press('Enter'); await page.keyboard.type('eggs');
+  assert.equal(await page.locator('#message').evaluate(node => node.value), 'milk\neggs'); assert.equal(await page.locator('.turn.user').count(), 0);
+  await page.locator('#send').tap(); await page.locator('.turn.user', { hasText: 'eggs' }).waitFor();
   assert.deepEqual(errors, []);
 });
