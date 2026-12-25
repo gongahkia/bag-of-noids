@@ -2,6 +2,7 @@
 // each page as rows (by label) and text blocks; these layouts only regroup
 // them. Every row the backend sends stays reachable: a row a layout does not
 // place is drawn under its own group at the end.
+import { emptyPage, worriedNoid } from './page-noids.mjs';
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
 import { brandIcon } from './brands.mjs';
@@ -186,7 +187,7 @@ export function deleteChatsPage(panel, run) {
   if (!go) { root.append(element('p', 'There are no chats or memories to delete.')); return root; }
   const list = element('ul', undefined, 'reset-list'); list.append(...lines('Goes').map(line => element('li', line)));
   const button = element('button', go.label, 'reset-button'); button.type = 'button'; button.addEventListener('click', () => { button.disabled = true; run(go); });
-  root.append(element('p', 'This permanently deletes every chat and everything Bag of Noids has remembered from them. It can’t be undone.'), list,
+  root.append(worriedNoid('delete'), element('p', 'This permanently deletes every chat and everything Bag of Noids has remembered from them. It can’t be undone.'), list,
     element('p', 'Your scheduled runs, connections, settings and saved passwords stay. Your own files and any backups are not touched.', 'hint'), button);
   return root;
 }
@@ -282,7 +283,7 @@ export function skillsPage(panel, run, { say, compose } = {}) {
     const root = page(panel, [tool(one('Refresh'), run)]);
     const switches = take(row => row.group === 'Switches'), skills = take(row => row.group === 'Skills');
     if (skills.length) settingsSection(root, '', skills.map(row => switchedRow(row, switches.find(item => item.identity === row.identity), run)));
-    else root.append(element('p', 'No skills yet', 'hint pane-empty'));
+    else root.append(emptyPage('skills', 'No skills yet'));
     leftovers(root, rest(), run);
     root.append(addButton('Add skill', 'Create a skill that ', compose));
     return root;

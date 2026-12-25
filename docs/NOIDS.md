@@ -44,7 +44,7 @@ stand for nothing in particular, and 33 things.
 | One a person makes | Whatever stands for its job, decided by their chat model |
 | A plugin | Its own drawing (`work_plugin_looks.go`); one a person adds is drawn from what it does when it is installed |
 | A task without a noid | One of the nine plain shapes, worked out from its id |
-| A settings page, or a kind of row on one | Its own drawing (`web/public/page-noids.mjs`), the same wherever that page is named |
+| A settings page, or a kind of row on one | Its own drawing (`web/public/page-noids.mjs`), the same wherever that page is named: the menu, Settings, the page's title. Asleep on an empty page, worried where something is deleted |
 
 For a noid someone makes, the model is given its name and purpose, the listed
 drawings and what the other noids have. It names a listed one or draws a new

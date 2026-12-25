@@ -57,8 +57,28 @@ const looks = {
   task: ['#129a50', '14 16!, 86 16!, 86 95!, 14 95! / 36 5!, 64 5!, 64 22!, 36 22! / ~ 35 74!, 46 84!, 67 65! / @ 35 45, 65 45'],
   other: ['#3a3848', 'pebble'],
 };
+// The noid beside a page's title. Pages about one noid, skill or plugin show their own.
+const titles = { 'Settings': 'setting', 'Models': 'models', 'Noids': 'noids', 'Memory & privacy settings': 'memory', 'Skills': 'skills', 'Connections': 'connections', 'Web search': 'search',
+  'Friends’ bags': 'friends', 'Your laptops': 'laptops', 'Plugins': 'plugins', 'Permissions': 'permissions', 'Browser': 'browser', 'Browser sharing': 'browser', 'Secure Store': 'secure', 'Devices': 'devices',
+  'Usage': 'usage', 'Data & backups': 'data', 'Workspace': 'folder', 'Working folder': 'folder' };
+export const titleNoid = title => Object.hasOwn(titles, title) ? pageNoid(titles[title]) : undefined;
 export const pageNoids = Object.freeze(Object.keys(looks));
 export function pageNoid(name, options) {
   const [color, drawing] = looks[name];
   return noidIcon(/^[a-z]+$/.test(drawing) ? { line: drawing, color } : { points: drawing, color }, options);
+}
+// A page with nothing on it yet: its noid asleep over one line.
+export function emptyPage(name, text, className = '') {
+  const node = document.createElement('p'); node.className = ('hint pane-empty ' + className).trim();
+  node.append(pageNoid(name, { mood: 'sleeping' }), text);
+  return node;
+}
+// Above something that cannot be undone: its noid, worried.
+export function worriedNoid(name) {
+  const node = document.createElement('div'); node.className = 'worried-noid'; node.append(pageNoid(name, { mood: 'upset' }));
+  return node;
+}
+// The menu's buttons say which noid they show with data-noid.
+export function decorateNoids(root = document) {
+  for (const node of root.querySelectorAll('[data-noid]')) node.prepend(pageNoid(node.dataset.noid));
 }

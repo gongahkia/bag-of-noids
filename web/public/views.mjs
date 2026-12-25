@@ -1,6 +1,6 @@
 import { element, copyTextButton } from './text.mjs';
 import { icon } from './icons.mjs';
-import { pageNoid } from './page-noids.mjs';
+import { emptyPage, pageNoid } from './page-noids.mjs';
 import { brandIcon, modelSource } from './brands.mjs';
 import { settingsRow, settingsSection, rowSelect, statusDot, ago } from './settings-list.mjs';
 
@@ -96,7 +96,7 @@ export function devicesView(request, { browser, navigator } = {}) {
   settingsSection(box, 'This device', [here, toggle, steps, pairing]);
   const devices = settingsSection(box, 'Phones and computers');
   devices.classList.add('phone-devices');
-  const empty = element('p', 'No phones yet', 'hint pane-empty');
+  const empty = emptyPage('devices', 'No phones yet');
   devices.after(empty);
   let browserRow;
   if (browser) {

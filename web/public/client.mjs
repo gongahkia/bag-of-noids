@@ -1,3 +1,4 @@
+import { titleNoid } from './page-noids.mjs';
 import { taskNoid } from './task-identity.mjs';
 import { panelNodes } from './panel-view.mjs';
 import { sourceChips } from './source-chips.mjs';
@@ -1014,6 +1015,7 @@ function showDetail(title, ...nodes) {
   $("detail-title").textContent = title;
   delete detail.dataset.fileRun;
   dialog.querySelectorAll('.modal-head > .detail-extra').forEach(node => node.remove());
+  const face = titleNoid(title); if (face) { face.classList.add('detail-extra'); $('detail-title').before(face); }
   detail.replaceChildren(...nodes);
   if (turned) dialog.scrollTop = 0;
   if (!dialog.open) { dialog.showModal(); pushDetailHistory(); }

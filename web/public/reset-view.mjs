@@ -2,6 +2,7 @@
 // only after "RESET" is typed. The laptop stops, deletes everything
 // (web/factory-reset.mjs) and starts fresh; this page waits for it to come
 // back, forgets what this browser kept, and opens the fresh app.
+import { worriedNoid } from './page-noids.mjs';
 import { element } from './text.mjs';
 
 const removed = ['Every chat, attachment and Work result', 'Everything Bag of Noids remembered or learned', 'Scheduled runs, follow-ups and reminders', 'Connections, extensions and their saved keys',
@@ -11,7 +12,7 @@ const kept = 'Codex, Claude Code and other agent tools stay signed in. Files out
 export function resetView({ request, wait = ms => new Promise(done => setTimeout(done, ms)), reachable = () => fetch('/', { cache: 'no-store' }).then(response => response.ok, () => false),
   forget = () => { for (const key of Object.keys(localStorage)) if (/^(hcb|hot-cross-buns|noids|bag-of-noids)/.test(key)) localStorage.removeItem(key); }, open = () => { location.hash = 'noids-reset'; location.reload(); } }) {
   const root = element('section', undefined, 'reset-view');
-  root.append(element('p', 'This permanently deletes everything Bag of Noids keeps on this computer, then starts it fresh, like the first time. It can’t be undone.'));
+  root.append(worriedNoid('reset'), element('p', 'This permanently deletes everything Bag of Noids keeps on this computer, then starts it fresh, like the first time. It can’t be undone.'));
   const list = element('ul', undefined, 'reset-list');
   for (const item of removed) list.append(element('li', item));
   root.append(list, element('p', kept, 'hint'));

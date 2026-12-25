@@ -1404,7 +1404,7 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .secure-store-head p { margin: 0; }
 .secure-store-add { background: var(--accent); color: #fff; border-radius: 999px; padding: .45rem 1.1rem; font-weight: 500; }
 .secure-store-row small { font-variant-numeric: tabular-nums; }
-.secure-store-empty { margin: 0; color: var(--muted); }
+
 .secure-store-status:empty { display: none; }
 .secure-store-status { color: #a33a2c; font-size: .85rem; margin: 0; }
 .secure-store-form { display: grid; gap: .75rem; }
@@ -1609,3 +1609,16 @@ body:not(.has-sidebar) .history button svg { flex: none; width: 1.25rem; height:
 @media (hover: none) {
   .settings-group .view-link:hover, .settings-group .settings-action:hover:not(:disabled), #detail-body .settings-select:hover:not(:disabled), body .history button:hover:not(:disabled) { background-color: transparent; }
 }
+
+/* Noids in the menu, on empty pages and over what cannot be undone (page-noids.mjs). */
+body .history button > .noid-icon { flex: none; width: 1.75rem; height: 1.75rem; margin: 0 -.25rem; }
+.modal-head:has(> .noid-icon.detail-extra) { gap: .55rem; }
+.pane-empty:has(> .noid-icon) { align-content: center; gap: .5rem; min-height: 11rem; }
+.pane-empty > .noid-icon { width: 4.5rem; height: 4.5rem; }
+.worried-noid { display: grid; place-items: center; }
+.worried-noid > .noid-icon, .pair-page > .noid-icon { width: 6rem; height: 6rem; }
+.pair-page > .noid-icon { margin-left: -1.25rem; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.history button, .settings-group button):hover > .noid-icon { animation: noid-hop 420ms cubic-bezier(.3,0,.3,1); }
+}
+@keyframes noid-hop { 0%, 100% { transform: none; } 35% { transform: translateY(-12%) rotate(-5deg); } 70% { transform: translateY(0) scale(1.06, .94); } }

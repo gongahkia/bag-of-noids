@@ -1,5 +1,6 @@
 import { decorateIcons } from './icons.mjs';
-decorateIcons();
+import { decorateNoids } from './page-noids.mjs';
+decorateIcons(); decorateNoids();
 
 const app = await import('./client.mjs');
 const { installPalette } = await import("./palette.mjs");

@@ -1,3 +1,4 @@
+import { emptyPage } from './page-noids.mjs';
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
 
@@ -118,8 +119,8 @@ export function memoryPane({ request, manage, about, initialCategory = 'Preferen
     const categoryTitle = categoryName(category);
     list.append(element('h3', categoryTitle), element('p', topicDescriptions[category], 'hint memory-category-description'));
     const visibleEntries = catalog.entries.filter(topic => topic.kind !== 'note');
-    if (!visibleEntries.length) list.append(element('p', search.value ? 'No matching items in this section.' :
-      'Nothing here yet. Tell Noids in chat, such as “Remember that I prefer mornings”, or choose Add memory.', 'memory-empty hint'));
+    if (!visibleEntries.length) list.append(search.value ? element('p', 'No matching items in this section.', 'memory-empty hint') : emptyPage('memory',
+      'Nothing here yet. Tell Noids in chat, such as “Remember that I prefer mornings”, or choose Add memory.', 'memory-empty'));
     for (const name of categories) {
       const entries = visibleEntries.filter(topic => topic.category === name);
       if (!entries.length) continue;

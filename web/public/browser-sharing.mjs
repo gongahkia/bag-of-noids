@@ -1,5 +1,5 @@
 import { activity, button, el } from './browser-activity.mjs';
-import { icon } from './icons.mjs';
+import { pageNoid } from './page-noids.mjs';
 import { browserCard } from './browser-card.mjs';
 
 export function browserSharing({ context, events, open, dialog }) {
@@ -110,7 +110,7 @@ export function browserSharing({ context, events, open, dialog }) {
     refresh();
   }
   const menu = button('Browser sharing', enter, 'quiet browser-menu');
-  menu.prepend(icon('globe'));
+  menu.prepend(pageNoid('browser'));
   const trigger = button('Browser', enter, 'quiet noids-linked');
   trigger.hidden = true;
   document.querySelector('.history-settings').append(menu);

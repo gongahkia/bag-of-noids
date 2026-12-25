@@ -1,3 +1,4 @@
+import { emptyPage, pageNoid } from './page-noids.mjs';
 import { animateSurfaceHeight } from './surface-motion.mjs';
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
@@ -34,8 +35,9 @@ export function scheduledPane({ request, events, background, skill }) {
     health.textContent = value.issue || (value.running === false ? 'Background checks are stopped. Checks need this computer awake and the local service running.' : ''); health.hidden = !health.textContent;
     const entries = value.entries || []; last = value; list.replaceChildren(...entries.map(row));
     // nothing listed: one centred line says why, or that there is nothing yet.
-    if (!entries.length && health.hidden) list.append(element('p', 'No scheduled runs', 'hint pane-empty'));
+    if (!entries.length && health.hidden) list.append(emptyPage('scheduled', 'No scheduled runs'));
     health.classList.toggle('pane-empty', !entries.length);
+    if (!entries.length && !health.hidden) health.prepend(pageNoid('scheduled', { mood: 'sleeping' }));
   }
   const act = (action, task) => perform({ action, id: task.id, digest: task.digest });
   function when(date, zone) {

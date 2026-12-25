@@ -1,3 +1,4 @@
+import { emptyPage } from './page-noids.mjs';
 import { chatMenu } from './chats.mjs';
 import { taskNoid } from './task-identity.mjs';
 import { brandIcon } from './brands.mjs';
@@ -357,7 +358,7 @@ export function taskConversations({ request, openChat, openSelection }) {
       searching = !!query; matched.clear(); apply();
     },
   });
-  const search = element('label', undefined, 'task-search'), empty = element('p', 'No past tasks', 'hint pane-empty');
+  const search = element('label', undefined, 'task-search'), empty = emptyPage('task', 'No past tasks');
   search.append(icon('search'), menu.search);
   pane.element.querySelector('.task-list').before(search);
   past.append(menu.element); pane.element.querySelector('.task-list').after(past, empty);
