@@ -4,6 +4,7 @@
 // back to this page: the details screen leaves the password field empty.
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { pageNoid } from './page-noids.mjs';
 
 const about = 'Kept in this Mac’s Keychain. When a browser task reaches a sign-in page, Bag of Noids asks you first, then types the password into the saved site itself. The model never sees it.';
 
@@ -45,7 +46,7 @@ export function secureStoreView({ request }) {
       const text = element('span');
       text.append(element('strong', item.site));
       if (item.username) text.append(element('small', item.username));
-      row.append(icon('globe'), text, icon('chevron-right'));
+      row.append(pageNoid('secure'), text, icon('chevron-right'));
       row.addEventListener('click', () => void act(async () => showForm(await request({ action: 'details', id: item.id }))));
       rows.append(row);
     }

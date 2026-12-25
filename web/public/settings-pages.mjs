@@ -58,8 +58,8 @@ function leftovers(root, rows, run) {
   }
   for (const [title, items] of groups) settingsSection(root, title, items);
 }
-const linkRow = (row, run, title, glyph) => row && settingsRow({ glyph, title, tone: 'link', run: () => run(row), label: row.label });
-const dangerRow = (row, run, title = row?.label, glyph) => row && settingsRow({ glyph, title, tone: 'danger', run: () => run(row), label: row.label });
+const linkRow = (row, run, title, noid) => row && settingsRow({ noid, title, tone: 'link', run: () => run(row), label: row.label });
+const dangerRow = (row, run, title = row?.label, noid) => row && settingsRow({ noid, title, tone: 'danger', run: () => run(row), label: row.label });
 
 // The button under a list that starts making another one in the chat.
 function addButton(text, prompt, compose) {
@@ -100,58 +100,58 @@ export function permissionsPage(panel, run) {
   const root = page(panel, [tool(one('Refresh'), run)]);
   const checkOn = one('Turn the second check on'), checkOff = one('Turn the second check off');
   if (checkOn || checkOff) settingsSection(root, 'Second check', [
-    settingsRow({ glyph: 'eye', title: 'Check small steps for me', detail: 'Asks you less, and says why when it does',
+    settingsRow({ noid: 'watch', title: 'Check small steps for me', detail: 'Asks you less, and says why when it does',
       trail: rowSwitch('Check small steps for me', !!checkOff, () => run(checkOff || checkOn)) }),
-    ...lines('Second check').slice(1, 6).map(line => settingsRow({ glyph: 'check', title: line.split(' · ')[0], detail: line.split(' · ').slice(1).join(' · ') || 'Allowed' })),
+    ...lines('Second check').slice(1, 6).map(line => settingsRow({ noid: 'tick', title: line.split(' · ')[0], detail: line.split(' · ').slice(1).join(' · ') || 'Allowed' })),
   ]);
 
   const folders = take(row => row.label.startsWith('Revoke ') && row.label !== 'Revoke all filesystem access');
   settingsSection(root, 'Allowed folders', [
-    ...folders.map(row => settingsRow({ glyph: 'folder', title: row.label.slice('Revoke '.length), detail: row.detail,
+    ...folders.map(row => settingsRow({ noid: 'folder', title: row.label.slice('Revoke '.length), detail: row.detail,
       trail: rowAction('Remove', row.label, () => run(row), 'danger'), label: row.label })),
-    linkRow(one('Add folder permission'), run, 'Add folder', 'folder-plus'),
-    linkRow(one('Allow a scheduled task to read a folder'), run, 'Let a scheduled run read a folder', 'calendar-days'),
+    linkRow(one('Add folder permission'), run, 'Add folder', 'add'),
+    linkRow(one('Allow a scheduled task to read a folder'), run, 'Let a scheduled run read a folder', 'scheduled'),
   ]);
 
   const on = one('Turn full filesystem access off'), off = one('Enable full filesystem access'), all = one('Revoke all filesystem access');
   settingsSection(root, 'All files', [
-    settingsRow({ glyph: 'hard-drive', title: 'Use any file or folder', detail: on ? 'On. Your noid doesn’t ask first.' : 'Off. Your noid asks before using a folder that isn’t listed above.',
+    settingsRow({ noid: 'drive', title: 'Use any file or folder', detail: on ? 'On. Your noid doesn’t ask first.' : 'Off. Your noid asks before using a folder that isn’t listed above.',
       trail: on ? rowAction('Turn off', on.label, () => run(on), 'danger') : off ? rowAction('Turn on', off.label, () => run(off)) : undefined }),
-    on || folders.length ? dangerRow(all, run, 'Remove all file access', 'rotate-ccw') : null,
+    on || folders.length ? dangerRow(all, run, 'Remove all file access', 'never') : null,
   ]);
 
   const always = one('Always allow scheduling'), ask = one('Ask before schedule changes');
   if (always || ask) settingsSection(root, 'Scheduled runs', [
-    settingsRow({ glyph: 'calendar-days', title: 'Change scheduled runs', detail: 'Create, edit, pause and cancel them',
+    settingsRow({ noid: 'scheduled', title: 'Change scheduled runs', detail: 'Create, edit, pause and cancel them',
       trail: rowSelect('Change scheduled runs', [['ask', 'Ask'], ['always', 'Always allow']], ask ? 'always' : 'ask',
         value => run(value === 'always' ? always : ask)) }),
   ]);
 
   const allowed = take(row => row.label.startsWith('Ask again: '));
   settingsSection(root, 'Always allowed', allowed.length ? [
-    ...allowed.map(row => settingsRow({ glyph: 'check', title: row.label.slice('Ask again: '.length),
+    ...allowed.map(row => settingsRow({ noid: 'tick', title: row.label.slice('Ask again: '.length),
       trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })),
-    dangerRow(one('Ask again for everything in Allowed'), run, 'Ask again for everything', 'rotate-ccw'),
+    dangerRow(one('Ask again for everything in Allowed'), run, 'Ask again for everything', 'watch'),
   ] : [element('p', 'Nothing yet', 'settings-line')]);
 
   const refused = take(row => row.label.startsWith('Ask again instead of refusing: '));
   if (refused.length) settingsSection(root, 'Never allowed', refused.map(row =>
-    settingsRow({ glyph: 'x', title: row.label.slice('Ask again instead of refusing: '.length), trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })));
+    settingsRow({ noid: 'never', title: row.label.slice('Ask again instead of refusing: '.length), trail: rowAction('Ask again', row.label, () => run(row)), label: row.label })));
 
   const servers = take(row => row.label.startsWith('Ask before calls to ')), mcp = lines('MCP servers');
   settingsSection(root, 'MCP servers', servers.length ? servers.map(row => {
     const name = row.label.slice('Ask before calls to '.length);
-    return settingsRow({ glyph: 'code', title: name, detail: mcp.find(line => line.startsWith(name + ' · '))?.slice(name.length + 3),
+    return settingsRow({ noid: 'server', title: name, detail: mcp.find(line => line.startsWith(name + ' · '))?.slice(name.length + 3),
       trail: rowAction('Ask again', row.label, () => run(row)), label: row.label });
-  }) : [settingsRow({ glyph: 'code', title: 'Always asks', detail: 'No server is always allowed.' })]);
+  }) : [settingsRow({ noid: 'server', title: 'Always asks', detail: 'No server is always allowed.' })]);
 
-  const computer = choiceRow(take(row => row.group === 'Computer'), run, { glyph: 'monitor', detail: 'Your noid can click and type in an app you share. It asks for each task.' });
+  const computer = choiceRow(take(row => row.group === 'Computer'), run, { noid: 'computer', detail: 'Your noid can click and type in an app you share. It asks for each task.' });
   if (computer) settingsSection(root, 'Computer', [computer]);
-  for (const [label, heading, glyph, title, detail] of [
-    ['Browser permissions', 'Browser', 'globe', 'Browse websites', 'Your noid can read and use websites in its own browser, or in tabs you share.'],
-    ['Connected account permissions', 'Connected accounts', 'link', 'Mail, calendar and other accounts', 'See which accounts your noid can use, and disconnect any of them.']]) {
+  for (const [label, heading, noid, title, detail] of [
+    ['Browser permissions', 'Browser', 'browser', 'Browse websites', 'Your noid can read and use websites in its own browser, or in tabs you share.'],
+    ['Connected account permissions', 'Connected accounts', 'accounts', 'Mail, calendar and other accounts', 'See which accounts your noid can use, and disconnect any of them.']]) {
     const row = one(label);
-    if (row) settingsSection(root, heading, [settingsRow({ glyph, title, detail, run: () => run(row), label })]);
+    if (row) settingsSection(root, heading, [settingsRow({ noid, title, detail, run: () => run(row), label })]);
   }
   leftovers(root, rest(), run);
   return root;
@@ -160,14 +160,14 @@ export function permissionsPage(panel, run) {
 // Data & backups: a copy to keep, how long things stay, and what they take up.
 export function dataPage(panel, run) {
   const { take, one, rest } = rowsOf(panel), root = page(panel, []);
-  const glyphs = { 'Back up now': 'download', 'Restore a backup': 'rotate-ccw', history: 'message-circle', knowledge: 'brain', snapshots: 'folder' };
-  const open = row => settingsRow({ glyph: glyphs[row.label] || 'folder-search', title: row.label, detail: row.detail, run: () => run(row), label: row.label });
+  const noids = { 'Back up now': 'backup', 'Restore a backup': 'restore', history: 'chats', knowledge: 'memory', snapshots: 'folder' };
+  const open = row => settingsRow({ noid: noids[row.label] || 'data', title: row.label, detail: row.detail, run: () => run(row), label: row.label });
   settingsSection(root, 'Backups', take(row => row.group === 'Backups').map(open));
   for (const group of ['Missing folders', 'This restored copy']) { const rows = take(row => row.group === group); if (rows.length) settingsSection(root, group, rows.map(open)); }
   const keep = Map.groupBy(take(row => row.group === 'Keep'), row => row.identity);
-  settingsSection(root, 'Keep', [...keep].map(([id, rows]) => choiceRow(rows, run, { glyph: glyphs[id] })));
-  settingsSection(root, 'On this computer', [settingsRow({ glyph: 'hard-drive', title: 'Storage used', trail: panel.summary?.find(field => field.label === 'Storage used')?.value }),
-    dangerRow(one('Delete chats and memory'), run, 'Delete chats and memory', 'trash-2')]);
+  settingsSection(root, 'Keep', [...keep].map(([id, rows]) => choiceRow(rows, run, { noid: noids[id] })));
+  settingsSection(root, 'On this computer', [settingsRow({ noid: 'drive', title: 'Storage used', trail: panel.summary?.find(field => field.label === 'Storage used')?.value }),
+    dangerRow(one('Delete chats and memory'), run, 'Delete chats and memory', 'delete')]);
   leftovers(root, rest(), run);
   return root;
 }
@@ -199,7 +199,7 @@ export function browserPage(panel, run, sharing) {
   const setup = lines('Setup');
   const browsers = [];
   if (sharing) {
-    const extension = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Share tabs from the browser you already use.',
+    const extension = settingsRow({ noid: 'plugins', title: 'Bag of Noids extension', detail: 'Share tabs from the browser you already use.',
       run: sharing.enter, label: 'Share tabs with the browser extension' });
     sharing.status?.().then(state => {
       if (state.paired) extension.querySelector('small').replaceWith(statusDot(state.paused ? 'Connected · sharing paused' : 'Connected', state.paused ? 'paused' : 'on'));
@@ -207,17 +207,17 @@ export function browserPage(panel, run, sharing) {
     browsers.push(extension);
   }
   const install = one('Install browser'), open = one('Open private browser');
-  if (install || open) browsers.push(settingsRow({ glyph: 'app-window', title: 'Private browser',
+  if (install || open) browsers.push(settingsRow({ noid: 'window', title: 'Private browser',
     detail: install ? 'A separate browser for your noid. Install it once.' : 'A separate window that forgets everything when it closes.',
     trail: rowAction(install ? 'Install' : 'Open', (install || open).label, () => run(install || open)), label: (install || open).label }));
   const known = new Set(['Resume agent access', 'Pause for private takeover', 'Use for next task', 'Add allowed site', 'Choose shared tab',
     'Turn screenshots off', 'Allow screenshots', 'Stop browser', 'Revoke browser access', 'Clear next-task browser']);
   for (const row of take(row => row.group === 'Browser window' && !known.has(row.label) && !row.label.startsWith('Remove '))) {
-    browsers.push(settingsRow({ glyph: 'app-window', title: 'Private window', detail: row.detail ? row.label + ' · ' + row.detail : row.label, run: () => run(row), label: row.label }));
+    browsers.push(settingsRow({ noid: 'window', title: 'Private window', detail: row.detail ? row.label + ' · ' + row.detail : row.label, run: () => run(row), label: row.label }));
   }
   const pause = one('Pause for private takeover'), resume = one('Resume agent access');
   const agent = value('Agent access: ');
-  if (agent) browsers.push(settingsRow({ glyph: 'app-window', title: 'This browser window',
+  if (agent) browsers.push(settingsRow({ noid: 'window', title: 'This browser window',
     detail: statusDot('Agent access ' + agent.toLowerCase(), /paused/i.test(agent) ? 'paused' : 'on'),
     trail: pause ? rowAction('Pause', pause.label, () => run(pause)) : resume ? rowAction('Resume', resume.label, () => run(resume)) : undefined }));
   const stopped = [...lines('Browser unavailable'), ...lines('Browser stopped')];
@@ -227,22 +227,22 @@ export function browserPage(panel, run, sharing) {
     const visual = one('Turn screenshots off') || one('Allow screenshots');
     const shots = value('Model-visible screenshots: ') === 'true';
     settingsSection(root, 'Shared tabs and screenshots', [
-      settingsRow({ glyph: 'camera', title: 'Screenshots to the model', detail: 'Page text stays readable while access is on.',
+      settingsRow({ noid: 'camera', title: 'Screenshots to the model', detail: 'Page text stays readable while access is on.',
         trail: visual ? rowSelect('Screenshots to the model', [['allow', 'Allow'], ['off', 'Off']], shots ? 'allow' : 'off', () => run(visual)) : shots ? 'Allow' : 'Off' }),
       ...access.filter(line => line.startsWith('Selected tab: ')).map(line => {
         const [id, title, url] = line.slice('Selected tab: '.length).split(' — ');
-        return settingsRow({ glyph: 'panel-top', title: title || id, detail: url || 'Shared tab' });
+        return settingsRow({ noid: 'window', title: title || id, detail: url || 'Shared tab' });
       }),
-      linkRow(one('Choose shared tab'), run, 'Choose shared tab', 'plus'),
+      linkRow(one('Choose shared tab'), run, 'Choose shared tab', 'add'),
     ], 'Only the tabs you choose are shared.');
     const removals = take(row => row.label.startsWith('Remove '));
     settingsSection(root, 'Allowed sites', [
       ...access.filter(line => line.startsWith('Allowed site: ')).map(line => {
         const site = line.slice('Allowed site: '.length), remove = removals.find(row => row.label === 'Remove ' + site);
-        return settingsRow({ glyph: 'globe', title: site, detail: 'The whole site, including what its pages load',
+        return settingsRow({ noid: 'browser', title: site, detail: 'The whole site, including what its pages load',
           trail: remove ? rowAction('Remove', remove.label, () => run(remove), 'danger') : undefined });
       }),
-      linkRow(one('Add allowed site'), run, 'Add allowed site', 'plus'),
+      linkRow(one('Add allowed site'), run, 'Add allowed site', 'add'),
     ], access.at(-2));
   }
 
@@ -250,12 +250,12 @@ export function browserPage(panel, run, sharing) {
   const use = one('Use for next task'), clear = one('Clear next-task browser');
   const selected = next[0]?.match(/^Selected browser: (.*)$/)?.[1];
   settingsSection(root, 'Next task in this chat', [
-    selected !== undefined ? settingsRow({ glyph: 'play', title: 'Selected browser', detail: 'Used for one task, then cleared.', trail: selected }) : null,
-    linkRow(use, run, 'Use this browser for the next task', 'play'),
-    selected === 'None' ? null : dangerRow(clear, run, 'Clear next-task browser', 'x'),
+    selected !== undefined ? settingsRow({ noid: 'next', title: 'Selected browser', detail: 'Used for one task, then cleared.', trail: selected }) : null,
+    linkRow(use, run, 'Use this browser for the next task', 'next'),
+    selected === 'None' ? null : dangerRow(clear, run, 'Clear next-task browser', 'never'),
   ], selected === undefined ? next.join(' ') : undefined);
   const stop = one('Stop browser') || one('Revoke browser access');
-  if (stop) settingsSection(root, '', [dangerRow(stop, run, stop.label, 'square')], access.at(-1));
+  if (stop) settingsSection(root, '', [dangerRow(stop, run, stop.label, 'stop')], access.at(-1));
   leftovers(root, rest(), run);
   return root;
 }
@@ -319,7 +319,7 @@ export function pluginsPage(panel, run, { say, compose } = {}) {
     }
     const broken = take(row => row.group === 'Needs attention');
     if (broken.length) settingsSection(root, 'Needs attention', broken.map(row =>
-      settingsRow({ glyph: 'circle-alert', title: row.identity, detail: row.detail, trail: rowAction('Remove', row.label, () => run(row), 'danger'), label: row.label })));
+      settingsRow({ noid: 'never', title: row.identity, detail: row.detail, trail: rowAction('Remove', row.label, () => run(row), 'danger'), label: row.label })));
     leftovers(root, rest(), run);
     root.append(addButton('Add plugin', 'Make yourself a plugin that ', compose));
     return root;
@@ -335,26 +335,26 @@ export function pluginsPage(panel, run, { say, compose } = {}) {
   for (const row of take(row => row.group === 'Settings')) settings.set(row.identity, [...(settings.get(row.identity) || []), row]);
   if (settings.size) settingsSection(root, 'Settings', [...settings.values()].map(rows => {
     const [row] = rows, state = row.state || '';
-    if (state === 'on' || state === 'off') return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: flip(row, run), label: row.label });
-    if (state.startsWith('value:')) return settingsRow({ glyph: 'settings', title: row.label, detail: row.detail, trail: state.slice(6) || 'Not set', run: () => run(row), label: row.label });
+    if (state === 'on' || state === 'off') return settingsRow({ noid: 'setting', title: row.label, detail: row.detail, trail: flip(row, run), label: row.label });
+    if (state.startsWith('value:')) return settingsRow({ noid: 'setting', title: row.label, detail: row.detail, trail: state.slice(6) || 'Not set', run: () => run(row), label: row.label });
     // One row per choice, titled "<setting>: <choice>".
     const chosen = rows.find(item => item.state === 'chosen') || row;
     const [title] = row.label.split(': ', 1);
-    return settingsRow({ glyph: 'settings', title, detail: row.detail, label: title,
+    return settingsRow({ noid: 'setting', title, detail: row.detail, label: title,
       trail: rowSelect(title, rows.map(item => [String(item.index), item.label.slice(title.length + 2)]), String(chosen.index),
         value => run(rows.find(item => String(item.index) === value))) });
   }));
   const checks = take(row => row.group === 'Checks');
   if (checks.length) settingsSection(root, 'Checks', checks.map(row => {
     const title = row.label.replace(/^Switch (on|off) /, '');
-    return settingsRow({ glyph: 'calendar-days', title, detail: row.detail, trail: flip(row, run, title), label: row.label });
+    return settingsRow({ noid: 'scheduled', title, detail: row.detail, trail: flip(row, run, title), label: row.label });
   }), 'A check runs the plugin’s own code by itself while Bag of Noids is open.');
 
   // What a built-in feature tells the noid. Every change can be undone.
   wordsSection(root, one('What it tells your noid'), say);
   const undo = one('Undo last change'), reset = one('Back to original');
-  const changes = [undo && settingsRow({ glyph: 'rotate-ccw', title: undo.label, detail: undo.detail, trail: rowAction('Undo', undo.label, () => run(undo)), label: undo.label }),
-    reset && settingsRow({ glyph: 'history', title: reset.label, detail: reset.detail, trail: rowAction('Restore', reset.label, () => run(reset)), label: reset.label })].filter(Boolean);
+  const changes = [undo && settingsRow({ noid: 'restore', title: undo.label, detail: undo.detail, trail: rowAction('Undo', undo.label, () => run(undo)), label: undo.label }),
+    reset && settingsRow({ noid: 'reset', title: reset.label, detail: reset.detail, trail: rowAction('Restore', reset.label, () => run(reset)), label: reset.label })].filter(Boolean);
   if (changes.length) settingsSection(root, '', changes);
 
   const remove = one('Remove plugin');
@@ -421,33 +421,33 @@ const pickBox = (...args) => { const node = rowSelect(...args); node.classList.a
 export function memorySettingsPage(panel, key, { models, sync }) {
   const root = page({ notice: panel.notice }, [tool({ label: 'Refresh' }, () => key('r'))]);
   const value = label => panel.summary?.find(field => field.label === label)?.value || '';
-  const toggle = (title, detail, press) => {
+  const toggle = (noid, title, detail, press) => {
     const node = rowSwitch(title, value(title) === 'On', () => { node.checked = value(title) === 'On'; key(press); });
     node.disabled = !['On', 'Off'].includes(value(title));
-    return settingsRow({ title, detail, trail: node });
+    return settingsRow({ noid, title, detail, trail: node });
   };
   const summaries = { Automatic: 'auto', 'Review first': 'review', Off: 'off' }[value('Summarising memories')];
   // v turns review on or back to automatic; d turns it off or back on.
   const pick = next => { if (next !== summaries) key(next === 'off' || next === 'auto' && summaries === 'off' ? 'd' : 'v'); };
   settingsSection(root, 'Learning', [
-    toggle('Learn from chats', 'Saves lasting facts and preferences you state.', 'a'),
-    toggle('Refer to earlier chats', 'Lets a new request search your other conversations.', 'h'),
-    settingsRow({ title: 'Summarising memories', detail: 'Your original memories stay as they are.', trail: pickBox('Summarising memories', [['auto', 'Automatic'], ['review', 'Review first'], ['off', 'Off']], summaries, pick) }),
+    toggle('learn', 'Learn from chats', 'Saves lasting facts and preferences you state.', 'a'),
+    toggle('earlier', 'Refer to earlier chats', 'Lets a new request search your other conversations.', 'h'),
+    settingsRow({ noid: 'tidy', title: 'Summarising memories', detail: 'Your original memories stay as they are.', trail: pickBox('Summarising memories', [['auto', 'Automatic'], ['review', 'Review first'], ['off', 'Off']], summaries, pick) }),
   ]);
   const matching = value('Matching'), cloud = value('Chat history sent for cloud search');
   const match = pickBox('Matching', [['basic', 'Basic'], ['openai', 'OpenAI'], ['gemini', 'Gemini']], matching, next => { match.value = matching; if (next !== matching) key({ basic: 'l', openai: 'o', gemini: 'g' }[next]); });
   settingsSection(root, 'Finding things', [
-    settingsRow({ title: 'Matching', detail: 'Basic uploads nothing. OpenAI and Gemini work in the cloud.', trail: match }),
-    settingsRow({ title: 'Chat history sent for cloud search', detail: matching === 'basic' ? 'Off. Basic matching never sends it.' : cloud, trail: matching === 'basic' ? null : rowAction(cloud === 'On' ? 'Stop' : 'Review', cloud === 'On' ? 'Stop cloud history upload' : 'Review cloud history upload', () => key('u')) }),
+    settingsRow({ noid: 'search', title: 'Matching', detail: 'Basic uploads nothing. OpenAI and Gemini work in the cloud.', trail: match }),
+    settingsRow({ noid: 'cloud', title: 'Chat history sent for cloud search', detail: matching === 'basic' ? 'Off. Basic matching never sends it.' : cloud, trail: matching === 'basic' ? null : rowAction(cloud === 'On' ? 'Stop' : 'Review', cloud === 'On' ? 'Stop cloud history upload' : 'Review cloud history upload', () => key('u')) }),
   ]);
-  const device = settingsRow({ title: 'Device sync', detail: 'Brings in memories from your other devices.', trail: element('span', 'Open', 'settings-action') });
+  const device = settingsRow({ noid: 'sync', title: 'Device sync', detail: 'Brings in memories from your other devices.', trail: element('span', 'Open', 'settings-action') });
   sync.firstElementChild.className = device.className; sync.firstElementChild.replaceChildren(...device.childNodes);
-  settingsSection(root, 'Model and devices', [settingsRow({ title: 'Chat model', detail: value('Chat model') || 'None chosen', trail: rowAction('Open', 'Open Chat model', models) }), sync]);
+  settingsSection(root, 'Model and devices', [settingsRow({ noid: 'models', title: 'Chat model', detail: value('Chat model') || 'None chosen', trail: rowAction('Open', 'Open Chat model', models) }), sync]);
   return root;
 }
 
 // Two rows about one person or question become one row with both answers.
-function pairedRows(root, take, run, group, yes, no, glyph) {
+function pairedRows(root, take, run, group, yes, no, noid) {
   const items = take(row => row.group === group);
   const main = items.filter(row => !row.label.startsWith(no[0]));
   if (main.length) settingsSection(root, group, main.map(row => {
@@ -455,7 +455,7 @@ function pairedRows(root, take, run, group, yes, no, glyph) {
     const trail = element('span', undefined, 'settings-trail');
     trail.append(rowAction(yes[1], row.label, () => run(row)));
     if (other) trail.append(rowAction(no[1], other.label, () => run(other), 'danger'));
-    return settingsRow({ glyph, title: row.label.slice(yes[0].length), detail: row.detail, trail, label: row.label });
+    return settingsRow({ noid, title: row.label.slice(yes[0].length), detail: row.detail, trail, label: row.label });
   }));
 }
 
@@ -474,7 +474,7 @@ export function basketPage(panel, run) {
       fold.append(element('summary', file.title), element('pre', file.lines.join('\n'), 'settings-code'));
       root.append(fold);
     }
-    settingsSection(root, '', [linkRow(one('Add plugin'), run, 'Add plugin', 'plus'), dangerRow(no, run, 'No thanks')]);
+    settingsSection(root, '', [linkRow(one('Add plugin'), run, 'Add plugin', 'add'), dangerRow(no, run, 'No thanks')]);
     return root;
   }
   if (back) {
@@ -488,35 +488,35 @@ export function basketPage(panel, run) {
           value => run(rows.find(row => String(row.index) === value))) });
     }));
     const gifts = take(row => row.group === 'Send a plugin');
-    if (gifts.length) settingsSection(root, 'Send a plugin', gifts.map(row => settingsRow({ glyph: 'puzzle', title: row.label.slice('Send '.length), detail: row.detail, trail: rowAction('Send', row.label, () => run(row)), label: row.label })));
+    if (gifts.length) settingsSection(root, 'Send a plugin', gifts.map(row => settingsRow({ noid: 'plugins', title: row.label.slice('Send '.length), detail: row.detail, trail: rowAction('Send', row.label, () => run(row)), label: row.label })));
     const asked = (panel.blocks || []).map(block => {
       const answer = element('span', undefined, 'basket-answer');
       answer.append(...block.lines.map(line => element('small', line)));
-      return settingsRow({ glyph: 'message-circle', title: block.title, detail: answer });
+      return settingsRow({ noid: 'friends', title: block.title, detail: answer });
     });
-    settingsSection(root, 'What you asked', [...asked, linkRow(one('Ask a question'), run, 'Ask a question', 'plus')]);
+    settingsSection(root, 'What you asked', [...asked, linkRow(one('Ask a question'), run, 'Ask a question', 'add')]);
     const remove = one('Remove from basket');
     leftovers(root, rest(), run);
-    if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove from basket', 'trash-2')]);
+    if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove from basket', 'delete')]);
     return root;
   }
 
   const [invite] = lines('Your invite');
   if (invite) {
     const copy = rowAction('Copy', 'Copy the invite', () => navigator.clipboard.writeText(invite).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; }));
-    settingsSection(root, 'Your invite', [settingsRow({ glyph: 'link', title: 'Send this to one person', detail: element('small', invite, 'basket-invite'), trail: copy })],
+    settingsSection(root, 'Your invite', [settingsRow({ noid: 'accounts', title: 'Send this to one person', detail: element('small', invite, 'basket-invite'), trail: copy })],
       'It works once, for a day. You say yes after they use it.');
   }
-  const pairs = (group, yes, no) => pairedRows(root, take, run, group, yes, no, 'message-circle');
-  pairedRows(root, take, run, 'Sent to you', ['Look at ', 'Look'], ['Decline ', 'No'], 'puzzle');
+  const pairs = (group, yes, no) => pairedRows(root, take, run, group, yes, no, 'friends');
+  pairedRows(root, take, run, 'Sent to you', ['Look at ', 'Look'], ['Decline ', 'No'], 'plugins');
   pairs('Waiting for your answer', ['Answer ', 'Answer'], ['Decline ', 'Decline']);
   pairs('Wants to join', ['Say yes to ', 'Say yes'], ['Say no to ', 'No']);
   pairs('Waiting for their yes', ['Cancel ', 'Cancel'], ['\0', '']);
   const friends = take(row => row.group === 'In your basket');
   settingsSection(root, 'In your basket', [
-    ...friends.map(row => settingsRow({ glyph: 'message-circle', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
-    linkRow(one('Invite someone'), run, 'Invite someone', 'plus'),
-    linkRow(one('Use an invite'), run, 'Use an invite', 'link'),
+    ...friends.map(row => settingsRow({ noid: 'friends', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
+    linkRow(one('Invite someone'), run, 'Invite someone', 'add'),
+    linkRow(one('Use an invite'), run, 'Use an invite', 'accounts'),
   ]);
   leftovers(root, rest(), run);
   return root;
@@ -535,38 +535,38 @@ export function laptopsPage(panel, run) {
       trail: rowSelect('When it sends a task', choices.map(row => [String(row.index), label(row)]), String(chosen.index),
         value => run(choices.find(row => String(row.index) === value))) })]);
     const folders = lines('Folders it shares');
-    if (folders.length) settingsSection(root, 'Folders it shares', folders.map(name => settingsRow({ glyph: 'folder', title: name })));
+    if (folders.length) settingsSection(root, 'Folders it shares', folders.map(name => settingsRow({ noid: 'folder', title: name })));
     const remove = one('Remove laptop');
     leftovers(root, rest(), run);
-    if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove laptop', 'trash-2')]);
+    if (remove) settingsSection(root, '', [dangerRow(remove, run, 'Remove laptop', 'delete')]);
     return root;
   }
   const [code] = lines('Pairing code');
   if (code) {
     const copy = rowAction('Copy', 'Copy the pairing code', () => navigator.clipboard.writeText(code).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; }));
-    settingsSection(root, 'Pairing code', [settingsRow({ glyph: 'link', title: 'Use this on your other laptop', detail: element('small', code, 'basket-invite'), trail: copy })],
+    settingsSection(root, 'Pairing code', [settingsRow({ noid: 'accounts', title: 'Use this on your other laptop', detail: element('small', code, 'basket-invite'), trail: copy })],
       'There, open Settings → Your laptops → Use a pairing code. It works for ten minutes.');
   }
-  const pairs = (group, yes, no, glyph = 'cpu') => pairedRows(root, take, run, group, yes, no, glyph);
+  const pairs = (group, yes, no, noid = 'laptops') => pairedRows(root, take, run, group, yes, no, noid);
   pairs('Wants to pair', ['Pair ', 'Pair'], ['Refuse ', 'Refuse']);
   pairs('Say yes on the other laptop', ['Cancel ', 'Cancel'], ['\0', '']);
-  pairs('Waiting for your yes', ['Do ', 'Do it'], ['Decline ', 'Decline'], 'message-circle');
+  pairs('Waiting for your yes', ['Do ', 'Do it'], ['Decline ', 'Decline'], 'friends');
   settingsSection(root, 'Paired', [
-    ...take(row => row.group === 'Paired').map(row => settingsRow({ glyph: 'cpu', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
-    linkRow(one('Pair a laptop'), run, 'Pair a laptop', 'plus'),
-    linkRow(one('Use a pairing code'), run, 'Use a pairing code', 'link'),
+    ...take(row => row.group === 'Paired').map(row => settingsRow({ noid: 'laptops', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
+    linkRow(one('Pair a laptop'), run, 'Pair a laptop', 'add'),
+    linkRow(one('Use a pairing code'), run, 'Use a pairing code', 'accounts'),
   ]);
   settingsSection(root, 'Folders shared from this laptop', [
-    ...take(row => row.group === 'Folders shared from this laptop').map(row => settingsRow({ glyph: 'folder', title: row.identity, detail: row.detail, label: row.label,
+    ...take(row => row.group === 'Folders shared from this laptop').map(row => settingsRow({ noid: 'folder', title: row.identity, detail: row.detail, label: row.label,
       trail: rowAction('Stop sharing', row.label, () => run(row), 'danger') })),
-    linkRow(one('Share a folder'), run, 'Share a folder', 'plus'),
+    linkRow(one('Share a folder'), run, 'Share a folder', 'add'),
   ]);
   const given = take(row => row.group === 'Tasks you gave away').map(row => {
     const verb = row.label.split(' ', 1)[0];
-    return settingsRow({ glyph: 'message-circle', title: row.label.slice(verb.length + 1), detail: row.detail, label: row.label,
+    return settingsRow({ noid: 'friends', title: row.label.slice(verb.length + 1), detail: row.detail, label: row.label,
       trail: rowAction(verb, row.label, () => run(row), verb === 'Cancel' ? 'danger' : undefined) });
   });
-  const ended = (panel.blocks || []).filter(block => block.title !== 'Pairing code').map(block => settingsRow({ glyph: 'message-circle', title: block.title, detail: block.lines.join(' ') }));
+  const ended = (panel.blocks || []).filter(block => block.title !== 'Pairing code').map(block => settingsRow({ noid: 'friends', title: block.title, detail: block.lines.join(' ') }));
   if (given.length + ended.length) settingsSection(root, 'Tasks you gave away', [...given, ...ended]);
   leftovers(root, rest(), run);
   return root;

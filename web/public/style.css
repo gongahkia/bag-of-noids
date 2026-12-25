@@ -1496,7 +1496,8 @@ input.switch:disabled { opacity: .5; cursor: default; }
 /* A noid's settings page: the noid itself, moving, above its rows. */
 .noid-stage { display: grid; place-items: center; padding: 20px; border-radius: 14px; background: var(--hover, #f7f7f5); }
 .noid-stage > .noid-icon { width: 128px; height: 128px; }
-.settings-row > .noid-icon { width: 40px; height: 40px; margin: -4px; }
+:is(.settings-row, .view-link, .settings-toggle, .settings-toggle > label) > .noid-icon { width: 40px; height: 40px; margin: -4px; }
+.usage-share .noid-icon { width: 1.6rem; height: 1.6rem; margin: -.2rem 0; }
 
 /* The menu as a sidebar on a wide window (sidebar.mjs). */
 .has-sidebar { --sidebar: 3.6rem; padding-left: var(--sidebar); transition: padding-left 260ms cubic-bezier(.2,0,0,1); }

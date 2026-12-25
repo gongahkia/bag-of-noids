@@ -1,30 +1,31 @@
 import { element, copyTextButton } from './text.mjs';
 import { icon } from './icons.mjs';
+import { pageNoid } from './page-noids.mjs';
 import { brandIcon, modelSource } from './brands.mjs';
 import { settingsRow, settingsSection, rowSelect, statusDot, ago } from './settings-list.mjs';
 
 // One settings row with a switch: the label names the setting and the hint
 // below it says what it does now.
-function toggleRow(className, title) {
+function toggleRow(className, title, noid) {
   const box = element('section', undefined, className + ' settings-toggle');
   const label = element('label');
   const text = element('span', undefined, 'settings-text');
   const hint = element('small', 'Checking…', 'hint');
   text.append(element('strong', title), hint);
   const input = element('input', undefined, 'switch'); input.type = 'checkbox'; input.disabled = true; input.setAttribute('role', 'switch');
-  label.append(text, input);
+  label.append(pageNoid(noid), text, input);
   box.append(label);
   return { box, input, hint };
 }
-function action(label, glyph, description, run) {
+function action(label, noid, description, run) {
   const node = element('button', undefined, 'view-link'); node.type = 'button';
   const text = element('span'); text.append(element('strong', label), element('small', description));
-  node.append(icon(glyph), text, icon('chevron-right')); node.addEventListener('click', run); return node;
+  node.append(pageNoid(noid), text, icon('chevron-right')); node.addEventListener('click', run); return node;
 }
 // "Run in the background": keeps Bag of Noids available after this window
 // closes, so scheduled work, triggers and notifications continue.
 function backgroundToggle(request) {
-  const { box, input, hint } = toggleRow('background-service', 'Run in the background');
+  const { box, input, hint } = toggleRow('background-service', 'Run in the background', 'power');
   const show = value => {
     input.checked = !!value.installed; input.disabled = value.supported === false;
     hint.textContent = value.stopping ? 'Stopping the background service. Start Bag of Noids again from the app when you need it.'
@@ -42,7 +43,7 @@ function backgroundToggle(request) {
 }
 
 function suggestToggle(request) {
-  const { box, input, hint } = toggleRow('suggest-replies', 'Suggest my next message');
+  const { box, input, hint } = toggleRow('suggest-replies', 'Suggest my next message', 'idea');
   const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'After a reply, the chat model guesses what you might ask next. Press Tab or click it to use it. Each guess is a small extra model call.' : 'Off. The message box stays empty.'; };
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
   input.addEventListener('change', () => { input.disabled = true; request({ action: input.checked ? 'on' : 'off' }).then(show, error => { hint.textContent = error.message; input.checked = !input.checked; input.disabled = false; }); });
@@ -51,7 +52,7 @@ function suggestToggle(request) {
 
 // Requests a day across everything on this computer. Saved as it changes.
 function dailyLimitRow(request) {
-  const row = settingsRow({ glyph: 'chart-no-axes-combined', title: 'Daily limit', detail: 'Stops new requests for the day once it is reached.' }), hint = row.querySelector('small');
+  const row = settingsRow({ noid: 'limit', title: 'Daily limit', detail: 'Stops new requests for the day once it is reached.' }), hint = row.querySelector('small');
   const show = ({ requests }) => {
     const amounts = [...new Set([0, 100, 250, 500, 1000, requests])].sort((a, b) => a - b);
     row.querySelector('select')?.remove();
@@ -62,7 +63,7 @@ function dailyLimitRow(request) {
 }
 
 function notificationToggle(request) {
-  const { box, input, hint } = toggleRow('desktop-notifications', 'Notifications');
+  const { box, input, hint } = toggleRow('desktop-notifications', 'Notifications', 'bell');
   const show = value => {
     input.checked = !!value.enabled; input.disabled = value.supported === false;
     hint.textContent = value.supported === false ? 'Not available on this system.' : value.enabled
@@ -87,12 +88,11 @@ function platformName(navigator = globalThis.navigator) {
 // paired phone opens in place to show its share key and Remove.
 export function devicesView(request, { browser, navigator } = {}) {
   const box = element('div', undefined, 'settings-view phone-access');
-  const { box: toggle, input, hint } = toggleRow('phone-toggle', 'Allow phone access');
-  toggle.querySelector('label').prepend(icon('link'));
+  const { box: toggle, input, hint } = toggleRow('phone-toggle', 'Allow phone access', 'connections');
   const steps = element('ol', undefined, 'phone-steps');
   const pairing = element('div', undefined, 'phone-pairing');
   const platform = platformName(navigator);
-  const here = settingsRow({ glyph: 'laptop', title: 'This computer', detail: statusDot(['Active', platform].filter(Boolean).join(' · ')) });
+  const here = settingsRow({ noid: 'laptops', title: 'This computer', detail: statusDot(['Active', platform].filter(Boolean).join(' · ')) });
   settingsSection(box, 'This device', [here, toggle, steps, pairing]);
   const devices = settingsSection(box, 'Phones and computers');
   devices.classList.add('phone-devices');
@@ -100,7 +100,7 @@ export function devicesView(request, { browser, navigator } = {}) {
   devices.after(empty);
   let browserRow;
   if (browser) {
-    browserRow = settingsRow({ glyph: 'puzzle', title: 'Bag of Noids extension', detail: 'Checking…', run: browser.open, label: 'Browser extension' });
+    browserRow = settingsRow({ noid: 'plugins', title: 'Bag of Noids extension', detail: 'Checking…', run: browser.open, label: 'Browser extension' });
     browser.status().then(state => {
       browserRow.querySelector('small').replaceWith(state.paired ? statusDot(state.paused ? 'Connected · sharing paused' : 'Connected', state.paused ? 'paused' : 'on') : element('small', 'Not connected'));
     }, () => { browserRow.querySelector('small').textContent = 'Browser sharing is not available here.'; });
@@ -134,7 +134,7 @@ export function devicesView(request, { browser, navigator } = {}) {
       const summary = element('summary', undefined, 'view-link settings-row');
       const name = element('span', undefined, 'settings-text');
       name.append(element('strong', device.name), element('small', seen, 'hint'));
-      summary.append(icon('smartphone'), name, icon('chevron-right'));
+      summary.append(pageNoid('devices'), name, icon('chevron-right'));
       const remove = element('button', 'Remove', 'settings-action settings-action-danger');
       remove.type = 'button';
       remove.setAttribute('aria-label', 'Remove ' + device.name);
@@ -171,7 +171,7 @@ export function devicesView(request, { browser, navigator } = {}) {
     }
     if (browserRow) devices.append(browserRow);
     if (value.enabled && !value.pairing) {
-      const pair = settingsRow({ glyph: 'plus', title: 'Pair a phone', tone: 'link', run: () => { pair.disabled = true; act({ action: 'pair' }); } });
+      const pair = settingsRow({ noid: 'add', title: 'Pair a phone', tone: 'link', run: () => { pair.disabled = true; act({ action: 'pair' }); } });
       devices.append(pair);
     }
     devices.hidden = !devices.childElementCount;
@@ -186,7 +186,7 @@ export function devicesView(request, { browser, navigator } = {}) {
 // Push notifications on a paired phone. iOS shows them only for an app added
 // to the Home Screen.
 export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.serviceWorker, fetcher = globalThis.fetch } = {}) {
-  const { box, input, hint } = toggleRow('phone-notifications', 'Notifications on this phone');
+  const { box, input, hint } = toggleRow('phone-notifications', 'Notifications on this phone', 'bell');
   const supported = !!serviceWorker && 'PushManager' in globalThis && 'Notification' in globalThis;
   const save = subscription => fetcher('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription }) })
     .then(async response => { if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not save notifications.'); });
@@ -232,34 +232,34 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   const current = element('span', undefined, 'settings-trail');
   if (state.model) current.append(brandIcon(source.brand, source.fallback));
   current.append(element('span', chosen?.label || state.model || 'No model selected', 'settings-value'), icon('chevron-right'));
-  group().append(settingsRow({ title: 'Chat model', trail: current, run: () => navigate('/model') }));
+  group().append(settingsRow({ noid: 'chats', title: 'Chat model', trail: current, run: () => navigate('/model') }));
   const groups = [
     ['Assistant', [
-      ['Models', 'cpu', 'Choose the chat model and manage providers.', () => navigate('/model')],
-      ['Noids', 'users', 'Agents with a job and a look of their own.', () => backend('/noids')],
-      ['Your details & time zone', 'message-circle', 'Look over what I know about you, in the chat.', () => navigate('/introduction')],
-      ['Voice', 'mic', 'Talk to your noid and hear it reply.', () => navigate('/voice')],
-      ['Memory & privacy settings', 'brain', 'What it learns from chats, and how it finds things again.', () => backend('/memory')],
-      ['Skills', 'book-open', 'Saved steps for doing one job your way.', () => backend('/routines')],
-      ['Scheduled runs', 'calendar-days', 'Prompts and skills that run at a set time.', () => navigate('/scheduled')],
+      ['Models', 'models', 'Choose the chat model and manage providers.', () => navigate('/model')],
+      ['Noids', 'noids', 'Agents with a job and a look of their own.', () => backend('/noids')],
+      ['Your details & time zone', 'details', 'Look over what I know about you, in the chat.', () => navigate('/introduction')],
+      ['Voice', 'voice', 'Talk to your noid and hear it reply.', () => navigate('/voice')],
+      ['Memory & privacy settings', 'memory', 'What it learns from chats, and how it finds things again.', () => backend('/memory')],
+      ['Skills', 'skills', 'Saved steps for doing one job your way.', () => backend('/routines')],
+      ['Scheduled runs', 'scheduled', 'Prompts and skills that run at a set time.', () => navigate('/scheduled')],
     ]],
     ['Connectors', [
-      ['Connections', 'link', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
+      ['Connections', 'connections', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
       ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
-      ['Friends’ bags', 'message-circle', 'Let your bag talk to the bags of people you know.', () => backend('/basket')],
-      ['Your laptops', 'smartphone', 'Ask on one laptop and have another of yours do it.', () => backend('/laptops')],
-      ['Plugins', 'puzzle', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
+      ['Friends’ bags', 'friends', 'Let your bag talk to the bags of people you know.', () => backend('/basket')],
+      ['Your laptops', 'laptops', 'Ask on one laptop and have another of yours do it.', () => backend('/laptops')],
+      ['Plugins', 'plugins', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
     ]],
     ['Access on this device', [
-      ['Permissions', 'eye', 'What your noid may do without asking.', () => backend('/permissions')],
-      ['Browser access', 'globe', 'The browsers, tabs and sites it can use.', () => backend('/browser')],
+      ['Permissions', 'permissions', 'What your noid may do without asking.', () => backend('/permissions')],
+      ['Browser access', 'browser', 'The browsers, tabs and sites it can use.', () => backend('/browser')],
       // Laptop only: saved passwords stay in this Mac's Keychain (secure-store.mjs).
-      ...(secureStore ? [['Secure Store', 'shield-check', 'Passwords your noid can use to sign in.', secureStore]] : []),
-      ...(phoneAccess ? [['Devices', 'smartphone', 'This computer, and the phones and browsers paired with it.', () => navigate('/devices')]] : []),
+      ...(secureStore ? [['Secure Store', 'secure', 'Passwords your noid can use to sign in.', secureStore]] : []),
+      ...(phoneAccess ? [['Devices', 'devices', 'This computer, and the phones and browsers paired with it.', () => navigate('/devices')]] : []),
     ]],
     ['Data', [
-      ['Usage', 'chart-no-axes-combined', 'How much your chat models have been asked.', () => backend('/usage')],
-      ['Data & backups', 'folder-search', 'Back up, restore, and choose how long things are kept.', () => backend('/data')],
+      ['Usage', 'usage', 'How much your chat models have been asked.', () => backend('/usage')],
+      ['Data & backups', 'data', 'Back up, restore, and choose how long things are kept.', () => backend('/data')],
     ]],
   ];
   for (const [name, links] of groups) {
@@ -274,7 +274,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
       // A local text file of recent logs and app status, for the person to read first.
       const save = element('a', undefined, 'view-link'); save.href = '/api/diagnostics'; save.download = '';
       const text = element('span'); text.append(element('strong', 'Save diagnostics'), element('small', 'A text file to send when something goes wrong. Read it before you share it.'));
-      save.append(icon('download'), text); box.append(save);
+      save.append(pageNoid('report'), text); box.append(save);
     }
     if (desktopNotifications) box.append(notificationToggle(desktopNotifications));
     if (phoneNotifications) box.append(phoneNotificationsPanel());
@@ -290,12 +290,12 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
       const option = element('option', text); option.value = value; select.append(option);
     }
     select.value = reactionMode; select.addEventListener('change', () => setReactionMode(select.value));
-    row.append(text, select);
+    row.append(pageNoid('heart'), text, select);
     box.append(row);
   }
   const last = group(); // permanent: each opens a review before anything is deleted
   last.classList.add('settings-permanent');
-  last.append(settingsRow({ glyph: 'trash-2', title: 'Delete chats and memory', detail: 'Every chat and what Bag of Noids remembered from them. Scheduled runs and settings stay.', tone: 'danger', trail: 'chevron', run: () => backend('/data plan chats') }));
-  if (factoryReset) last.append(settingsRow({ glyph: 'rotate-ccw', title: 'Factory reset', detail: 'Delete everything Bag of Noids keeps on this computer and start fresh.', tone: 'danger', trail: 'chevron', run: factoryReset }));
+  last.append(settingsRow({ noid: 'delete', title: 'Delete chats and memory', detail: 'Every chat and what Bag of Noids remembered from them. Scheduled runs and settings stay.', tone: 'danger', trail: 'chevron', run: () => backend('/data plan chats') }));
+  if (factoryReset) last.append(settingsRow({ noid: 'reset', title: 'Factory reset', detail: 'Delete everything Bag of Noids keeps on this computer and start fresh.', tone: 'danger', trail: 'chevron', run: factoryReset }));
   return root;
 }

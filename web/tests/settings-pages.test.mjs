@@ -160,7 +160,7 @@ test('Plugins lists each one with a switch, and a plugin page shows its settings
   ] }, row => ran.push(row.label));
   document.body.append(list); // a switch only reports changes once it is on the page
   assert.deepEqual(headings(list), ['Added by you', 'Built in', 'Needs attention']);
-  assert.equal(list.querySelectorAll('.noid-icon').length, 2);
+  assert.equal(list.querySelectorAll('.noid-icon').length, 3);
   const switches = [...list.querySelectorAll('input.switch')];
   assert.deepEqual(switches.map(node => node.checked), [false, true]);
   switches[1].click(); switches[0].click();

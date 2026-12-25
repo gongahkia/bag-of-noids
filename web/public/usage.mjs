@@ -2,6 +2,7 @@
 // number on the page follows the period; days are on this computer's clock.
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { pageNoid } from './page-noids.mjs';
 import { providerBrand, brandIcon, providerLabel } from './brands.mjs';
 
 const number = value => new Intl.NumberFormat().format(value || 0);
@@ -9,6 +10,7 @@ const short = value => new Intl.NumberFormat(undefined, { notation: 'compact', m
 const DAY = 864e5, noon = day => Date.parse(day + 'T12:00:00Z'), key = time => new Date(time).toISOString().slice(0, 10);
 const dayLabel = (time, options = { month: 'short', day: 'numeric' }) => new Date(time).toLocaleDateString(undefined, { ...options, timeZone: 'UTC' });
 const work = { chat: 'Chat', work: 'Tasks', background: 'Scheduled runs', routing: 'Reading your messages', retrieval: 'Finding things', code: 'Coding', voice: 'Voice', search: 'Web search', memory_synthesis: 'Memory' };
+const workNoids = { chat: 'chats', work: 'task', background: 'scheduled', routing: 'accounts', retrieval: 'search', code: 'server', voice: 'voice', search: 'browser', memory_synthesis: 'memory' };
 const periods = [['day', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days'], ['last', 'Last month']];
 
 // The points of a period, `back` steps before the current one.
@@ -115,7 +117,7 @@ export function usageView(usage, start = chosen) {
     trend.append(head, usageChart(shown, chosen.metric, `${chosen.metric === 'tokens' ? 'Tokens' : 'Requests'} ${title.toLowerCase()}, ${shown.range}`), table);
     const models = shown.providers.map(([name, sum]) => { const [id, ...model] = name.split('/'); return [brandIcon(providerBrand(id)), name ? providerLabel(id) + (model.length ? ' · ' + model.join('/') : '') : 'Other', sum.requests]; });
     body.replaceChildren(metrics, trend, shares('Providers & models', models, shown.total.requests, 'Nothing in this period.'),
-      shares('Where requests went', shown.categories.map(([name, count]) => [undefined, work[name] || name, count]), shown.total.requests, 'Nothing in this period.'));
+      shares('Where requests went', shown.categories.map(([name, count]) => [pageNoid(workNoids[name] || 'other'), work[name] || name, count]), shown.total.requests, 'Nothing in this period.'));
   }
   draw(); return root;
 }

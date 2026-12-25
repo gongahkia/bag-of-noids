@@ -1,8 +1,9 @@
 // Grouped settings lists: a grey heading over a rounded card of rows, with
-// helper text under the card. Each row has an icon tile, a title over a grey
+// helper text under the card. Each row has a noid, a title over a grey
 // line, and a value, chevron, menu or text action at the end.
 import { element } from './text.mjs';
 import { icon } from './icons.mjs';
+import { pageNoid } from './page-noids.mjs';
 
 // A heading, a card holding `rows`, and an optional note under the card.
 // Returns the card so callers can add rows later.
@@ -17,12 +18,14 @@ export function settingsSection(parent, title, rows = [], note) {
 
 // One row. With `run` the whole row is a button; without it, the row only
 // shows a setting and its `trail` holds the control.
+// `noid` names one from page-noids.mjs; a plugin's own rows give a `glyph` instead.
 // tone: 'link' draws the title as a text action, 'danger' as a red one.
-export function settingsRow({ glyph, mark, title, detail, trail, tone, run, label }) {
+export function settingsRow({ noid, glyph, mark, title, detail, trail, tone, run, label }) {
   const row = element(run ? 'button' : 'div', undefined, 'view-link settings-row' + (tone ? ' settings-row-' + tone : '') + (run ? '' : ' settings-static'));
   if (run) { row.type = 'button'; row.addEventListener('click', run); }
   if (label) row.dataset.label = label;
   if (mark) row.append(mark);
+  else if (noid) row.append(pageNoid(noid));
   else if (glyph) row.append(icon(glyph));
   const text = element('span', undefined, 'settings-text');
   text.append(element('strong', title));
