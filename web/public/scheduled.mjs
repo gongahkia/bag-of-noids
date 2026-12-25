@@ -63,7 +63,7 @@ export function scheduledPane({ request, events, background, skill }) {
     if (task.next_action && (task.issue || ['daily limit', 'shared limit'].includes(task.state))) text.append(element('small', task.next_action));
     if (task.kind === 'event' && events) text.append(Object.assign(button('Event endpoint', () => { dismiss(); return events(task); }), { className: 'settings-link' }));
     node.append(text);
-    if (['completed', 'ended'].includes(task.state)) node.append(element('small', task.state === 'completed' ? 'Done' : 'Ended', 'hint'));
+    if (task.state === 'ended' || task.state === 'completed' && task.kind === 'once') node.append(element('small', task.state === 'completed' ? 'Done' : 'Ended', 'hint'));
     else {
       const flip = element('input', undefined, 'switch'); flip.type = 'checkbox'; flip.setAttribute('role', 'switch'); flip.checked = !!task.enabled;
       flip.setAttribute('aria-label', 'Run ' + task.title + ' on schedule');

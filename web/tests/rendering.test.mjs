@@ -1445,13 +1445,15 @@ test('the introduction starts one chat by itself, and Settings opens it again',a
 
 test('scheduled runs show every task without type filters or manual management links',()=>{
  const pane=scheduledPane({request:async()=>({})});document.body.append(pane.element);
- pane.update({running:false,entries:[{id:'once',kind:'once',title:'A one-time task',timing:'Once tomorrow at 8:00 PM',enabled:true,state:'completed'},{id:'repeat',kind:'recurring',title:'A recurring task',schedule:'0 20 * * *',timing:'At 8:00 PM, every day',enabled:true},{id:'event',kind:'event',title:'An event task',enabled:true}]});
+ pane.update({running:false,entries:[{id:'once',kind:'once',title:'A one-time task',timing:'Once tomorrow at 8:00 PM',enabled:true,state:'completed'},{id:'repeat',kind:'recurring',title:'A recurring task',schedule:'0 20 * * *',timing:'At 8:00 PM, every day',enabled:true,state:'completed'},{id:'event',kind:'event',title:'An event task',enabled:true}]});
  assert.equal(pane.trigger.hidden,false);assert.equal(pane.trigger.textContent,'');
  assert.doesNotMatch(pane.element.textContent,/0 20 \* \* \*/);assert.match(pane.element.textContent,/Background checks are stopped/);
  assert.equal(pane.element.querySelectorAll('.scheduled-run').length,3);
  assert.equal(pane.element.querySelector('[aria-label="Task type"]'),null);
  assert.doesNotMatch(pane.element.textContent,/All tasks|Create or manage schedules|Ongoing responsibilities/);
  assert.equal(pane.element.querySelector('[data-task-id="once"] .switch'),null);
+ // a repeating run that has finished once still runs again, so it keeps its switch
+ assert.equal(pane.element.querySelector('[data-task-id="repeat"] .switch').checked,true);assert.doesNotMatch(pane.element.querySelector('[data-task-id="repeat"]').textContent,/Done/);
  pane.update({entries:[],running:false});assert.equal(pane.trigger.hidden,true);pane.element.remove();
 });
 
