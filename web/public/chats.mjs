@@ -27,7 +27,7 @@ export function chatMenu({ request, open, rename, tasksOnly = false, inactiveOnl
       if (!value) { badge?.remove(); row.removeAttribute('aria-label'); continue; }
       if (!badge) { badge = element('span', '', 'chat-state'); row.prepend(badge); }
       const working = ['Working', 'In progress', 'Stopping'].includes(value);
-      badge.replaceChildren(icon(working ? 'loader-circle' : ['Needs review', 'Needs attention', 'Needs you', 'Disconnected'].includes(value) ? 'circle-alert' : 'check'));
+      badge.replaceChildren(icon(working ? 'loader-circle' : ['Needs review', 'Needs attention', 'Needs you', 'Disconnected'].includes(value) ? 'circle-alert' : value === 'Stopped' ? 'square' : 'check'));
       badge.dataset.active = String(working); badge.title = value; badge.setAttribute('aria-hidden', 'true');
       row.setAttribute('aria-label', (items.get(wrapper.dataset.chat)?.title || 'Retained work') + ' · ' + value);
     }

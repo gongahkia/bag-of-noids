@@ -403,7 +403,7 @@ func (m Model) updateRunDone(value runDone) (tea.Model, tea.Cmd) {
 	if value.Error != "" && uncertainRequest {
 		m.messages = append(m.messages, noticeMessage("Request outcome unconfirmed", "The service may already have acted. Check the saved request receipt before trying again.", "warning"))
 	} else if wasCancelling && value.Error != "" && strings.Contains(strings.ToLower(value.Error), "cancel") {
-		m.messages = append(m.messages, noticeMessage("Work interrupted", "Review any retained work in /history.", "warning"))
+		m.messages = append(m.messages, noticeMessage("Work interrupted", stoppedNotice, "warning"))
 	} else if value.Error != "" {
 		m.messages = append(m.messages, noticeMessage("Work failed", explainRunFailure(value.Error, m.modelStatus), "error"))
 	} else {

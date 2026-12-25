@@ -1,8 +1,10 @@
 package workapp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -150,12 +152,23 @@ func (m Model) dialogueTaskState() *DialogueTaskState {
 				}
 			}
 			if result.Summary == "" {
-				result.Summary = boundedConversation(r.Issue, 8192)
+				result.Summary = boundedConversation(requestIssue(r), 8192)
 			}
 		}
 		break
 	}
 	return result
+}
+
+const stoppedNotice = "Anything finished before it stopped is saved in Past work."
+
+// requestIssue is what a finished request says went wrong. Stopping one leaves
+// only Go's own cancellation error, which means nothing to the person who did it.
+func requestIssue(r worksession.Request) string {
+	if r.State == "stopped" && strings.HasSuffix(r.Issue, context.Canceled.Error()) {
+		return stoppedNotice
+	}
+	return r.Issue
 }
 
 func (m Model) retainedDialoguePeer(turn worksession.DialogueTurn) *DialoguePeer {
@@ -178,7 +191,7 @@ func (m Model) retainedDialoguePeer(turn worksession.DialogueTurn) *DialoguePeer
 				if r.State == "discarded" {
 					peer.State = "stopped"
 				}
-				peer.Summary = boundedConversation(r.Issue, 8192)
+				peer.Summary = boundedConversation(requestIssue(r), 8192)
 				if peer.Summary == "" && r.State == "discarded" && r.Plan != nil {
 					peer.Summary = "Plan cancelled before implementation."
 				}
