@@ -69,5 +69,7 @@ test('view changes cancel prior motion immediately and honor reduced-motion chan
     media.matches = true; media.changed(); assert.equal(effects[1].cancelled, true);
     motion.reveal(); assert.equal(effects.length, 2);
     media.matches = false; motion.reveal(); motion.cancel(); assert.equal(effects[2].cancelled, true);
+    motion.reveal('forward'); assert.equal(effects[3].frames[0].translate, '18px 0');
+    motion.reveal('back'); assert.equal(effects[4].frames[0].translate, '-18px 0');
   } finally { dom.window.close(); }
 });

@@ -74,12 +74,12 @@ const nextHint = nextMessage({ input, box: composer.view.dom, shown: () => messa
 export const composerCaret = () => composer.caret();
 const side = sidebar({ menu: $('history'), toggle: $('history-toggle') });
 animateSurfaceHeight(dialog);
-const detailMotion = viewTransition(detail);
+const detailMotion = viewTransition(detail), titleMotion = viewTransition($('detail-title'));
 const chatMotion = viewTransition(document.querySelector('.paper'));
 // The typed text flies from the box into its bubble (send-flight.mjs).
 const flight = sendFlight({ input: $('message'), transcript: $('transcript') });
 dialog.addEventListener('beforetoggle', event => {
-  if (event.target === dialog && event.newState === 'closed') detailMotion.cancel();
+  if (event.target === dialog && event.newState === 'closed') { detailMotion.cancel(); titleMotion.cancel(); }
 });
 const storage = "hot-cross-buns.web.v1";
 // A paired phone, not the laptop's own page (which uses loopback).
@@ -913,6 +913,27 @@ $('history').addEventListener('toggle', event => {
   const open = event.newState === 'open';
   $('history-toggle').setAttribute('aria-expanded', String(open));
 });
+// Pages opened from Settings go back to it, where it was scrolled to.
+let fromSettings = false, fromRow = false, turningBack = 0, settingsPlace = 0;
+const goBack = run => { turningBack = Date.now(); void execute(run); };
+const isTurningBack = () => Date.now() - turningBack < 3000;
+function showBack(title, run) {
+  const back = $('back-detail'); back.hidden = false; back.title = title;
+  back.onclick = () => goBack(run);
+}
+function openSettings() {
+  fromRow = false;
+  const from = run => route => { fromSettings = fromRow = true; void execute(() => run(route)); };
+  openDetail('Settings', settingsView({ state: snapshot.state,
+    // Laptop-only settings are hidden on a paired phone, which reaches the app
+    // through its private HTTPS address rather than the loopback one.
+    reactionMode, setReactionMode, ...(location.hostname === '127.0.0.1' ? {
+      backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
+      phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => from(navigate)('/secure-store'),
+      factoryReset: () => from(navigate)('/factory-reset') } : { phoneNotifications: true }),
+    suggestReplies: body => call({ op: 'suggest-replies', ...body }), dailyLimit: body => call({ op: 'daily-limit', ...body }),
+    navigate: from(navigate), backend: from(route => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
+}
 async function navigate(route) {
   await flush();
   showHistory(false);
@@ -927,18 +948,7 @@ async function navigate(route) {
     openDetail('Workspace', view.element); return;
   }
   if (['/settings', '/devices', '/voice', '/memory', '/model', '/scheduled'].includes(route) && snapshot.state?.panel) await call({ op: 'navigate', route: '/chat' });
-  if (route === '/settings') {
-    openDetail('Settings', settingsView({ state: snapshot.state,
-      // Laptop-only settings are hidden on a paired phone, which reaches the app
-      // through its private HTTPS address rather than the loopback one.
-      reactionMode, setReactionMode, ...(location.hostname === '127.0.0.1' ? {
-        backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
-        phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => void execute(() => navigate('/secure-store')),
-        factoryReset: () => void execute(() => navigate('/factory-reset')) } : { phoneNotifications: true }),
-      suggestReplies: body => call({ op: 'suggest-replies', ...body }), dailyLimit: body => call({ op: 'daily-limit', ...body }),
-      navigate: route => void execute(() => navigate(route)), backend: route => void execute(() => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
-    return;
-  }
+  if (route === '/settings') { openSettings(); return; }
   if (route === '/factory-reset') {
     openDetail('Factory reset', resetView({ request: body => call(body) }).element); return;
   }
@@ -949,8 +959,7 @@ async function navigate(route) {
   if (route === '/devices') {
     openDetail('Devices', devicesView(body => call({ op: 'phone-access', ...body }), sharing ? { browser: { status: sharing.status, open: sharing.enter } } : {}));
     // Devices opens from Settings, so its back button returns there.
-    $('back-detail').hidden = false; $('back-detail').title = 'Back to Settings';
-    $('back-detail').onclick = () => void execute(() => navigate('/settings'));
+    showBack('Back to Settings', () => navigate('/settings'));
     return;
   }
   if (route === '/voice') { await showModels('voice'); return; }
@@ -995,7 +1004,9 @@ $('back-to-chat').addEventListener('click', () => void execute(() => navigate('/
 
 function showDetail(title, ...nodes) {
   const changingView = dialog.open;
-  const previousTitle = $('detail-title').textContent;
+  const previousTitle = $('detail-title').textContent, back = isTurningBack(), turned = previousTitle !== title;
+  turningBack = 0; clearTimeout(loadingPage); detail.classList.remove('page-waiting');
+  if (changingView && turned && previousTitle === 'Settings') settingsPlace = dialog.scrollTop;
   detailGeneration++;
   $('back-detail').hidden = true; $('back-detail').onclick = null;
   dialog.classList.toggle("memory-pane", nodes.some(node => node.classList?.contains("memory-pane-content")));
@@ -1004,9 +1015,15 @@ function showDetail(title, ...nodes) {
   delete detail.dataset.fileRun;
   dialog.querySelectorAll('.modal-head > .detail-extra').forEach(node => node.remove());
   detail.replaceChildren(...nodes);
-  if (previousTitle !== title) dialog.scrollTop = 0;
+  if (turned) dialog.scrollTop = 0;
   if (!dialog.open) { dialog.showModal(); pushDetailHistory(); }
-  else if (changingView) detailMotion.reveal();
+  else if (turned) { // the same page drawn again does not move
+    if (back && title === 'Settings') { // at its full height at once, so it can be where it was left
+      dialog.style.transition = 'none'; dialog.style.height = getComputedStyle(dialog).maxHeight; dialog.scrollTop = settingsPlace;
+      requestAnimationFrame(() => dialog.style.removeProperty('transition'));
+    }
+    detailMotion.reveal(back ? 'back' : 'forward'); titleMotion.reveal();
+  }
 }
 // A screen opened over the chat owns one browser history entry (`history`
 // here is the prompt history, so this uses window.history), so the browser's or
@@ -1017,6 +1034,7 @@ function pushDetailHistory() {
   if (!window.history.state?.noidsDetail) window.history.pushState({ ...(window.history.state || {}), noidsDetail: true }, '');
 }
 dialog.addEventListener('close', () => {
+  fromSettings = fromRow = false; clearTimeout(loadingPage);
   if (window.history.state?.noidsDetail) { detailBackPending = true; window.history.back(); }
 });
 window.addEventListener('popstate', () => {
@@ -1026,11 +1044,14 @@ window.addEventListener('popstate', () => {
     if (dialog.open) pushDetailHistory();
     return;
   }
+  // The phone's back gesture goes up a page first, like the arrow.
+  if (dialog.open && !$('back-detail').hidden) { pushDetailHistory(); $('back-detail').click(); return; }
   if (dialog.open) dialog.close();
 });
 function openDetail(title, ...nodes) {
   panelMode = false;
   showDetail(title, ...nodes);
+  if (fromRow) { fromRow = false; showBack('Back to Settings', () => navigate('/settings')); }
 }
 function changeUpdateReply(context, id) {
   return execute(async () => {
@@ -1231,22 +1252,26 @@ async function showModels(initialTab) {
 const providerForms = providerSetup({ call, execute, openDetail, closeDetail: () => dialog.close(), detailTitle: () => $('detail-title') });
 const showProviderSetup = (provider, model) => providerForms.show(provider, model, snapshot.context);
 
+let loadingPage, loadingShown = false;
 function renderPanel(panel) {
   const key = JSON.stringify([snapshot.context, panel]);
   if (!panel) {
     panelKey = "";
+    if (panelMode && dialog.open && fromSettings && isTurningBack()) { openSettings(); return; }
     if (panelMode && dialog.open) dialog.close();
     panelMode = false;
     return;
   }
   if (key === panelKey) return;
-  panelKey = key;
+  panelKey = key; clearTimeout(loadingPage);
+  // Most pages load at once: the page before stays up instead of flashing "Loading".
+  if (panel.title.startsWith('Loading ') && !loadingShown) { detail.classList.add('page-waiting'); loadingPage = setTimeout(() => { loadingShown = true; panelKey = ''; renderPanel(snapshot.state?.panel); loadingShown = false; }, 350); return; }
+  fromRow = false;
   panelMode = true;
   const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing, words, compose });
   const typed = words.keep(); showDetail(title, ...nodes); words.restore(); typed();
   if (panel.brand) $("detail-title").prepend(brandIcon(panel.brand, "link"));
-  $('back-detail').hidden = false; $('back-detail').title = panel.back_label || 'Back';
-  $('back-detail').onclick = () => void execute(() => panel.kind === 'memory' ? navigate('/memory') : act('key', {}, 'esc'));
+  showBack(panel.back_label || 'Back', () => panel.kind === 'memory' && !fromSettings ? navigate('/memory') : act('key', {}, 'esc'));
 }
 
 async function beginCorrection(target, context) {

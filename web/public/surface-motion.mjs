@@ -39,11 +39,12 @@ export function viewTransition(content) {
   const reduced = content.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   let animation;
   function cancel() { animation?.cancel(); animation = undefined; }
-  function reveal() {
+  // A page further in arrives from the right, the one before it from the left.
+  function reveal(way) {
     cancel();
     if (reduced?.matches || !content.animate) return;
-    animation = content.animate([{ opacity: .65, translate: '0 3px' }, { opacity: 1, translate: '0 0' }],
-      { duration: 160, easing: 'cubic-bezier(.2,0,0,1)' });
+    animation = content.animate([way ? { opacity: 0, translate: (way === 'back' ? -18 : 18) + 'px 0' } : { opacity: .65, translate: '0 3px' }, { opacity: 1, translate: '0 0' }],
+      { duration: way ? 220 : 160, easing: 'cubic-bezier(.2,0,0,1)' });
   }
   reduced?.addEventListener('change', cancel);
   return { reveal, cancel };
