@@ -829,7 +829,7 @@ input.addEventListener("keydown", event => {
     event.preventDefault();
     if (event.repeat) return;
     $("composer").requestSubmit();
-  }
+  } else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !input.value.trim()) event.preventDefault(); // nothing to send, so no blank line either
 });
 
 $("attach").addEventListener("click", () => $("files").click());

@@ -57,6 +57,7 @@ h1 { margin: 0 0 2.1rem; font-size: clamp(1.65rem, 4vw, 2rem); line-height: 1.2;
    reads as a conversation at a glance. */
 .turn.user > .response-content { width: fit-content; max-width: min(85%, 36rem); margin-left: auto; padding: .55rem .85rem; border-radius: .9rem; background: var(--wash); color: inherit; }
 .turn.user > .response-content > p:last-child { margin-bottom: 0; }
+.turn.user > .meta { justify-content: flex-end; }
 .turn p { margin: 0 0 .55rem; white-space: pre-wrap; }
 .turn h2, .turn h3, .turn h4 { margin: .6rem 0 .35rem; line-height: 1.35; font-weight: 650; }
 .turn h2 { font-size: 1.24rem; }
