@@ -176,7 +176,7 @@ func answerIntroduction(ctx context.Context, stateDir string, store config.Store
 				}
 			}
 			if !found {
-				return fail(errors.New("introduction answers must quote your replies in this onboarding chat; nothing was saved"))
+				return fail(errors.New("that didn’t match what you told me, so nothing was saved; try saying it again"))
 			}
 		}
 	}
