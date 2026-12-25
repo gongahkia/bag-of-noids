@@ -36,6 +36,13 @@ export function modelPicker({ select, providers, review }) {
     catch (error) { feedback.textContent = error.message; feedback.hidden = false; }
     finally { busy = false; paint(); (action.effort ? reasoning : list).querySelector('button[aria-pressed="true"]')?.focus(); }
   }
+  let lock = '';
+  function explainLock() {
+    if (busy) return;
+    const reason = state.composer?.disabled || '';
+    if (reason) { feedback.textContent = reason; feedback.hidden = false; } else if (lock && feedback.textContent === lock) feedback.hidden = true; // an error from a choice stays
+    lock = reason;
+  }
   function paint() {
     if (!state) return;
     const disabled = busy || !available || !state.composer || !!state.composer.disabled;
@@ -72,7 +79,7 @@ export function modelPicker({ select, providers, review }) {
         const source = modelSource(item), chosen = same(item, row.use);
         return pick(shortName(item), same(item, row.recommended) ? 'Recommended' : '', chosen, () => void apply({action:'auto',effort:level,provider:item.provider,model:item.model}), chosen && icon('check'), brandIcon(source.brand, source.fallback));
       }));
-      if (state.composer?.disabled && !busy) { feedback.textContent = state.composer.disabled; feedback.hidden = false; }
+      explainLock();
       return;
     }
     reasoning.setAttribute('aria-label', 'Work effort');
@@ -100,7 +107,7 @@ export function modelPicker({ select, providers, review }) {
       const node = button('', () => void apply({action:'effort',effort:value}), 'quiet model-menu-choice'); node.disabled = disabled; node.setAttribute('aria-pressed', String(effort === value));
       const text = element('span'); text.append(element('span', title), element('small', description, 'hint')); node.append(text); if (effort === value) node.append(icon('check')); return node;
     }));
-    if (state.composer?.disabled && !busy) { feedback.textContent = state.composer.disabled; feedback.hidden = false; }
+    explainLock();
   }
   root.addEventListener('keydown', event => {
     const digit = /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : -1;

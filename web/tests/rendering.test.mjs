@@ -215,6 +215,16 @@ test('model picker lists ready models without a search box, filters providers an
   assert.match(pane.element.textContent,/Work is running/);pane.element.remove();
 });
 
+test('model picker stops explaining a lock once work finishes, and keeps a real error',async()=>{
+  const pane=modelPicker({select:async()=>{throw new Error('That model is gone.');},providers(){}});document.body.append(pane.element);pane.element.removeAttribute('popover');
+  const show=disabled=>pane.update({context:'conversation:one',provider:'codex-cli',model:'m0',composer:{id:'one',effort:'standard',disabled,models:[{provider:'codex-cli',model:'m0',label:'M'},{provider:'codex-cli',model:'m1',label:'N'}]}},true);
+  const note=()=>[...pane.element.children].at(-1);
+  show('Available after current and queued work finishes.');assert.equal(note().hidden,false);assert.match(note().textContent,/current and queued/);
+  show('');assert.equal(note().hidden,true,'nothing is locked any more');
+  pane.element.querySelector('.model-menu-list button:nth-child(2)').click();await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(note().hidden,false);assert.equal(note().textContent,'That model is gone.');pane.element.remove();
+});
+
 test('model picker shows four models with shortcuts and reveals the rest with Show more',async()=>{
   const choices=[],pane=modelPicker({select:async action=>choices.push(action),providers(){}});document.body.append(pane.element);pane.element.removeAttribute('popover');
   const models=Array.from({length:7},(_, index)=>({provider:'codex-cli',model:'m'+index,label:'Model '+index}));
