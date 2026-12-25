@@ -157,6 +157,9 @@ func (s Store) LoadRequests(id string) (RequestJournal, error) {
 	}
 	defer root.Close()
 	file, err := filelock.OpenRootFile(root, "requests.json", os.O_RDONLY, 0)
+	for attempt := 0; attempt < 20 && errors.Is(err, filelock.ErrReplaced); attempt++ { // a save landed during the open
+		file, err = filelock.OpenRootFile(root, "requests.json", os.O_RDONLY, 0)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return RequestJournal{Version: 1}, nil
 	} else if err != nil {
