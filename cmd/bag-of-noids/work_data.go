@@ -197,7 +197,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 	}
 	destination := filepath.Join(home, "bag-of-noids-private-backup-"+time.Now().Format("20060102-150405")+".tar.gz")
 	screen.Actions = []workapp.ControlAction{
-		{Group: "Backups", Label: "Back up now", Action: "backup", Detail: "Saves your chats, memory and files as one file. Passwords are left out, and the file isn’t locked, so keep it private.", Fields: []workapp.ControlField{{Label: "Save as", Kind: "save", Value: destination, Help: "Keep it somewhere private, such as an external drive."}}, Review: true},
+		{Group: "Backups", Label: "Back up now", Action: "backup", Detail: "Saves your chats, memory and files as one file. Passwords are left out, and the file isn’t locked, so keep it private.", Fields: []workapp.ControlField{{Label: "Save as", Kind: "save", Value: destination, Help: "Keep it somewhere private, such as an external drive."}}, Save: true},
 		{Group: "Backups", Label: "Restore a backup", Action: "restore-plan", Detail: "Opens as a separate copy, so nothing here is replaced.", Fields: []workapp.ControlField{{Label: "Backup file", Kind: "file"}, {Label: "Folder for the restored copy", Kind: "save", Value: filepath.Join(home, "bag-of-noids-restored-"+time.Now().Format("20060102-150405"))}, {Label: "Moved folders (optional)", Kind: "text", Help: "Only if a folder it used has moved: /old/folder=/new/folder; /old/two=/new/two"}}},
 	}
 	expected, err := json.Marshal(view.Policy)

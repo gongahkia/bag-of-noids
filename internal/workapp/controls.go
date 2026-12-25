@@ -430,10 +430,10 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 				}
 				p.Rows = append(p.Rows, uisnapshot.Row{Label: field.Label, Detail: value, Input: input})
 			}
-			next := "review"
+			next := "Review"
 			if f.Save {
 				next = "Save"
-				if m.controlFamily == "laptops" {
+				if m.controlFamily == "laptops" || f.Action == "backup" {
 					next = f.Label
 				}
 			}
