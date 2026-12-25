@@ -38,6 +38,18 @@ export function sidebar({ menu, toggle, doc = document, storage = globalThis.loc
     const row = event.target.closest?.('button'), name = row?.textContent.trim();
     if (wide.matches && name && !row.title) row.title = name;
   });
+  // On a phone the menu follows a finger to the left and closes when let go.
+  let from, moved = 0;
+  const settle = () => { from = undefined; menu.style.removeProperty('transition'); menu.style.removeProperty('translate'); };
+  menu.addEventListener('touchstart', event => { from = !wide.matches && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; moved = 0; }, { passive: true });
+  menu.addEventListener('touchmove', event => {
+    if (!from) return;
+    const x = event.touches[0].clientX - from.x, y = event.touches[0].clientY - from.y;
+    if (!moved && Math.abs(y) > Math.abs(x)) { from = undefined; return; } // scrolling the list
+    moved = Math.min(0, x); menu.style.transition = 'none'; menu.style.translate = moved + 'px 0';
+  }, { passive: true });
+  menu.addEventListener('touchend', () => { const close = from && moved < -60; settle(); if (close && menu.matches(':popover-open')) menu.hidePopover(); });
+  menu.addEventListener('touchcancel', settle);
   wide.addEventListener('change', place);
   place();
   return { get fixed() { return wide.matches; } };

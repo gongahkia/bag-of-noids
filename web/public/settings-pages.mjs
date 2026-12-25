@@ -91,7 +91,9 @@ function choiceRow(rows, run, extra = {}) {
     select.value = String(current.index); // a choice that needs a yes first has not changed anything yet
     run(rows.find(row => String(row.index) === value));
   });
-  return settingsRow({ title, trail: select, label: title, ...extra });
+  const row = settingsRow({ title, trail: select, label: title, ...extra });
+  if (rows.some(row => row.label.length - at > 18)) row.classList.add('settings-long');
+  return row;
 }
 
 // Permissions: what Noids may do without asking.
