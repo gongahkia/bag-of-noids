@@ -77,9 +77,9 @@ func (tool browserSessionTool) show(snapshot noidsbrowser.Snapshot, note string)
 		tool.pages.Store(snapshot.TabID, snapshot)
 	}
 	return browserSuccess(struct {
-		noidsbrowser.Snapshot
 		Note string `json:"note,omitempty"`
-	}{snapshot, note})
+		noidsbrowser.Snapshot
+	}{note, snapshot})
 }
 
 // unchanged says whether a page reads the same as when the model last saw it.
@@ -145,10 +145,17 @@ func (tool browserTabsTool) Execute(ctx context.Context, raw json.RawMessage) (a
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
+	note := ""
+	if tool.pages != nil {
+		if last, ok := tool.pages.Swap("", tabs); ok && slices.Equal(last.([]noidsbrowser.Tab), tabs) { // no tab has an empty ID
+			note = "These are the same tabs as before. Take the next step on the page you already have."
+		}
+	}
 	return browserSuccess(struct {
+		Note    string                `json:"note,omitempty"`
 		Tabs    []noidsbrowser.Tab    `json:"tabs"`
 		Uploads []noidsbrowser.Upload `json:"uploads,omitempty"`
-	}{Tabs: tabs, Uploads: session.AllowedUploads})
+	}{note, tabs, session.AllowedUploads})
 }
 
 func (browserSnapshotTool) Definition() agent.ToolDefinition {
