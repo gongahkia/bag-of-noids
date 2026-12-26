@@ -39,6 +39,8 @@ func (r cancelReader) Read(p []byte) (int, error) {
 	return r.Reader.Read(p)
 }
 
+var errNoFolder = errors.New("That folder doesn’t exist. Choose one that does.")
+
 // Export makes a private, checksummed backup of retained Work content. Runtime
 // capabilities, credentials, provider configuration and browser profiles are
 // excluded. Source snapshots and transcripts can still contain private data.
@@ -49,6 +51,9 @@ func (s Store) Export(ctx context.Context, destination string) (BackupManifest, 
 		return manifest, err
 	}
 	parent, err := filepath.EvalSymlinks(filepath.Dir(absolute))
+	if errors.Is(err, os.ErrNotExist) {
+		return manifest, errNoFolder
+	}
 	if err != nil {
 		return manifest, err
 	}
@@ -59,10 +64,10 @@ func (s Store) Export(ctx context.Context, destination string) (BackupManifest, 
 	}
 	rel, err := filepath.Rel(rootPath, absolute)
 	if err != nil || rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..") {
-		return manifest, errors.New("place the backup outside the private Bag of Noids data directory")
+		return manifest, errors.New("That folder belongs to Bag of Noids. Save the backup somewhere else.")
 	}
 	if _, err = os.Lstat(absolute); err == nil {
-		return manifest, errors.New("backup destination already exists; choose a new path")
+		return manifest, errors.New("There’s already a file with that name. Choose another.")
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return manifest, err
 	}

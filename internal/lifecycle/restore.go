@@ -58,15 +58,15 @@ func restoreID(p RestorePlan) string {
 func newRestoreTarget(value string) (string, error) {
 	absolute, err := filepath.Abs(value)
 	if err != nil || strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\x00\r\n") {
-		return "", errors.New("choose a new absolute profile directory")
+		return "", errors.New("Choose a folder for the restored copy.")
 	}
 	parent, err := filepath.EvalSymlinks(filepath.Dir(absolute))
 	if err != nil {
-		return "", fmt.Errorf("destination parent must exist: %w", err)
+		return "", errNoFolder
 	}
 	target := filepath.Join(parent, filepath.Base(absolute))
 	if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
-		return "", errors.New("restore requires a new profile directory; existing paths are never merged or replaced")
+		return "", errors.New("There’s already something there. Choose a new folder.")
 	}
 	return target, nil
 }
