@@ -245,7 +245,7 @@ func (s *Supervisor) persist(task Task) error {
 	if err = file.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(file.Name(), filepath.Join(s.options.StatePath, task.ID+".json")); err != nil {
+	if err := privatefs.Rename(file.Name(), filepath.Join(s.options.StatePath, task.ID+".json")); err != nil {
 		return err
 	}
 	directory, err := os.Open(s.options.StatePath)

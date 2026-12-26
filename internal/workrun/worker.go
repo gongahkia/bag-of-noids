@@ -126,6 +126,9 @@ func runWorkWorker(ctx context.Context, request Request, policy string, now func
 	}
 	if finished.Status != "completed" && runErr == nil {
 		runErr = errors.New("the Work worker stopped before returning a result")
+		if finished.Error != "" {
+			runErr = fmt.Errorf("%w: %s", runErr, finished.Error)
+		}
 	}
 	return result, runErr
 }
