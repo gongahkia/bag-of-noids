@@ -770,7 +770,7 @@ test('an in-chat skill question saves on an explicit reply and reuses only text 
   assert.equal(await panel.locator('dialog').count(), 0);
   assert.equal(await panel.locator('#shortcuts').count(), 0);
   assert.equal(await desktop.locator('dialog[open]').count(), 0);
-  assert.equal(await desktop.locator('.inline-approval').isVisible(), false);
+  assert.equal(await desktop.locator('.inline-approval:visible').count(), 0);
   assert.deepEqual(await skillFiles(), []);
   await shot(panel, 'skill-question-panel');
   await shot(desktop, 'skill-question-main');
