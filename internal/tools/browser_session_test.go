@@ -198,6 +198,17 @@ func TestBrowserWaitReadsFreshEvidenceAndCancels(t *testing.T) {
 	}
 }
 
+func TestReadingAnUnchangedPageAgainSaysSo(t *testing.T) {
+	controller := &fakeBrowserController{session: selectedBrowserSession()}
+	read := toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller}), "browser_snapshot")
+	for i, again := range []bool{false, true} {
+		value, err := read.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1"}`))
+		if err != nil || strings.Contains(value.Content, "Nothing has changed") != again {
+			t.Fatalf("look %d: %s %v", i+1, value.Content, err)
+		}
+	}
+}
+
 func TestBrowserExtensionCaptureAndKeysRequireSpecificConsent(t *testing.T) {
 	controller := &fakeBrowserController{session: selectedBrowserSession()}
 	controller.session.Mode = noidsbrowser.ModeExtension

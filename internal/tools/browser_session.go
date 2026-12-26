@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -65,12 +66,34 @@ type browserSessionTool struct {
 	pages      *sync.Map // tab ID to the last snapshot the model was given
 }
 
-// shown keeps the snapshot so a later review can name what a ref points at.
+// shown gives the model the page an action left behind.
 func (tool browserSessionTool) shown(snapshot noidsbrowser.Snapshot) (agent.ToolResult, error) {
+	return tool.show(snapshot, "Done. This is the page now, so use these refs for the next step without reading it again.")
+}
+
+// show keeps the snapshot so a later review can name what a ref points at.
+func (tool browserSessionTool) show(snapshot noidsbrowser.Snapshot, note string) (agent.ToolResult, error) {
 	if tool.pages != nil {
 		tool.pages.Store(snapshot.TabID, snapshot)
 	}
-	return browserSuccess(snapshot)
+	return browserSuccess(struct {
+		noidsbrowser.Snapshot
+		Note string `json:"note,omitempty"`
+	}{snapshot, note})
+}
+
+// unchanged says whether a page reads the same as when the model last saw it.
+// Refs are new on every look, so they do not count.
+func (tool browserSessionTool) unchanged(now noidsbrowser.Snapshot) bool {
+	if tool.pages == nil {
+		return false
+	}
+	value, ok := tool.pages.Load(now.TabID)
+	if !ok {
+		return false
+	}
+	last := value.(noidsbrowser.Snapshot)
+	return last.URL == now.URL && last.Title == now.Title && last.Text == now.Text && slices.EqualFunc(last.Elements, now.Elements, func(a, b noidsbrowser.Element) bool { a.Ref = b.Ref; return a == b })
 }
 
 // target describes the element or page a review is about. Refs expire when a
@@ -158,7 +181,11 @@ func (tool browserSnapshotTool) Execute(ctx context.Context, raw json.RawMessage
 			seen = seen || strings.Contains(strings.ToLower(element.Name), needle)
 		}
 		if seen {
-			return tool.shown(snapshot)
+			note := ""
+			if needle == "" && tool.unchanged(snapshot) {
+				note = "Nothing has changed since you last saw this page. Take the next step now with these refs."
+			}
+			return tool.show(snapshot, note)
 		}
 		if time.Now().After(deadline) {
 			return agent.ToolResult{}, errors.New("the expected text did not appear in time. Verify the current tab before deciding whether any action is still needed")
