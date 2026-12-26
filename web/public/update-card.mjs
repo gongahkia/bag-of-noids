@@ -1,7 +1,7 @@
 import { element, turn } from './text.mjs';
 
 // Check results keep raw evidence identifiers for the host. People read the
-// sentence; the identifiers stay reachable through Open evidence.
+// sentence; the identifiers stay reachable through See what it did.
 const evidenceMarker = /\s*\[evidence:[^\]]*\]/gi;
 export const visibleSummary = text => String(text || '').replace(evidenceMarker, '').trim();
 
@@ -57,7 +57,7 @@ export function updateCard(update, { rate, openEvidence } = {}) {
     article.append(next);
   }
   const controls = element('div', undefined, 'meta update-controls'), { status, show } = statusLine();
-  if (openEvidence && update.job_id) controls.append(control('Open evidence', () => void settle(controls, show, openEvidence)));
+  if (openEvidence && update.job_id) controls.append(control('See what it did', () => void settle(controls, show, openEvidence)));
   if (update.can_rate && rate) {
     const group = element('div', undefined, 'update-rating');
     group.setAttribute('role', 'group');
@@ -70,7 +70,7 @@ export function updateCard(update, { rate, openEvidence } = {}) {
       group.append(choice);
     }
     controls.append(group);
-    article.append(controls, element('p', update.rating ? 'Select your feedback again to clear it.' : 'Your feedback guides future checks of this watch. It does not change what the watch looks for.', 'hint'));
+    article.append(controls, element('p', update.rating ? 'Press it again to clear it.' : 'This helps your noid learn what’s worth telling you.', 'hint'));
   }
   if (controls.children.length && controls.parentNode !== article) article.append(controls);
   article.append(status);

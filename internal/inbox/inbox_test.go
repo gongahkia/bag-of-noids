@@ -119,3 +119,11 @@ func TestInboxLoadRejectsSymlink(t *testing.T) {
 		t.Fatal("inbox symlink was read")
 	}
 }
+
+func TestAOneTimeRunIsNotRated(t *testing.T) {
+	if e := (Entry{Kind: "job", Status: "completed"}); !e.CanRate() {
+		t.Fatal("a repeating check lost its rating")
+	} else if e.Once = true; e.CanRate() {
+		t.Fatal("asked to rate a run that never happens again")
+	}
+}

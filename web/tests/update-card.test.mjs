@@ -41,7 +41,7 @@ test('an alert shows what changed, the next step, evidence and inline feedback',
   assert.match(card.querySelector('.update-next').textContent, /^Next step: Submit before 12:00 SGT/);
   assert.equal(card.querySelector('dialog'), null);
   const labels = buttons(card).map(button => button.textContent);
-  assert.deepEqual(labels, ['Open evidence', 'Useful', 'Not needed', 'Wrong']);
+  assert.deepEqual(labels, ['See what it did', 'Useful', 'Not needed', 'Wrong']);
   buttons(card)[0].click(); await tick();
   assert.deepEqual(opened, ['update-1']);
   buttons(card).find(button => button.textContent === 'Not needed').click(); await tick();

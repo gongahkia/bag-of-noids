@@ -162,7 +162,7 @@ Alerts and quiet runs now appear inline in the watch's chat (web client
 `web/public/update-card.mjs`). Each card offers:
 - what changed, with evidence identifiers stripped from the sentence;
 - the next step;
-- **Open evidence**, which opens the run with the ordinary Sources view;
+- **See what it did**, which opens the run with the ordinary Sources view;
 - **Useful / Not needed / Wrong** rating, with reselect to clear;
 - for quiet runs, **Correctly quiet / Missed something** (with an inline note)
   and **Clear feedback**.
@@ -176,7 +176,7 @@ This was verified in a browser against an isolated replay profile (scheduler
 off). The checks covered:
 - rating and clearing an alert;
 - marking a quiet run missed with a note, then clearing it;
-- Open evidence and Sources.
+- See what it did and Sources.
 
 The run view still shows the watch's raw decision JSON as its answer; that is
 unchanged here.

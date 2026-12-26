@@ -45,6 +45,7 @@ type Entry struct {
 	Image             string    `json:"image,omitempty"`
 	JobID             string    `json:"job_id,omitempty"`
 	Reminder          bool      `json:"reminder,omitempty"`
+	Once              bool      `json:"once,omitempty"` // no later run could learn from a rating
 	GoalID            string    `json:"goal_id,omitempty"`
 	ConversationID    string    `json:"conversation_id,omitempty"`
 	RevisionID        string    `json:"revision_id,omitempty"`
@@ -249,7 +250,9 @@ func (s Store) RateForConversation(conversationID, entryID, rating string, versi
 	return s.rate(entryID, rating, conversationID, &version, now)
 }
 
-func (e Entry) CanRate() bool { return e.Kind == "job" && e.Status == "completed" && !e.Reminder }
+func (e Entry) CanRate() bool {
+	return e.Kind == "job" && e.Status == "completed" && !e.Reminder && !e.Once
+}
 
 func (e Entry) NeedsAttention(now time.Time) bool {
 	return e.ResolvedAt.IsZero() && !e.SnoozedUntil.After(now) && (e.ReadAt.IsZero() || e.snoozeEndedSinceRead(now))
