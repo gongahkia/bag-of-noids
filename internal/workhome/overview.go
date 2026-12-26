@@ -160,7 +160,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		sourceInfo, sourceErr := os.Stat(g.SourcePath)
 		sourceAvailable := sourceErr == nil && sourceInfo.IsDir()
 		if !sourceAvailable {
-			add(3, OverviewItem{ID: "source-" + g.ID, Kind: "source", SourcePath: g.SourcePath, Target: g.ID, GoalID: g.ID, Title: g.Title + ": source unavailable", Detail: "Review the source folder before continuing this goal."})
+			add(3, OverviewItem{ID: "source-" + g.ID, Kind: "source", SourcePath: g.SourcePath, Target: g.ID, GoalID: g.ID, Title: g.Title + ": source unavailable", Detail: "Its folder can’t be found. Check where it is before you carry on."})
 		}
 		plan, err := gs.LoadPlan(g.ID)
 		if err != nil {
@@ -193,7 +193,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 			}
 		}
 		if sourceAvailable && !nextAdded && plan.NextReviewAt.IsZero() {
-			add(2, OverviewItem{ID: "continue-" + g.ID, Kind: "goal", Target: g.ID, GoalID: g.ID, Title: "Continue " + g.Title, Detail: "Active goal · choose or review its next step"})
+			add(2, OverviewItem{ID: "continue-" + g.ID, Kind: "goal", Target: g.ID, GoalID: g.ID, Title: "Continue " + g.Title, Detail: "Choose what to do next."})
 		}
 	}
 	is, err := inbox.Open(stateDir)
@@ -245,7 +245,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		issue("proposed changes", err)
 	}
 	for _, p := range proposals {
-		add(1, OverviewItem{ID: "suggestion-" + p.ID, Kind: "suggestion", Target: p.ID, GoalID: p.GoalID, Title: "Review proposed " + p.Kind + ": " + p.Title, Detail: "Not active until you review and accept it", At: p.CreatedAt})
+		add(1, OverviewItem{ID: "suggestion-" + p.ID, Kind: "suggestion", Target: p.ID, GoalID: p.GoalID, Title: "Review proposed " + p.Kind + ": " + p.Title, Detail: "Nothing changes until you say yes.", At: p.CreatedAt})
 	}
 	hs, err := workhistory.Open(stateDir)
 	var history []workhistory.Record
@@ -266,7 +266,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 	}
 	for _, run := range activity.Runs {
 		if run.LiveStatus != "active" {
-			add(3, OverviewItem{ID: "interrupted-" + run.ID, Kind: "work", Target: run.ID, Title: run.Objective, Detail: "Interrupted Work · no live process confirmed", At: run.StartedAt})
+			add(3, OverviewItem{ID: "interrupted-" + run.ID, Kind: "work", Target: run.ID, Title: run.Objective, Detail: "This stopped before it finished.", At: run.StartedAt})
 			continue
 		}
 		if len(run.PendingDecisions) == 0 {
@@ -274,10 +274,10 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		}
 		for _, decision := range run.PendingDecisions {
 			if decision.LiveStatus != "active" {
-				add(3, OverviewItem{ID: fmt.Sprintf("stale-decision-%s-%d", run.ID, decision.ID), Kind: "work", Target: run.ID, Title: run.Objective, Detail: "A retained decision has no confirmed live review. Inspect the Work record.", At: run.StartedAt})
+				add(3, OverviewItem{ID: fmt.Sprintf("stale-decision-%s-%d", run.ID, decision.ID), Kind: "work", Target: run.ID, Title: run.Objective, Detail: "This stopped while it was waiting for your answer.", At: run.StartedAt})
 				continue
 			}
-			add(1, OverviewItem{ID: fmt.Sprintf("decision-%s-%d", run.ID, decision.ID), Kind: "decision", Target: run.ID, DecisionID: decision.ID, Title: run.Objective, Detail: "Waiting for your " + decision.Kind + " response; open the exact review", At: run.StartedAt})
+			add(1, OverviewItem{ID: fmt.Sprintf("decision-%s-%d", run.ID, decision.ID), Kind: "decision", Target: run.ID, DecisionID: decision.ID, Title: run.Objective, Detail: "Waiting for your answer.", At: run.StartedAt})
 		}
 	}
 	checks, err := ReadChecks(stateDir, supervisor, now)
@@ -316,14 +316,14 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 			add(4, item)
 		case !blocked && check.DueNow && check.NextDue.Before(now.Truncate(time.Minute)):
 			item.Kind = "check_delay"
-			item.Detail = "The check is overdue and this slot is awaiting admission."
+			item.Detail = "This is late and should start soon."
 			add(4, item)
 		case !blocked && !check.NextDue.IsZero():
 			add(2, item)
 		}
 	}
 	if enabled > 0 && !supervisor {
-		add(4, OverviewItem{ID: "supervisor", Kind: "recovery", Title: "Background checks are offline", Detail: fmt.Sprintf("%d checks are waiting for the local supervisor. Check results are unavailable for unobserved intervals.", enabled)})
+		add(4, OverviewItem{ID: "supervisor", Kind: "recovery", Title: "Background checks are offline", Detail: "Your scheduled runs are waiting. Turn on Run in the background in Settings."})
 	}
 	ledger, err := usage.Open(stateDir)
 	if err == nil {
@@ -354,7 +354,7 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 	if data, err := os.ReadFile(filepath.Join(stateDir, names.Data(stateDir), "data-control", "restored.json")); err == nil && len(data) > 0 && !restoreReviewDone(stateDir) {
 		// Missing source folders are detected above for active goals. The receipt
 		// points to mappings and recovery guidance for historical-only sources too.
-		add(2, OverviewItem{ID: "restored", Kind: "data", Title: "Review this restored profile", Detail: "Set up providers, map missing sources, and review paused checks before enabling them."})
+		add(2, OverviewItem{ID: "restored", Kind: "data", Title: "You’re in a restored copy", Detail: "Add your passwords and sign-ins again, and turn on the scheduled runs you want."})
 	}
 	// Cards plugins show wait for the person until their time passes.
 	if store, err := plugins.OpenCards(stateDir); err == nil {
