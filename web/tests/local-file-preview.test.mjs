@@ -4,8 +4,15 @@ import {mkdtemp,mkdir,writeFile,symlink,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {crc32,deflateSync} from 'node:zlib';
 import {localFilePreview} from '../local-file-preview.mjs';
 import {pdfFixture} from '../../app-host/tests/pdf-fixture.mjs';
+// a one-pixel PNG, padded with a text chunk to the size of a real screenshot
+function pngFixture(size){
+ const chunk=(kind,data)=>{const body=Buffer.concat([Buffer.from(kind),data]),out=Buffer.alloc(body.length+8);out.writeUInt32BE(data.length);body.copy(out,4);out.writeUInt32BE(crc32(body),body.length+4);return out};
+ const head=Buffer.alloc(13);head.writeUInt32BE(1,0);head.writeUInt32BE(1,4);head[8]=8;head[9]=2;
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('tEXt',Buffer.alloc(size,65)),chunk('IDAT',deflateSync(Buffer.alloc(4))),chunk('IEND',Buffer.alloc(0))]);
+}
 test('file previews stay within the selected workspace and verify retained task outputs',async()=>{
  const root=await mkdtemp(join(tmpdir(),'noids-file-preview-'));
  try {
@@ -22,6 +29,10 @@ test('file previews stay within the selected workspace and verify retained task 
   owner.state.messages=[{bundle:{Path:bundle,RunID:'run',Artifacts:[{Path:'PROJECT.md',Valid:true,SHA256:createHash('sha256').update('retained version').digest('hex')}]}}];
   assert.equal((await localFilePreview(host,request)).text,'workspace version');
   assert.equal((await localFilePreview(host,{...request,run:'run'})).text,'retained version');
+  assert.equal((await localFilePreview(host,{...request,name:'output/PROJECT.md',run:'run'})).text,'retained version');
+  const photo=pngFixture(1.5*1024*1024);await writeFile(join(bundle,'output','order.png'),photo);
+  owner.state.messages[0].bundle.Artifacts.push({Path:'order.png',Valid:true,SHA256:createHash('sha256').update(photo).digest('hex')});
+  assert.equal((await localFilePreview(host,{...request,name:'output/order.png',run:'run'})).kind,'image');
   await writeFile(join(source,'project.test.md'),'dotted filename');
   assert.equal((await localFilePreview(host,{...request,name:'project.test.md'})).text,'dotted filename');
   const workspacePreview=await localFilePreview(host,{...request,name:'project.test.md',run:'run'});

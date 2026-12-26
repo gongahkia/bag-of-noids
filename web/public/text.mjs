@@ -304,7 +304,8 @@ export function prose(text, { previews = true } = {}) {
       const youtube = ['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname) ? url.searchParams.get('v') : url.hostname === 'youtu.be' ? url.pathname.slice(1) : null;
       const vimeo = ['vimeo.com','www.vimeo.com'].includes(url.hostname) ? url.pathname.slice(1) : null;
       const embed = youtube && /^[\w-]{11}$/.test(youtube) ? 'https://www.youtube-nocookie.com/embed/'+youtube : vimeo && /^\d+$/.test(vimeo) ? 'https://player.vimeo.com/video/'+vimeo : null;
-      if (previews && (extension || embed) && !link.querySelector('img')) {
+      const file = !/^(?:https?:)?\//i.test(link.getAttribute('href')); // a file of this task, which opens beside the chat
+      if (previews && !file && (extension || embed) && !link.querySelector('img')) {
         const wrap = element('span', undefined, 'inline-media');
         if (embed) {
           const play = element('button','Load video','quiet'); play.type='button';

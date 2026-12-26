@@ -1046,6 +1046,12 @@ test('streaming reveal keeps graphemes intact, bounds backlog, and copies the co
   const complete = turn('**Original** markdown', false, 'Bag of Noids'); complete.querySelector('.response-tools button').click(); await new Promise(resolve => setTimeout(resolve, 0)); assert.equal(copied, '**Original** markdown');
 });
 
+test('a picture the task made stays a link in its sentence, and a web picture is shown', () => {
+  const reply = document.createElement('div'); reply.append(prose('I saved [order.png](output/order.png) for you. See [this](https://example.com/a.png).'));
+  assert.equal(reply.querySelector('a[href="output/order.png"]').closest('.inline-media'), null);
+  assert.equal(reply.querySelectorAll('.inline-media img').length, 1);
+});
+
 test('plan reviews show effects, sources, changed inputs, budgets, and prior attempts before technical data', () => {
   const view = planReview({ task: 'Review the notes', revision: 3, phase: 'review', state: 'queued',
     content: { outcome: 'A short summary', steps: [{ id: 'one', text: 'Read the note' }], effects: ['Read only; no writes'], sources: ['note.md'] },

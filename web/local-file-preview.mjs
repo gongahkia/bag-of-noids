@@ -25,12 +25,12 @@ export async function localFilePreview(host, { context, name, run, page = 1 }) {
   }
   if (!name || name.startsWith('/') || name.split('/').some(part => !part || part.startsWith('.'))) throw new Error('This file is outside the selected workspace or unavailable for preview. Open its original task or ask Noids to read it with the required folder access.');
   const owners = [...host.sessions.workers].filter(owner => !owner.closed && (owner === current || host.sessions.canOpen(owner.state?.conversation_id)));
-  const candidates = [];
+  const candidates = [], made = name.replace(/^output\//, ''); // a model names its own files output/…
   for (const owner of run ? owners : []) {
     const bundles = [...(owner.state.messages || []).map(message => message.bundle), owner.state.work_details?.latest_bundle].filter(Boolean);
     for (const bundle of bundles) {
       if (run && bundle.RunID !== run) continue;
-      for (const file of bundle.Artifacts || []) if (file.Valid && (file.Path === name || basename(file.Path).toLowerCase() === name.toLowerCase())) {
+      for (const file of bundle.Artifacts || []) if (file.Valid && (file.Path === name || file.Path === made || basename(file.Path).toLowerCase() === name.toLowerCase())) {
         if (!candidates.some(item => item.bundle.Path === bundle.Path && item.file.Path === file.Path)) candidates.push({ bundle, file });
       }
     }
@@ -49,7 +49,7 @@ export async function localFilePreview(host, { context, name, run, page = 1 }) {
       const path = relative(root, revision.bundle_path);
       const manifest = JSON.parse(await readBoundedFile(root, join(path, 'manifest.json'), 2 * 1024 * 1024));
       if (manifest.run_id !== revision.id || run && manifest.run_id !== run) continue;
-      for (const file of manifest.artifacts || []) if (typeof file.path === 'string' && (file.path === name || basename(file.path).toLowerCase() === name.toLowerCase())) {
+      for (const file of manifest.artifacts || []) if (typeof file.path === 'string' && (file.path === name || file.path === made || basename(file.path).toLowerCase() === name.toLowerCase())) {
         if (!candidates.some(item => item.bundle.Path === revision.bundle_path && item.file.Path === file.path)) candidates.push({bundle:{Path:revision.bundle_path},file:{Path:file.path,SHA256:file.sha256}});
       }
     } catch { /* an unavailable retired task grants no fallback file access */ }
@@ -58,7 +58,7 @@ export async function localFilePreview(host, { context, name, run, page = 1 }) {
   let bytes, note;
   if (candidates.length) {
     const { bundle, file } = candidates[0];
-    bytes = await readBoundedFile(join(bundle.Path, 'output'), file.Path, 512 * 1024);
+    bytes = await readBoundedFile(join(bundle.Path, 'output'), file.Path, /\.(png|jpe?g|webp|gif)$/i.test(file.Path) ? 4 * 1024 * 1024 : 512 * 1024); // a screenshot is often over 512 KB
     if (createHash('sha256').update(bytes).digest('hex') !== file.SHA256) throw new Error('The retained file changed. Reopen its original task.');
     note = 'Retained task output';
   } else {
