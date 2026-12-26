@@ -1,5 +1,7 @@
 // The next message, suggested in grey in the empty composer after a reply.
-// Tab or a click takes it, Escape clears it, and typing hides it.
+// Tab takes it, Escape clears it, and typing hides it. A click only places the
+// cursor, as in any text box; a touch screen has no Tab, so there a tap on the
+// words takes it once the box is already in use.
 export function nextMessage({ input, box, ask, shown }) {
   let context, last, text = '', wanted;
   const usable = () => text && !input.value && !input.disabled && !input.readOnly;
@@ -12,7 +14,10 @@ export function nextMessage({ input, box, ask, shown }) {
     if (event.defaultPrevented || !usable() || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Tab') { event.preventDefault(); take(); } else if (event.key === 'Escape') { event.preventDefault(); clear(); }
   });
+  let using = false;
+  box.addEventListener('pointerdown', event => { using = event.pointerType === 'touch' && box.contains(document.activeElement); }, true);
   box.addEventListener('click', event => {
+    if (!using) return;
     const at = usable() && box.querySelector('.cm-placeholder')?.getBoundingClientRect(); // the grey words let clicks through
     if (at && event.clientX >= at.left && event.clientX <= at.right && event.clientY >= at.top && event.clientY <= at.bottom) take();
   });
