@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -328,29 +329,52 @@ func summarize(ctx context.Context, model agent.Model, previous string, turns []
 }
 
 func screen(ctx context.Context, store memory.Store, model agent.Model, scope string, turns []worksession.ContextTurn) ([]worksession.ContextTurn, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	pages := make([][]worksession.ContextTurn, (len(turns)+7)/8)
+	slots := make(chan struct{}, 4) // each page can be a slow command line call
+	var group sync.WaitGroup
+	for i := range pages {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			page, err := screenPage(ctx, store, model, scope, turns[i*8:min(i*8+8, len(turns))])
+			if err != nil {
+				cancel(err)
+			}
+			pages[i] = page
+		}()
+	}
+	group.Wait()
+	if err := context.Cause(ctx); err != nil {
+		return nil, err
+	}
+	return slices.Concat(pages...), nil
+}
+
+func screenPage(ctx context.Context, store memory.Store, model agent.Model, scope string, part []worksession.ContextTurn) ([]worksession.ContextTurn, error) {
 	var safe []worksession.ContextTurn
-	for start := 0; start < len(turns); start += 8 {
-		part := turns[start:min(start+8, len(turns))]
-		var fragments []memory.HistoryFragment
-		for _, t := range part {
-			user, assistant := Clip(t.User, 8*1024), Clip(t.Assistant, 8*1024)
-			if _, adaptive := model.(agent.ContextModel); adaptive {
-				p := agent.ContextFor(model)
-				limit := min(16384, p.InputLimit()/8)
-				user = Clip(p.Trim(t.User, limit), 24*1024)
-				assistant = Clip(p.Trim(t.Assistant, limit), 24*1024)
-			}
-			fragments = append(fragments, memory.HistoryFragment{ID: t.ID, At: t.At, User: user, Assistant: assistant})
+	var fragments []memory.HistoryFragment
+	for _, t := range part {
+		user, assistant := Clip(t.User, 8*1024), Clip(t.Assistant, 8*1024)
+		if _, adaptive := model.(agent.ContextModel); adaptive {
+			p := agent.ContextFor(model)
+			limit := min(16384, p.InputLimit()/8)
+			user = Clip(p.Trim(t.User, limit), 24*1024)
+			assistant = Clip(p.Trim(t.Assistant, limit), 24*1024)
 		}
-		checked, err := store.ScreenHistory(ctx, model, scope, fragments)
-		if err != nil {
-			return nil, err
-		}
-		for i, t := range part {
-			if checked.Allowed[t.ID] {
-				t.User, t.Assistant = fragments[i].User, fragments[i].Assistant
-				safe = append(safe, t)
-			}
+		fragments = append(fragments, memory.HistoryFragment{ID: t.ID, At: t.At, User: user, Assistant: assistant})
+	}
+	checked, err := store.ScreenHistory(ctx, model, scope, fragments)
+	if err != nil {
+		return nil, err
+	}
+	for i, t := range part {
+		if checked.Allowed[t.ID] {
+			t.User, t.Assistant = fragments[i].User, fragments[i].Assistant
+			safe = append(safe, t)
 		}
 	}
 	return safe, nil

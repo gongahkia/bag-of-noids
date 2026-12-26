@@ -48,7 +48,6 @@ type historyCheck struct {
 	User      string   `json:"user,omitempty"`
 	Assistant string   `json:"assistant,omitempty"`
 	row       string
-	key       string
 }
 
 // A coding-agent command line takes about 15 seconds per call, so checks go
@@ -137,18 +136,26 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 		}
 	}
 	checks = eligible
-	// A check whose exact content was already judged under the same rules
-	// keeps its verdict, so old messages are not sent again on every turn.
+	// Verdicts are kept per topic for the exact content, so old messages are not
+	// sent again on every turn, and forgetting one more thing asks only about it.
 	known := s.historyVerdicts()
 	fresh := checks[:0]
 	for _, check := range checks {
-		key := historyVerdictKey(result.RuleToken, check)
-		switch known[key].Verdict {
-		case "clear":
-		case "blocked", "uncertain":
+		var open []string
+		withheld := false
+		for _, topic := range check.Topics {
+			switch known[historyVerdictKey(check, topic)].Verdict {
+			case "clear":
+			case "blocked", "uncertain":
+				withheld = true
+			default:
+				open = append(open, topic)
+			}
+		}
+		check.Topics = open
+		if withheld || len(open) > 1 && known[historyVerdictKey(check, open...)].Verdict != "" { // only a withheld verdict is kept for several topics at once
 			result.Allowed[check.row] = false
-		default:
-			check.key = key
+		} else if len(open) > 0 {
 			fresh = append(fresh, check)
 		}
 	}
@@ -200,8 +207,12 @@ func (s Store) ScreenHistory(ctx context.Context, model agent.Model, scope strin
 		for _, check := range checks[:n] {
 			if verdicts[check.ID] != "clear" {
 				result.Allowed[check.row] = false
+				learned[historyVerdictKey(check, check.Topics...)] = verdicts[check.ID]
+				continue
 			}
-			learned[check.key] = verdicts[check.ID]
+			for _, topic := range check.Topics {
+				learned[historyVerdictKey(check, topic)] = "clear"
+			}
 		}
 		checks = checks[n:]
 	}
@@ -290,12 +301,13 @@ type historyVerdict struct {
 	At      int64  `json:"at"`
 }
 
-// historyVerdictKey names one check under one set of withdrawal rules. It is a
-// digest of the rules and the exact fields checked, so the cache holds no
-// message text, and any change to either asks the model again.
-func historyVerdictKey(ruleToken string, check historyCheck) string {
+// historyVerdictKey names the exact fields checked against these topics. It is
+// a digest, so the cache holds no message text, and any change to either asks
+// the model again.
+func historyVerdictKey(check historyCheck, topics ...string) string {
+	check.ID, check.Topics = "", topics
 	data, _ := json.Marshal(check)
-	digest := sha256.Sum256(append([]byte(ruleToken+"\x00"), data...))
+	digest := sha256.Sum256(data)
 	return hex.EncodeToString(digest[:])
 }
 

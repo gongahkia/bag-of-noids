@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,10 +26,13 @@ type testModel struct {
 	onSummary func()
 	block     string
 	garbled   bool
+	mu        sync.Mutex // old messages are checked several at a time
 }
 
 func (m *testModel) Complete(_ context.Context, r agent.TurnRequest) (agent.Turn, error) {
+	m.mu.Lock()
 	m.requests = append(m.requests, r)
+	m.mu.Unlock()
 	if strings.Contains(r.System, "historical-context privacy filter") {
 		if m.garbled {
 			return agent.Turn{Text: "I checked them and they look fine."}, nil

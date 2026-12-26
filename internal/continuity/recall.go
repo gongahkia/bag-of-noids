@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -103,8 +105,39 @@ func recall(ctx context.Context, stateDir string, sessions worksession.Store, me
 			*notices = append(*notices, "Archive recall combines exact words and available semantic matches. Embeddings catch up in bounded pages; recall is selective, not exhaustive.")
 		}
 	}
-	var result []Recall
+	var result, batch []Recall
 	seen := map[string]bool{}
+	full := func() bool { return (len(result) == 4 && !budget.adaptive) || len(result) >= 16 }
+	keep := func() error { // checks a few matches at once; each check can be a slow model call
+		turns := make([]worksession.ContextTurn, len(batch))
+		for i, item := range batch {
+			turns[i] = item.Turn
+			turns[i].ID = strconv.Itoa(i)
+		}
+		checked, err := screen(ctx, memories, model, options.GoalID, turns)
+		if err != nil {
+			return err
+		}
+		for _, turn := range checked {
+			i, _ := strconv.Atoi(turn.ID)
+			turn.ID = batch[i].Turn.ID
+			item := Recall{batch[i].ConversationID, turn}
+			if full() {
+				break
+			}
+			if budget.adaptive {
+				data, _ := json.Marshal(item)
+				cost := budget.profile.Count(string(data))
+				if cost > remaining {
+					continue
+				}
+				remaining -= cost
+			}
+			result = append(result, item)
+		}
+		batch = batch[:0]
+		return nil
+	}
 	for _, m := range candidates {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -122,25 +155,18 @@ func recall(ctx context.Context, stateDir string, sessions worksession.Store, me
 			continue
 		}
 		seen[key] = true
-		checked, err := screen(ctx, memories, model, options.GoalID, []worksession.ContextTurn{t})
-		if err != nil {
+		if batch = append(batch, Recall{m.Chat, t}); len(batch) < 8 {
+			continue
+		}
+		if err := keep(); err != nil {
 			return nil, err
 		}
-		if len(checked) > 0 {
-			item := Recall{m.Chat, checked[0]}
-			if budget.adaptive {
-				data, _ := json.Marshal(item)
-				cost := budget.profile.Count(string(data))
-				if cost > remaining {
-					continue
-				}
-				remaining -= cost
-			}
-			result = append(result, item)
+		if full() {
+			return result, nil
 		}
-		if (len(result) == 4 && !budget.adaptive) || len(result) >= 16 {
-			break
-		}
+	}
+	if err := keep(); err != nil {
+		return nil, err
 	}
 	return result, nil
 }
@@ -283,71 +309,47 @@ func schedules(stateDir string, options Options) ([]Schedule, error) {
 }
 
 func screenReferences(ctx context.Context, memories memory.Store, model agent.Model, scope string, result *Context) error {
-	allowed := func(id string, value any) (bool, error) {
+	var checks []worksession.ContextTurn
+	add := func(value any) error {
 		data, err := json.Marshal(value)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if len(data) > 8*1024 {
-			return false, errors.New("retained commitment exceeds its complete privacy-comparison bound")
+			return errors.New("retained commitment exceeds its complete privacy-comparison bound")
 		}
-		checked, err := screen(ctx, memories, model, scope, []worksession.ContextTurn{{ID: id, User: string(data)}})
-		return len(checked) > 0, err
+		checks = append(checks, worksession.ContextTurn{ID: strconv.Itoa(len(checks)), User: string(data)})
+		return nil
 	}
-	goals := result.Commitments[:0]
-	for _, item := range result.Commitments {
-		ok, err := allowed("goal:"+item.GoalID, item)
-		if err != nil {
-			return err
-		}
-		if ok {
-			goals = append(goals, item)
-		}
+	if err := errors.Join(each(result.Commitments, add), each(result.Tasks, add), each(result.Schedules, add), each(result.Reports, add), each(result.Results, add)); err != nil {
+		return err
 	}
-	result.Commitments = goals
-	tasks := result.Tasks[:0]
-	for _, item := range result.Tasks {
-		ok, err := allowed("task:"+item.ConversationID+":"+item.RequestID, item)
-		if err != nil {
-			return err
-		}
-		if ok {
-			tasks = append(tasks, item)
-		}
+	safe, err := screen(ctx, memories, model, scope, checks)
+	if err != nil {
+		return err
 	}
-	result.Tasks = tasks
-	jobs := result.Schedules[:0]
-	for _, item := range result.Schedules {
-		ok, err := allowed("schedule:"+item.ID, item)
-		if err != nil {
-			return err
-		}
-		if ok {
-			jobs = append(jobs, item)
-		}
+	allowed, next := map[string]bool{}, 0
+	for _, check := range safe {
+		allowed[check.ID] = true
 	}
-	result.Schedules = jobs
-	reports := result.Reports[:0]
-	for _, item := range result.Reports {
-		ok, err := allowed("report:"+item.ID, item)
-		if err != nil {
-			return err
-		}
-		if ok {
-			reports = append(reports, item)
-		}
-	}
-	result.Reports = reports
-	results := result.Results[:0]
-	for _, item := range result.Results {
-		ok, err := allowed("result:"+item.ConversationID+":"+item.ID, item)
-		if err != nil {
-			return err
-		}
-		if ok {
-			results = append(results, item)
-		}
-	}
-	result.Results = results
+	withheld := func() bool { next++; return !allowed[strconv.Itoa(next-1)] } // asked in the order added
+	result.Commitments = drop(result.Commitments, withheld)
+	result.Tasks = drop(result.Tasks, withheld)
+	result.Schedules = drop(result.Schedules, withheld)
+	result.Reports = drop(result.Reports, withheld)
+	result.Results = drop(result.Results, withheld)
 	return nil
+}
+
+func each[T any](items []T, do func(any) error) error {
+	for _, item := range items {
+		if err := do(item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func drop[T any](items []T, withheld func() bool) []T {
+	return slices.DeleteFunc(items, func(T) bool { return withheld() })
 }

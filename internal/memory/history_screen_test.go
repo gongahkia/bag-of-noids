@@ -285,3 +285,39 @@ func TestHistoryScreenRemembersVerdictsUntilTheRulesOrTextChange(t *testing.T) {
 		t.Fatal("a new withdrawal did not ask again", calls, err)
 	}
 }
+
+func TestForgettingOneMoreThingAsksOnlyAboutThat(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	withdrawResidence(t, s)
+	var asked []string
+	m := historyModelFunc(func(_ context.Context, r agent.TurnRequest) (agent.Turn, error) {
+		return historyVerdicts(t, r, func(c historyCheck) string {
+			asked = append(asked, c.User+": "+strings.Join(c.Topics, "+"))
+			if strings.Contains(c.User, "Harbor") || strings.Contains(c.User, "Lantern") {
+				return "blocked"
+			}
+			return "clear"
+		}), nil
+	})
+	rows := []HistoryFragment{{ID: "hall", User: "Birch Hall it is."}, {ID: "home", User: "I am in Harbor City."}, {ID: "work", User: "Lantern moved office."}}
+	if _, err := s.ScreenHistory(context.Background(), m, "", rows[:2]); err != nil || len(asked) != 2 {
+		t.Fatal(asked, err)
+	}
+	old := asked[0][strings.Index(asked[0], ": ")+2:]
+	r, err := s.RememberChat(ChatInput{Subject: "profile.employer", Kind: "fact", Quote: "I work at Lantern Labs.", ConversationID: "work-source", RunID: "run-two"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Forget(r.ID); err != nil {
+		t.Fatal(err)
+	}
+	asked = nil
+	got, err := s.ScreenHistory(context.Background(), m, "", rows)
+	if err != nil || len(asked) != 2 || strings.Contains(asked[0], old) || !got.Allowed["hall"] || got.Allowed["home"] || got.Allowed["work"] {
+		t.Fatal(got, asked, err)
+	}
+	asked = nil // what was withheld for two topics at once stays withheld without asking
+	if got, err = s.ScreenHistory(context.Background(), m, "", rows); err != nil || len(asked) != 0 || !got.Allowed["hall"] || got.Allowed["home"] || got.Allowed["work"] {
+		t.Fatal(got, asked, err)
+	}
+}
