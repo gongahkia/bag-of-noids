@@ -1712,7 +1712,7 @@ function renderStreaming(state) {
   reading.after();
 }
 // Asks for changes: a full frame on connect, then patches (frame-patch.mjs).
-const events = liveEvents("/api/events?changes=1", ['capture', 'browser-link', 'patch', 'draft']);
+const events = liveEvents("/api/events?changes=1", ['capture', 'browser-link', 'patch', 'draft'], { busy: () => waitingItems.length > 0 });
 events.addEventListener('draft', ({ data }) => { try { remoteDraft(JSON.parse(data)); } catch {} });
 // Tells an open page that the app was updated underneath it.
 let build;

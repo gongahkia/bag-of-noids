@@ -77,3 +77,19 @@ test('losing the network drops the stream, and getting it back reconnects at onc
   assert.equal(errors, 1);
   events.close();
 });
+
+test('a hidden tab lets go while another is in use, and is live again when looked at', () => {
+  const said = [], tab = (visibilityState, busy) => {
+    const sources = [], page = Object.assign(new EventTarget(), { visibilityState }), others = Object.assign(new EventTarget(), { postMessage: value => said.push(value), close() {} });
+    const events = liveEvents('/x', [], { create: () => { const s = new FakeSource(); s.readyState = 1; sources.push(s); return s; }, schedule: () => 1, cancel() {}, page, network: null, stale: 0, others, busy });
+    let errors = 0; events.onerror = () => errors++;
+    return { sources, page, hear: () => others.dispatchEvent(new Event('message')), look(state) { page.visibilityState = state; page.dispatchEvent(new Event('visibilitychange')); }, errors: () => errors };
+  };
+  const first = tab('visible'); assert.deepEqual(said, ['in use']);
+  first.hear(); assert.equal(first.sources[0].readyState, 1, 'a tab on screen keeps its connection');
+  first.look('hidden'); assert.equal(first.sources[0].readyState, 1, 'so does the only one');
+  first.hear(); assert.equal(first.sources[0].readyState, 2); assert.equal(first.errors(), 0, 'letting go is not a lost connection');
+  first.look('visible'); assert.equal(first.sources.length, 2); assert.equal(said.length, 2);
+  const sending = tab('hidden', () => true); sending.hear();
+  assert.equal(sending.sources[0].readyState, 1, 'one with messages still to send keeps it');
+});

@@ -6,10 +6,15 @@ const pauses = [1000, 2000, 5000, 10000, 30000];
 // to sleep mid-connection often leaves the stream open and silent, so a
 // quiet stream counts as lost after this long.
 export const STALE_AFTER = 45000;
+// A browser opens only six connections to one site and every open tab keeps one,
+// so a few forgotten tabs would freeze them all. The tab in use says so, and
+// hidden ones let go until they are looked at again, unless `busy` needs theirs.
+const tabs = () => globalThis.BroadcastChannel && globalThis.document ? new BroadcastChannel('noids-tab') : undefined;
 
-export function liveEvents(url, names = [], { create = target => new EventSource(target), schedule = setTimeout, cancel = clearTimeout, page = globalThis.document, network = globalThis.window, stale = STALE_AFTER } = {}) {
+export function liveEvents(url, names = [], { create = target => new EventSource(target), schedule = setTimeout, cancel = clearTimeout, page = globalThis.document, network = globalThis.window, stale = STALE_AFTER, others = tabs(), busy = () => false } = {}) {
   const target = new EventTarget();
-  let source, attempt = 0, timer, quiet;
+  let source, attempt = 0, timer, quiet, resting = false;
+  const hidden = () => page?.visibilityState === 'hidden', inUse = () => { if (page && !hidden()) others?.postMessage('in use'); };
   const watch = () => {
     if (quiet) cancel(quiet);
     quiet = stale ? schedule(() => {
@@ -26,7 +31,7 @@ export function liveEvents(url, names = [], { create = target => new EventSource
     target['on' + event.type]?.(copy);
   };
   const open = () => {
-    timer = undefined;
+    timer = undefined; resting = false;
     source = create(url);
     // A connection that never opens is lost too.
     watch();
@@ -39,6 +44,7 @@ export function liveEvents(url, names = [], { create = target => new EventSource
   };
   // Coming back to the tab reconnects at once instead of waiting.
   page?.addEventListener?.('visibilitychange', () => {
+    inUse();
     if (page.visibilityState !== 'visible' || source?.readyState !== 2) return;
     if (timer) cancel(timer);
     attempt = 0; open();
@@ -53,13 +59,20 @@ export function liveEvents(url, names = [], { create = target => new EventSource
   });
   // So does the device getting its network back.
   network?.addEventListener?.('online', () => {
-    if (source?.readyState === 1) return;
+    if (source?.readyState === 1 || resting) return;
     if (timer) cancel(timer);
     timer = undefined; source?.close(); attempt = 0; open();
   });
+  others?.addEventListener('message', () => {
+    if (!hidden() || resting || busy()) return;
+    if (timer) cancel(timer);
+    if (quiet) cancel(quiet);
+    timer = quiet = undefined; resting = true; source.close();
+  });
+  inUse();
   open();
   Object.defineProperty(target, 'readyState', { get: () => source.readyState });
-  target.close = () => { if (timer) cancel(timer); if (quiet) cancel(quiet); timer = quiet = undefined; source.close(); };
+  target.close = () => { others?.close?.(); if (timer) cancel(timer); if (quiet) cancel(quiet); timer = quiet = undefined; source.close(); };
   // Starts over with a fresh connection (and so a full state frame).
   target.reconnect = () => { if (timer) cancel(timer); timer = undefined; source.close(); attempt = 0; open(); };
   return target;
