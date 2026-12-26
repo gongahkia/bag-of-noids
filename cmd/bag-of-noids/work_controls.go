@@ -137,7 +137,7 @@ func usageControl(stateDir, action string, args []string) (workapp.ControlScreen
 	}
 	screen.Actions = []workapp.ControlAction{
 		{Key: "E", Label: "Edit shared limits", Action: "limits", Args: []string{string(previous)}, Description: "These limits apply across foreground and background requests. Zero means uncapped. Daily counters reset at 00:00 UTC; existing per-run limits still apply.", Fields: []workapp.ControlField{{Label: "Provider requests per day (0 uncapped)", Kind: "number", Value: strconv.Itoa(p.DailyRequests)}, {Label: "Tokens per day (0 uncapped)", Kind: "number", Value: strconv.FormatInt(p.DailyTokens, 10)}, {Label: "Concurrent requests (0 uncapped)", Kind: "number", Value: strconv.Itoa(p.ConcurrentRequests)}}, Review: true},
-		{Key: "P", Label: pauseLabel, Action: "pause", Args: []string{string(previous)}, Description: "Pause or resume new requests across chat, routing, retrieval, specialists, and jobs. An in-flight provider request may finish. This does not change saved schedules.", Review: true},
+		{Key: "P", Label: pauseLabel, Action: "pause", Args: []string{string(previous)}, Description: "Pause or resume new requests across chat, routing, retrieval, specialists, and jobs. An in-flight provider request may finish. This does not change saved schedules.", Review: !p.Paused},
 		{Key: "R", Label: "Refresh", Action: "status"},
 	}
 	return screen, nil

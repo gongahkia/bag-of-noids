@@ -102,7 +102,8 @@ export function panelNodes(panel, deps) {
   const { context, external, frame, call, execute, navigate, sharing, words, compose } = deps;
   const id = panel.id, nodes = [], fields = new Map();
   const customUsage = panel.kind === 'usage' && panel.usage;
-  if (customUsage) nodes.push(usageView(panel.usage));
+  const paused = customUsage ? (panel.rows || []).findIndex(row => row.label === 'Resume provider requests') : -1;
+  if (customUsage) nodes.push(usageView(panel.usage, undefined, paused < 0 ? undefined : () => void execute(() => act('activate', { row: paused }))));
   if (panel.kind === 'browser' && sharing) {
     const link = element('button', undefined, 'quiet option');
     link.type = 'button';

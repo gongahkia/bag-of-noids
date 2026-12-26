@@ -18,7 +18,16 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/state"
 )
 
-var ErrLimit = errors.New("shared usage limit reached; open /usage to review limits")
+var ErrLimit = errors.New("your usage limit is reached; change it under Daily limit in Settings")
+
+// ErrPaused is the limit of someone, or a restored copy, having paused all
+// new requests. It is an ErrLimit too.
+var ErrPaused error = paused{}
+
+type paused struct{}
+
+func (paused) Error() string        { return "new messages are paused; resume them in Settings › Usage" }
+func (paused) Is(target error) bool { return target == ErrLimit }
 
 type Policy struct {
 	Paused             bool  `json:"paused"`
@@ -272,7 +281,10 @@ func (s Store) Admission(now time.Time) error {
 		return err
 	}
 	p := v.Policy
-	if p.Paused || (p.DailyRequests > 0 && v.Requests >= p.DailyRequests) || (p.DailyTokens > 0 && v.Tokens >= p.DailyTokens) || (p.ConcurrentRequests > 0 && v.ActiveRequests >= p.ConcurrentRequests) {
+	if p.Paused {
+		return ErrPaused
+	}
+	if (p.DailyRequests > 0 && v.Requests >= p.DailyRequests) || (p.DailyTokens > 0 && v.Tokens >= p.DailyTokens) || (p.ConcurrentRequests > 0 && v.ActiveRequests >= p.ConcurrentRequests) {
 		return ErrLimit
 	}
 	return nil
@@ -314,7 +326,10 @@ func (s Store) Reserve(now time.Time, category, provider string, tokens int64) (
 	if err != nil {
 		return nil, err
 	}
-	if p.Paused || (p.DailyRequests > 0 && t.Requests >= p.DailyRequests) || (p.DailyTokens > 0 && (tokens > p.DailyTokens-t.Tokens)) || (p.ConcurrentRequests > 0 && active >= p.ConcurrentRequests) {
+	if p.Paused {
+		return nil, ErrPaused
+	}
+	if (p.DailyRequests > 0 && t.Requests >= p.DailyRequests) || (p.DailyTokens > 0 && (tokens > p.DailyTokens-t.Tokens)) || (p.ConcurrentRequests > 0 && active >= p.ConcurrentRequests) {
 		return nil, ErrLimit
 	}
 	var b [16]byte

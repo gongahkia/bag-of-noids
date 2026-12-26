@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/bag-of-noids/internal/agent"
+	"github.com/gongahkia/bag-of-noids/internal/usage"
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
@@ -536,6 +537,12 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 	if value.Err != nil {
 		if errors.Is(value.Err, workrun.ErrConversationDecision) {
 			return m.failConversation(turn, "Bag of Noids couldn’t decide how to handle this message. Your message is saved and no task was changed.")
+		}
+		if errors.Is(value.Err, usage.ErrPaused) {
+			return m.failConversation(turn, "New messages are paused. Resume them in Settings › Usage, then send this again.")
+		}
+		if errors.Is(value.Err, usage.ErrLimit) {
+			return m.failConversation(turn, "Your usage limit is reached, so I can’t answer yet. Change it under Daily limit in Settings, then send this again.")
 		}
 		reason := value.Err.Error()
 		var provider agent.ProviderRequestError

@@ -332,19 +332,19 @@ func ReadOverview(ctx context.Context, stateDir string, supervisor bool, now tim
 		if readErr != nil {
 			err = readErr
 		} else {
-			reason := ""
+			reason, detail := "", "Change it under Daily limit in Settings."
 			switch {
 			case v.Policy.Paused:
-				reason = "New model and embedding requests are paused"
+				reason, detail = "New messages are paused", "Resume them in Settings › Usage."
 			case v.Policy.DailyRequests > 0 && v.Requests >= v.Policy.DailyRequests:
-				reason = "Shared daily request allowance is exhausted"
+				reason = "Today’s limit is reached"
 			case v.Policy.DailyTokens > 0 && v.Tokens >= v.Policy.DailyTokens:
-				reason = "Shared token admission allowance is exhausted"
+				reason = "Today’s limit is reached"
 			case v.Policy.ConcurrentRequests > 0 && v.ActiveRequests >= v.Policy.ConcurrentRequests:
-				reason = "All shared concurrent request slots are occupied"
+				reason, detail = "Too much is running at once", "More starts as soon as something finishes."
 			}
 			if reason != "" {
-				add(3, OverviewItem{ID: "usage", Kind: "usage", Title: reason, Detail: "Review shared usage; existing per-check limits also apply."})
+				add(3, OverviewItem{ID: "usage", Kind: "usage", Title: reason, Detail: detail})
 			}
 		}
 	}

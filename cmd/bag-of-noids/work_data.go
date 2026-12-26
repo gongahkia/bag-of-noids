@@ -15,6 +15,7 @@ import (
 
 	"github.com/gongahkia/bag-of-noids/internal/lifecycle"
 	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
+	sharedusage "github.com/gongahkia/bag-of-noids/internal/usage"
 	"github.com/gongahkia/bag-of-noids/internal/workapp"
 )
 
@@ -38,7 +39,22 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 		if err = os.WriteFile(path, []byte(time.Now().UTC().Format(time.RFC3339)), 0600); err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		notice = "Restore setup review marked complete. No checks or provider requests were enabled."
+		usage, err := sharedusage.Open(stateDir)
+		if err != nil {
+			return workapp.ControlScreen{}, err
+		}
+		policy, err := usage.Policy()
+		if err != nil {
+			return workapp.ControlScreen{}, err
+		}
+		if policy.Paused {
+			next := policy
+			next.Paused = false
+			if err = usage.SaveReviewedPolicy(next, policy); err != nil {
+				return workapp.ControlScreen{}, err
+			}
+		}
+		notice = "This copy is ready to chat. Scheduled runs stay off until you turn them on."
 	case "relink-source":
 		if len(args) != 1 {
 			return workapp.ControlScreen{}, errors.New("choose a source folder to relink")
@@ -90,7 +106,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 		if err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		notice = "Restored a separate profile at " + receipt.Plan.Target + ". This session still uses " + stateDir + ". Start Bag of Noids with " + profileLaunch(receipt.Plan.Target) + ". Review provider setup, source folders, shared pause, and paused checks in that profile."
+		notice = "Restored to " + receipt.Plan.Target + ". Nothing here has changed. To open the copy, close Bag of Noids, then run this in Terminal: " + profileLaunch(receipt.Plan.Target)
 
 	case "backup", "verify":
 		if len(args) != 1 {
@@ -162,6 +178,14 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 			return workapp.ControlScreen{}, err
 		}
 		count, err := s.Apply(ctx, args[0])
+		if errors.Is(err, lifecycle.ErrChanged) && p.Scope == "chats" {
+			if p, err = s.PreviewDelete(ctx, p.Scope); err != nil {
+				return workapp.ControlScreen{}, err
+			}
+			screen := deleteChatsScreen(p)
+			screen.Panel.Notice = "Something new arrived while this page was open, so nothing was deleted. This is what would go now."
+			return screen, nil
+		}
 		if err != nil {
 			return workapp.ControlScreen{}, fmt.Errorf("removed %d files before stopping: %w; refresh and preview remaining data", count, err)
 		}
@@ -198,7 +222,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 	destination := filepath.Join(home, "bag-of-noids-private-backup-"+time.Now().Format("20060102-150405")+".tar.gz")
 	screen.Actions = []workapp.ControlAction{
 		{Group: "Backups", Label: "Back up now", Action: "backup", Detail: "Saves your chats, memory and files as one file. Passwords are left out, and the file isn’t locked, so keep it private.", Fields: []workapp.ControlField{{Label: "Save as", Kind: "save", Value: destination, Help: "Keep it somewhere private, such as an external drive."}}, Save: true},
-		{Group: "Backups", Label: "Restore a backup", Action: "restore-plan", Detail: "Opens as a separate copy, so nothing here is replaced.", Fields: []workapp.ControlField{{Label: "Backup file", Kind: "file"}, {Label: "Folder for the restored copy", Kind: "save", Value: filepath.Join(home, "bag-of-noids-restored-"+time.Now().Format("20060102-150405"))}, {Label: "Moved folders (optional)", Kind: "text", Help: "Only if a folder it used has moved: /old/folder=/new/folder; /old/two=/new/two"}}},
+		{Group: "Backups", Label: "Restore a backup", Action: "restore-plan", Detail: "Opens as a separate copy, so nothing here is replaced.", Fields: []workapp.ControlField{{Label: "Backup file", Kind: "file"}, {Label: "Folder for the restored copy", Kind: "save", Value: filepath.Join(home, "bag-of-noids-restored-"+time.Now().Format("20060102-150405"))}, {Label: "Moved folders (optional)", Kind: "text", Help: "Only if a folder it used has moved: /old/folder=/new/folder; /old/two=/new/two"}}, Save: true},
 	}
 	expected, err := json.Marshal(view.Policy)
 	if err != nil {
@@ -233,7 +257,7 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 			}
 		}
 		if _, err := os.Stat(filepath.Join(view.StateDir, names.Data(view.StateDir), "data-control", "restore-reviewed.json")); errors.Is(err, os.ErrNotExist) {
-			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "This restored copy", Label: "Finish setting up", Detail: "Do this once your models and connections work again. Scheduled runs stay paused until you turn them on.", Action: "finish-restore-review"})
+			screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "This restored copy", Label: "Start using this copy", Detail: "New messages are paused until you do. Scheduled runs stay off until you turn them on.", Action: "finish-restore-review"})
 		}
 	}
 	screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "On this computer", Label: "Delete chats and memory", Action: "plan", Args: []string{"chats"}})
@@ -317,15 +341,16 @@ func deleteChatsScreen(p lifecycle.Plan) workapp.ControlScreen {
 	chats, memories := map[string]bool{}, 0
 	for _, item := range p.Items {
 		parts := strings.Split(filepath.ToSlash(item.Path), "/")
-		if len(parts) > 1 && parts[0] == "conversations" {
+		if len(parts) > 2 && parts[0] == "conversations" {
 			chats[parts[1]] = true
 		}
-		if !item.Directory && (parts[0] == "memory" || parts[0] == "knowledge" || parts[0] == "learnings") {
+		// one file each at the top; the rest are locks and written-out copies
+		if !item.Directory && len(parts) == 2 && !strings.HasPrefix(parts[1], ".") && (parts[0] == "memory" || parts[0] == "knowledge" || parts[0] == "learnings") {
 			memories++
 		}
 	}
 	screen := workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "delete-chats", Title: "Delete chats and memory", Blocks: []uisnapshot.Block{
-		{Title: "Goes", Lines: []string{countLabel(len(chats), "chat") + ", with their attachments and results", strings.Replace(countLabel(memories, "memory"), "memorys", "memories", 1) + " and saved skills"}}}}}
+		{Title: "Goes", Lines: []string{countLabel(len(chats), "chat") + ", with all attachments and results", strings.Replace(countLabel(memories, "memory or skill"), "memory or skills", "memories and skills", 1)}}}}}
 	if len(p.Items) > 0 {
 		screen.Actions = []workapp.ControlAction{{Key: "Enter", Label: "Delete chats and memory", Action: "apply", Args: []string{p.ID}}}
 	}
@@ -372,28 +397,25 @@ func byteLabel(bytes int64) string {
 
 func restorePlanScreen(p lifecycle.RestorePlan) workapp.ControlScreen {
 	lines := []string{
-		"Review ID: " + p.ID,
-		"Archive: " + p.Archive,
-		"Archive SHA256: " + p.ArchiveSHA256,
-		"Original profile: " + p.Origin,
-		"New profile: " + p.Target,
-		fmt.Sprintf("Verified archive: %d files · %s", p.Files, byteLabel(p.Bytes)),
-		fmt.Sprintf("%d enabled checks will be paused; %d interrupted runs become failed history.", p.PausedChecks, p.InterruptedRuns),
-		"The review expires after one hour. Changed archive bytes, paths, source availability, or mappings require a new preview.",
+		fmt.Sprintf("This backup is complete and undamaged: %s, %s.", countLabel(p.Files, "file"), byteLabel(p.Bytes)),
+		"It goes into its own folder, " + p.Target + ". Your chats and memory here stay as they are.",
+		"In the copy, scheduled runs and new messages start paused, so nothing runs until you say so.",
+		"Backups don’t hold passwords or sign-ins. Add those again in the copy.",
 	}
-	lines = append(lines, p.Notes...)
-	var sources []string
+	if p.InterruptedRuns > 0 {
+		lines = append(lines, "Work that was unfinished when you backed up won’t carry on.")
+	}
+	blocks := []uisnapshot.Block{{Title: "What happens", Lines: lines}}
+	var missing []string
 	for _, source := range p.Sources {
-		status := "available"
 		if !source.Available {
-			status = "missing — choose an existing source mapping to resume this project"
+			missing = append(missing, source.Original)
 		}
-		sources = append(sources, source.Original+" → "+source.Destination+" · "+status)
 	}
-	if len(sources) == 0 {
-		sources = []string{"No source folders are referenced."}
+	if len(missing) > 0 {
+		blocks = append(blocks, uisnapshot.Block{Title: "Folders not found on this computer", Lines: append(missing, "To keep using one that moved, go back and add it under Moved folders.")})
 	}
-	return workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "confirmation", Title: "Review restore into a fresh profile", Blocks: []uisnapshot.Block{{Title: "Restore agreement", Lines: lines}, {Title: "Source folders and mappings", Lines: sources}}}, Actions: []workapp.ControlAction{{Key: "Enter", Label: "Restore this reviewed profile", Action: "restore-apply", Args: []string{p.ID}}}}
+	return workapp.ControlScreen{Panel: uisnapshot.Panel{Kind: "confirmation", Title: "Restore this backup?", Blocks: blocks}, Actions: []workapp.ControlAction{{Key: "Enter", Label: "Restore", Action: "restore-apply", Args: []string{p.ID}}}}
 }
 
 func profileLaunch(root string) string {

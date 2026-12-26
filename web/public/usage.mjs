@@ -95,7 +95,7 @@ function shares(title, rows, total, empty) {
 
 // Kept while the page is drawn again with new numbers.
 let chosen = { period: 'week', back: 0, metric: 'requests' };
-export function usageView(usage, start = chosen) {
+export function usageView(usage, start = chosen, resume) {
   chosen = { ...start };
   const root = element('div', undefined, 'usage-dashboard'), bar = element('div', undefined, 'usage-period'), body = element('div', undefined, 'usage-body');
   const change = next => { chosen = { ...chosen, ...next }; draw(); };
@@ -103,7 +103,11 @@ export function usageView(usage, start = chosen) {
   const arrow = (label, glyph, by) => { const node = element('button', undefined, 'quiet icon-button'); node.type = 'button'; node.setAttribute('aria-label', label); node.append(icon(glyph)); node.addEventListener('click', () => change({ back: chosen.back + by })); return node; };
   const earlier = arrow('Earlier', 'chevron-left', 1), later = arrow('Later', 'chevron-right', -1), range = element('span'), step = element('div', undefined, 'usage-step');
   range.setAttribute('aria-live', 'polite'); step.append(earlier, range, later); bar.append(period.root, step); root.append(bar);
-  if (usage.paused) root.append(element('p', 'New requests are paused.', 'usage-paused'));
+  if (usage.paused) {
+    const note = element('p', 'New messages are paused. ', 'usage-paused');
+    if (resume) { const go = element('button', 'Resume', 'quiet'); go.type = 'button'; go.addEventListener('click', () => { go.disabled = true; resume(); }); note.append(go); }
+    root.append(note);
+  }
   root.append(body);
   function draw() {
     const shown = usagePeriod(usage, chosen.period, chosen.back), title = chosen.period === 'day' ? 'By hour' : 'By day';
