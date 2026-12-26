@@ -2,6 +2,9 @@ import { element, prose } from './text.mjs';
 import { icon } from './icons.mjs';
 import { cardNoid, cardNoidName } from './card-noids.mjs';
 
+// What saying yes to a memory question does.
+const MEMORY_YES = { remember: 'Save', restore: 'Save', reconcile: 'Replace', forget: 'Forget', withdrawal_topic: 'Leave it out' };
+
 export function currentPlan(state = {}) {
   const phases = ['preparing','revising','review','approved','dispatching'];
   const local = state.plans?.find(plan => ['queued','running'].includes(plan.state) && phases.includes(plan.phase));
@@ -193,8 +196,7 @@ export function inlineApproval({ choose, correct }) {
     const next = cardNoid(cardNoidName(review)); picture.replaceWith(next); picture = next;
     const result = review.result;
     title.textContent = result.title || 'Is this okay?';
-    const memoryReason = result.preview?.setting === 'memory'
-      ? result.preview.reason || 'Review the exact memory statement before it can be saved.' : '';
+    const memoryReason = result.preview?.setting === 'memory' ? result.preview.reason || '' : '';
     scope.textContent = result.summary || memoryReason;
     // The page's own name for the button, and why the second check asked.
     if (review.target) scope.textContent = review.target;
@@ -228,7 +230,7 @@ export function inlineApproval({ choose, correct }) {
     const always = alwaysScope(review);
     const suggest = always && review.repeats >= 3;
     actions.append(textButton('Decline', decide(false)),
-      textButton('Allow once', decide(true, always ? 'once' : undefined), !suggest));
+      textButton(preview?.setting === 'memory' && MEMORY_YES[preview.action] || 'Allow once', decide(true, always ? 'once' : undefined), !suggest));
     // On a shared tab the wider choice covers only the rest of this page's form.
     const page = review.page;
     if (always) actions.append(textButton(page ? 'Allow for this page' : 'Always allow', decide(true, 'always'), suggest, always));

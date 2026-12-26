@@ -35,10 +35,23 @@ func approvalMessage(interaction workrun.Interaction) message {
 	var remember struct {
 		Setting, Action, Reason string
 		Text                    string `json:"saved_text"`
+		Topic                   string `json:"retained_topic"`
 	}
-	if json.Unmarshal(preview, &remember) == nil && remember.Setting == "memory" && remember.Action == "remember" && remember.Text != "" {
-		result.result.Title = "Remember this?"
-		result.result.Summary = strings.TrimSpace("“" + remember.Text + "” " + remember.Reason)
+	if json.Unmarshal(preview, &remember) == nil && remember.Setting == "memory" {
+		quoted := "“" + remember.Text + "”"
+		switch remember.Action {
+		case "remember":
+			result.result.Title, result.result.Summary = "Remember this?", strings.TrimSpace(quoted+" "+remember.Reason)
+		case "restore":
+			result.result.Title, result.result.Summary = "Remember this again?", quoted+" You asked me to forget this before."
+		case "reconcile":
+			result.result.Title, result.result.Summary = "Replace what I remembered?", quoted+" This takes the place of more than one saved memory."
+		case "forget":
+			result.result.Title, result.result.Summary = "Forget this?", quoted+" Your earlier messages stay."
+		case "withdrawal_topic":
+			result.result.Title = "Leave this out of old chats too?"
+			result.result.Summary = "I’m forgetting it either way. To skip it when I look back at old chats, I’d keep only this note: “" + remember.Topic + "”."
+		}
 	}
 	var mcpRead struct {
 		Kind       string              `json:"kind"`
