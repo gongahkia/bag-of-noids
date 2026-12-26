@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,13 +124,25 @@ func TestCodexModelReplaysToolResultsAsCorrelatedHistory(t *testing.T) {
 		{Role: agent.RoleAgent, ToolCalls: []agent.ToolCall{{ID: "read-one", Name: "read_file", Arguments: json.RawMessage(`{"path":"rehearsal.txt"}`)}}},
 		{Role: agent.RoleTool, ToolCallID: "read-one", ToolName: "read_file", Content: "The rehearsal is at 14:20."},
 	})
-	if err != nil || len(history) != 3 || input == "" || history[0]["role"] != "user" {
+	if err != nil || len(history) != 3 || len(input) != 1 || history[0]["role"] != "user" {
 		t.Fatalf("history=%+v input=%q err=%v", history, input, err)
 	}
 	if history[1]["type"] != "function_call" || history[1]["call_id"] != "read-one" ||
 		history[2]["type"] != "function_call_output" || history[2]["call_id"] != "read-one" ||
 		history[2]["output"] != "The rehearsal is at 14:20." {
 		t.Fatalf("tool history lost correlation: %+v", history)
+	}
+}
+
+func TestCodexModelHandsOverImages(t *testing.T) {
+	photo := agent.Image{Name: "receipt.png", MediaType: "image/png", Data: []byte("png")}
+	history, input, err := codexModelInput([]agent.Message{
+		{Role: agent.RoleUser, IsObservation: true, Content: "Screenshot", Images: []agent.Image{photo}},
+		{Role: agent.RoleUser, Content: "What did I pay?", Images: []agent.Image{photo}},
+	})
+	data, _ := json.Marshal([]any{history, input})
+	if err != nil || !strings.Contains(string(data), `{"image_url":"data:image/png;base64,cG5n","type":"input_image"}`) || !strings.Contains(string(data), `{"type":"image","url":"data:image/png;base64,cG5n"}`) {
+		t.Fatal(string(data), err)
 	}
 }
 

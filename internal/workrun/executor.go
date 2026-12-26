@@ -1186,10 +1186,12 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if e.DeferredTools && len(e.Policies) == 0 && len(selectedInputs.Files()) > 0 {
 		onDemandInputs(&initial[len(initial)-1], selectedInputs.Files(), agent.ContextFor(e.Model), e.Model)
 	}
-	if visual, ok := e.Model.(agent.VisualInputModel); ok && !visual.SupportsVisualInput() {
+	visual, ok := e.Model.(agent.VisualInputModel)
+	textOnly := ok && !visual.SupportsVisualInput()
+	if textOnly || strings.HasPrefix(request.Provider, cliagent.CodexModelProvider+"/") { // Codex reads images, but a PDF only as text
 		for messageIndex := range initial {
 			message := &initial[messageIndex]
-			if len(message.Images) > 0 {
+			if textOnly && len(message.Images) > 0 {
 				return outcome, errors.New("selected model does not support retained or selected images")
 			}
 			for attachmentIndex := range message.Attachments {

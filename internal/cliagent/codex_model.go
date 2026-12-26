@@ -2,6 +2,7 @@ package cliagent
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,7 +28,7 @@ type CodexModel struct {
 	Effort string
 }
 
-func (m CodexModel) SupportsVisualInput() bool { return false }
+func (m CodexModel) SupportsVisualInput() bool { return true }
 
 func (m CodexModel) CheckLogin() error {
 	if !m.Config.UsesCodexLogin() {
@@ -247,28 +248,32 @@ func codexDynamicTools(tools []agent.ToolDefinition) []map[string]any {
 	return specs
 }
 
-func codexModelInput(messages []agent.Message) ([]map[string]any, string, error) {
+func codexModelInput(messages []agent.Message) ([]map[string]any, []any, error) {
 	history := make([]map[string]any, 0, len(messages))
-	input := "Continue the user's request. Use the recorded tool results and take the next unfinished step."
+	input := []any{map[string]any{"type": "text", "text": "Continue the user's request. Use the recorded tool results and take the next unfinished step."}}
 	for i, message := range messages {
-		if len(message.Images) > 0 {
-			return nil, "", errors.New("the experimental Codex orchestrator supports text input")
-		}
 		for _, attachment := range message.Attachments {
 			if attachment.MediaType != "text/plain" {
-				return nil, "", errors.New("the experimental Codex orchestrator supports text attachments")
+				return nil, nil, errors.New("the experimental Codex orchestrator supports text attachments")
 			}
 			message.Content += "\n\n" + agent.AttachmentText(attachment)
 		}
 		if i == len(messages)-1 && message.Role == agent.RoleUser && !message.IsObservation {
-			input = message.Content
+			input = []any{map[string]any{"type": "text", "text": message.Content}}
+			for _, image := range message.Images {
+				input = append(input, map[string]any{"type": "image", "url": codexImageURL(image)})
+			}
 			break
 		}
 		switch message.Role {
 		case agent.RoleSystem:
 			history = append(history, codexHistoryMessage("developer", "input_text", message.Content))
 		case agent.RoleUser:
-			history = append(history, codexHistoryMessage("user", "input_text", message.Content))
+			item := codexHistoryMessage("user", "input_text", message.Content)
+			for _, image := range message.Images {
+				item["content"] = append(item["content"].([]any), map[string]string{"type": "input_image", "image_url": codexImageURL(image)})
+			}
+			history = append(history, item)
 		case agent.RoleAgent:
 			if message.Content != "" {
 				history = append(history, codexHistoryMessage("assistant", "output_text", message.Content))
@@ -287,6 +292,10 @@ func codexHistoryMessage(role, kind, text string) map[string]any {
 	return map[string]any{"type": "message", "role": role, "content": []any{map[string]string{"type": kind, "text": text}}}
 }
 
+func codexImageURL(image agent.Image) string {
+	return "data:" + image.MediaType + ";base64," + base64.StdEncoding.EncodeToString(image.Data)
+}
+
 func malformedCodexCall(summary string) error {
 	return agent.TransientError{Err: agent.MalformedToolCallError{Err: errors.New(summary)}}
 }
@@ -296,7 +305,7 @@ func malformedCodexCall(summary string) error {
 // access; that JavaScript reaches Noids only through registered dynamic tools.
 const codexCodeModeHost = "codex-code-mode-host"
 
-// Keep the model process text-only. By the time the host sees an image
+// The model reads images it is given but makes none itself. By the time the host sees an image
 // generation event, the provider has already started that action.
 func codexModelArgs(codeMode bool) []string {
 	args := []string{"app-server", "--stdio"}
@@ -411,7 +420,7 @@ func initializeCodexModel(ctx context.Context, wire *rpcWire) error {
 	return wire.Notify(ctx, "initialized", nil)
 }
 
-func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier map[string]bool, system, input string, history []map[string]any, schema json.RawMessage, dynamic []map[string]any) (agent.Turn, codexTurnRef, error) {
+func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier map[string]bool, system string, input []any, history []map[string]any, schema json.RawMessage, dynamic []map[string]any) (agent.Turn, codexTurnRef, error) {
 	var result agent.Turn
 	var ref codexTurnRef
 	if fresh {
@@ -444,7 +453,7 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier
 			return result, ref, err
 		}
 	}
-	params := map[string]any{"threadId": thread.Thread.ID, "input": []any{map[string]any{"type": "text", "text": input}}}
+	params := map[string]any{"threadId": thread.Thread.ID, "input": input}
 	if m.Effort != "" {
 		params["effort"] = m.Effort
 	}

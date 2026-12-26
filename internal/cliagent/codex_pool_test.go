@@ -118,7 +118,7 @@ func TestCodexTurnSurvivesALongChat(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	turn, _, err := (CodexModel{}).turn(ctx, wire, false, nil, "system", "input", history, nil, nil)
+	turn, _, err := (CodexModel{}).turn(ctx, wire, false, nil, "system", []any{map[string]any{"type": "text", "text": "input"}}, history, nil, nil)
 	if err != nil || turn.Text != "early" {
 		t.Fatalf("turn=%+v err=%v", turn, err)
 	}
