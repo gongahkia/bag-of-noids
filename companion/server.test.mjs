@@ -11,7 +11,7 @@ import { addDevice } from './auth.mjs';
 
 test('real Go work through an enrolled device survives disconnect, deduplicates admission and revokes old access', { timeout: 120000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'bag-of-noids-companion-'));
-  const workspace = join(root, 'workspace'), config = join(root, 'config'), state = join(root, 'state'), binary = join(root, process.platform === 'win32' ? 'runtime.exe' : 'runtime');
+  const workspace = join(root, 'workspace'), config = join(root, 'config'), state = join(root, 'state'), binary = process.env.BAG_OF_NOIDS_TEST_BINARY ? resolve(process.env.BAG_OF_NOIDS_TEST_BINARY) : join(root, process.platform === 'win32' ? 'runtime.exe' : 'runtime');
   const tokenFile = join(root, 'token'), ownerToken = 'a'.repeat(64);
   let token;
   let releaseModel, startedModel;
@@ -36,7 +36,7 @@ test('real Go work through an enrolled device survives disconnect, deduplicates 
     await new Promise(r => provider.listen(0, '127.0.0.1', r));
     await writeFile(join(config, 'bag-of-noids/config.json'), JSON.stringify({ version: 4, defaults: { provider: 'fixture', model: 'fixture' }, custom_providers: [{ id: 'fixture', base_url: `http://127.0.0.1:${provider.address().port}/chat`, models: ['fixture'], default_model: 'fixture' }] }));
     const env = { ...process.env, BAG_OF_NOIDS_CONFIG_DIR: config, BAG_OF_NOIDS_STATE_DIR: state, BAG_OF_NOIDS_INTERNAL_COMMANDS: '1' };
-    execFileSync('go', ['build', '-o', binary, './cmd/bag-of-noids'], { cwd: resolve('.'), timeout: 90000 });
+    if (!process.env.BAG_OF_NOIDS_TEST_BINARY) execFileSync('go', ['build', '-o', binary, './cmd/bag-of-noids'], { cwd: resolve('.'), timeout: 90000 });
     // Create a real retained conversation through the supported internal service.
     await promisify(execFile)(binary, ['work', '--source', workspace, '--mode', 'inspect', 'Create a test conversation'], { env, timeout: 30000 });
     const id = (await readdir(join(state, 'bag-of-noids/conversations'))).find(name => name.startsWith('work-'));

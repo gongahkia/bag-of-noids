@@ -55,4 +55,4 @@ jobs:
           node --test web/tests/*.test.mjs
           BAG_OF_NOIDS_INDEPENDENCE_BINARY="$PWD/runtime/bag-of-noids-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" npm test --prefix app-host
           node --test scripts/google-oauth-build.test.mjs
-          node --test companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
+          BAG_OF_NOIDS_TEST_BINARY="$PWD/runtime/bag-of-noids-runtime${{ runner.os == 'Windows' && '.exe' || '' }}" node --test companion/auth.test.mjs companion/server.test.mjs companion/health.test.mjs
