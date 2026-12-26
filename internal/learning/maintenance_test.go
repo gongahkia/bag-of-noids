@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -218,5 +219,17 @@ func TestMaintenanceDoesNotUseOldOrUnlinkedObservations(t *testing.T) {
 	report, err := s.Maintain(context.Background())
 	if err != nil || len(report.Candidates) != 0 {
 		t.Fatal("old/unlinked evidence proposed guidance", report, err)
+	}
+}
+
+func TestLearnedSuggestionsReadAsWords(t *testing.T) {
+	for _, signal := range []Signal{WorkFailed, VerificationFailed, DeliveryFailed, DeliveryUnknown, ExternalOutcomeUnknown} {
+		title := Record{Key: "review-" + string(signal)}.Title()
+		if strings.ContainsAny(title, "_-") || failureGuidance(signal) == "" {
+			t.Fatal(signal, title)
+		}
+	}
+	if got := (Record{Key: "answer-short"}).Title(); got != "answer-short" {
+		t.Fatal(got)
 	}
 }

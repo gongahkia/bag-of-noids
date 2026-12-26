@@ -151,15 +151,30 @@ func (s Store) Maintain(ctx context.Context) (report MaintenanceReport, finalErr
 func failureGuidance(signal Signal) string {
 	switch signal {
 	case WorkFailed:
-		return "Before retrying incomplete work, inspect the retained failure evidence and agree on a bounded verification step. Several independent runs failed; a shared root cause has not been established."
+		return "Several tasks like this didn’t finish. Before trying again, look at what went wrong and agree a small first step. The cause may differ each time."
 	case VerificationFailed:
-		return "Review the required verification checks before starting similar work, and report failed checks explicitly before claiming completion. Several independent runs failed required verification; inspect the linked evidence before adopting this guidance."
+		return "Several tasks like this didn’t pass their own checks. Look at the checks before starting, and say clearly if one fails before calling it done."
 	case DeliveryUnknown, ExternalOutcomeUnknown:
-		return "When an external outcome is unknown, reconcile the destination and retained attempt evidence before retrying. Several independent runs had unknown outcomes; this proposal does not authorize a retry or external action."
+		return "Several times it wasn’t clear whether something went through. Check the other end before trying again. This doesn’t allow a retry or any outside action."
 	case DeliveryFailed:
-		return "Check the selected delivery destination and connection before repeating delivery, using retained attempt evidence. Several independent deliveries failed; a shared root cause has not been established."
+		return "Several messages didn’t arrive. Check where they’re going and that it’s connected before sending again. The cause may differ each time."
 	}
 	return ""
+}
+
+// Title is a record's name in words, for people. Its key stays as it is.
+func (r Record) Title() string {
+	switch Signal(strings.TrimPrefix(r.Key, "review-")) {
+	case WorkFailed:
+		return "Look back before retrying"
+	case VerificationFailed:
+		return "Check the work before calling it done"
+	case DeliveryUnknown, ExternalOutcomeUnknown:
+		return "Make sure it went through"
+	case DeliveryFailed:
+		return "Check where messages go"
+	}
+	return r.Key
 }
 
 func (s Store) MaintenanceStatus() (MaintenanceReport, error) {

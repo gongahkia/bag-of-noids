@@ -220,7 +220,7 @@ func readCatalog(stateDir, query, category string, page int, all, includeNotes b
 				scope = record.Scope.Value
 			}
 			status := map[learning.Status]string{learning.Active: "Active", learning.Candidate: "Awaiting review", learning.Disabled: "Disabled", learning.Rejected: "Rejected"}[record.Status]
-			topics = append(topics, Topic{Icon: "list-checks", ID: record.ID, Kind: "guidance", Category: "Guidance", Title: record.Key, Text: record.Content, Scope: scope, Source: string(record.Origin), Status: status, UpdatedAt: record.UpdatedAt, Revision: record.UpdatedAt.Format(time.RFC3339Nano)})
+			topics = append(topics, Topic{Icon: "list-checks", ID: record.ID, Kind: "guidance", Category: "Guidance", Title: record.Title(), Text: record.Content, Scope: scope, Source: string(record.Origin), Status: status, UpdatedAt: record.UpdatedAt, Revision: record.UpdatedAt.Format(time.RFC3339Nano)})
 		}
 	}
 
