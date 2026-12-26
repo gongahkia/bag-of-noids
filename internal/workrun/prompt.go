@@ -16,6 +16,9 @@ func systemPrompt(request Request, compact bool) string {
 		contract, _ = json.Marshal(request.Contract)
 	}
 	modeRules := "You may read source material but cannot create files or perform external actions. Return the requested analysis in your final response."
+	if !request.filesReadOnly() {
+		modeRules = "You cannot create output files or perform external actions here. You can change the user's own files when they ask for it: propose the edit with filesystem, and the host asks them first. Otherwise return the answer in your final response."
+	}
 	browserSelected := request.BrowserSession != "" && !request.DisableBrowser && request.Features.On("browser-control")
 	if request.Mode == action.Inspect && browserSelected && request.ApproveBrowser != nil {
 		modeRules = "Source files remain read-only. Creating files and connected actions are forbidden. Browser tools have a separate review policy. For this task you may request actions on the explicitly shared tabs, and each change requires its own approval."
@@ -129,7 +132,7 @@ func systemPrompt(request Request, compact bool) string {
 		if request.SourcePath != "" {
 			parts = append(parts, fmt.Sprintf("The user's workspace is the live folder %q; source/... is a frozen copy of it.", request.SourcePath))
 		}
-		if request.Mode != action.Inspect {
+		if !request.filesReadOnly() {
 			if compact {
 				parts = append(parts, "For an explicit in-place edit, propose a reviewed live write: locate text with find or read_lines and edit that file version; use read_cell/edit_cell for spreadsheets and read_document/edit_document for DOCX. Write whole files only to create or replace them. When the user names a folder or their workspace for a new file, write it there with filesystem: staged output stays inside this chat. The edit receipt confirms the saved version.")
 			} else {

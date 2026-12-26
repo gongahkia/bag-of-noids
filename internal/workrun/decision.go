@@ -80,3 +80,12 @@ func resolveDecision(request Request) (*workhistory.Decision, error) {
 	}
 	return decision, nil
 }
+
+// filesReadOnly reports whether this run may only read the user's own files.
+// How the host sorted a chat message is a guess, so it never rules out an edit:
+// the model decides, and each change is still reviewed. Read-only stays so when
+// the user chose it, and for scheduled and planned work.
+func (r Request) filesReadOnly() bool {
+	guessed := r.DecisionOrigin == "auto" || r.DecisionOrigin == "model"
+	return !r.ForegroundApp || r.Mode == action.Inspect && (!guessed || r.TaskPlan != nil)
+}

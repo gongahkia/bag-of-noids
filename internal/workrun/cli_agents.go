@@ -47,6 +47,9 @@ func (e Executor) externalCLISpecialist(request Request, work workspace.Work, cf
 		invocationConfig := cfg
 		if request.files != nil {
 			envelope, err := request.files.Envelope()
+			if request.Mode == action.Inspect {
+				envelope.Write = nil // a question can end in an edit, but not by a helper
+			}
 			if err != nil {
 				return orchestrator.Result{}, err
 			}

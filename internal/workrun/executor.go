@@ -171,7 +171,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		if err != nil {
 			return Outcome{}, err
 		}
-		request.files, err = fileaccess.NewTask(store, request.Mode == action.Inspect, request.ApproveFilesystem)
+		request.files, err = fileaccess.NewTask(store, request.filesReadOnly(), request.ApproveFilesystem)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -878,7 +878,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		}
 	}
 	if request.files != nil {
-		surface = append(surface, tools.LiveFilesystem(request.files, request.Mode == action.Inspect || !request.ForegroundApp, request.changes.Actor("Bag of Noids", "Live file")))
+		surface = append(surface, tools.LiveFilesystem(request.files, request.filesReadOnly(), request.changes.Actor("Bag of Noids", "Live file")))
 	}
 	if request.BrowserSession != "" {
 		if request.DisableBrowser {
