@@ -407,6 +407,9 @@ func (c appController) prepareSchedule(ctx context.Context, change workrun.AppCh
 		if err := c.followupConversation(change.ConversationID); err != nil {
 			return nil, err
 		}
+		if v.Action == "create" && v.RunAt != nil {
+			next.RunAt = onceApproved(next.RunAt, time.Now())
+		}
 		if v.RunAt != nil && !next.RunAt.After(time.Now()) {
 			return nil, errors.New("the reviewed time has passed; choose a new time")
 		}
@@ -446,3 +449,13 @@ func (c appController) prepareSchedule(ctx context.Context, change workrun.AppCh
 
 // scheduleSummaries say what happened to a scheduled run, before the run's name.
 var scheduleSummaries = map[string]string{"create": "Scheduled: ", "edit": "Changed: ", "pause": "Paused: ", "resume": "Resumed: ", "cancel": "Stopped: "}
+
+// onceApproved moves a one-time run that came due while its card waited for a
+// yes to the next minute, so "in one minute" is not asked again and again.
+// More than an hour late, the time is left alone and has to be chosen again.
+func onceApproved(at, now time.Time) time.Time {
+	if at.After(now) || now.Sub(at) > time.Hour {
+		return at
+	}
+	return now.Truncate(time.Minute).Add(time.Minute).In(at.Location())
+}

@@ -231,3 +231,14 @@ func TestChatScheduleRevocationAndInvalidArgumentsDoNotChangeTasks(t *testing.T)
 		t.Fatal("invalid request created tasks")
 	}
 }
+
+func TestAOneTimeRunApprovedLateStillRuns(t *testing.T) {
+	at := time.Date(2026, 12, 27, 1, 49, 0, 0, time.UTC)
+	for wait, want := range map[time.Duration]time.Time{
+		-30 * time.Second: at, 0: at.Add(time.Minute), 80 * time.Second: at.Add(2 * time.Minute), 2 * time.Hour: at,
+	} {
+		if got := onceApproved(at, at.Add(wait)); !got.Equal(want) {
+			t.Errorf("approved %v late: %v, want %v", wait, got, want)
+		}
+	}
+}
