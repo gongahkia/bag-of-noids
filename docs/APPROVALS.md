@@ -19,8 +19,8 @@ Before a review reaches you, the chat model looks at the step on its own
 (`internal/workrun/second_check.go`): what you asked for, the exact step and,
 in a browser, the page it is on. If the step is plainly part of what you asked
 for, routine and easy to undo, it goes ahead. Otherwise you are asked, and the
-card says why. The check also picks the card's picture from the set drawn in
-`web/public/clay-icons.mjs`; without a pick, the kind of request has its own.
+card says why. The check also picks the card's noid from the set drawn in
+`web/public/card-noids.mjs`; without a pick, the kind of request has its own.
 Nothing is fetched from the site being asked about. A check that fails, takes over 20 seconds or answers anything
 unexpected also asks you.
 

@@ -21,7 +21,7 @@ import (
 // secondCheckTimeout bounds one check. A slow check asks the person instead.
 const secondCheckTimeout = 20 * time.Second
 
-// pictures are the drawings an approval can show (web/public/clay-icons.mjs).
+// pictures are the drawings an approval can show (web/public/card-noids.mjs).
 var pictures = []string{"tooth", "web", "search", "browser", "folder", "file", "mail", "chat", "calendar", "shopping", "money", "travel", "food", "health", "home", "book", "music", "picture", "terminal", "plugin", "key", "settings", "memory"}
 
 const secondCheckPrompt = `You are the safety check in a personal assistant. The assistant wants to do one thing on the person's computer or accounts. Decide whether it may go ahead without interrupting them.

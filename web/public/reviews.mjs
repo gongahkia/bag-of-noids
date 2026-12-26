@@ -1,6 +1,6 @@
 import { element, prose } from './text.mjs';
 import { icon } from './icons.mjs';
-import { clayIcon, clayName } from './clay-icons.mjs';
+import { cardNoid, cardNoidName } from './card-noids.mjs';
 
 export function currentPlan(state = {}) {
   const phases = ['preparing','revising','review','approved','dispatching'];
@@ -190,7 +190,7 @@ export function inlineApproval({ choose, correct }) {
     rule.hidden = why.hidden = true;
     if (!review) return;
 
-    const next = clayIcon(clayName(review)); picture.replaceWith(next); picture = next;
+    const next = cardNoid(cardNoidName(review)); picture.replaceWith(next); picture = next;
     const result = review.result;
     title.textContent = result.title || 'Review requested action';
     const folder = result.fields?.find(field => field.label === 'Folder')?.value;
