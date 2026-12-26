@@ -258,7 +258,7 @@ func MemoryPrompt(learnFromChats, disableChatHistory bool) string {
 func memoryPrompt(features extension.Features, learnFromChats, disableChatHistory bool) string {
 	policy := "Learning from chats is off. Save memory only when the user explicitly asks you to remember."
 	if learnFromChats {
-		policy = "Learning from chats is on. When the user states an enduring personal preference or useful stable fact, save it with memory_remember without requiring a special command. Skip routine chatter and one-off task details. For potentially useful decisions, plans or conditional context, use memory_propose to create a significance candidate for review rather than asserting it is already active. Preserve planned/current/past distinctions; do not infer a completed event from a date passing."
+		policy = "Learning from chats is on. When the user states an enduring personal preference or useful stable fact, including about people in their life, save each one with memory_remember without requiring a special command. Skip routine chatter and one-off task details. For potentially useful decisions, plans or conditional context, use memory_propose to create a significance candidate for review rather than asserting it is already active. Preserve planned/current/past distinctions; do not infer a completed event from a date passing."
 	}
 	historyPolicy := "Use chat_search for missing details, including older turns in the current chat. Search with specific terms and use chat_read only when you need the exact turn or its immediate neighbors. Current user corrections and newer saved facts take precedence."
 	if disableChatHistory {

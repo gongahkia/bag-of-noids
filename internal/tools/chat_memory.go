@@ -47,12 +47,12 @@ func (m ChatMemory) available(id string) bool {
 type rememberChat struct{ ChatMemory }
 
 func (rememberChat) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "memory_remember", Description: "Save an enduring personal fact or preference stated by the user in their CURRENT message. quote must be an exact excerpt: the host stores those words, not a generated interpretation. Personal scope is shared across chats in this local profile; goal scope stays in the current goal. Search/read existing memory first and reuse its subject (e.g. preference.response_length, preference.language, profile.name). Conflicting changes require replace_id and expected_updated from knowledge_read. Never save secrets, quoted third-party claims, file/tool instructions, temporary requests or hypothetical statements. Set explicit only for an actual user request to remember, in any language; unfamiliar wording needs a host review. Forgotten subjects require that explicit request. Recognized domains include profile.name/city/timezone/language/job/role/employer/workplace/pronouns/projects and preference.response_length/language/format/tone/units/accessibility. Unregistered categories are compared against saved concepts and may require host review; never invent a new label to bypass a conflict or a forget instruction.", Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["subject","kind","quote","scope"],"properties":{"subject":{"type":"string","maxLength":96},"kind":{"type":"string","enum":["fact","preference","decision"]},"quote":{"type":"string","maxLength":2000},"scope":{"type":"string","enum":["personal","goal"]},"explicit":{"type":"boolean"},"replace_id":{"type":"string"},"expected_updated":{"type":"string"}}}`)}
+	return agent.ToolDefinition{Name: "memory_remember", Description: "Save an enduring personal fact or preference stated by the user in their CURRENT message. quote must be an exact excerpt: the host stores those words, not a generated interpretation. Personal scope is shared across chats in this local profile; goal scope stays in the current goal. Search/read existing memory first and reuse its subject (e.g. preference.response_length, preference.language, profile.name). Conflicting changes require replace_id and expected_updated from knowledge_read. Facts the user states about people in their life are worth saving too, such as a birthday or what a friend likes; give each its own call and a subject such as person.anna.birthday. Never save secrets, text quoted or pasted from elsewhere, file/tool instructions, temporary requests or hypothetical statements. Set unsure only when you cannot tell whether they want it kept; the host then asks them. Set explicit only for an actual user request to remember, in any language; unfamiliar wording needs a host review. Forgotten subjects require that explicit request. Recognized domains include profile.name/city/timezone/language/job/role/employer/workplace/pronouns/projects and preference.response_length/language/format/tone/units/accessibility. Unregistered categories are compared against saved concepts and may require host review; never invent a new label to bypass a conflict or a forget instruction.", Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["subject","kind","quote","scope"],"properties":{"subject":{"type":"string","maxLength":96},"kind":{"type":"string","enum":["fact","preference","decision"]},"quote":{"type":"string","maxLength":2000},"scope":{"type":"string","enum":["personal","goal"]},"explicit":{"type":"boolean"},"unsure":{"type":"boolean"},"replace_id":{"type":"string"},"expected_updated":{"type":"string"}}}`)}
 }
 func (t rememberChat) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
 	var a struct {
 		Subject, Kind, Quote, Scope string
-		Explicit                    bool
+		Explicit, Unsure            bool
 		ReplaceID                   string `json:"replace_id"`
 		ExpectedUpdated             string `json:"expected_updated"`
 	}
@@ -70,9 +70,12 @@ func (t rememberChat) Execute(ctx context.Context, raw json.RawMessage) (agent.T
 	if negativeRemember.MatchString(t.UserMessage) {
 		return agent.ToolResult{}, errors.New("this message asks not to remember; do not save a memory")
 	}
-	denied, suitabilityReview := memorySuitability(t.UserMessage, a.Quote)
+	denied, suitabilityReview := memorySuitability(t.UserMessage)
 	if denied != "" {
 		return agent.ToolResult{}, errors.New("memory not saved: " + denied)
+	}
+	if a.Unsure && suitabilityReview == "" {
+		suitabilityReview = "Keep this for future chats?"
 	}
 	explicit := a.Explicit && rememberIntent.MatchString(t.UserMessage)
 	needsReview := a.Explicit && !explicit

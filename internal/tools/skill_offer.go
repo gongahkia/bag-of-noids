@@ -30,7 +30,7 @@ var privateSkillText = regexp.MustCompile(`(?i)\b(?:\d{1,5}-[\w-]{43}(?:[^\w-]|$
 func (o *SkillOffer) ask(ctx context.Context, store knowledge.Store, name, body string) (agent.ToolResult, error) {
 	// A shortened procedure cannot override a refusal or hide credentials
 	// elsewhere in the request. Explicit review covers softer concerns.
-	deny, _ := memorySuitability(o.UserMessage, body)
+	deny, _ := memorySuitability(o.UserMessage)
 	if o.Review == nil || negativeRemember.MatchString(o.UserMessage) || deny != "" || privateSkillText.MatchString(o.UserMessage) {
 		return agent.ToolResult{}, errors.New("do not offer or save a skill for this request")
 	}

@@ -9,22 +9,20 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/memory"
 )
 
-func TestPassiveMemorySuitabilityUsesWholeMessage(t *testing.T) {
+func TestTheModelDecidesWhatToRememberExceptSecretsAndSensitiveTopics(t *testing.T) {
 	for _, tc := range []struct{ name, message, quote, action string }{
 		{"preference", "I prefer brief answers.", "I prefer brief answers.", "save"},
 		{"explicit prefix", "Please remember: I prefer brief answers.", "Please remember: I prefer brief answers.", "save"},
 		{"fact", "I live in Harbor City.", "I live in Harbor City.", "save"},
 		{"casual project statement", "im working on 5 projects", "im working on 5 projects", "save"},
 		{"contracted project statement", "I’m maintaining a project", "I’m maintaining a project", "save"},
-		{"temporary project", "im working on this today", "im working on this today", "review"},
+		{"plain wish", "I always want prices in euros.", "I always want prices in euros.", "save"},
+		{"about someone else", "My sister Anna's birthday is 9 March, she said.", "My sister Anna's birthday is 9 March", "save"},
+		{"other language", "Me gustan las respuestas breves.", "Me gustan las respuestas breves.", "save"},
+		{"unsure", "im working on this today", "im working on this today", "review"},
 		{"credential", "My password is SYNTHETIC_NOT_A_REAL_SECRET_123!", "SYNTHETIC_NOT_A_REAL_SECRET_123!", "deny"},
 		{"cropped secret", "My API key is SYNTHETIC_ONLY. I prefer concise answers.", "I prefer concise answers.", "deny"},
-		{"third party", "My colleague said: I prefer brief answers.", "I prefer brief answers.", "review"},
-		{"quotation", "Translate: \"I live in Harbor City.\"", "I live in Harbor City.", "review"},
-		{"temporary", "For this reply only, I prefer brief answers.", "I prefer brief answers.", "review"},
-		{"hypothetical", "Imagine I live in Harbor City.", "I live in Harbor City.", "review"},
 		{"sensitive", "I have a medical diagnosis.", "I have a medical diagnosis.", "review"},
-		{"unfamiliar language", "Me gustan las respuestas breves.", "Me gustan las respuestas breves.", "review"},
 		{"Chinese opt out", "不要保存：I prefer brief answers.", "I prefer brief answers.", "deny"},
 		{"Spanish opt out", "No guardes esto: I prefer brief answers.", "I prefer brief answers.", "deny"},
 		{"Malay opt out", "Jangan simpan: I prefer brief answers.", "I prefer brief answers.", "deny"},
@@ -48,7 +46,7 @@ func TestPassiveMemorySuitabilityUsesWholeMessage(t *testing.T) {
 				if strings.Contains(tc.name, "project") {
 					subject, kind = "profile.projects", "fact"
 				}
-				raw, _ := json.Marshal(map[string]any{"subject": subject, "kind": kind, "quote": tc.quote, "scope": "personal"})
+				raw, _ := json.Marshal(map[string]any{"subject": subject, "kind": kind, "quote": tc.quote, "scope": "personal", "unsure": tc.name == "unsure"})
 				_, err := tool.Execute(context.Background(), raw)
 				wantSave := tc.action == "save" || tc.action == "review" && approval
 				if wantSave != (err == nil) {
@@ -78,7 +76,7 @@ func TestSuitabilityApprovalDoesNotRestoreForgottenMemoryOrEnableCapture(t *test
 	}
 	calls := 0
 	m := ChatMemory{Store: store, UserMessage: "For this reply only, I prefer brief answers.", ConversationID: "work-next", RunID: "run-next", Automatic: true, Review: func(context.Context, any) (bool, error) { calls++; return true, nil }}
-	raw := json.RawMessage(`{"subject":"preference.response","kind":"preference","quote":"I prefer brief answers.","scope":"personal"}`)
+	raw := json.RawMessage(`{"subject":"preference.response","kind":"preference","quote":"I prefer brief answers.","scope":"personal","unsure":true}`)
 	if _, err := (rememberChat{m}).Execute(context.Background(), raw); err == nil || calls != 1 {
 		t.Fatal("review silently restored forgotten subject", err, calls)
 	}
