@@ -1,5 +1,5 @@
-// Factory reset (Settings → Data): permanently deletes everything Hot Cross
-// Buns keeps on this computer, then main.mjs starts it again, fresh, like a
+// Factory reset (Settings → Data): permanently deletes everything Bag of
+// Noids keeps on this computer, then main.mjs starts it again, fresh, like a
 // first run.
 //
 // The runtime goes first (`bag-of-noids factory-reset --yes`): it deletes
@@ -57,7 +57,7 @@ export async function factoryReset({ binary, workspace, userData, env = process.
   const root = resolve(userData);
   if (!ownFolder(root, env.HOME || homedir())) throw new Error('The data folder is not Bag of Noids’ own, so nothing was deleted.');
   const backendRoot = backendStateDirectory(env, workspace, platform);
-  await run(binary, ['factory-reset', '--yes'], { env: { ...env, BAG_OF_NOIDS_STATE_DIR: backendRoot }, cwd: parse(root).root });
+  await run(binary, ['factory-reset', '--yes'], { env: { ...env, BAG_OF_NOIDS_INTERNAL_COMMANDS: '1', BAG_OF_NOIDS_STATE_DIR: backendRoot }, cwd: parse(root).root });
   // Uploads and file versions use the launch-relative profile when it differs.
   const uploadsRoot = stateDirectory(env, platform);
   if (resolve(uploadsRoot) !== resolve(backendRoot)) {

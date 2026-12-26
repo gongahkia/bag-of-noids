@@ -6,7 +6,7 @@ import test from 'node:test';
 import { mkdtemp, mkdir, writeFile, readdir, readFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { factoryReset, ownFolder } from '../factory-reset.mjs';
 import { fixture } from './fixture.mjs';
 
@@ -53,6 +53,17 @@ test('a reset runs the runtime first, then clears keys, passwords and the app fo
   assert.deepEqual(await readdir(join(p.secrets, 'passwords')), []);
   // A workspace outside the app folder is the person's own and stays.
   assert.equal(await readFile(join(p.projects, 'mine.txt'), 'utf8'), 'the person’s own project');
+});
+
+// the stand-in accepts anything; the real runtime refuses a command the app did not mark as its own
+test('the real runtime accepts the reset as main.mjs sends it', async () => {
+  const p = await profile(), chat = join(p.state, 'bag-of-noids', 'conversations', 'c1', 'transcript.jsonl');
+  await mkdir(join(chat, '..'), { recursive: true }); await writeFile(chat, '{}');
+  const { NODE_OPTIONS, ...env } = p.env;
+  const binary = process.env.BAG_OF_NOIDS_WEB_BINARY || fileURLToPath(new URL('../../runtime/bag-of-noids-runtime' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url));
+  await factoryReset({ binary, workspace: p.workspace, userData: p.userData, env: { ...env, SystemRoot: process.env.SystemRoot, BAG_OF_NOIDS_CONFIG_DIR: join(p.base, 'config') } });
+  assert.equal(await exists(chat), false);
+  assert.deepEqual(await readdir(p.userData), []);
 });
 
 test('a refused reset deletes nothing and says why', async () => {

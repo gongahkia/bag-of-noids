@@ -40,7 +40,7 @@ func factoryResetCommand(args []string, out io.Writer) error {
 	profile := filepath.Join(root, names.Data(root))
 	if payload, err := os.ReadFile(filepath.Join(profile, "jobs", "supervisor.lock")); err == nil {
 		if pid, parseErr := strconv.Atoi(strings.TrimSpace(string(payload))); parseErr == nil && pid > 0 && processAlive(pid) {
-			return errors.New("background checks are still running; turn off start at login in Settings > Recovery, then try again")
+			return errors.New("background checks are still running; turn off start at login in Settings › Scheduled runs, then try again")
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("cannot inspect background checks: %w", err)
