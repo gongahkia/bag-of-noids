@@ -140,7 +140,8 @@ func (r Runner) Run(ctx context.Context, options RunOptions) (runResult Result, 
 		return checkpoint.save(ctx, RunCheckpoint{State: state, NextStep: step, Messages: messages, Archived: archived, Summary: contextSummary, ActiveTools: activeDefinitions, FallbackApplied: fallbackApplied, PendingCall: pending, Budget: checkpointBudget(r.Model)})
 	}
 
-	var requiredTool string
+	var requiredTool, refusal string
+	refusals := 0
 turnLoop:
 	for step := startStep; step <= maxSteps; step++ {
 		if err := ctx.Err(); err != nil {
@@ -405,6 +406,12 @@ turnLoop:
 						}
 					}
 					message := "You cannot complete the task yet: " + err.Error()
+					if message != refusal {
+						refusal, refusals = message, 0
+					}
+					if refusals++; refusals == maxSameRefusals {
+						return Result{Messages: messages, Steps: step}, OutOfSteps{SoFar: strings.TrimSpace(turn.Text), Err: err}
+					}
 					messages = append(messages, Message{Role: RoleUser, Content: message})
 					r.emit(options.OnEvent, Event{Kind: EventCompletionBlocked, At: now(), Step: step, Text: message})
 					if step == maxSteps {

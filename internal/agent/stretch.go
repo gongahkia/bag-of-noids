@@ -28,3 +28,7 @@ func (p *stretchProgress) record(call ToolCall, err error) {
 func (p *stretchProgress) keeps(resumedHere bool) bool {
 	return p.useful*2 >= p.calls && (p.calls > 0 || resumedHere)
 }
+
+// maxSameRefusals ends a run when the same finishing check fails this many
+// times, so the person gets the answer there is instead of waiting for it.
+const maxSameRefusals = 4

@@ -113,3 +113,12 @@ func TestTheLastWordsAreKeptWhenTheStepsRunOut(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestACheckThatKeepsFailingEndsWithTheAnswer(t *testing.T) {
+	model := &countingModel{turn: func(int, TurnRequest) Turn { return Turn{Text: "The picture is missing."} }}
+	result, err := (Runner{Model: model}).Run(t.Context(), RunOptions{Task: "look", MaxSteps: 24, CompletionCheck: func([]Message) error { return errors.New("order.png does not exist") }})
+	var stuck OutOfSteps
+	if !errors.As(err, &stuck) || stuck.SoFar != "The picture is missing." || result.Steps != maxSameRefusals {
+		t.Fatalf("after %d steps: %v", result.Steps, err)
+	}
+}

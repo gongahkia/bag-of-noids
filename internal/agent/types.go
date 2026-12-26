@@ -120,16 +120,22 @@ func (err CompletionRejected) Error() string { return err.Reason }
 // OutOfSteps ends a run that used all its steps. SoFar is what the model said it
 // had done by then; it travels in the message for the chat to show.
 type OutOfSteps struct {
-	Limit int
+	Limit int // zero when the same check kept failing
 	SoFar string
 	Err   error
 }
+
+// StuckMessage starts the error of a run that could not meet one last check.
+const StuckMessage = "agent stopped because part of the task could not be completed"
 
 // SoFarMark comes before the quoted SoFar in an OutOfSteps message.
 const SoFarMark = "; so_far="
 
 func (e OutOfSteps) Error() string {
 	text := fmt.Sprintf("agent stopped after reaching the %d-step limit", e.Limit)
+	if e.Limit == 0 {
+		text = StuckMessage
+	}
 	if e.Err != nil {
 		text += ": " + e.Err.Error()
 	}
