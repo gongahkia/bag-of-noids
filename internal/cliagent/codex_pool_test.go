@@ -1,9 +1,12 @@
 package cliagent
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -75,5 +78,48 @@ func TestCodexReusedProcessIgnoresOnlyItsEarlierThreads(t *testing.T) {
 	}
 	if _, err := readCodexModelTurnAfter(context.Background(), codexEvents(t, late, done), "own", "turn", map[string]bool{"read_file": true}, nil); err == nil {
 		t.Fatal("a call from an unknown thread must still stop the turn")
+	}
+}
+
+// Codex repeats each message it is handed as an event, before it answers.
+func TestCodexTurnSurvivesALongChat(t *testing.T) {
+	fromCodex, codexOut := io.Pipe()
+	codexIn, toCodex := io.Pipe()
+	go func() {
+		lines := bufio.NewScanner(codexIn)
+		lines.Buffer(nil, 1024*1024)
+		for lines.Scan() {
+			var request struct {
+				ID, Method string
+				Params     struct{ Items []json.RawMessage }
+			}
+			if json.Unmarshal(lines.Bytes(), &request) != nil {
+				return
+			}
+			for i := range request.Params.Items {
+				fmt.Fprintf(codexOut, `{"method":"rawResponseItem/completed","params":{"threadId":"own","n":%d}}`+"\n", i)
+			}
+			after := ""
+			if request.Method == "turn/start" {
+				fmt.Fprintln(codexOut, `{"method":"item/completed","params":{"threadId":"own","turnId":"turn","item":{"type":"agentMessage","text":"early"}}}`)
+				after = `{"method":"turn/completed","params":{"threadId":"own","turn":{"id":"turn","status":"completed"}}}`
+			}
+			fmt.Fprintf(codexOut, `{"id":%q,"result":{"thread":{"id":"own"},"turn":{"id":"turn"}}}`+"\n", request.ID)
+			if after != "" {
+				fmt.Fprintln(codexOut, after)
+			}
+		}
+	}()
+	wire := newProtocolWireLimit(fromCodex, toCodex, false, false, 1024*1024)
+	defer wire.Close()
+	history := make([]map[string]any, 400)
+	for i := range history {
+		history[i] = codexHistoryMessage("user", "input_text", "hello")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	turn, _, err := (CodexModel{}).turn(ctx, wire, false, nil, "system", "input", history, nil, nil)
+	if err != nil || turn.Text != "early" {
+		t.Fatalf("turn=%+v err=%v", turn, err)
 	}
 }

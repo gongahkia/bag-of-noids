@@ -431,7 +431,7 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier
 			allowed[spec["name"].(string)] = true
 		}
 	}
-	raw, err := wire.Call(ctx, "thread/start", start)
+	raw, _, err := callKeepingEvents(ctx, wire, "thread/start", start)
 	if err != nil {
 		return result, ref, err
 	}
@@ -440,7 +440,7 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier
 		return result, ref, errors.New("Codex App Server returned no thread")
 	}
 	if len(history) > 0 {
-		if _, err := wire.Call(ctx, "thread/inject_items", map[string]any{"threadId": thread.Thread.ID, "items": history}); err != nil {
+		if _, _, err := callKeepingEvents(ctx, wire, "thread/inject_items", map[string]any{"threadId": thread.Thread.ID, "items": history}); err != nil {
 			return result, ref, err
 		}
 	}
@@ -451,7 +451,7 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier
 	if schema != nil {
 		params["outputSchema"] = schema
 	}
-	raw, err = wire.Call(ctx, "turn/start", params)
+	raw, held, err := callKeepingEvents(ctx, wire, "turn/start", params)
 	if err != nil {
 		return result, ref, err
 	}
@@ -460,8 +460,37 @@ func (m CodexModel) turn(ctx context.Context, wire *rpcWire, fresh bool, earlier
 		return result, ref, errors.New("Codex App Server returned no turn")
 	}
 	ref = codexTurnRef{thread: thread.Thread.ID, turn: turn.Turn.ID}
-	result, err = readCodexModelTurnAfter(ctx, wire, thread.Thread.ID, turn.Turn.ID, allowed, earlier)
+	result, err = readCodexModelTurnAfter(ctx, wire, thread.Thread.ID, turn.Turn.ID, allowed, earlier, held...)
 	return result, ref, err
+}
+
+// callKeepingEvents reads events while a call is pending and returns them.
+// Codex repeats every past message as an event when it is handed a chat's
+// history, so a long chat would fill the queue before the call was answered.
+func callKeepingEvents(ctx context.Context, wire *rpcWire, method string, params map[string]any) (json.RawMessage, []json.RawMessage, error) {
+	type reply struct {
+		data json.RawMessage
+		err  error
+	}
+	done := make(chan reply, 1)
+	go func() {
+		data, err := wire.Call(ctx, method, params)
+		done <- reply{data, err}
+	}()
+	events := wire.events
+	var held []json.RawMessage
+	for {
+		select {
+		case event, ok := <-events:
+			if !ok {
+				events = nil
+				continue
+			}
+			held = append(held, event)
+		case result := <-done:
+			return result.data, held, result.err
+		}
+	}
 }
 
 type codexTurnError string
@@ -508,19 +537,26 @@ func readCodexModelTurn(ctx context.Context, wire *rpcWire, thread, turn string,
 }
 
 // readCodexModelTurnAfter is readCodexModelTurn on a reused process. earlier
-// holds the threads this process ran for previous steps.
-func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn string, allowed, earlier map[string]bool) (agent.Turn, error) {
+// holds the threads this process ran for previous steps, and held the events
+// that arrived while the turn was starting.
+func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn string, allowed, earlier map[string]bool, held ...json.RawMessage) (agent.Turn, error) {
 	var result agent.Turn
 	var settle <-chan time.Time
 	// A failed turn exposes no partial text or calls, only the metered usage.
 	fail := func(err error) (agent.Turn, error) { return agent.Turn{Usage: result.Usage}, err }
 	for {
+		events := wire.events
+		if len(held) > 0 {
+			next := make(chan json.RawMessage, 1)
+			next <- held[0]
+			events, held = next, held[1:]
+		}
 		select {
 		case <-ctx.Done():
 			return fail(ctx.Err())
 		case <-settle:
 			return result, nil
-		case raw, ok := <-wire.events:
+		case raw, ok := <-events:
 			if !ok {
 				return fail(wire.err())
 			}
