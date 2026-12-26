@@ -31,7 +31,7 @@ shineOnCopy();
 import { reviewQueue } from './review-queue.mjs';
 import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';
-import { lastExchange, transcriptItems } from './transcript.mjs';
+import { changedFiles, lastExchange, transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
 import { followupCard, askText, followupCorrection } from './followup-card.mjs';
 import { merge3, changed } from './draft-merge.mjs';
@@ -1542,7 +1542,7 @@ function renderTranscript(state) {
   const items = transcriptItems(messages, talks, updates, quiet);
   // Positions by object: a lookup per message instead of a scan.
   const messageIndex = new Map(messages.map((message, index) => [message, index]));
-  const nodes = [], completions = [];
+  const nodes = [], completions = [], seenFiles = new Map();
   if (state.dialogueMore && talks[0]) nodes.push(button("Earlier messages", () => void execute(() => frame({ type: "dialogue_page", dialogue_before: talks[0].sequence }, context))));
   let response, anchored = !followupsAt;
   for (const { type, value, at } of items) {
@@ -1608,8 +1608,8 @@ function renderTranscript(state) {
     article.dataset.fileRun = value.bundle?.RunID || value.run_id || '';
     article.dataset.messageId = 'message:' + (value.revision_id || value.run_id || value.created_at || '') + ':' + messageIndex.get(value);
     decorate(article);
-    if (value.result && value.result.title !== 'Context and sources') meta.append(button(value.result.title || "Details", () => openDetail(value.result.title || "Details", describeResult(value.result))));
-    for (const file of value.bundle?.Artifacts || []) if (file.Valid) meta.append(fileButton(file.Path, { kind: "output", bundle: value.bundle.Path, path: file.Path }, context));
+    if (value.result && !['Context and sources', 'Bag of Noids app updated'].includes(value.result.title)) meta.append(button(value.result.title || "Details", () => openDetail(value.result.title || "Details", describeResult(value.result))));
+    for (const file of changedFiles(value.bundle, seenFiles)) meta.append(fileButton(file.Path, { kind: "output", bundle: value.bundle.Path, path: file.Path }, context));
     for (const id of value.input_ids || []) meta.append(fileButton(id.split("/").at(-1), { kind: "upload", id }, context));
     const contextRun = answerContextRun(value);
     if (contextRun && value.role !== 'You') meta.append(chips.element(contextRun, context));

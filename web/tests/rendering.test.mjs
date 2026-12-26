@@ -1277,8 +1277,7 @@ test('Markdown file tabs toggle source and sanitized preview in place', async ()
   assert.equal(copy.hidden, false);
   assert.equal(panel.querySelector('.copy-code'), null);
   assert.equal(panel.querySelector('pre code').textContent, source);
-  eye.click();
-  assert.equal(eye.getAttribute('aria-pressed'), 'true');
+  assert.equal(eye.getAttribute('aria-pressed'), 'true', 'it opens as a page');
   assert.equal(panel.querySelector('h1').textContent, 'Demo prep');
   assert.equal(panel.querySelector('strong').textContent, 'this paragraph');
   assert.equal(panel.querySelector('script'), null);

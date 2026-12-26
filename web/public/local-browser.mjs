@@ -280,6 +280,7 @@ export function localBrowser({ inspect, onDismiss } = {}) {
         entry.playingEdit = Boolean(change);
         let updateMarkdown;
         if (markdownFile) {
+          entry.markdownPreview ??= true; // people want the page, not its symbols
           let rendered;
           updateMarkdown = () => {
             const show = Boolean(entry.markdownPreview && !entry.playingEdit);
