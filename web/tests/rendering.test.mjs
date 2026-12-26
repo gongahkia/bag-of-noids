@@ -12,7 +12,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.location = dom.window.location;
 const { outputFiles } = await build({
-  stdin: { contents: 'export * from "./public/memory-sync.mjs"; export * from "./public/technical-activity.mjs"; export * from "./public/task-identity.mjs"; export * from "./public/task-handoff.mjs"; export * from "./public/event-hooks.mjs"; export * from "./public/introduction.mjs"; export * from "./public/review-queue.mjs"; export * from "./public/answer-context.mjs"; export * from "./public/models-view.mjs"; export * from "./public/model-picker.mjs"; export * from "./public/local-browser.mjs"; export * from "./public/local-url.mjs"; export * from "./public/file-references.mjs"; export * from "./public/response-actions.mjs"; export * from "./public/usage.mjs"; export * from "./public/brands.mjs"; export * from "./public/text.mjs"; export * from "./public/palette.mjs"; export * from "./public/activity.mjs"; export * from "./public/attachments.mjs"; export * from "./public/memory.mjs"; export * from "./public/task-inspector.mjs"; export * from "./public/scheduled.mjs"; export * from "./public/icons.mjs"; export * from "./public/chats.mjs"; export * from "./public/views.mjs"; export * from "./public/fields.mjs"; export * from "./public/find.mjs"; export * from "./public/reading.mjs"; export * from "./public/reactions.mjs"; export * from "./public/task-details.mjs"; export * from "./public/workspace.mjs"; export * from "./public/streaming.mjs"; export * from "./public/reviews.mjs";', resolveDir: fileURLToPath(new URL("..", import.meta.url)) },
+  stdin: { contents: 'export * from "./public/memory-sync.mjs"; export * from "./public/technical-activity.mjs"; export * from "./public/task-identity.mjs"; export * from "./public/task-handoff.mjs"; export * from "./public/event-hooks.mjs"; export * from "./public/introduction.mjs"; export * from "./public/review-queue.mjs"; export * from "./public/answer-context.mjs"; export * from "./public/models-view.mjs"; export * from "./public/model-picker.mjs"; export * from "./public/local-browser.mjs"; export * from "./public/local-url.mjs"; export * from "./public/file-references.mjs"; export * from "./public/response-actions.mjs"; export * from "./public/usage.mjs"; export { panelNodes } from "./public/panel-view.mjs"; export * from "./public/brands.mjs"; export * from "./public/text.mjs"; export * from "./public/palette.mjs"; export * from "./public/activity.mjs"; export * from "./public/attachments.mjs"; export * from "./public/memory.mjs"; export * from "./public/task-inspector.mjs"; export * from "./public/scheduled.mjs"; export * from "./public/icons.mjs"; export * from "./public/chats.mjs"; export * from "./public/views.mjs"; export * from "./public/fields.mjs"; export * from "./public/find.mjs"; export * from "./public/reading.mjs"; export * from "./public/reactions.mjs"; export * from "./public/task-details.mjs"; export * from "./public/workspace.mjs"; export * from "./public/streaming.mjs"; export * from "./public/reviews.mjs";', resolveDir: fileURLToPath(new URL("..", import.meta.url)) },
   define: { PACKAGE_VERSION: JSON.stringify(mathjaxPackage.version) },
     bundle: true, write: false, format: "esm", platform: "browser",
   external: ["/vendor/mermaid-entry.mjs"],
@@ -28,7 +28,7 @@ const { outputFiles } = await build({
     }));
   } }],
 });
-const { workingNoids, doing, memorySyncView, sourceChip, taskConversations, technicalActivity, taskNoid, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+const { panelNodes, workingNoids, doing, memorySyncView, sourceChip, taskConversations, technicalActivity, taskNoid, taskHandoff, eventEndpoint, introduction, reviewQueue, answerContextRun, answerContextView, modelsView, currentPlan, modelPicker, localBrowser, localAppURL, planQuestions, canvasWorkspace, fileReferences, responseInteractions, parseQuotedRequest, usageView, usageLimits, brandIcon, setBrandIcon, providerBrand, prose, installPalette, activityView, elapsed, attachmentCard, previewContent, pastedFiles, memoryPane, taskInspector, composerProgress, composerTask, scheduledPane, icon, activityIconNames, decorateIcons, chatMenu, settingsView, panelField, transcriptFind, readingPosition, reactionFor, reactionPreference, reactionChip, taskDetailView, workspaceView, StreamingReveal, streamingResponse, turn, planReview, correctionText } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
 
 test('Plan is scoped to active retained planning rather than draft preferences or ordinary chat',()=>{
   assert.equal(currentPlan(),null);assert.equal(currentPlan({plans:[],peers:[]}),null);
@@ -1123,6 +1123,19 @@ test('composer steps disclose public facts and preserve expansion while outcomes
   progress.update({ ...task, steps: [{ ...task.steps[0], state: 'completed', finished_at: '2026-11-23T00:00:05Z' }] });
   assert.equal(progress.element.querySelector('.step-disclosure'), row); assert.equal(row.open, true); assert.equal(document.activeElement,row.querySelector('summary'));
   assert.match(row.textContent, /5s/); assert.equal(progress.element.querySelector('.progress-details'), null);
+});
+
+test('A confirmation shows its button once, and paused usage can be resumed from the page', async () => {
+  const sent = [], deps = { context: 'c', frame: value => { sent.push(value.panel); return Promise.resolve(); }, execute: run => run(), navigate() {} };
+  const show = panel => { const root = document.createElement('div'); root.append(...panelNodes(panel, deps).nodes); document.body.replaceChildren(root); return [...root.querySelectorAll('button')]; };
+  const restore = show({ id: 'p1', kind: 'confirmation', title: 'Restore this backup?', hints: [{ shortcut: 'Enter', action: 'Restore' }], rows: [{ label: 'Restore' }] }).filter(button => button.textContent === 'Restore');
+  assert.equal(restore.length, 1);
+  restore[0].click(); await new Promise(done => setTimeout(done));
+  assert.equal(sent.at(-1).id, 'p1'); assert.equal(sent.at(-1).action, 'key');
+  const usage = { today: '2026-11-23', days: [], paused: true };
+  show({ id: 'p2', kind: 'usage', usage, rows: [{ label: 'Other' }, { label: 'Resume provider requests' }] }).find(button => button.textContent === 'Resume').click();
+  await new Promise(done => setTimeout(done));
+  assert.deepEqual([sent.at(-1).id, sent.at(-1).action, sent.at(-1).row], ['p2', 'activate', 1]);
 });
 
 test('Usage follows the chosen period, with provider logos and quiet empty periods', () => {

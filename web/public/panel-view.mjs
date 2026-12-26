@@ -156,7 +156,9 @@ export function panelNodes(panel, deps) {
     if (panel.catalog.has_previous) nodes.push(button("Previous", () => void execute(() => act("previous"))));
     if (panel.catalog.has_next) nodes.push(button("Next", () => void execute(() => act("next"))));
   }
+  const confirm = panel.kind === 'confirmation' ? panel.hints?.find(hint => /^(enter|y)$/i.test(hint.shortcut))?.action || 'Confirm' : undefined;
   for (const [row, item] of (panel.rows || []).entries()) {
+    if (!item.input && item.label === confirm) continue; // the button below does the same thing
     if (item.group && item.group !== group) { group = item.group; nodes.push(element('h3', group)); }
     if (!item.input) {
       if (item.label === 'Local tracking' && panel.kind === 'followup-form') { nodes.push(element('p', item.detail, 'hint')); continue; }
@@ -184,8 +186,8 @@ export function panelNodes(panel, deps) {
         fields: Object.fromEntries([...fields].filter(([, field]) => field.type !== 'password' || field.value).map(([index, field]) => [index, field.value])),
       }, hint ? 'ctrl+r' : 'enter'));
     }, 'send'));
-  } else if (panel.kind === "confirmation") {
-    nodes.push(button(panel.hints?.find(hint => /^(enter|y)$/i.test(hint.shortcut))?.action || "Confirm", () => void execute(() => act("key", {}, "enter")), "send approval-primary"));
+  } else if (confirm) {
+    nodes.push(button(confirm, () => void execute(() => act("key", {}, "enter")), "send approval-primary"));
   }
   if (["connector", "login"].includes(external)) nodes.push(button("Continue sign-in", () => void execute(() => call({ op: "continue-setup", context }))));
   const controlsFrom = nodes.length;

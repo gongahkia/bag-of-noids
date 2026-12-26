@@ -436,6 +436,9 @@ func (m Model) controlsPanel() uisnapshot.Panel {
 				if m.controlFamily == "laptops" || f.Action == "backup" {
 					next = f.Label
 				}
+				if f.Action == "restore-plan" {
+					next = "Continue"
+				}
 			}
 			p.Hints = []uisnapshot.Hint{{Shortcut: "Tab", Action: "next field"}, {Shortcut: "Ctrl+R", Action: next}, {Shortcut: "Ctrl+U", Action: "clear"}, {Shortcut: "Esc", Action: "cancel"}}
 		}
