@@ -31,7 +31,7 @@ const keys = { ArrowRight: '→ Right arrow', ArrowLeft: '← Left arrow', Arrow
   Escape: 'Esc', ' ': 'Space', Backspace: 'Backspace', Delete: 'Delete', Enter: 'Return', Tab: 'Tab', PageDown: 'Page Down', PageUp: 'Page Up' };
 const keyName = combo => combo.split('+').map(part => keys[part] || (part === 'Control' ? 'Ctrl' : part === 'Meta' ? 'Cmd' : part)).join(' + ');
 // Activity shows only results worth reading; a step that worked needs no word.
-const outcomes = { observed: '', uncertain: 'result unclear', choice: 'choice unavailable', blocked: 'blocked', stale: 'page changed', declined: 'declined' };
+const outcomes = { observed: '', uncertain: 'result unclear', choice: 'choice unavailable', blocked: 'blocked', hidden: 'tab not in front', stale: 'page changed', declined: 'declined' };
 const scope = view => ({ session: view.session, policy: view.policy });
 const stamp = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 

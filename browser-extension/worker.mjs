@@ -363,13 +363,15 @@ async function observe(current, item, key) {
 
 async function capture(current, item, key) {
   const start = activation;
-  if (!current.capture || !(await check(item, current)).active) throw problem('blocked');
+  if (!current.capture) throw problem('blocked');
+  if (!(await check(item, current)).active) throw problem('hidden'); // Chrome captures only the tab in front
   await run(item, 'capture', {}, key);
   required(current, key);
   await wait(80);
   const raw = await chrome.tabs.captureVisibleTab(current.windowId, { format: 'png' })
+    .catch(() => { throw problem('hidden'); }) // Chrome also wants a toolbar click on the tab first
     .finally(() => run(item, 'captured', {}, key).catch(() => {}));
-  if (!(await check(item, current)).active || start !== activation) throw problem('blocked');
+  if (!(await check(item, current)).active || start !== activation) throw problem('hidden');
   await run(item, 'capture', {}, key);
   required(current, key);
   if (!raw.startsWith('data:image/png;base64,') || raw.length > 2796226) throw problem('blocked');

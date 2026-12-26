@@ -175,6 +175,7 @@ var linkFailures = map[string]string{
 	"private":   "private or sensitive browser control. To sign in, use browser_sign_in for a password the user saved for this site; otherwise pause for the user to sign in",
 	"signin":    "no saved password for this site, or the page is not HTTPS. Pause for the user to sign in or to add the site in Settings > Secure Store",
 	"blocked":   "the browser blocked this operation. Check the shared sites and use a separate transfer or capture approval",
+	"hidden":    "Chrome can only take a picture of the tab the person has in front, once they have clicked the Bag of Noids icon there. Give them the rest of the answer, and ask them to open that tab and click the Bag of Noids icon in the toolbar if they still want the picture",
 	"choice":    "choose one unambiguous available option in a single-select field. Read the page again or ask the user if the choice is unclear",
 	"timeout":   "the page did not settle. Inspect current state before continuing",
 	"uncertain": "the browser may already have acted. Verify the outcome before continuing. Do not repeat the action",
