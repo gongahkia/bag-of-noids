@@ -9,7 +9,14 @@ const removed = ['Every chat, attachment and Work result', 'Everything Bag of No
   'Saved passwords in the Secure Store', 'Settings, chosen models, voice setup and your noid', 'Paired phones and the browser extension pairing'];
 const kept = 'Codex, Claude Code and other agent tools stay signed in. Files outside Bag of Noids, such as your projects and exported backups, are not touched.';
 
-export function resetView({ request, wait = ms => new Promise(done => setTimeout(done, ms)), reachable = () => fetch('/', { cache: 'no-store' }).then(response => response.ok, () => false),
+const pause = ms => new Promise(done => setTimeout(done, ms)), answers = () => fetch('/', { cache: 'no-store' }).then(response => response.ok, () => false);
+// The laptop stops first, so wait for it to go away, then come back.
+export async function untilRestarted(wait = pause, reachable = answers) {
+  await wait(1500);
+  for (let tries = 0; tries < 240 && !(await reachable()); tries++) await wait(500);
+}
+
+export function resetView({ request, wait = pause, reachable = answers,
   forget = () => { for (const key of Object.keys(localStorage)) if (/^(hcb|hot-cross-buns|noids|bag-of-noids)/.test(key)) localStorage.removeItem(key); }, open = () => { location.hash = 'noids-reset'; location.reload(); } }) {
   const root = element('section', undefined, 'reset-view');
   root.append(worriedNoid('reset'), element('p', 'This permanently deletes everything Bag of Noids keeps on this computer, then starts it fresh, like the first time. It can’t be undone.'));
@@ -36,9 +43,7 @@ export function resetView({ request, wait = ms => new Promise(done => setTimeout
     catch (error) { status.textContent = error.message || 'The reset didn’t start. Try again.'; field.disabled = false; button.disabled = field.value.trim() !== 'RESET'; return; }
     status.textContent = 'Resetting Bag of Noids… This page reopens on its own.';
     root.classList.add('resetting');
-    // The laptop stops first, so wait for it to go away, then come back.
-    await wait(1500);
-    for (let tries = 0; tries < 240 && !(await reachable()); tries++) await wait(500);
+    await untilRestarted(wait, reachable);
     forget();
     open();
   });

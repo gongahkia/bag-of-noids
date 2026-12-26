@@ -42,6 +42,7 @@ import { noticeURL, sendPush, validSubscription, vapidKeys } from './push.mjs';
 import { watchPhoneOutbox } from './phone-outbox.mjs';
 import { draftVersions } from './public/draft-merge.mjs';
 import { secretStore } from './secrets.mjs';
+import { restoredCopy } from './restored-copy.mjs';
 import { credentialStore } from './credentials.mjs';
 import { codingClis } from './coding-clis.mjs';
 import { whisperInstaller } from './whisper-install.mjs';
@@ -713,6 +714,19 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       setTimeout(() => void options.factoryReset(), 200);
       return { resetting: true };
     }
+    // Restored copies (restored-copy.mjs): main.mjs restarts on the chosen one.
+    if (op === "restored-copy") {
+      const copies = options.restoredCopy;
+      if (body.action === "status") return { available: !!copies, open: copies?.current(), error: copies?.error?.() };
+      if (!copies || !["open", "leave"].includes(body.action)) throw new RequestError(409, "Restored copies can’t be opened here.");
+      const now = host.snapshot();
+      if (now.allChatsBusy || now.terminalBusy || resetting) throw new RequestError(409, "Bag of Noids is still working on something. Stop it, then try again.");
+      let path;
+      if (body.action === "open") try { path = await restoredCopy(body.path); } catch (error) { throw new RequestError(409, error.message); }
+      resetting = true;
+      setTimeout(() => copies.change(path), 200);
+      return { restarting: true };
+    }
     if (op === "factory-reset-result") return { result: options.resetResult?.() };
     if (op === "reconnect") {
       if (!host.backend?.closed) throw new RequestError(409, "The host is already connected.");
@@ -1276,7 +1290,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
 
   // Requests on the phone listener need a paired device; everything that acts
   // on the laptop itself stays on the local listener.
-  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'whisper-install', 'folder-picker', 'setup', 'credentials', 'factory-reset']);
+  const laptopOnly = new Set(['background-service', 'desktop-notifications', 'phone-access', 'reconnect', 'coding-clis', 'voice-key', 'whisper-install', 'folder-picker', 'setup', 'credentials', 'factory-reset', 'restored-copy']);
   async function phoneGate(req, res) {
     const path = new URL(req.url, 'http://phone.invalid').pathname;
     // Sharing from an Apple Shortcut uses the device's share key, never its

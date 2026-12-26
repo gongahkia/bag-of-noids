@@ -147,6 +147,30 @@ func (s Store) PreviewRestore(ctx context.Context, archive, target string, mappi
 	plan.ID = restoreID(plan)
 	return plan, privateJSON(filepath.Join(s.control, "plans", "restore-"+plan.ID+".json"), plan)
 }
+
+// RestoredCopies lists the copies restored from here that are still there,
+// newest first.
+func (s Store) RestoredCopies() ([]RestoreReceipt, error) {
+	plans, err := filepath.Glob(filepath.Join(s.control, "plans", "restore-*.json"))
+	if err != nil {
+		return nil, err
+	}
+	var out []RestoreReceipt
+	for _, file := range plans {
+		var plan RestorePlan
+		var receipt RestoreReceipt
+		if data, err := os.ReadFile(file); err != nil || json.Unmarshal(data, &plan) != nil {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(plan.Target, names.Data(plan.Target), "data-control", "restored.json"))
+		if err != nil || json.Unmarshal(data, &receipt) != nil || receipt.Plan.ID != plan.ID {
+			continue // never restored, or deleted since
+		}
+		out = append(out, receipt)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].RestoredAt.After(out[j].RestoredAt) })
+	return out, nil
+}
 func (s Store) LoadRestorePlan(id string) (RestorePlan, error) {
 	var p RestorePlan
 	if len(id) != 64 {

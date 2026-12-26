@@ -45,7 +45,7 @@ import {contextMeter} from './context-meter.mjs';
 import { modelPicker } from './model-picker.mjs';
 import { modelsView } from './models-view.mjs';
 import { secureStoreView } from './secure-store.mjs';
-import { resetView } from './reset-view.mjs';
+import { resetView, untilRestarted } from './reset-view.mjs';
 let modelDashboard;
 import { settingsView, devicesView } from './views.mjs';
 import { liveEvents } from './live-events.mjs';
@@ -938,7 +938,7 @@ function openSettings() {
     reactionMode, setReactionMode, ...(location.hostname === '127.0.0.1' ? {
       backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
       phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => from(navigate)('/secure-store'),
-      factoryReset: () => from(navigate)('/factory-reset') } : { phoneNotifications: true }),
+      ...(openedCopy ? { leaveCopy: () => void execute(() => changeCopy('leave')) } : { factoryReset: () => from(navigate)('/factory-reset') }) } : { phoneNotifications: true }),
     suggestReplies: body => call({ op: 'suggest-replies', ...body }), dailyLimit: body => call({ op: 'daily-limit', ...body }),
     navigate: from(navigate), backend: from(route => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
 }
@@ -1120,6 +1120,17 @@ function openNotice() {
   }).finally(() => { openedNotice = undefined; });
 }
 window.addEventListener('hashchange', openNotice);
+// Restored copies (web/restored-copy.mjs): the laptop restarts on the chosen chats.
+let openedCopy, copiesAvailable = false;
+async function changeCopy(action, path) {
+  await call({ op: 'restored-copy', action, path });
+  openDetail(action === 'open' ? 'Opening your restored copy' : 'Going back to your usual chats', element('p', 'This page reopens on its own.'));
+  await untilRestarted(); location.reload();
+}
+if (!onPhone) void call({ op: 'restored-copy', action: 'status' }).then(answer => {
+  openedCopy = answer?.open; copiesAvailable = !!answer?.available;
+  if (answer?.error) openDetail('Restored copy', element('p', answer.error));
+}, () => {});
 // Back from a factory reset (reset-view.mjs): say so if it stopped partway.
 if (location.hash === '#noids-reset') {
   window.history.replaceState(window.history.state, '', location.pathname + location.search);
@@ -1277,7 +1288,8 @@ function renderPanel(panel) {
   if (panel.title.startsWith('Loading ') && !loadingShown) { detail.classList.add('page-waiting'); loadingPage = setTimeout(() => { loadingShown = true; panelKey = ''; renderPanel(snapshot.state?.panel); loadingShown = false; }, 350); return; }
   fromRow = false;
   panelMode = true;
-  const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing, words, compose });
+  const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing, words, compose,
+    copies: copiesAvailable && { open: path => void execute(() => changeCopy('open', path)) } });
   const typed = words.keep(); showDetail(title, ...nodes); words.restore(); typed();
   if (panel.brand) $("detail-title").prepend(brandIcon(panel.brand, "link"));
   showBack(panel.back_label || 'Back', () => panel.kind === 'memory' && !fromSettings ? navigate('/memory') : act('key', {}, 'esc'));

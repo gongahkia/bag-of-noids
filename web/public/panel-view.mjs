@@ -99,7 +99,7 @@ export function settingsPanel(nodes, panel) {
 }
 // Returns the panel's nodes, its title, and `act`, which sends a panel action.
 export function panelNodes(panel, deps) {
-  const { context, external, frame, call, execute, navigate, sharing, words, compose } = deps;
+  const { context, external, frame, call, execute, navigate, sharing, copies, words, compose } = deps;
   const id = panel.id, nodes = [], fields = new Map();
   const customUsage = panel.kind === 'usage' && panel.usage;
   const paused = customUsage ? (panel.rows || []).findIndex(row => row.label === 'Resume provider requests') : -1;
@@ -211,7 +211,7 @@ export function panelNodes(panel, deps) {
   // Permissions and Browser have their own grouped layouts; anything else the
   // page holds (such as advanced controls) follows them.
   const activate = item => void execute(() => act('activate', { row: item.index }));
-  const layout = customUsage ? nodes[0] : panel.kind === 'data' && panel.title === 'Data & backups' ? dataPage(panel, activate)
+  const layout = customUsage ? nodes[0] : panel.kind === 'data' && panel.title === 'Data & backups' ? dataPage(panel, activate, copies)
     : panel.kind === 'keep-review' ? keepReviewPage(panel, activate)
     : panel.kind === 'delete-chats' ? deleteChatsPage(panel, activate)
     : panel.kind === 'permissions' ? permissionsPage(panel, activate)

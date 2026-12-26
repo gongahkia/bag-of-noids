@@ -162,11 +162,13 @@ export function permissionsPage(panel, run) {
 }
 
 // Data & backups: a copy to keep, how long things stay, and what they take up.
-export function dataPage(panel, run) {
+export function dataPage(panel, run, copies) {
   const { take, one, rest } = rowsOf(panel), root = page(panel, []);
   const noids = { 'Back up now': 'backup', 'Restore a backup': 'restore', history: 'chats', knowledge: 'memory', snapshots: 'folder' };
   const open = row => settingsRow({ noid: noids[row.label] || 'data', title: row.label, detail: row.detail, run: () => run(row), label: row.label });
   settingsSection(root, 'Backups', take(row => row.group === 'Backups').map(open));
+  const restored = take(row => row.group === 'Restored copies');
+  if (copies && restored.length) settingsSection(root, 'Restored copies', restored.map(row => settingsRow({ noid: 'folder', title: row.label, detail: row.detail, run: () => copies.open(row.identity), label: row.label })));
   for (const group of ['Missing folders', 'This restored copy']) { const rows = take(row => row.group === group); if (rows.length) settingsSection(root, group, rows.map(open)); }
   const keep = Map.groupBy(take(row => row.group === 'Keep'), row => row.identity);
   settingsSection(root, 'Keep', [...keep].map(([id, rows]) => choiceRow(rows, run, { noid: noids[id] })));

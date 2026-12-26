@@ -122,6 +122,13 @@ test('Data & backups keeps things for a chosen time and leaves deleting last', (
   assert.deepEqual(ran, ['Memories: Until I delete them', 'Delete chats and memory']);
 });
 
+test('a restored copy opens from Data & backups, and only on the laptop', () => {
+  const panel = { kind: 'data', blocks: [], rows: [{ label: 'Open the copy from 2 Jan, 15:04', group: 'Restored copies', identity: '/made/up/copy', detail: '/made/up/copy' }] }, opened = [];
+  const root = dataPage(panel, () => assert.fail('the page opens it itself'), { open: path => opened.push(path) });
+  root.querySelector('[data-label^="Open the copy"]').click(); assert.deepEqual(opened, ['/made/up/copy']);
+  assert.doesNotMatch(dataPage(panel, () => {}).textContent, /Open the copy/);
+});
+
 test('Delete chats and memory says what goes before its one button', () => {
   const ran = [], panel = { kind: 'delete-chats', rows: [{ label: 'Delete chats and memory', index: 0 }], blocks: [{ title: 'Goes', lines: ['5 chats', '7 memories'] }] };
   const root = deleteChatsPage(panel, row => ran.push(row.label));

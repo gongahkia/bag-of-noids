@@ -49,6 +49,12 @@ func dataCommand(args []string, out io.Writer) error {
 		return nil
 	}
 	switch args[0] {
+	case "use-copy": // the app opened this restored copy (web/restored-copy.mjs)
+		if len(args) != 1 {
+			return errors.New("usage: bag-of-noids data use-copy")
+		}
+		_, err := dataControl(ctx, root, "finish-restore-review", nil)
+		return err
 	case "relink":
 		if len(args) != 3 {
 			return errors.New("usage: bag-of-noids data relink OLD_SOURCE NEW_SOURCE")

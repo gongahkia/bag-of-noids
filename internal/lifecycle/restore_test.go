@@ -171,9 +171,15 @@ func restoresIntoFreshProfile(t *testing.T, folder string) {
 	if plan.PausedChecks != 1 || plan.InterruptedRuns != 1 {
 		t.Fatalf("missing recovery disclosure: %#v", plan)
 	}
+	if copies, err := s.RestoredCopies(); err != nil || len(copies) != 0 {
+		t.Fatalf("a preview alone is not a copy: %v %v", copies, err)
+	}
 	receipt, err := s.Restore(context.Background(), plan.ID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if copies, err := s.RestoredCopies(); err != nil || len(copies) != 1 || copies[0].Plan.Target != plan.Target {
+		t.Fatalf("restored copy not listed: %v %v", copies, err)
 	}
 	destination = receipt.Plan.Target
 	goals, _ := goal.Open(destination)

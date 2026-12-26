@@ -7,6 +7,7 @@ import { startWeb } from "./server.mjs";
 import { desktopNotify } from "./notifications.mjs";
 import { adoptEnvironment, userDataFolder } from "../app-host/src/names.mjs";
 import { factoryReset } from "./factory-reset.mjs";
+import { copyProfile, leaveCopy, openCopy, openedCopy } from "./restored-copy.mjs";
 
 try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); }
 catch (error) { if (error.code !== 'ENOENT') throw new Error('Cannot load the local application environment.'); }
@@ -29,23 +30,42 @@ const notifications = process.platform === 'darwin' && existsSync(notifier) ? {
   },
 } : undefined;
 let app, resetResult, resetting = false;
+let copy = await openedCopy(userData), copyError; // the restored copy open now, if any
 // A factory reset stops this server, deletes everything (factory-reset.mjs)
 // and starts a fresh one on the same port; the page learns how it went once.
-const startOptions = () => ({ binary, workspace, userData, notifications, desktopNotify, startScheduler: true, env,
-  factoryReset: () => void reset().catch(error => { console.error(error.message); process.exit(1); }),
+const startOptions = () => ({ binary, workspace, userData, notifications, desktopNotify, startScheduler: true, env, ...(copy && copyProfile(copy, env)),
+  restoredCopy: { current: () => copy, error: () => { const value = copyError; copyError = undefined; return value; }, change: path => void changeCopy(path).catch(error => { console.error(error.message); process.exit(1); }) },
+  factoryReset: copy ? undefined : () => void reset().catch(error => { console.error(error.message); process.exit(1); }),
   resetResult: () => { const value = resetResult; resetResult = undefined; return value; } });
 async function reset() {
   if (resetting) return;
   resetting = true;
+  await restart(async () => {
+    try { await factoryReset({ binary, workspace, userData, env }); resetResult = { ok: true }; }
+    catch (error) { resetResult = { ok: false, error: error.message }; console.error("Factory reset stopped:", error.message); }
+  });
+  resetting = false;
+}
+// Opens a restored copy, or the usual chats again when no path is given.
+async function changeCopy(path) {
+  if (resetting) return;
+  resetting = true;
+  await restart(async () => {
+    try { if (path) copy = await openCopy({ path, userData, binary, env }); else { await leaveCopy(userData); copy = undefined; } }
+    catch (error) { copyError = error.message; console.error("Could not switch chats:", error.message); }
+  });
+  resetting = false;
+}
+// Stops the server, does the work while nothing uses the folder, then starts
+// again on the same port.
+async function restart(work) {
   const bound = Number(new URL(app.url).port);
   await app.close();
-  try { await factoryReset({ binary, workspace, userData, env }); resetResult = { ok: true }; }
-  catch (error) { resetResult = { ok: false, error: error.message }; console.error("Factory reset stopped:", error.message); }
+  await work();
   for (let attempt = 0; ; attempt++) {
     try { app = await startWeb(startOptions(), bound); break; }
     catch (error) { if (error?.code !== "EADDRINUSE" || attempt >= 40) throw error; await new Promise(done => setTimeout(done, 250)); }
   }
-  resetting = false;
   console.log("Bag of Noids · " + app.url);
 }
 try {

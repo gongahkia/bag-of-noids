@@ -102,11 +102,10 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 		if len(args) != 1 {
 			return workapp.ControlScreen{}, errors.New("preview the restore before applying it")
 		}
-		receipt, err := s.Restore(ctx, args[0])
-		if err != nil {
+		if _, err := s.Restore(ctx, args[0]); err != nil {
 			return workapp.ControlScreen{}, err
 		}
-		notice = "Restored to " + receipt.Plan.Target + ". Nothing here has changed. To open the copy, close Bag of Noids, then run this in Terminal: " + profileLaunch(receipt.Plan.Target)
+		notice = "Restored. Nothing here has changed. Open the copy under Restored copies."
 
 	case "backup", "verify":
 		if len(args) != 1 {
@@ -223,6 +222,13 @@ func dataControl(ctx context.Context, stateDir, action string, args []string) (w
 	screen.Actions = []workapp.ControlAction{
 		{Group: "Backups", Label: "Back up now", Action: "backup", Detail: "Saves your chats, memory and files as one file. Passwords are left out, and the file isn’t locked, so keep it private.", Fields: []workapp.ControlField{{Label: "Save as", Kind: "save", Value: destination, Help: "Keep it somewhere private, such as an external drive."}}, Save: true},
 		{Group: "Backups", Label: "Restore a backup", Action: "restore-plan", Detail: "Opens as a separate copy, so nothing here is replaced.", Fields: []workapp.ControlField{{Label: "Backup file", Kind: "file"}, {Label: "Folder for the restored copy", Kind: "save", Value: filepath.Join(home, "bag-of-noids-restored-"+time.Now().Format("20060102-150405"))}, {Label: "Moved folders (optional)", Kind: "text", Help: "Only if a folder it used has moved: /old/folder=/new/folder; /old/two=/new/two"}}, Save: true},
+	}
+	copies, err := s.RestoredCopies()
+	if err != nil {
+		return screen, err
+	}
+	for _, c := range copies { // the page opens these itself (web/restored-copy.mjs)
+		screen.Actions = append(screen.Actions, workapp.ControlAction{Group: "Restored copies", Identity: c.Plan.Target, Label: "Open the copy from " + c.RestoredAt.Local().Format("2 Jan, 15:04"), Detail: c.Plan.Target, Action: "status"})
 	}
 	expected, err := json.Marshal(view.Policy)
 	if err != nil {
@@ -399,7 +405,7 @@ func restorePlanScreen(p lifecycle.RestorePlan) workapp.ControlScreen {
 	lines := []string{
 		fmt.Sprintf("This backup is complete and undamaged: %s, %s.", countLabel(p.Files, "file"), byteLabel(p.Bytes)),
 		"It goes into its own folder, " + p.Target + ". Your chats and memory here stay as they are.",
-		"In the copy, scheduled runs and new messages start paused, so nothing runs until you say so.",
+		"In the copy, scheduled runs stay off until you turn them on.",
 		"Backups don’t hold passwords or sign-ins. Add those again in the copy.",
 	}
 	if p.InterruptedRuns > 0 {

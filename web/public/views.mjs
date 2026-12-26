@@ -218,7 +218,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, suggestReplies, dailyLimit }) {
+export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, leaveCopy, suggestReplies, dailyLimit }) {
   const root = element('section', undefined, 'settings-view');
   const group = title => {
     if (title) root.append(element('h3', title));
@@ -232,6 +232,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   const current = element('span', undefined, 'settings-trail');
   if (state.model) current.append(brandIcon(source.brand, source.fallback));
   current.append(element('span', chosen?.label || state.model || 'No model selected', 'settings-value'), icon('chevron-right'));
+  if (leaveCopy) group().append(settingsRow({ noid: 'restore', title: 'Go back to your usual chats', detail: 'You’re in a restored copy.', run: leaveCopy }));
   group().append(settingsRow({ noid: 'chats', title: 'Chat model', trail: current, run: () => navigate('/model') }));
   const groups = [
     ['Assistant', [

@@ -105,8 +105,15 @@ and 500,000 files. Extraction follows the Go project's
   continuation. Explicit frozen snapshot selection remains user control. A new
   revision clears the refresh requirement.
 
-The current profile stays active after restore. Success prints a shell-quoted
-command selecting both the new state and configuration roots:
+The current profile stays active after restore. In the app, Settings → Data &
+backups lists each copy under Restored copies. Opening one restarts the app on
+that folder and unpauses messages; scheduled runs stay off. The choice survives
+a restart. "Go back to your usual chats", first in Settings, returns. Factory
+reset is hidden in a copy because both share the Keychain
+(`web/restored-copy.mjs`).
+
+The command line prints a shell-quoted command selecting both the new state and
+configuration roots:
 
 ```sh
 BAG_OF_NOIDS_STATE_DIR='/private/bag-of-noids-restored' BAG_OF_NOIDS_CONFIG_DIR='/private/bag-of-noids-restored/config' bag-of-noids
