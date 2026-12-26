@@ -72,6 +72,14 @@ func TestBrowserScreenshotCreatesBoundedUntrustedObservation(t *testing.T) {
 	if !strings.Contains(result.Content, `"kind":"screenshot"`) || len(result.Observations) != 1 || len(result.Observations[0].Images) != 1 || string(result.Observations[0].Images[0].Data) != "png" {
 		t.Fatalf("screenshot result = %#v", result)
 	}
+	saved := map[string]string{}
+	tool = toolNamed(t, BrowserSessionTools(BrowserSessionOptions{SessionID: controller.session.ID, Controller: controller, Save: func(path string, png []byte) error { saved[path] = string(png); return nil }}), "browser_screenshot")
+	if result, err = tool.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1","save_as":"order.png"}`)); err != nil || saved["order.png"] != "png" || !strings.Contains(result.Content, `"saved_file":"order.png"`) {
+		t.Fatalf("saved %v, result %s, error %v", saved, result.Content, err)
+	}
+	if _, err = tool.Execute(context.Background(), json.RawMessage(`{"tab_id":"tab-1","save_as":"order.sh"}`)); err == nil {
+		t.Fatal("saved a picture under another file type")
+	}
 }
 
 func TestBrowserUploadAndSensitiveFillRemainControllerBounded(t *testing.T) {

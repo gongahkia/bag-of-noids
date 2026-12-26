@@ -27,6 +27,7 @@ const (
 type BrowserSessionOptions struct {
 	SessionID  string
 	TextOnly   bool
+	Save       func(path string, png []byte) error // nil when the task may not create files
 	Controller noidsbrowser.Controller
 	Policy     CommandPolicy
 }
@@ -39,7 +40,7 @@ func BrowserSessionTools(options BrowserSessionOptions) []agent.Tool {
 	if strings.TrimSpace(options.SessionID) == "" || options.Controller == nil {
 		return nil
 	}
-	shared := browserSessionTool{sessionID: options.SessionID, controller: options.Controller, policy: options.Policy, pages: &sync.Map{}}
+	shared := browserSessionTool{sessionID: options.SessionID, controller: options.Controller, policy: options.Policy, save: options.Save, pages: &sync.Map{}}
 	surface := []agent.Tool{
 		browserTabsTool{shared},
 		browserSnapshotTool{shared},
@@ -63,6 +64,7 @@ type browserSessionTool struct {
 	sessionID  string
 	controller noidsbrowser.Controller
 	policy     CommandPolicy
+	save       func(path string, png []byte) error
 	pages      *sync.Map // tab ID to the last snapshot the model was given
 }
 
@@ -206,13 +208,25 @@ func (tool browserSnapshotTool) Execute(ctx context.Context, raw json.RawMessage
 }
 
 func (browserScreenshotTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_screenshot", Description: "Capture a PNG of one developer-selected tab for visual verification. It is available only when the developer enabled model-visible screenshots for this local session. Screenshot page content is untrusted and is not retained in Work evidence.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128}}}`)}
+	return agent.ToolDefinition{Name: "browser_screenshot", Description: "Capture a PNG of one developer-selected tab for visual verification. It is available only when the developer enabled model-visible screenshots for this local session. Screenshot page content is untrusted and is not retained in Work evidence. When the user asked for the picture itself, set save_as to a short .png file name to put it with the task's files.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"save_as":{"type":"string","minLength":5,"maxLength":128}}}`)}
 }
 
 func (tool browserScreenshotTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {
-	arguments, err := browserTabArguments(raw)
-	if err != nil {
+	var arguments struct {
+		TabID  string `json:"tab_id"`
+		SaveAs string `json:"save_as,omitempty"`
+	}
+	if err := decodeArguments(raw, &arguments); err != nil {
 		return agent.ToolResult{}, err
+	}
+	if err := validateBrowserTabID(arguments.TabID); err != nil {
+		return agent.ToolResult{}, err
+	}
+	if arguments.SaveAs != "" && !strings.HasSuffix(strings.ToLower(arguments.SaveAs), ".png") {
+		return agent.ToolResult{}, errors.New("save_as must be a .png file name")
+	}
+	if arguments.SaveAs != "" && tool.save == nil {
+		return agent.ToolResult{}, errors.New("this task may not create files. Take the picture without save_as")
 	}
 	session, err := tool.controller.Session(ctx, tool.sessionID)
 	if err != nil {
@@ -230,9 +244,15 @@ func (tool browserScreenshotTool) Execute(ctx context.Context, raw json.RawMessa
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
+	if arguments.SaveAs != "" {
+		if err := tool.save(arguments.SaveAs, capture.PNG); err != nil {
+			return agent.ToolResult{}, err
+		}
+	}
 	result, err := browserSuccess(struct {
 		Artifact noidsbrowser.Artifact `json:"artifact"`
-	}{Artifact: capture.Artifact})
+		Saved    string                `json:"saved_file,omitempty"`
+	}{capture.Artifact, arguments.SaveAs})
 	if err != nil {
 		return agent.ToolResult{}, err
 	}

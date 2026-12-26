@@ -896,7 +896,14 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 			},
 		}
 		visual, visualKnown := e.Model.(agent.VisualInputModel)
+		var savePicture func(string, []byte) error
+		if request.Mode != action.Inspect {
+			savePicture = func(path string, png []byte) error {
+				return artifact.WriteBinary(work.Output, request.Contract, path, png)
+			}
+		}
 		surface = append(surface, tools.BrowserSessionTools(tools.BrowserSessionOptions{
+			Save:       savePicture,
 			TextOnly:   visualKnown && !visual.SupportsVisualInput(),
 			SessionID:  request.BrowserSession,
 			Controller: controller,
