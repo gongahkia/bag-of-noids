@@ -46,6 +46,12 @@ func explainRunFailure(runError string, status ModelStatus) string {
 		}
 		return "This took more steps than I can do in one go. Ask me to carry on."
 	}
+	if stuck, quoted, found := strings.Cut(detail, agent.SoFarMark); found && strings.HasPrefix(stuck, agent.StuckMessage) {
+		var soFar string
+		if _ = json.NewDecoder(strings.NewReader(quoted)).Decode(&soFar); soFar != "" {
+			return "I couldn’t finish all of this.\n\n" + soFar
+		}
+	}
 	switch {
 	case config.IsRetiredLocalProvider(provider) || strings.Contains(lower, "custom provider "+config.RetiredLocalProviderID):
 		return config.RetiredLocalModelNotice
@@ -61,6 +67,8 @@ func explainRunFailure(runError string, status ModelStatus) string {
 		return selected + " is turning requests away for now. Try again in a minute."
 	case strings.Contains(lower, "larger context window") || strings.Contains(lower, "input budget") || strings.Contains(lower, "model context"):
 		return "That’s more than the model can read at once. Ask for a smaller part of it, or choose another model in Settings → Models."
+	case strings.Contains(detail, "Noids stopped this turn because Codex"):
+		return "I stopped because the model tried to use a tool of its own that I don’t allow. Try sending that again."
 	case asked.Code == "cli_timeout":
 		return selected + " took too long to answer. Try sending that again."
 	case strings.Contains(detail, agent.ErrBudget.Error()):

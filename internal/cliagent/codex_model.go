@@ -523,7 +523,7 @@ func unsupportedCodexItem(kind string) error {
 	category := map[string]string{
 		"imageGeneration": "image generation", "imageView": "image viewing", "webSearch": "web search",
 		"collabAgentToolCall": "agent call", "subAgentActivity": "agent activity", "commandExecution": "command",
-		"fileChange": "file change", "mcpToolCall": "MCP call", "hookPrompt": "hook", "sleep": "sleep",
+		"fileChange": "file change", "mcpToolCall": "MCP call", "hookPrompt": "hook",
 		"functionCallOutput": "tool output", "enteredReviewMode": "review start", "exitedReviewMode": "review end",
 		"dynamicToolCall": "unexpected tool call",
 	}[kind]
@@ -628,7 +628,7 @@ func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn st
 			switch event.Method {
 			case "item/started", "item/completed":
 				switch p.Item.Type {
-				case "userMessage", "reasoning", "plan", "contextCompaction":
+				case "userMessage", "reasoning", "plan", "contextCompaction", "sleep": // sleep only waits
 				case "dynamicToolCall":
 					if len(allowed) == 0 {
 						return fail(unsupportedCodexItem(p.Item.Type))

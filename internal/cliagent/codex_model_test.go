@@ -77,7 +77,7 @@ func TestCodexRejectsItemsWithOnlySafeCategories(t *testing.T) {
 	for kind, category := range map[string]string{
 		"imageGeneration": "image generation", "imageView": "image viewing", "webSearch": "web search",
 		"collabAgentToolCall": "agent call", "subAgentActivity": "agent activity", "commandExecution": "command",
-		"fileChange": "file change", "mcpToolCall": "MCP call", "hookPrompt": "hook", "sleep": "sleep",
+		"fileChange": "file change", "mcpToolCall": "MCP call", "hookPrompt": "hook",
 		"functionCallOutput": "tool output", "enteredReviewMode": "review start", "exitedReviewMode": "review end",
 		"unlisted-private-marker": "unknown type",
 	} {
@@ -115,6 +115,16 @@ func TestCodexDynamicToolCallsStayInScopeWithoutPartialCalls(t *testing.T) {
 	// Without registered Noids tools a dynamic tool item is a built-in action.
 	if _, err := readCodexModelTurn(context.Background(), codexEvents(t, `{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"dynamicToolCall"}}}`), "own", "turn", nil); !errors.Is(err, codexTurnError("Noids stopped this turn because Codex reported an unsupported event (unexpected tool call)")) {
 		t.Fatal("expected a safe rejection of a dynamic tool item on a turn without Noids tools")
+	}
+}
+
+func TestCodexMayWait(t *testing.T) {
+	turn, err := readCodexModelTurn(context.Background(), codexEvents(t,
+		`{"method":"item/started","params":{"threadId":"own","turnId":"turn","item":{"type":"sleep","durationMs":500}}}`,
+		`{"method":"item/completed","params":{"threadId":"own","turnId":"turn","item":{"type":"agentMessage","text":"done"}}}`,
+		`{"method":"turn/completed","params":{"threadId":"own","turn":{"id":"turn","status":"completed"}}}`), "own", "turn", nil)
+	if err != nil || turn.Text != "done" {
+		t.Fatalf("%q %v", turn.Text, err)
 	}
 }
 

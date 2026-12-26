@@ -81,3 +81,10 @@ func TestTooMuchToReadSaysSoPlainly(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+func TestUnfinishablePartKeepsTheAnswer(t *testing.T) {
+	text := explainRunFailure(agent.OutOfSteps{SoFar: "Your order is placed; the picture is missing.", Err: errors.New("order.png failed artifact_exists")}.Error(), ModelStatus{})
+	if text != "I couldn’t finish all of this.\n\nYour order is placed; the picture is missing." {
+		t.Fatal(text)
+	}
+}
