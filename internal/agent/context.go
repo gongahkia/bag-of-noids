@@ -94,7 +94,11 @@ func (p ContextPolicy) RequestTokens(r TurnRequest) int {
 			total += 16 + p.Count(string(data))
 		}
 		for _, image := range m.Images {
-			total += max(4096, len(image.Data))
+			size := max(4096, len(image.Data))
+			if p.Encoding != "" {
+				size = min(size, 16384) // providers charge by dimensions, never by file size
+			}
+			total += size
 		}
 		for _, file := range m.Attachments {
 			if file.MediaType == "text/plain" {

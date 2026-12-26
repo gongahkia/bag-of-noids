@@ -28,11 +28,9 @@ func ContextPolicy(provider, name string) agent.ContextPolicy {
 	// window the signed-in CLI reports for these exact IDs, not the larger
 	// opt-in maximum; Codex applies its own effective-window margin.
 	if provider == "codex-cli" {
+		p.Window, p.Encoding, p.OutputReserve, p.Source = codexCLIMinimum, "o200k_base", 32768, "smallest Codex CLI model limit"
 		if window, ok := codexCLIWindows[name]; ok {
-			p.Window = window
-			p.Encoding = "o200k_base"
-			p.OutputReserve = 32768
-			p.Source = "Codex CLI reported model limit"
+			p.Window, p.Source = window, "Codex CLI reported model limit"
 		}
 	}
 	if provider == "anthropic" {
@@ -60,12 +58,18 @@ func ContextPolicy(provider, name string) agent.ContextPolicy {
 // (0.174.0) reported for its listed models on 2026-12-09. The 872,000-token
 // maximum is opt-in in Codex and not used.
 var codexCLIWindows = map[string]int{
-	"gpt-6.2-sol": 500000, "gpt-6.2-astra": 272000, "gpt-6.1-terra": 500000, "gpt-6.1-sol": 500000,
+	"gpt-6.3-astra": 272000,
+	"gpt-6.2-sol":   500000, "gpt-6.2-astra": 272000, "gpt-6.1-terra": 500000, "gpt-6.1-sol": 500000,
 	"gpt-6-astra": 272000, "gpt-6-sol": 272000, "gpt-6-luna": 272000, "gpt-5.6-luna": 272000,
 }
+
+// codexCLIMinimum is the smallest window any Codex CLI model reported on
+// 2026-12-27. The app can pick a model released after this list was written,
+// and the general fallback is too small for an ordinary chat.
+const codexCLIMinimum = 272000
 
 // CodexCLIModels lists the Codex CLI models with a known context window, in
 // the order the CLI lists them. The first is the CLI's default.
 func CodexCLIModels() []string {
-	return []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-luna"}
+	return []string{"gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-luna"}
 }

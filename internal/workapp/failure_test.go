@@ -74,3 +74,10 @@ func TestRunningOutOfStepsShowsWhatWasFound(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTooMuchToReadSaysSoPlainly(t *testing.T) {
+	text := explainRunFailure("selected model input needs an estimated 36100 tokens but 26087 are available; no completed older interaction can be compacted. Shorten the input or use a larger context window", ModelStatus{Model: "gpt-6.2-sol"})
+	if strings.Contains(text, "token") || !strings.Contains(text, "more than the model can read at once") {
+		t.Fatal(text)
+	}
+}

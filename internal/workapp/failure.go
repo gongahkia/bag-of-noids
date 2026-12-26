@@ -59,6 +59,8 @@ func explainRunFailure(runError string, status ModelStatus) string {
 		return "Your plan for " + selected + " has run out. Top it up, or choose another model in Settings → Models."
 	case asked.Status == 429:
 		return selected + " is turning requests away for now. Try again in a minute."
+	case strings.Contains(lower, "larger context window") || strings.Contains(lower, "input budget") || strings.Contains(lower, "model context"):
+		return "That’s more than the model can read at once. Ask for a smaller part of it, or choose another model in Settings → Models."
 	case asked.Code == "cli_timeout":
 		return selected + " took too long to answer. Try sending that again."
 	case strings.Contains(detail, agent.ErrBudget.Error()):
