@@ -251,18 +251,18 @@ export function composerProgress({ openFailure, approval, proposals, openChat = 
     if (needsApproval) task = { ...task, id: task?.id || options.context, state: 'waiting', active: true };
     connected = options.connected !== false; latest = task;
     // A finished task needs no strip above the composer: its activity stays in
-    // the transcript. Failures, stops and pending proposals still show.
+    // the transcript. Failures and stops still show, and so does anything it offers to keep.
     const settled = task && !task.active && task.state === 'completed' && !needsApproval;
     // Before the first step, the transcript's own "Thinking" line is enough.
     const starting = task && task.active && task.state === 'running' && !needsApproval && !(task.steps || []).length && !(task.plans || []).length && !task.todo && !options.team?.length;
     container.hidden = (!task || settled || starting) && (!proposals || proposals.hidden);
     // a waiting approval speaks for itself: no progress block over it.
-    root.hidden = !task || needsApproval;
+    root.hidden = !task || needsApproval || settled;
     if (!task) { stepRows.clear(); key = ''; rendering = ''; wasActive = false; body.replaceChildren(); members.update([], connected); return; }
     const state = !connected ? 'disconnected' : task.state;
     const next = (task.dialogue_id || task.id) + ':' + (task.started_at || 'pending');
-    if (next !== key) { stepRows.clear(); key = next; root.open = !!task.active || state === 'failed'; }
-    if (wasActive && !task.active) root.open = state === 'failed';
+    if (next !== key) { stepRows.clear(); key = next; root.open = !!task.active; }
+    if (wasActive && !task.active) root.open = false; // the chat says what went wrong
     wasActive = !!task.active;
     root.dataset.state = state;
     const working = task.active ? options.team || [] : [];
@@ -271,7 +271,7 @@ export function composerProgress({ openFailure, approval, proposals, openChat = 
     const todo = task.active ? task.todo : undefined, done = todo?.items.filter(item => item.state === 'completed').length;
     const doing = todo && (todo.items.find(item => item.state === 'running') || todo.items.find(item => item.state !== 'completed'));
     label.textContent = state === 'running' && todo ? `${doing?.text || 'Finishing up'} · ${done} of ${todo.items.length}`
-      : state === 'failed' ? task.dialogue_id ? 'Message failed' : 'Work failed'
+      : state === 'failed' ? 'Couldn’t finish'
       : state === 'running' ? current?.text || (current?.tool && activityEntryLabel(current)) || 'Working on it' : labels[state] || 'Working on it';
     setIcon(mark, stepIcon(current, state));
     summary.querySelector(".brand-mark")?.remove();
@@ -294,7 +294,7 @@ export function composerProgress({ openFailure, approval, proposals, openChat = 
       const contents = [];
       if (state === 'failed') {
         const failure = element('div', undefined, 'progress-failure');
-        failure.append(element('p', task.error || 'Work failed before a reason was saved.', 'issue'));
+        failure.append(element('p', task.error || 'It stopped before saying why.', 'issue'));
         if (openFailure) {
           const inspect = element('button', task.dialogue_id ? 'Show message' : 'View task details', 'quiet');
           inspect.type = 'button'; inspect.addEventListener('click', () => openFailure(task));

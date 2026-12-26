@@ -292,7 +292,7 @@ func (m Model) updateAgentEvent(value agent.Event) (tea.Model, tea.Cmd) {
 			m.tasks[task.ID] = task.Role + ": " + task.Status
 			m.status = specialistProgress(task.Role, task.Status)
 			if task.Error != "" && task.Status != "cancelled" {
-				m.messages = append(m.messages, noticeMessage("Part of this work needs review", "Bag of Noids retained progress. Inspect /activity for the outcome or /tasks for diagnostics.", "warning"))
+				m.messages = append(m.messages, noticeMessage("What went wrong", "One part of this didn’t finish.", "warning"))
 			}
 			return m, waitWorkEvent(m.live)
 		}
@@ -405,7 +405,7 @@ func (m Model) updateRunDone(value runDone) (tea.Model, tea.Cmd) {
 	} else if wasCancelling && value.Error != "" && strings.Contains(strings.ToLower(value.Error), "cancel") {
 		m.messages = append(m.messages, noticeMessage("Work interrupted", stoppedNotice, "warning"))
 	} else if value.Error != "" {
-		m.messages = append(m.messages, noticeMessage("Work failed", explainRunFailure(value.Error, m.modelStatus), "error"))
+		m.messages = append(m.messages, failureMessage(value.Error, m.modelStatus))
 	} else {
 		text := value.FinalText
 		if text == "" {

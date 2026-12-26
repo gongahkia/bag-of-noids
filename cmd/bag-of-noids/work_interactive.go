@@ -1706,7 +1706,7 @@ func loadWorkTUIConversation(store worksession.Store, conversationID string) (wo
 			}(), RunID: filepath.Base(revision.BundlePath), Activity: activity, Role: "Bag of Noids", Text: revision.FinalText})
 		} else if revision.Status != string(artifact.Completed) {
 			state.Messages = append(state.Messages, workapp.TranscriptMessage{
-				RunID: filepath.Base(revision.BundlePath), Activity: activity, Role: "Bag of Noids", Text: "This retained Work revision ended with status " + revision.Status + ".",
+				RunID: filepath.Base(revision.BundlePath), Activity: activity, Role: "Bag of Noids", Text: unfinishedNote(revision.Status),
 			})
 		}
 		bundle, bundleErr := summarizeWorkBundle(revision.BundlePath)
@@ -1774,4 +1774,12 @@ func unifiedResume(arguments []string, out io.Writer) error {
 	}
 	forwarded := append([]string{"resume", arguments[0]}, arguments[1:]...)
 	return workSessionCommand(forwarded, os.Stdin, out, nativeWorkModel)
+}
+
+// unfinishedNote stands in for an answer that was never written.
+func unfinishedNote(status string) string {
+	if status == "cancelled" || status == "canceled" {
+		return "You stopped this one."
+	}
+	return "I couldn’t finish this one. Send it again to try once more."
 }

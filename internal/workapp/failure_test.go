@@ -17,7 +17,6 @@ func TestRetiredLocalProviderFailureExplainsRemoval(t *testing.T) {
 	for _, expected := range []string{
 		"Local models were removed on 17 December 2026",
 		"Models",
-		"Detail:",
 	} {
 		if !strings.Contains(updated.(Model).messages[len(updated.(Model).messages)-1].text, expected) {
 			t.Fatalf("failure explanation omitted %q:\n%s", expected, updated.(Model).messages[len(updated.(Model).messages)-1].text)
@@ -27,7 +26,7 @@ func TestRetiredLocalProviderFailureExplainsRemoval(t *testing.T) {
 
 func TestProviderAuthenticationFailureSuggestsModelSetup(t *testing.T) {
 	message := explainRunFailure("model turn 1: upstream returned status 401", ModelStatus{Provider: "openai", Model: "gpt-5.6"})
-	for _, expected := range []string{"Model authentication failed", "openai/gpt-5.6", "open /model", "Detail:"} {
+	for _, expected := range []string{"couldn’t sign in to gpt-5.6", "Settings → Models"} {
 		if !strings.Contains(message, expected) {
 			t.Fatalf("failure explanation omitted %q:\n%s", expected, message)
 		}
@@ -37,10 +36,27 @@ func TestProviderAuthenticationFailureSuggestsModelSetup(t *testing.T) {
 func TestRemovedProviderFailureSuggestsModelSetup(t *testing.T) {
 	for _, detail := range []string{`unknown provider "codex"; choose one of: openai`, `provider "codex" has no direct Bag of Noids cloud configuration`} {
 		message := explainRunFailure(detail, ModelStatus{Provider: "codex", Model: "gpt-5.6"})
-		for _, expected := range []string{"no longer available", "open /model", "coding subscription", "cloud API key"} {
+		for _, expected := range []string{"no longer available", "Settings → Models"} {
 			if !strings.Contains(message, expected) {
 				t.Fatalf("recovery omitted %q:\n%s", expected, message)
 			}
 		}
+	}
+}
+
+func TestAModelFailureIsPlainWithItsDetailATapAway(t *testing.T) {
+	raw := `model turn 3: codex CLI failed during orchestrator turn; provider_request={"transport":"cli","provider":"codex","code":"cli_failure"}`
+	message := failureMessage(raw, ModelStatus{Provider: "codex", Model: "gpt-5.6"})
+	if !strings.HasPrefix(message.text, "gpt-5.6 stopped before I could finish.") || strings.ContainsAny(message.text, "{}") {
+		t.Fatal(message.text)
+	}
+	if message.result.Title != "What went wrong" || len(message.result.Lines) != 1 || message.result.Lines[0] != raw {
+		t.Fatalf("%+v", message.result)
+	}
+	if got := explainRunFailure("aggregate model budget exhausted", ModelStatus{}); !strings.Contains(got, "Ask me to carry on") {
+		t.Fatal(got)
+	}
+	if got := explainRunFailure("model turn 1: Codex plan usage limit reached. Try again later", ModelStatus{}); got != "I couldn’t finish that. Codex plan usage limit reached. Try again later" {
+		t.Fatal(got)
 	}
 }

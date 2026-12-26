@@ -1668,7 +1668,7 @@ function renderWork(state) {
     nodes.push(element("span", state.composer.readiness.issue || "Choose a model to start.", "hint"));
   }
   for (const plan of state.plans || []) if (plan.digest) nodes.push(button(plan.questions?.length ? 'Answer plan questions' : "Review plan", () => showPlan(plan, context, state.conversation_id)));
-  if (recovery) nodes.push(button("Review recovery", () => void execute(() => showTaskDetails())));
+  if (recovery) nodes.push(button("See where it stopped", () => void execute(() => showTaskDetails())));
   if (["connector", "login"].includes(state.external) && !state.panel) nodes.push(button("Continue sign-in", () => void execute(() => call({ op: "continue-setup", context }))));
   if (nodes.length) {
     const region = element("div", undefined, "work-actions");

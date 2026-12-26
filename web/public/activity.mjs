@@ -175,7 +175,7 @@ export function activityView(key = '', { remember = true, autoExpand = true } = 
       else if (quiet > 10000) text = 'Still thinking';
     }
     const time = elapsed(latest.started_at, active ? new Date().toISOString() : latest.finished_at);
-    const outcome = latest.state === 'failed' ? 'Work failed' : latest.state === 'stopped' ? 'Stopped' : 'Worked';
+    const outcome = latest.state === 'failed' ? 'Couldn’t finish' : latest.state === 'stopped' ? 'Stopped' : 'Worked';
     const nextLabel = active ? text : outcome + (time ? (outcome === 'Worked' ? ' for ' : ' after ') + time : '');
     if (label.textContent !== nextLabel) label.textContent = nextLabel;
     duration.textContent = active ? time : '';

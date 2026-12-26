@@ -1,45 +1,60 @@
 package workapp
 
 import (
+	"encoding/json"
+	"regexp"
 	"strings"
 
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 	"github.com/gongahkia/bag-of-noids/internal/config"
+	"github.com/gongahkia/bag-of-noids/internal/uisnapshot"
 )
 
-// explainRunFailure keeps provider failures useful without hiding the original
-// technical detail.
+var modelTurnPrefix = regexp.MustCompile(`^(model turn \d+: )+`)
+
+// failureMessage says in the chat what went wrong and what to do about it. The
+// original wording is one tap away, for a bug report.
+func failureMessage(runError string, status ModelStatus) message {
+	text := explainRunFailure(runError, status)
+	result := &uisnapshot.Result{Kind: "notice", Title: "What went wrong", Tone: "error", Summary: text}
+	if detail := strings.TrimSpace(runError); !strings.Contains(text, detail) {
+		result.Lines = []string{detail}
+	}
+	return message{role: "Bag of Noids", text: text, result: result}
+}
+
 func explainRunFailure(runError string, status ModelStatus) string {
-	detail := strings.TrimSpace(runError)
+	detail, request, failed := strings.Cut(strings.TrimSpace(runError), "; provider_request=")
+	detail = modelTurnPrefix.ReplaceAllString(detail, "")
 	lower := strings.ToLower(detail)
 	provider := strings.TrimSpace(status.Provider)
-	model := strings.TrimSpace(status.Model)
-	selected := provider
-	if model != "" {
-		selected += "/" + model
-	}
+	selected := strings.TrimSpace(status.Model)
 	if selected == "" {
-		selected = "the selected model"
+		selected = "your chat model"
 	}
-
-	if config.IsRetiredLocalProvider(provider) || strings.Contains(lower, "custom provider "+config.RetiredLocalProviderID) {
-		return config.RetiredLocalModelNotice + "\n" +
-			"Detail: " + detail
+	var asked agent.ProviderDiagnostic
+	if failed {
+		_ = json.NewDecoder(strings.NewReader(request)).Decode(&asked)
 	}
-
-	if strings.Contains(lower, "connection refused") {
-		return "Model endpoint connection refused for " + selected + ".\n" +
-			"Detail: " + detail + "\n" +
-			"Recovery: open /model to verify the selected provider and endpoint, then make sure its service is running and reachable."
+	switch {
+	case config.IsRetiredLocalProvider(provider) || strings.Contains(lower, "custom provider "+config.RetiredLocalProviderID):
+		return config.RetiredLocalModelNotice
+	case strings.Contains(lower, "connection refused"):
+		return "I couldn’t reach " + selected + ". Check that it’s running, or choose another model in Settings → Models."
+	case strings.Contains(lower, "unknown provider") || strings.Contains(lower, "no direct bag of noids"):
+		return "The model you chose is no longer available. Choose another in Settings → Models, then send that again."
+	case asked.Status == 401 || asked.Status == 403 || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "forbidden") || strings.Contains(lower, "status 401") || strings.Contains(lower, "status 403"):
+		return "I couldn’t sign in to " + selected + ". Check its key or sign in again in Settings → Models, then send that again."
+	case asked.QuotaExhausted():
+		return "Your plan for " + selected + " has run out. Top it up, or choose another model in Settings → Models."
+	case asked.Status == 429:
+		return selected + " is turning requests away for now. Try again in a minute."
+	case asked.Code == "cli_timeout":
+		return selected + " took too long to answer. Try sending that again."
+	case strings.Contains(detail, agent.ErrBudget.Error()):
+		return "I reached the limit for one task before I could finish. Ask me to carry on."
+	case failed:
+		return selected + " stopped before I could finish. Try sending that again. If it keeps happening, choose another model in Settings → Models."
 	}
-	if strings.Contains(lower, "unknown provider") || strings.Contains(lower, "no direct bag of noids") {
-		return "The selected model provider is no longer available.\n" +
-			"Detail: " + detail + "\n" +
-			"Recovery: open /model and choose your coding subscription or a cloud API key before sending the request again."
-	}
-	if strings.Contains(lower, "unauthorized") || strings.Contains(lower, "forbidden") || strings.Contains(lower, "status 401") || strings.Contains(lower, "status 403") {
-		return "Model authentication failed for " + selected + ".\n" +
-			"Detail: " + detail + "\n" +
-			"Recovery: open /model, choose Cloud API key, and update its API key, then resend your request."
-	}
-	return "I couldn't finish that run: " + detail
+	return "I couldn’t finish that. " + detail
 }
