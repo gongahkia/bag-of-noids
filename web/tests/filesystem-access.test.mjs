@@ -13,7 +13,7 @@ for(const choice of ['once','always','full'])test(`live filesystem ${choice} per
  live=await events(app.url);const initial=await live.until(value=>value.connection==='connected'&&!value.switching),context=initial.context;
  assert.equal((await action(app,{op:'send',context,id:randomUUID(),text:'Read the live fixture note without changing the workspace.',files:[]})).status,200);
  const waiting=await live.until(value=>value.state?.approval?.permission);const review=waiting.state.approval;
- assert.match(review.result.title,/filesystem access/);assert.match(JSON.stringify(review.result.preview),/note.md/);
+ assert.match(review.result.title,/^Read files in /);assert.match(JSON.stringify(review.result.preview),/note.md/);
  assert.equal((await action(app,{op:'approve',context,id:'stale',approved:true,permission_choice:'full'})).status,409);
  assert.equal((await action(app,{op:'approve',context,id:review.id,approved:true,permission_choice:'invalid'})).status,400);
  assert.equal((await action(app,{op:'approve',context,id:review.id,approved:true,permission_choice:choice})).status,200);

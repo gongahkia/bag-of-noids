@@ -39,17 +39,17 @@ func memorySuitability(message, quote string) (deny, review string) {
 		}
 	}
 	if memoryTemporary.MatchString(message) {
-		return "", "The message may describe a temporary request or hypothetical situation. Confirm whether these exact words should apply to future chats."
+		return "", "This sounds like it might only be for now. Save it for future chats?"
 	}
 	if memoryReported.MatchString(message) {
-		return "", "The message contains quotation or another person's context. Confirm whose information this is and whether it belongs in your memory."
+		return "", "This may be about someone else, or quoting them. Save it to your memory?"
 	}
 	if memorySensitive.MatchString(message) {
-		return "", "This may be sensitive personal information. Saving it for future chats requires your confirmation."
+		return "", "This looks personal. Save it for future chats?"
 	}
 	personalQuote := regexp.MustCompile(`(?i)^(?:please\s+)?remember\s*[:,]?\s*(?:that\s+)?`).ReplaceAllString(strings.TrimSpace(quote), "")
 	if !memoryPersonal.MatchString(personalQuote) {
-		return "", "The host cannot establish that these words describe an enduring fact or preference about you. Review before saving."
+		return "", "I’m not sure this is something to keep remembering about you. Save it for future chats?"
 	}
 	return "", ""
 }

@@ -91,9 +91,9 @@ export function describeResult(result) {
 
 // What "Always allow" covers for this review, or '' when it always asks.
 export function alwaysScope(review) {
-  if (review.permission) return 'Allow this access to this folder without asking';
+  if (review.permission) return 'Allow this in this folder without asking';
   if (review.scheduling) return 'Allow schedule changes without asking';
-  if (review.mcp) return 'Allow calls to this MCP server without asking';
+  if (review.mcp) return 'Use anything this connection offers without asking';
   if (review.extension) return 'Run this tool of this extension version without asking, including in scheduled runs';
   return review.remember || '';
 }
@@ -192,13 +192,10 @@ export function inlineApproval({ choose, correct }) {
 
     const next = cardNoid(cardNoidName(review)); picture.replaceWith(next); picture = next;
     const result = review.result;
-    title.textContent = result.title || 'Review requested action';
-    const folder = result.fields?.find(field => field.label === 'Folder')?.value;
-    const access = result.fields?.find(field => field.label === 'Access')?.value;
+    title.textContent = result.title || 'Is this okay?';
     const memoryReason = result.preview?.setting === 'memory'
       ? result.preview.reason || 'Review the exact memory statement before it can be saved.' : '';
-    scope.textContent = review.permission && folder ? [access, folder].filter(Boolean).join(' · ')
-      : result.summary || memoryReason;
+    scope.textContent = result.summary || memoryReason;
     // The page's own name for the button, and why the second check asked.
     if (review.target) scope.textContent = review.target;
     scope.hidden = !scope.textContent;

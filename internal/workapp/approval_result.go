@@ -3,6 +3,7 @@ package workapp
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -31,6 +32,14 @@ func approvalMessage(interaction workrun.Interaction) message {
 		},
 	}
 
+	var remember struct {
+		Setting, Action, Reason string
+		Text                    string `json:"saved_text"`
+	}
+	if json.Unmarshal(preview, &remember) == nil && remember.Setting == "memory" && remember.Action == "remember" && remember.Text != "" {
+		result.result.Title = "Remember this?"
+		result.result.Summary = strings.TrimSpace("“" + remember.Text + "” " + remember.Reason)
+	}
 	var mcpRead struct {
 		Kind       string              `json:"kind"`
 		Connection workrun.MCPIdentity `json:"connection"`
@@ -38,14 +47,14 @@ func approvalMessage(interaction workrun.Interaction) message {
 		Arguments  json.RawMessage     `json:"arguments"`
 	}
 	if interaction.Kind == "app_change" && json.Unmarshal(preview, &mcpRead) == nil && mcpRead.Kind == "mcp_read" {
-		result.result.Title = "Read from " + mcpRead.Connection.Server
+		result.result.Title = "Read from " + mcpRead.Connection.Server + "?"
 		result.result.Summary = "Allow this MCP tool call once."
 		result.result.Fields = []uisnapshot.Field{{Label: "Server", Value: mcpRead.Connection.Server}, {Label: "Tool", Value: mcpRead.Tool}, {Label: "Project", Value: mcpRead.Connection.Repository}, {Label: "Arguments", Value: string(mcpRead.Arguments)}}
 		result.result.Preview = nil
 		result.result.Footer = "The server declares this tool read-only. Review its purpose and arguments; this grants no later calls."
 	}
 	if review, ok := interaction.Preview.(mcpaccess.Review); ok && interaction.Kind == "mcp_call" {
-		result.result.Title = "Allow MCP call: " + review.Connection.Server
+		result.result.Title = "Use " + review.Connection.Server + "?"
 		result.result.Summary = "Allow this call once, or always allow all tools and actions from this trusted MCP server."
 		result.result.Preview = nil
 		result.result.Fields = []uisnapshot.Field{{Label: "Server", Value: review.Connection.Server}, {Label: "Tool", Value: review.Tool}, {Label: "Project", Value: review.Connection.Repository}, {Label: "Arguments", Value: string(review.Arguments)}}
@@ -178,21 +187,24 @@ func approvalMessage(interaction workrun.Interaction) message {
 		Sources                 []string
 	}
 	if interaction.Kind == "app_change" && json.Unmarshal(preview, &consolidation) == nil && consolidation.Setting == "memory" && consolidation.Action == "consolidate" {
-		result.result.Title = "Review memory consolidation"
+		result.result.Title = "Combine these memories?"
 		result.result.Summary = consolidation.Title
 		result.result.Preview = nil
 		result.result.Sections = []uisnapshot.ResultSection{{Title: "Proposed summary", Lines: strings.Split(consolidation.Summary, "\n")}, {Title: "Original source statements", Lines: consolidation.Sources}}
 		result.result.Lines = []string{consolidation.Effect}
 	}
 	var routine struct {
-		Setting, Name, Description, Procedure, Effect string
-		Parameters                                    map[string]string
-		Sources, Effects                              []string
-		Requests                                      int   `json:"max_additional_model_requests"`
-		Tokens                                        int64 `json:"max_additional_reported_tokens"`
+		Setting, Name, Title, Description, Procedure, Effect string
+		Parameters                                           map[string]string
+		Sources, Effects                                     []string
+		Requests                                             int   `json:"max_additional_model_requests"`
+		Tokens                                               int64 `json:"max_additional_reported_tokens"`
 	}
 	if interaction.Kind == "app_change" && json.Unmarshal(preview, &routine) == nil && routine.Setting == "routine" {
-		result.result.Title = "Use saved routine"
+		if routine.Title == "" {
+			routine.Title = routine.Name
+		}
+		result.result.Title = "Use “" + routine.Title + "”?"
 		result.result.Summary = routine.Description
 		result.result.Preview = nil
 		result.result.Fields = []uisnapshot.Field{{Label: "Skill", Value: routine.Name}, {Label: "Source prerequisites", Value: strings.Join(routine.Sources, ", ")}, {Label: "Allowed future effects", Value: strings.Join(routine.Effects, ", ")}, {Label: "Additional limits", Value: fmt.Sprintf("%d model requests · %d reported tokens; existing lower task limits apply", routine.Requests, routine.Tokens)}}
@@ -209,8 +221,8 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Footer = "Applies to this task only. File, account and computer access and external actions retain their separate reviews."
 	}
 	if review, ok := interaction.Preview.(workrun.SpecialistFallbackReview); ok && interaction.Kind == "app_change" {
-		result.result.Title = "Allow specialist fallback"
-		result.result.Summary = "Allow this assignment to go to the listed alternatives if the primary specialist cannot start."
+		result.result.Title = "Use another noid if this one can’t start?"
+		result.result.Summary = review.Primary + ", or else " + strings.Join(review.Alternatives, ", ")
 		result.result.Preview = nil
 		result.result.Fields = []uisnapshot.Field{
 			{Label: "Primary", Value: review.Primary},
@@ -239,7 +251,7 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Footer = review.Effect
 	}
 	if agreement, ok := interaction.Preview.(workrun.AppAgreement); ok && interaction.Kind == "app_change" && agreement.Action != "" {
-		result.result.Title = "Review follow-up"
+		result.result.Title = "Is this follow-up okay?"
 		result.result.Summary = strings.ToUpper(agreement.Action[:1]) + agreement.Action[1:] + ": " + agreement.Title
 		result.result.Preview = nil
 		result.result.Fields = []uisnapshot.Field{{Label: "Request", Value: fmt.Sprint(interaction.ID)}}
@@ -259,7 +271,7 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Footer = "Sending or publishing still needs separate approval."
 	}
 	if review, ok := interaction.Preview.(workrun.WebAccessReview); ok && interaction.Kind == "web_access" {
-		result.result.Title = "Review web research access"
+		result.result.Title = "Look this up on the web?"
 		result.result.Summary = review.Reason
 		result.result.Preview = nil
 		scope := "Public HTTPS websites, including newly discovered sites"
@@ -270,8 +282,15 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Footer = review.Lifetime
 	}
 	if review, ok := interaction.Preview.(fileaccess.Review); ok && interaction.Kind == "file_access" {
-		result.result.Title = "Allow filesystem access"
-		result.result.Summary = review.Operation + ": " + review.Path
+		// the answer covers the folder, not only the file that prompted it.
+		result.result.Title = "Read files in “" + filepath.Base(review.Folder) + "”?"
+		if review.Access == "write" {
+			result.result.Title = "Change files in “" + filepath.Base(review.Folder) + "”?"
+		}
+		result.result.Summary = tidyPath(review.Folder)
+		if name, err := filepath.Rel(review.Folder, review.Path); err == nil && name != "." {
+			result.result.Summary += " · for " + name
+		}
 		result.result.Fields = append(result.result.Fields, uisnapshot.Field{Label: "Folder", Value: review.Folder}, uisnapshot.Field{Label: "Access", Value: review.Access})
 		result.result.Lines = []string{review.Reason, review.FullAccessNotice}
 		result.result.Footer = "Allow once: /approve once · Save folder: /approve always · Full filesystem: /approve full · Deny: /deny"
@@ -287,11 +306,16 @@ func approvalMessage(interaction workrun.Interaction) message {
 		result.result.Footer = "Only this is sent, word for word."
 	}
 	if review, ok := interaction.Preview.(scheduleaccess.Review); ok && interaction.Kind == "schedule_change" && review.Action != "" {
-		result.result.Title = "Allow schedule change"
+		result.result.Title = map[string]string{"create": "Schedule this?", "edit": "Change this scheduled run?", "pause": "Pause this scheduled run?", "resume": "Resume this scheduled run?", "cancel": "Stop this scheduled run for good?"}[review.Action]
 		result.result.Fields = []uisnapshot.Field{{Label: "Request", Value: fmt.Sprint(interaction.ID)}}
-		result.result.Summary = strings.ToUpper(review.Action[:1]) + review.Action[1:] + ": " + review.Title
+		result.result.Summary = review.Title
+		for _, line := range review.Lines {
+			if when, ok := strings.CutPrefix(line, "When: "); ok {
+				result.result.Summary += " · " + when
+			}
+		}
 		result.result.Preview = nil
-		result.result.Sections = []uisnapshot.ResultSection{{Title: "Scheduled task", Lines: review.Lines}}
+		result.result.Sections = []uisnapshot.ResultSection{{Lines: review.Lines}}
 		result.result.Footer = "Allow once applies to this change. Always allow scheduling lets Noids manage saved tasks until revoked in Settings → Permissions. Task execution keeps its separate file, account and action permissions."
 	}
 	return result
@@ -314,4 +338,16 @@ func codeFence(path, content string) string {
 	fence := strings.Repeat("`", max(3, longest+1))
 	language := map[string]string{".py": "python", ".js": "javascript", ".sh": "sh", ".json": "json", ".md": "markdown", ".diff": "diff"}[filepath.Ext(path)]
 	return fence + language + "\n" + strings.TrimRight(content, "\n") + "\n" + fence
+}
+
+// tidyPath writes the home folder as ~, the way people see it.
+func tidyPath(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	if rest, ok := strings.CutPrefix(path, home); ok && (rest == "" || rest[0] == filepath.Separator) {
+		return "~" + rest
+	}
+	return path
 }

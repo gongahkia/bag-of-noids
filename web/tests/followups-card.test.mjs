@@ -21,7 +21,7 @@ const { outputFiles } = await build({
 const { followupCard, followupView, card, FOLD_AT } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 
 const items = [
-  { id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Use Gmail and Calendar through your subscription', detail: 'No Google Cloud project or key is needed.',
+  { id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Connect Gmail and Calendar', detail: 'No Google Cloud project or key is needed.',
     image: '/brands/google-color.png', action: { kind: 'use-subscription-google', label: 'Connect' } },
   { id: 'needs:inbox-1', section: 'Needs you', kind: 'inbox', title: 'Check NVIDIA stock next week', image: '/brands/nvidia-color.png',
     detail: 'Unread · Delayed by 18h55m0s. Scheduled Work needs attention: `OPENAI_API_KEY` is required' },
@@ -109,7 +109,7 @@ test('the card actions do what each kind needs', () => {
   const node = followupCard({ items }, handlers);
   document.body.replaceChildren(node);
   const button = name => [...node.querySelectorAll('button')].find(value => value.getAttribute('aria-label') === name || value.textContent === name);
-  button('Connect: Use Gmail and Calendar through your subscription').click();
+  button('Connect: Connect Gmail and Calendar').click();
   button('Ask about Check NVIDIA stock next week').click();
   button('Dismiss Weekly review').click();
   const wrong = button('Correct Check NVIDIA stock next week');

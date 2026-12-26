@@ -74,14 +74,14 @@ func TestApprovalPreviewIsStructuredAndRetainsExactData(t *testing.T) {
 
 func TestFollowupApprovalShowsAgreementAndKeepsLimitsExpandable(t *testing.T) {
 	m := approvalMessage(workrun.Interaction{ID: 7, Kind: "app_change", Preview: workrun.AppAgreement{Title: "Venue", Action: "create", Lines: []string{"Outcome: Track replies", "Ends: Friday 18:00 +08:00", "Limits: 24 checks per day", "Updates return here."}}})
-	if m.result.Title != "Review follow-up" || m.result.Preview != nil || len(m.result.Fields) != 3 || len(m.result.Sections) != 1 || !m.result.Sections[0].Collapsible || len(m.result.Sections[0].Fields) != 1 {
+	if m.result.Title != "Is this follow-up okay?" || m.result.Preview != nil || len(m.result.Fields) != 3 || len(m.result.Sections) != 1 || !m.result.Sections[0].Collapsible || len(m.result.Sections[0].Fields) != 1 {
 		t.Fatalf("agreement review lost content: %+v", m.result)
 	}
 }
 
 func TestMCPReadApprovalDescribesExactServerToolAndArguments(t *testing.T) {
 	message := approvalMessage(workrun.Interaction{ID: 9, Kind: "app_change", Preview: map[string]any{"kind": "mcp_read", "connection": workrun.MCPIdentity{Server: "sagasu", Repository: "/project", Hash: "pin"}, "tool": "list_bookings", "arguments": map[string]any{}}})
-	if message.result.Title != "Read from sagasu" || message.result.Preview != nil {
+	if message.result.Title != "Read from sagasu?" || message.result.Preview != nil {
 		t.Fatal("MCP read review not rendered", message.result)
 	}
 }

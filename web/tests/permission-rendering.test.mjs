@@ -22,7 +22,7 @@ test('filesystem choices stay inline when activity and exact request details are
  const progress = composerProgress({ approval: approval.element });
  document.body.replaceChildren(progress.element);
  const review = { id: 'file-review', permission: true, result: {
-  title: 'Allow filesystem access', summary: 'request_access: /workspace/notes',
+  title: 'Change files in “notes”?', summary: '/workspace/notes · for notes.md',
   fields: [{ label: 'Folder', value: '/workspace/notes' }, { label: 'Access', value: 'write' }],
   lines: ['Edit notes.md'], preview: { folder: '/workspace/notes', access: 'write' },
  } };
@@ -32,12 +32,12 @@ test('filesystem choices stay inline when activity and exact request details are
  assert.equal(progress.element.hidden, false);
  assert.equal(progress.element.querySelector('.composer-progress').hidden, true); // no progress block over a question
  assert.equal(approval.element.firstElementChild.className, 'approval-details quiet');
- assert.ok(approval.element.querySelector('.clay-icon svg'));
+ assert.ok(approval.element.querySelector('svg.card-noid'));
  const actions = [...approval.element.querySelectorAll('.inline-approval-actions button')];
  assert.deepEqual(actions.map(button => button.textContent), ['Decline', 'Allow once', 'Always allow']);
  assert.equal(actions.find(button => button.classList.contains('approval-primary')), actions[1]);
  assert.match(approval.element.querySelector('.inline-approval-details .inline-approval-rule').textContent, /this folder/);
- assert.match(approval.element.querySelector('.inline-approval-scope').textContent, /write · \/workspace\/notes/);
+ assert.match(approval.element.querySelector('.inline-approval-scope').textContent, /^\/workspace\/notes · for notes\.md$/);
  const details = approval.element.querySelector('.inline-approval-details');
  assert.equal(details.hidden, true);
  assert.equal(approval.reveal('other-chat', review.id), false);
@@ -67,7 +67,7 @@ test('inline scheduling, MCP and generic approvals preserve their choices', () =
   choose: (review, owner, approved, choice) => decisions.push([review.id, approved, choice]),
   correct: (review, owner) => corrections.push([review.id, owner]),
  });
- for (const [id, always] of [['scheduling', /schedule changes/], ['mcp', /MCP server/]]) {
+ for (const [id, always] of [['scheduling', /schedule changes/], ['mcp', /this connection offers/]]) {
   approval.update({ id, [id]: true, result: { title: 'Review', summary: 'Request summary' } }, 'chat');
   const actions = [...approval.element.querySelectorAll('.inline-approval-actions button')];
   assert.deepEqual(actions.map(button => button.textContent), ['Decline', 'Allow once', 'Always allow']);
