@@ -16,7 +16,10 @@ export function readingPosition({ transcript, streaming, storage }) {
   function finishJump() {
     if (!jumping) return;
     jumping = false; clearTimeout(jumpTimer);
-    if (document.documentElement.scrollHeight !== jumpTarget && document.documentElement.scrollHeight - window.innerHeight - window.scrollY > 2) { latest(); return; }
+    if (document.documentElement.scrollHeight - window.innerHeight - window.scrollY > 2) {
+      if (document.documentElement.scrollHeight !== jumpTarget) { latest(); return; }
+      window.scrollTo({ top: jumpTarget, behavior: 'instant' }); // a hidden tab never animates, and nobody scrolled away
+    }
     onScroll();
   }
   function interruptJump(event) {

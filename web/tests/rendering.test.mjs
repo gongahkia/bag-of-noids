@@ -986,7 +986,10 @@ test('reading positions survive updates, chat switches, and reloads without pull
   flushFrames(); assert.equal(scroll, 2200, 'missing reading anchor must preserve the current viewport');
   reading.before('paste-chat'); reading.after(); flushFrames();
   assert.equal(scroll, 2200, 'reading below the last message must retain its position');
-  scroll = 700; let attempts = 0; window.scrollTo = () => { attempts++; }; reading.latest(); window.dispatchEvent(new window.Event('scrollend')); assert.equal(attempts, 1); assert.equal(reading.element.hidden, false);
+  scroll = 700; let attempts = 0; window.scrollTo = () => { attempts++; }; reading.latest(); window.dispatchEvent(new window.Event('scrollend')); assert.equal(attempts, 2, 'it tries once more, then stops'); assert.equal(reading.element.hidden, false);
+  // a hidden tab never animates a smooth scroll, so the jump is finished without one.
+  window.scrollTo = value => { if (value.behavior === 'instant') scroll = 2400; }; reading.latest(); assert.equal(scroll, 700);
+  window.dispatchEvent(new window.Event('scrollend')); assert.equal(scroll, 2400); assert.equal(reading.element.hidden, true);
   reading.dispose(); window.scrollTo = oldScroll; delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
 });
 
