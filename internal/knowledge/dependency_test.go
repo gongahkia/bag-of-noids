@@ -24,7 +24,7 @@ func TestDerivedSummaryAndRoutineInvalidateTransitivelyAfterCorrectionOrForget(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		routine, err := notes.AddSkillWithDependencies("report-guide", "Report format", "Prepare concise reports.", nil, next)
+		routine, err := notes.AddSkillWithDependencies("report-guide", "", "Report format", "Prepare concise reports.", nil, next)
 		if err != nil {
 			t.Fatal(err)
 		}

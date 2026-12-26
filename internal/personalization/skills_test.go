@@ -90,7 +90,7 @@ func TestMemorySkillsKeepSourceAndRoutineReviews(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	derived, err := s.AddSkillWithDependencies("derived", "Derived", "Summarize in two lines.", nil, deps)
+	derived, err := s.AddSkillWithDependencies("derived", "", "Derived", "Summarize in two lines.", nil, deps)
 	if err != nil {
 		t.Fatal(err)
 	}

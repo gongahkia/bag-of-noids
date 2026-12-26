@@ -166,7 +166,7 @@ func applySuggestion(stateDir string, record suggestion.Record) (string, error) 
 		if err != nil {
 			return "", err
 		}
-		created, err := store.AddSkillWithDependencies(record.SkillID, record.Description, record.Body, record.Routine, record.Dependencies)
+		created, err := store.AddSkillWithDependencies(record.SkillID, record.Title, record.Description, record.Body, record.Routine, record.Dependencies)
 		if os.IsExist(err) {
 			existing, loadErr := store.LoadSkill(record.SkillID)
 			if loadErr == nil && existing.Description == record.Description && existing.Body == record.Body && reflect.DeepEqual(existing.Routine, record.Routine) {

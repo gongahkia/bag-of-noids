@@ -163,10 +163,11 @@ func (s Store) AddSkill(id, description, body string) (Document, error) {
 }
 
 func (s Store) AddSkillWithRoutine(id, description, body string, routine *Routine) (Document, error) {
-	return s.AddSkillWithDependencies(id, description, body, routine, nil)
+	return s.AddSkillWithDependencies(id, "", description, body, routine, nil)
 }
 
-func (s Store) AddSkillWithDependencies(id, description, body string, routine *Routine, deps []Dependency) (Document, error) {
+// title is the name the person sees; without a usable one the id stands in.
+func (s Store) AddSkillWithDependencies(id, title, description, body string, routine *Routine, deps []Dependency) (Document, error) {
 	release, err := s.lock(false)
 	if err != nil {
 		return Document{}, err
@@ -174,6 +175,9 @@ func (s Store) AddSkillWithDependencies(id, description, body string, routine *R
 	defer release()
 	now := s.clock()
 	d := Document{Version: Version, ID: strings.TrimSpace(id), Kind: "skill", Title: strings.TrimSpace(id), Description: strings.TrimSpace(description), Enabled: true, CreatedAt: now, UpdatedAt: now, Body: strings.TrimSpace(body)}
+	if title = strings.TrimSpace(title); ValidateTextSkill(title, body) == nil {
+		d.Title = title
+	}
 	d.Routine = routine
 	d.Dependencies = deps
 	if len(deps) > 0 {

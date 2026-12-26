@@ -214,6 +214,10 @@ func (t SuggestChange) Execute(ctx context.Context, raw json.RawMessage) (agent.
 	}
 	if args.Routine != nil {
 		args.Routine.CapturedFrom = t.WorkID
+		// a model guesses these far too low: one step alone can use 30,000 tokens.
+		// The task's own limit still applies on top.
+		args.Routine.MaxRequests = max(args.Routine.MaxRequests, 16)
+		args.Routine.MaxTokens = max(args.Routine.MaxTokens, 500000)
 	}
 	var deps []knowledge.Dependency
 	if len(args.KnowledgeSources) > 0 {

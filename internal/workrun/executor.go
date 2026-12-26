@@ -592,6 +592,9 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	if err != nil {
 		return outcome, fmt.Errorf("list saved skills: %w", err)
 	}
+	if request.ForegroundApp && request.Features.Text("skills", "using") != "" {
+		request.System += savedSkillsContext(skills)
+	}
 	var historyTools []agent.Tool
 	if request.ForegroundApp {
 		historyBefore := request.RequestedAt
