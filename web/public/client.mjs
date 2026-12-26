@@ -188,7 +188,7 @@ $("model-picker").append(icon("chevron"));
 const approvalReview = inlineApproval({
   choose: (review, context, approved, permissionChoice) => void execute(async () => {
     await call({ op: 'approve', context, id: review.id, approved, ...(permissionChoice ? {permission_choice:permissionChoice} : {}) });
-    if (approved && review.scheduling) scheduled.open();
+    if (approved && review.scheduling) scheduleChanged = context;
   }),
   correct: (review, context) => void execute(() => beginCorrection({ kind: 'action', review: review.id }, context)),
 });
@@ -234,6 +234,7 @@ const agents = taskConversations({ request: body => call({ op: 'chats', ...body 
 });
 inspector.trigger.before(agents.trigger);
 document.body.append(agents.element);
+let scheduleChanged;
 const scheduled = scheduledPane({ request: body => call({ op: 'scheduled', ...body }),
   background: () => execute(() => backendRoute('/recovery')),
   skill: task => void execute(() => backendRoute('/routines ' + task.skill_id)),
@@ -301,6 +302,8 @@ function renderProgress() {
   edits.observe(context, working);
   agents.update(snapshot.tasks || [], { connected: online, context: snapshot.context, current: snapshot.state?.conversation_id, primary: snapshot.state?.primary_conversation_id, activity: snapshot.activity });
   scheduled.update(snapshot.scheduled);
+  // shown once the change is made, so the list never opens on the old state.
+  if (scheduleChanged && snapshot.state && !snapshot.state.running && !snapshot.state.approval) { if (scheduleChanged === snapshot.context) scheduled.open(); scheduleChanged = undefined; }
 }
 
 function restore(key) {

@@ -14,9 +14,8 @@ export function scheduledPane({ request, events, background, skill }) {
   close.setAttribute('aria-label', 'Close scheduled runs'); close.setAttribute('popovertarget', root.id); close.setAttribute('popovertargetaction', 'hide'); header.append(title, close);
   const error = element('p', undefined, 'issue'); error.setAttribute('role', 'alert'); error.hidden = true;
   const health = element('p', undefined, 'hint'), list = element('div'), actions = element('div', undefined, 'pane-actions');
-  const refresh = button('Refresh', () => void perform({ action: 'refresh' })); actions.append(refresh);
   const dismiss = () => root.hidePopover();
-  if (background) actions.prepend(button('Background checks & start at login', () => { dismiss(); return background(); }));
+  if (background) actions.prepend(button('Run in the background', () => { dismiss(); return background(); }));
   root.append(header);
   root.append(error, health, list, actions);
   let busy = false, fingerprint = '', last = {};
@@ -24,15 +23,15 @@ export function scheduledPane({ request, events, background, skill }) {
   function button(text, action) { const node = element('button', text, 'quiet'); node.type = 'button'; node.addEventListener('click', () => void action()); return node; }
   async function perform(value) {
     if (busy) { redraw(); return; } // a switch flipped meanwhile goes back
-    busy = true; error.hidden = true; refresh.disabled = true;
+    busy = true; error.hidden = true;
     try { update(await request(value)); if (['inspect', 'edit'].includes(value.action)) dismiss(); }
     catch (issue) { redraw(); error.textContent = issue.message; error.hidden = false; }
-    finally { busy = false; refresh.disabled = false; }
+    finally { busy = false; }
   }
   function update(value = {}) {
     trigger.hidden=!(value.entries?.length);
     const next = JSON.stringify(value); if (next === fingerprint) return; fingerprint = next;
-    health.textContent = value.issue || (value.running === false ? 'Background checks are stopped. Checks need this computer awake and the local service running.' : ''); health.hidden = !health.textContent;
+    health.textContent = value.issue || (value.running === false ? 'Scheduled runs are stopped until Bag of Noids is running in the background.' : ''); health.hidden = !health.textContent;
     const entries = value.entries || []; last = value; list.replaceChildren(...entries.map(row));
     // nothing listed: one centred line says why, or that there is nothing yet.
     if (!entries.length && health.hidden) list.append(emptyPage('scheduled', 'No scheduled runs'));

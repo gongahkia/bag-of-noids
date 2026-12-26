@@ -47,7 +47,7 @@ for(const choice of ['once','always','deny'])test(`chat schedule ${choice} uses 
   live=await events(app);let state=await live.until(value=>value.connection==='connected');const context=state.context;
   const send=await action(app,{op:'send',context,id:randomUUID(),text:'Schedule a fixture garden reminder for one hour from now.',files:[]});assert.equal(send.status,200);
   state=await live.until(value=>value.state?.approval?.scheduling);const review=state.state.approval;
-  assert.match(review.result.title,/schedule change/i);assert.match(JSON.stringify(review.result.sections),/Once on/);assert.doesNotMatch(JSON.stringify(review.result.sections),/\bcron\b/);
+  assert.equal(review.result.title,'Schedule this?');assert.match(review.result.summary,/ · Once on/);assert.match(JSON.stringify(review.result.sections),/Once on/);assert.doesNotMatch(JSON.stringify(review.result.sections),/\bcron\b/);
   assert.equal((await action(app,{op:'approve',context,id:'stale',approved:true,permission_choice:'always'})).status,409);
   assert.equal((await action(app,{op:'approve',context,id:review.id,approved:true,permission_choice:'full'})).status,400);
   assert.equal((await action(app,{op:'approve',context,id:review.id,approved:choice!=='deny',...(choice==='deny'?{}:{permission_choice:choice})})).status,200);

@@ -441,5 +441,8 @@ func (c appController) prepareSchedule(ctx context.Context, change workrun.AppCh
 		}
 		return map[string]any{"saved": true, "id": saved.ID, "note": "Saved; refresh Scheduled runs for its current state."}, nil
 	}
-	return c.withSchedulingPermission(workrun.AppMutation{Review: next.Reminder || accessChanged || v.Trigger != nil, Summary: "Schedule " + v.Action + ": " + next.Name, Apply: apply}, scheduleaccess.Review{Action: v.Action, Title: next.Name, Lines: lines})
+	return c.withSchedulingPermission(workrun.AppMutation{Review: next.Reminder || accessChanged || v.Trigger != nil, Summary: scheduleSummaries[v.Action] + next.Name, Apply: apply}, scheduleaccess.Review{Action: v.Action, Title: next.Name, Lines: lines})
 }
+
+// scheduleSummaries say what happened to a scheduled run, before the run's name.
+var scheduleSummaries = map[string]string{"create": "Scheduled: ", "edit": "Changed: ", "pause": "Paused: ", "resume": "Resumed: ", "cancel": "Stopped: "}
