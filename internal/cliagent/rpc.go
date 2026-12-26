@@ -10,6 +10,7 @@ import (
 	"io"
 	"strconv"
 	"sync"
+	"time"
 )
 
 // rpcWire owns a bounded, full-duplex JSONL connection. Responses are correlated
@@ -183,6 +184,10 @@ func (w *rpcWire) Reply(ctx context.Context, id json.RawMessage, result any) err
 	}
 	return w.write(ctx, map[string]any{"id": id, "result": result})
 }
+
+// eventQueueWait is how long a full event queue may stay full.
+var eventQueueWait = 5 * time.Second
+
 func (w *rpcWire) readLoop() {
 	defer close(w.events)
 	scan := bufio.NewScanner(w.reader)
@@ -260,7 +265,7 @@ func (w *rpcWire) readLoop() {
 		case w.events <- value:
 		case <-w.done:
 			return
-		default:
+		case <-time.After(eventQueueWait): // a busy computer falls behind for a moment; a reader that left never catches up
 			w.stop(errors.New("CLI event queue overflow; session requires reconciliation"))
 			return
 		}
