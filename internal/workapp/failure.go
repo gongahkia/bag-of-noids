@@ -17,7 +17,7 @@ var modelTurnPrefix = regexp.MustCompile(`^(model turn \d+: )+`)
 func failureMessage(runError string, status ModelStatus) message {
 	text := explainRunFailure(runError, status)
 	result := &uisnapshot.Result{Kind: "notice", Title: "What went wrong", Tone: "error", Summary: text}
-	if detail := strings.TrimSpace(runError); !strings.Contains(text, detail) {
+	if detail, _, _ := strings.Cut(strings.TrimSpace(runError), agent.SoFarMark); !strings.Contains(text, detail) {
 		result.Lines = []string{detail}
 	}
 	return message{role: "Bag of Noids", text: text, result: result}
@@ -35,6 +35,16 @@ func explainRunFailure(runError string, status ModelStatus) string {
 	var asked agent.ProviderDiagnostic
 	if failed {
 		_ = json.NewDecoder(strings.NewReader(request)).Decode(&asked)
+	}
+	if _, limit, stopped := strings.Cut(detail, "agent stopped after reaching the "); stopped && strings.Contains(limit, "-step limit") {
+		var soFar string
+		if _, quoted, found := strings.Cut(limit, agent.SoFarMark); found {
+			_ = json.NewDecoder(strings.NewReader(quoted)).Decode(&soFar)
+		}
+		if soFar != "" {
+			return "I ran out of steps before this was finished.\n\n" + soFar
+		}
+		return "This took more steps than I can do in one go. Ask me to carry on."
 	}
 	switch {
 	case config.IsRetiredLocalProvider(provider) || strings.Contains(lower, "custom provider "+config.RetiredLocalProviderID):

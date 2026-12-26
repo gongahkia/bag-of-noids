@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -80,5 +81,35 @@ func TestAJobThatCalledNothingIsNotGettingSomewhere(t *testing.T) {
 	}
 	if !p.keeps(true) {
 		t.Fatal("a job resumed at its last step was cut off")
+	}
+}
+
+func TestReadingAPageAgainAfterMovingOnIsProgress(t *testing.T) {
+	steps := func(names ...string) *stretchProgress {
+		p := &stretchProgress{seen: map[string]int{}}
+		for _, name := range names {
+			p.record(ToolCall{Name: name, Arguments: json.RawMessage(`{}`)}, nil)
+		}
+		return p
+	}
+	if !steps("read", "click fern", "read", "tabs", "click back", "read", "read", "click moss", "read", "read").keeps(false) {
+		t.Fatal("a job going from page to page was cut off")
+	}
+	if steps("read", "tabs", "read", "tabs", "read", "tabs", "read", "tabs").keeps(false) {
+		t.Fatal("a job only looking went on")
+	}
+}
+
+func TestTheLastWordsAreKeptWhenTheStepsRunOut(t *testing.T) {
+	model := &countingModel{turn: func(step int, request TurnRequest) Turn {
+		if len(request.Tools) == 0 {
+			return Turn{Text: "Reed is cheapest. I have not ordered it."}
+		}
+		return look(1)
+	}}
+	_, err := (Runner{Model: model, Tools: []Tool{echoTool{}}}).Run(t.Context(), RunOptions{Task: "look", MaxSteps: 4, StepCeiling: 12, CompletionCheck: func([]Message) error { return errors.New("order.png does not exist") }})
+	var out OutOfSteps
+	if !errors.As(err, &out) || out.SoFar != "Reed is cheapest. I have not ordered it." || !strings.Contains(err.Error(), "order.png") {
+		t.Fatal(err)
 	}
 }

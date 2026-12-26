@@ -242,7 +242,7 @@ func (tool browserNavigateTool) Execute(ctx context.Context, raw json.RawMessage
 }
 
 func (browserClickTool) Definition() agent.ToolDefinition {
-	return agent.ToolDefinition{Name: "browser_click", Description: "Click one element ref from the latest browser snapshot. This is a remote mutation and always requires fresh developer approval. Downloads and popup windows are blocked; use the dedicated browser_download tool for an explicitly approved download.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","ref"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"ref":{"type":"string","minLength":1,"maxLength":128}}}`)}
+	return agent.ToolDefinition{Name: "browser_click", Description: "Click one element ref from the latest browser snapshot. Returns the page as it is afterwards. This is a remote mutation and always requires fresh developer approval. Downloads and popup windows are blocked; use the dedicated browser_download tool for an explicitly approved download.", Parameters: schema(`{"type":"object","additionalProperties":false,"required":["tab_id","ref"],"properties":{"tab_id":{"type":"string","minLength":1,"maxLength":128},"ref":{"type":"string","minLength":1,"maxLength":128}}}`)}
 }
 
 func (tool browserClickTool) Execute(ctx context.Context, raw json.RawMessage) (agent.ToolResult, error) {

@@ -51,7 +51,7 @@ func (r Runner) Run(ctx context.Context, options RunOptions) (runResult Result, 
 	}
 
 	stretch, ceiling := maxSteps, max(maxSteps, options.StepCeiling)
-	progress := stretchProgress{seen: map[string]bool{}}
+	progress := stretchProgress{seen: map[string]int{}}
 
 	now := r.Now
 	if now == nil {
@@ -408,7 +408,7 @@ turnLoop:
 					messages = append(messages, Message{Role: RoleUser, Content: message})
 					r.emit(options.OnEvent, Event{Kind: EventCompletionBlocked, At: now(), Step: step, Text: message})
 					if step == maxSteps {
-						return Result{Messages: messages, Steps: step}, fmt.Errorf("agent stopped after reaching the %d-step limit: %w", maxSteps, err)
+						return Result{Messages: messages, Steps: step}, OutOfSteps{Limit: maxSteps, SoFar: strings.TrimSpace(turn.Text), Err: err}
 					}
 					continue
 				}
@@ -572,7 +572,7 @@ turnLoop:
 		}
 	}
 
-	return Result{Messages: messages, Steps: maxSteps}, fmt.Errorf("agent stopped after reaching the %d-step limit", maxSteps)
+	return Result{Messages: messages, Steps: maxSteps}, OutOfSteps{Limit: maxSteps}
 }
 
 func (r Runner) consumeSteering(messages *[]Message, steering <-chan string, sink EventSink, now func() time.Time, step int) bool {

@@ -4,6 +4,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -115,6 +116,31 @@ func (err ToolResultRequired) Error() string { return err.Reason }
 type CompletionRejected struct{ Reason string }
 
 func (err CompletionRejected) Error() string { return err.Reason }
+
+// OutOfSteps ends a run that used all its steps. SoFar is what the model said it
+// had done by then; it travels in the message for the chat to show.
+type OutOfSteps struct {
+	Limit int
+	SoFar string
+	Err   error
+}
+
+// SoFarMark comes before the quoted SoFar in an OutOfSteps message.
+const SoFarMark = "; so_far="
+
+func (e OutOfSteps) Error() string {
+	text := fmt.Sprintf("agent stopped after reaching the %d-step limit", e.Limit)
+	if e.Err != nil {
+		text += ": " + e.Err.Error()
+	}
+	if e.SoFar != "" {
+		data, _ := json.Marshal(e.SoFar)
+		text += SoFarMark + string(data)
+	}
+	return text
+}
+
+func (e OutOfSteps) Unwrap() error { return e.Err }
 
 // Turn is a completed model response. Text may accompany tool calls; the loop
 // records it, invokes calls, then requests another turn.

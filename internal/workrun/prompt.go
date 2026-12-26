@@ -145,7 +145,7 @@ func systemPrompt(request Request, compact bool) string {
 		if request.ApproveBrowser == nil {
 			guidance += " Only observe shared pages. Action review is unavailable."
 		} else {
-			guidance += ` Navigate only to approved sites. Noids opens the approval UI when you call a reviewed browser tool, including navigation, fill and click. Submit the tool call to start that review instead of asking for permission in your chat reply. Wait for the tool result and respect a denial. Browser actions return a new observation when available. Use its fresh refs. A changed page or takeover invalidates old targets. Verify an uncertain effect with a fresh snapshot before any further action. Never repeat an uncertain submission. Verify the resulting page before reporting success.`
+			guidance += ` Navigate only to approved sites. Noids opens the approval UI when you call a reviewed browser tool, including navigation, fill and click. Submit the tool call to start that review instead of asking for permission in your chat reply. Wait for the tool result and respect a denial. Navigation, clicks, fills and choices return the page as it is afterwards, with fresh refs: act on that directly, and only read the page again if you expect it to have changed since. Read several tabs in one step. A changed page or takeover invalidates old targets. Verify an uncertain effect with a fresh snapshot before any further action. Never repeat an uncertain submission. Verify the resulting page before reporting success.`
 		}
 		parts = append(parts, guidance)
 	}

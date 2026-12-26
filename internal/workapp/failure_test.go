@@ -1,8 +1,11 @@
 package workapp
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
 func TestRetiredLocalProviderFailureExplainsRemoval(t *testing.T) {
@@ -57,6 +60,17 @@ func TestAModelFailureIsPlainWithItsDetailATapAway(t *testing.T) {
 		t.Fatal(got)
 	}
 	if got := explainRunFailure("model turn 1: Codex plan usage limit reached. Try again later", ModelStatus{}); got != "I couldn’t finish that. Codex plan usage limit reached. Try again later" {
+		t.Fatal(got)
+	}
+}
+
+func TestRunningOutOfStepsShowsWhatWasFound(t *testing.T) {
+	raw := agent.OutOfSteps{Limit: 24, SoFar: "Reed is cheapest.\nI have not ordered it.", Err: errors.New("order.png failed artifact_exists")}.Error()
+	message := failureMessage(raw, ModelStatus{})
+	if message.text != "I ran out of steps before this was finished.\n\nReed is cheapest.\nI have not ordered it." || strings.Contains(message.result.Lines[0], "Reed") {
+		t.Fatalf("%q %q", message.text, message.result.Lines)
+	}
+	if got := explainRunFailure(agent.OutOfSteps{Limit: 24}.Error(), ModelStatus{}); !strings.Contains(got, "Ask me to carry on") {
 		t.Fatal(got)
 	}
 }
