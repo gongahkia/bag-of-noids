@@ -82,8 +82,8 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     row.append(select);
     // Approved models found on this computer can be rejected again.
     if (['pi', 'acp'].includes(model.provider) && !setup && !active && inventory?.agent_models?.some(item => item.provider === model.provider && item.model === model.model)) {
-      const reject = button('Reject', () => void saveAgentModels(model, false), 'quiet model-catalog-backup');
-      reject.setAttribute('aria-label', 'Reject ' + (model.label || model.model) + ' · ' + providerLabel(model.provider)); reject.disabled = busy;
+      const reject = button('Hide', () => void saveAgentModels(model, false), 'quiet model-catalog-backup');
+      reject.setAttribute('aria-label', 'Hide ' + (model.label || model.model) + ' · ' + providerLabel(model.provider)); reject.disabled = busy;
       row.append(reject);
     }
     return row;
@@ -100,12 +100,12 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     const title = (model.label || model.model) + ' · ' + providerLabel(model.provider);
     const actions = element('span', undefined, 'models-found-actions');
     const ready = !busy && !!inventory?.agent_models && !!inventory?.rejected_agent_models;
-    const approve = button(model.review === 'rejected' ? 'Approve again' : 'Approve', () => void saveAgentModels(model, true), 'model-catalog-backup');
-    approve.setAttribute('aria-label', 'Approve ' + title); approve.disabled = !ready;
+    const approve = button('Add', () => void saveAgentModels(model, true), 'model-catalog-backup');
+    approve.setAttribute('aria-label', 'Add ' + title); approve.disabled = !ready;
     actions.append(approve);
     if (model.review !== 'rejected') {
-      const reject = button('Reject', () => void saveAgentModels(model, false), 'quiet model-catalog-backup');
-      reject.setAttribute('aria-label', 'Reject ' + title); reject.disabled = !ready;
+      const reject = button('Hide', () => void saveAgentModels(model, false), 'quiet model-catalog-backup');
+      reject.setAttribute('aria-label', 'Hide ' + title); reject.disabled = !ready;
       actions.append(reject);
     }
     const body = element('div', undefined, 'model-catalog-found');
@@ -134,20 +134,20 @@ export function modelsView({ state, request, choose, providers, assign, composeT
     const shown = choices.filter(model => matches(model.label, model.model, model.provider, providerLabel(model.provider)));
     const available = shown.filter(model => !model.review);
     if (available.length) {
-      results.append(element('h4', 'Configured models'));
+      results.append(element('h4', 'Ready to use'));
       for (const model of available) results.append(modelRow(model, !!model.unavailable && model.provider !== 'codex-cli' && model.provider !== 'pi'));
     }
     // Models found from sign-ins already on this computer (Pi, agent CLIs)
     // reach the model picker only after one-click approval here.
     const pending = shown.filter(model => model.review === 'pending'), rejected = shown.filter(model => model.review === 'rejected');
     if (pending.length) {
-      results.append(element('h4', 'Found on this computer'), element('p', 'You’re already signed in to these elsewhere. Approve the ones you want in the model picker.', 'hint'));
+      results.append(element('h4', 'Found on this computer'), element('p', 'You’re already signed in to these. Add the ones you want to use.', 'hint'));
       for (const model of pending) results.append(foundRow(model));
     }
     if (rejected.length) {
       const detail = element('details', undefined, 'model-detail-row'); detail.dataset.provider = 'rejected-agent-models';
       detail.open = expanded.has('rejected-agent-models') || !!query.trim(); if (query.trim()) detail.dataset.filtered = 'true';
-      const summary = element('summary'); summary.append(element('span', 'Rejected · ' + rejected.length, 'model-detail-label'), icon('chevron-down'));
+      const summary = element('summary'); summary.append(element('span', 'Hidden · ' + rejected.length, 'model-detail-label'), icon('chevron-down'));
       detail.append(summary, ...rejected.map(model => foundRow(model)));
       results.append(detail);
     }
@@ -160,7 +160,7 @@ export function modelsView({ state, request, choose, providers, assign, composeT
       const summary = element('summary'), name = element('span', undefined, 'model-detail-label');
       name.append(element('strong', providerLabel(provider.id)));
       name.title = provider.id;
-      summary.append(brandIcon(providerBrand(provider.id)), name, element('span', provider.ready ? 'Configured' : 'Needs setup', 'hint'), icon('chevron-down'));
+      summary.append(brandIcon(providerBrand(provider.id)), name, element('span', provider.ready ? 'Ready' : 'Needs a key', 'hint'), icon('chevron-down'));
       detail.append(summary);
       for (const model of provider.models || []) {
         if (!matches(provider.id, providerLabel(provider.id), model)) continue;
@@ -168,7 +168,7 @@ export function modelsView({ state, request, choose, providers, assign, composeT
         detail.append(modelRow({ provider: provider.id, model }, true));
       }
       const add = button('Add a model', () => providers(provider.id)); add.disabled = busy;
-      detail.append(element('p', provider.issue || (provider.ready ? 'Model availability and billing depend on your provider account.' : 'Connect your API key and any required endpoint to use this provider.'), 'hint'), add);
+      detail.append(element('p', provider.issue || (provider.ready ? 'Your account with them decides which models work and what they cost.' : 'Add your key to use this one.'), 'hint'), add);
       results.append(detail);
     }
     if (!inventory) results.append(element('p', 'Loading provider catalog…', 'hint'));

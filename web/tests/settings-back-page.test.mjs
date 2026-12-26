@@ -22,7 +22,7 @@ test('a phone goes back a page at a time, swipes the menu away, searches and wri
   const menu = () => page.evaluate(() => document.querySelector('#history').matches(':popover-open'));
   await page.locator('#history-toggle').tap();
   await page.locator('#history [data-route="/settings"]').tap(); await title('Settings');
-  for (const name of ['Permissions', 'Devices', 'Models']) {
+  for (const name of ['Permissions', 'Devices', 'Web search']) {
     await row(name).tap(); await title(name);
     await page.locator('#back-detail').tap(); await title('Settings');
   }

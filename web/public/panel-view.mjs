@@ -218,7 +218,7 @@ export function panelNodes(panel, deps) {
     : panel.kind === 'browser' && panel.title === 'Browser' ? browserPage(panel, activate, sharing)
     : panel.kind === 'extensions' ? pluginsPage(panel, activate, { say, compose })
     : panel.kind === 'skills' ? skillsPage(panel, activate, { say, compose })
-    : panel.kind === 'memory' ? memorySettingsPage(panel, key => void execute(() => act('key', {}, key)), { models: () => void execute(() => navigate('/model')), sync: memorySyncView({ request: body => call({ op: 'memory-sync', context, ...body }) }).element })
+    : panel.kind === 'memory' ? memorySettingsPage(panel, key => void execute(() => act('key', {}, key)), { sync: memorySyncView({ request: body => call({ op: 'memory-sync', context, ...body }) }).element })
     : panel.kind === 'basket' ? basketPage(panel, activate)
     : panel.kind === 'laptops' ? laptopsPage(panel, activate)
     : panel.kind === 'noids' ? noidsPage(panel, activate, { say, compose })

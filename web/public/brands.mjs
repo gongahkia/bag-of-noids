@@ -11,7 +11,7 @@ export function brandLabel(id) { return catalog.get(id)?.label || ''; }
 // "acp" is Noids' route to coding agents over the Agent Client Protocol; people
 // know them as agents, not by the protocol name.
 // Two connections to one company differ by how they connect, not by name.
-const variants = { '-responses': 'Responses API', '-cli': 'command line' };
+const variants = { '-responses': 'Responses API' };
 export function providerLabel(provider) {
   const base = brandLabel(providerBrand(provider)) || (provider === 'acp' ? 'Agents' : provider);
   const variant = Object.entries(variants).find(([suffix]) => String(provider).endsWith(suffix) && base !== provider)?.[1];

@@ -62,8 +62,8 @@ export function setupChecklist({ clis, read, notifications, now = () => Date.now
       if (!status) return [];
       if (fresh && Array.isArray(status.google)) { google = status.google; googleAt = now(); }
       if (!status.subscription_google) {
-        return [{ id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Use Gmail and Calendar through your subscription',
-          detail: 'Briefs and checks can read your mail and calendar through your Codex plan’s own connectors. No Google Cloud project or key is needed.',
+        return [{ id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Connect Gmail and Calendar',
+          detail: 'So I can tell you what needs you. It uses the ChatGPT sign-in you already have.',
           image: 'brand:google', action: { kind: 'use-subscription-google', label: 'Connect' } }];
       }
       const broken = (google || []).filter(check => !check.ok);

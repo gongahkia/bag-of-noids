@@ -7,14 +7,7 @@ const categories = ['Preferences', 'About you', 'Personal context', 'Projects an
 // The Memory plugin's noid (work_plugin_looks.go).
 export const memoryLook = { color: '#e0337f', points: 'o 36 27 18 17 / o 64 27 18 17 / o 22 50 17 19 / o 78 50 17 19 / o 36 74 19 17 / 45 12, 64 13, 82 46, 74 82, 50 88, 26 82, 18 46, 36 13 / ~ 50 14, 50 32 / ~ 50 67, 50 85 / ~ 26 68, 33 76, 41 70 / ~ 74 68, 67 76, 59 70 / @ 36 49, 64 49' };
 const topicIcons = { Preferences: 'lightbulb', 'About you': 'brain', 'Personal context': 'book-open', 'Projects and goals': 'workflow', Guidance: 'list-checks', Suggestions: 'lightbulb' };
-const topicDescriptions = {
-  Preferences: 'How you like things: your style, habits, and preferences.',
-  'About you': 'Facts you have shared about yourself.',
-  'Personal context': 'Decisions and useful context you have chosen to keep.',
-  'Projects and goals': 'Your projects and context saved for specific responsibilities. Goal-scoped items stay with their goal.',
-  Guidance: 'Learned instructions. Suggestions awaiting review are not active guidance.',
-  Suggestions: 'Potentially useful context awaiting your review. Proposals are not active memories.',
-};
+const topicDescriptions = { Suggestions: 'Not used until you accept them.' };
 function categoryName(name) {
   return ({ 'Projects and goals': 'Project context' })[name] || name;
 }
@@ -28,7 +21,6 @@ function date(value) {
 }
 export function memoryPane({ request, manage, about, initialCategory = 'Preferences' }) {
   const root = element('section', undefined, 'memory-pane-content');
-  root.append(element('p', 'Manage what Bag of Noids remembers across chats. Everything is stored on this computer.', 'hint'));
   const you = element('section', undefined, 'memory-about'); you.hidden = true;
   root.append(you);
   const form = element('form', undefined, 'memory-search');
@@ -36,7 +28,7 @@ export function memoryPane({ request, manage, about, initialCategory = 'Preferen
   search.type = 'search'; search.placeholder = 'Search this section…'; search.setAttribute('aria-label', 'Search memory');
   form.append(search);
   const foot = element('div', undefined, 'settings-foot');
-  const add = button('Add memory', () => { creation.hidden = !creation.hidden; if (!creation.hidden) { creation.scrollIntoView({ block: 'nearest' }); creation.querySelector('textarea').focus(); } }, 'settings-add'); add.prepend(icon('plus'));
+  const add = button('Add memory', () => { creation.hidden = !creation.hidden; if (!creation.hidden) { creation.scrollIntoView?.({ block: 'nearest' }); creation.querySelector('textarea').focus(); } }, 'settings-add'); add.prepend(icon('plus'));
   foot.append(add);
   const creation = element('form', undefined, 'memory-create'); creation.hidden = true;
   const type = element('select'); type.setAttribute('aria-label', 'Memory type');
@@ -105,7 +97,7 @@ export function memoryPane({ request, manage, about, initialCategory = 'Preferen
       choice.setAttribute('aria-current', String(name === category));
       choice.prepend(icon(topicIcons[name]));
       choice.append(element('span', String(catalog.categories[name] || 0), 'memory-count'));
-      choice.title = topicDescriptions[name];
+      if (topicDescriptions[name]) choice.title = topicDescriptions[name];
       return choice;
     }));
     const related = shown.findIndex(name => categories.indexOf(name) > 2);
@@ -117,7 +109,7 @@ export function memoryPane({ request, manage, about, initialCategory = 'Preferen
     warning.replaceChildren(...(catalog.warnings || []).map(text => element('p', text, 'hint')));
     list.replaceChildren();
     const categoryTitle = categoryName(category);
-    list.append(element('h3', categoryTitle), element('p', topicDescriptions[category], 'hint memory-category-description'));
+    list.append(element('h3', categoryTitle)); if (topicDescriptions[category]) list.append(element('p', topicDescriptions[category], 'hint memory-category-description'));
     const visibleEntries = catalog.entries.filter(topic => topic.kind !== 'note');
     if (!visibleEntries.length) list.append(search.value ? element('p', 'No matching items in this section.', 'memory-empty hint') : emptyPage('memory',
       'Nothing here yet. Tell Noids in chat, such as “Remember that I prefer mornings”, or choose Add memory.', 'memory-empty'));

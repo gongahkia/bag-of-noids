@@ -100,7 +100,8 @@ function choiceRow(rows, run, extra = {}) {
 // Permissions: what Noids may do without asking.
 export function permissionsPage(panel, run) {
   const { take, one, lines, rest } = rowsOf(panel);
-  const root = page(panel, [tool(one('Refresh'), run)]);
+  one('Refresh'); // the page loads fresh each time it opens
+  const root = page(panel, []);
   const checkOn = one('Turn the second check on'), checkOff = one('Turn the second check off');
   if (checkOn || checkOff) settingsSection(root, 'Second check', [
     settingsRow({ noid: 'watch', title: 'Check small steps for me', detail: 'Asks you less, and says why when it does',
@@ -252,8 +253,8 @@ export function browserPage(panel, run, sharing) {
   const next = lines('Next task in this chat');
   const use = one('Use for next task'), clear = one('Clear next-task browser');
   const selected = next[0]?.match(/^Selected browser: (.*)$/)?.[1];
-  settingsSection(root, 'Next task in this chat', [
-    selected !== undefined ? settingsRow({ noid: 'next', title: 'Selected browser', detail: 'Used for one task, then cleared.', trail: selected }) : null,
+  if (use || selected !== 'None') settingsSection(root, 'For the next task', [
+    selected !== undefined ? settingsRow({ noid: 'next', title: 'Browser', detail: 'For one task only.', trail: selected }) : null,
     linkRow(use, run, 'Use this browser for the next task', 'next'),
     selected === 'None' ? null : dangerRow(clear, run, 'Clear next-task browser', 'never'),
   ], selected === undefined ? next.join(' ') : undefined);
@@ -280,7 +281,8 @@ function switchedRow(row, toggle, run, mark) {
 export function skillsPage(panel, run, { say, compose } = {}) {
   const { take, one, lines, rest } = rowsOf(panel);
   if (!one('All skills')) {
-    const root = page(panel, [tool(one('Refresh'), run)]);
+    one('Refresh'); // the page loads fresh each time it opens
+    const root = page(panel, []);
     const switches = take(row => row.group === 'Switches'), skills = take(row => row.group === 'Skills');
     if (skills.length) settingsSection(root, '', skills.map(row => switchedRow(row, switches.find(item => item.identity === row.identity), run)));
     else root.append(emptyPage('skills', 'No skills yet'));
@@ -312,7 +314,8 @@ export function pluginsPage(panel, run, { say, compose } = {}) {
   const { take, one, rest } = rowsOf(panel);
   const back = one('All plugins');
   if (!back) {
-    const root = page(panel, [tool(one('Refresh'), run)]);
+    one('Refresh'); // the page loads fresh each time it opens
+    const root = page(panel, []);
     const switches = take(row => row.group === 'Switches');
     for (const group of ['Added by you', 'Built in']) {
       const items = take(row => row.group === group);
@@ -392,7 +395,8 @@ export function noidsPage(panel, run, { say, compose } = {}) {
   const { take, one, rest } = rowsOf(panel);
   const back = one('All noids');
   if (!back) {
-    const root = page(panel, [tool(one('Refresh'), run)]);
+    one('Refresh'); // the page loads fresh each time it opens
+    const root = page(panel, []);
     const mine = take(row => row.group === 'Your noids'), ideas = take(row => row.group === 'Ideas');
     settingsSection(root, 'Your noids', mine.length ? mine.map(row => settingsRow({ mark: taskNoid(row.identity, { look: row.look }), title: row.label, detail: row.detail, run: () => run(row), label: row.label }))
       : [element('p', 'No noids yet.', 'settings-line')]);
@@ -421,8 +425,8 @@ export function noidsPage(panel, run, { say, compose } = {}) {
 
 const pickBox = (...args) => { const node = rowSelect(...args); node.classList.add('settings-pick'); return node; };
 // Memory & privacy settings. Each choice is one of the backend's keys.
-export function memorySettingsPage(panel, key, { models, sync }) {
-  const root = page({ notice: panel.notice }, [tool({ label: 'Refresh' }, () => key('r'))]);
+export function memorySettingsPage(panel, key, { sync }) {
+  const root = page({ notice: panel.notice }, []);
   const value = label => panel.summary?.find(field => field.label === label)?.value || '';
   const toggle = (noid, title, detail, press) => {
     const node = rowSwitch(title, value(title) === 'On', () => { node.checked = value(title) === 'On'; key(press); });
@@ -445,7 +449,7 @@ export function memorySettingsPage(panel, key, { models, sync }) {
   ]);
   const device = settingsRow({ noid: 'sync', title: 'Device sync', detail: 'Brings in memories from your other devices.', trail: element('span', 'Open', 'settings-action') });
   sync.firstElementChild.className = device.className; sync.firstElementChild.replaceChildren(...device.childNodes);
-  settingsSection(root, 'Model and devices', [settingsRow({ noid: 'models', title: 'Chat model', detail: value('Chat model') || 'None chosen', trail: rowAction('Open', 'Open Chat model', models) }), sync]);
+  settingsSection(root, 'Your devices', [sync]);
   return root;
 }
 
@@ -516,7 +520,7 @@ export function basketPage(panel, run) {
   pairs('Wants to join', ['Say yes to ', 'Say yes'], ['Say no to ', 'No']);
   pairs('Waiting for their yes', ['Cancel ', 'Cancel'], ['\0', '']);
   const friends = take(row => row.group === 'In your basket');
-  settingsSection(root, 'In your basket', [
+  settingsSection(root, 'Friends', [
     ...friends.map(row => settingsRow({ noid: 'friends', title: row.label, detail: row.detail, run: () => run(row), label: row.label })),
     linkRow(one('Invite someone'), run, 'Invite someone', 'add'),
     linkRow(one('Use an invite'), run, 'Use an invite', 'accounts'),

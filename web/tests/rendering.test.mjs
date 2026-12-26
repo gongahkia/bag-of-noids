@@ -96,7 +96,7 @@ test('the detailed Models view separates orchestrator choices from native and CL
   assert.equal(view.element.querySelector('script'),null);view.element.remove();
 });
 
-test('models found from existing sign-ins wait for one-click approval or rejection in Models', async () => {
+test('models found from existing sign-ins wait to be added or hidden in Models', async () => {
   const state={provider:'codex-cli',model:'gpt-5.5',composer:{models:[{provider:'codex-cli',model:'gpt-5.5',label:'gpt-5.5'},{provider:'acp',model:'opencode',label:'OpenCode',review:'pending'},{provider:'pi',model:'openai-codex/gpt-5.6-luna',label:'openai-codex/gpt-5.6-luna',review:'pending'},{provider:'acp',model:'gemini',label:'Gemini CLI',review:'rejected'},{provider:'acp',model:'copilot',label:'GitHub Copilot CLI'}],budget:{work_steps:24,code_steps:16},readiness:{processing:{description:'Configured provider'}}}};
   const calls=[];
   const view=modelsView({state:()=>state,request:async()=>({inventory:{agents:[],providers:[],fallbacks:[],agent_models:[{provider:'acp',model:'copilot'}],rejected_agent_models:[{provider:'acp',model:'gemini'}]}}),assign:async body=>{calls.push(body);return {confirmed:true}},choose(){},providers(){}});
@@ -104,14 +104,14 @@ test('models found from existing sign-ins wait for one-click approval or rejecti
   assert.match(view.element.textContent,/Found on this computer/);
   const configured=[...view.element.querySelectorAll('.model-catalog-select')].map(node=>node.getAttribute('aria-label'));
   assert.ok(configured.some(label=>label.includes('GitHub Copilot CLI'))&&!configured.some(label=>label.includes('OpenCode')||label.includes('Gemini')),'only approved found models are configured');
-  view.element.querySelector('[aria-label="Approve OpenCode · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  view.element.querySelector('[aria-label="Add OpenCode · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
   assert.deepEqual(calls.at(-1),{action:'agent_models',approved:[{provider:'acp',model:'copilot'},{provider:'acp',model:'opencode'}],rejected:[{provider:'acp',model:'gemini'}]});
-  view.element.querySelector('[aria-label^="Reject openai-codex/gpt-5.6-luna"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  view.element.querySelector('[aria-label^="Hide openai-codex/gpt-5.6-luna"]').click();await new Promise(resolve=>setTimeout(resolve,0));
   assert.deepEqual(calls.at(-1).rejected,[{provider:'acp',model:'gemini'},{provider:'pi',model:'openai-codex/gpt-5.6-luna'}]);
-  // A rejected model can be approved again; an approved one can be rejected.
-  view.element.querySelector('[aria-label="Approve Gemini CLI · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  // a hidden model can still be added; an added one can be hidden.
+  view.element.querySelector('[aria-label="Add Gemini CLI · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
   assert.deepEqual(calls.at(-1).rejected,[{provider:'pi',model:'openai-codex/gpt-5.6-luna'}]);
-  view.element.querySelector('[aria-label="Reject GitHub Copilot CLI · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+  view.element.querySelector('[aria-label="Hide GitHub Copilot CLI · Agents"]').click();await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(calls.at(-1).approved.some(item=>item.model==='copilot'),false);
   view.element.remove();
 });
@@ -1427,22 +1427,23 @@ test('answer context discloses selected and omitted source revisions without inv
 });
 
 
-test('review queue shows exact proposal content before accepting and retains an actionable failure', async () => {
-  const id='suggestion-0123456789abcdef01234567', revision='a'.repeat(64), calls=[];
-  const record={id,kind:'goal',status:'pending',title:'Daily reminder',goal_outcome:'Review the day',goal_steps:['Read the report'],cron:'0 20 * * *',timezone:'Asia/Singapore',task:'<img src=x onerror=bad()>',work_id:'work-fixture'};
-  let fail=false;
-  const queue=reviewQueue({request:async action=>{calls.push(action);if(fail)throw Error('Proposal changed.');return action.action==='inspect'?{entries:[record],review:{...record,revision,reference_integrity:{status:'no_references',note:'No supporting sources supplied.'}}}:action.action==='accept'?{entries:[],notice:'Proposal accepted.'}:{entries:[record]};}});
-  document.body.append(queue.element);assert.equal(queue.element.hidden,true);await queue.refresh();
-  assert.equal(queue.element.querySelector('summary').textContent,'1 proposal to review');assert.equal(queue.element.hidden,false);assert.equal(queue.element.open,false);
-  queue.element.open=true;
-  assert.equal([...queue.element.querySelectorAll('button')].some(node=>node.textContent==='Accept proposal'),false);
-  const click=async label=>{[...queue.element.querySelectorAll('button')].find(node=>node.textContent===label).click();await new Promise(resolve=>setTimeout(resolve,0));};
-  await click('Daily reminder');assert.match(queue.element.textContent,/Asia\/Singapore/);assert.match(queue.element.textContent,/Read the report/);assert.match(queue.element.textContent,/<img src=x/);assert.equal(queue.element.querySelector('img'),null);
-  fail=true;await click('Accept proposal');assert.match(queue.element.querySelector('[role=alert]').textContent,/Refresh to confirm/);assert.equal(calls.at(-1).revision,revision);assert.equal(calls.at(-1).id,id);
-  fail=false;await click('Refresh');await click('Daily reminder');await click('Accept proposal');
-  assert.equal(queue.element.querySelector('summary').textContent,'Proposal reviewed');assert.match(queue.element.querySelector('[role=status]').textContent,/accepted/);
-  queue.element.open=false;await new Promise(resolve=>setTimeout(resolve,0));assert.equal(queue.element.hidden,true);
-  queue.element.remove();
+test('a proposal is one question on the shared card, with what is kept a tap away', async () => {
+  const id='suggestion-0123456789abcdef01234567', revision='a'.repeat(64), calls=[], settle=()=>new Promise(resolve=>setTimeout(resolve,5));
+  const record={id,kind:'goal',status:'pending',title:'Daily reminder',goal_outcome:'Review the day',goal_steps:['Read the report'],cron:'0 20 * * *',timing:'At 8:00 PM, every day',timezone:'Asia/Singapore',task:'<img src=x onerror=bad()>',work_id:'work-fixture'};
+  const skill={id:'suggestion-b',kind:'skill',status:'pending',title:'Plant check',body:'Give three tips.',skill_id:'plant-check'};
+  let fail=false,left=[record,skill];
+  const queue=reviewQueue({request:async action=>{calls.push(action);if(action.action==='accept'){if(fail)throw Error('Proposal changed.');left=left.filter(item=>item.id!==action.id);}return {entries:left,...(action.action==='inspect'?{review:{...left.find(item=>item.id===action.id),revision}}:{})};}});
+  const root=queue.element,press=async label=>{[...root.querySelectorAll('button')].find(node=>node.textContent===label).click();await settle();};
+  document.body.append(root);assert.equal(root.hidden,true);await queue.refresh();
+  assert.equal(root.hidden,false);assert.match(root.querySelector('.info-card-title').textContent,/Daily reminder/);assert.ok(root.querySelector('svg.card-noid'));
+  assert.equal(root.querySelector('.inline-approval-scope').textContent,'Review the day · At 8:00 PM, every day');assert.match(root.textContent,/1 more after this/);
+  const details=root.querySelector('.inline-approval-details');assert.equal(details.hidden,true);root.querySelector('.approval-details').click();assert.equal(details.hidden,false);
+  assert.match(details.textContent,/Read the report/);assert.match(details.textContent,/<img src=x/);assert.equal(root.querySelector('img'),null);assert.doesNotMatch(root.textContent,/work-fixture|proposal|Refresh/);
+  fail=true;await press('Start');assert.match(root.querySelector('[role=alert]').textContent,/Proposal changed/);
+  const sent=calls.findLast(call=>call.action==='accept');assert.deepEqual([sent.id,sent.revision],[id,revision]);assert.equal(calls.at(-1).action,'inspect','it reads the current one again');
+  fail=false;await press('Start');assert.equal(root.querySelector('.info-card-title').textContent,'Save “Plant check” as a skill?');assert.equal(root.querySelector('[role=alert]').hidden,true);
+  assert.deepEqual([...root.querySelectorAll('.approval-choice')].map(node=>node.textContent),['Decline','Save']);
+  await press('Save');assert.equal(root.hidden,true);root.remove();
 });
 
 
@@ -1459,7 +1460,7 @@ test('scheduled runs show every task without type filters or manual management l
  const pane=scheduledPane({request:async()=>({})});document.body.append(pane.element);
  pane.update({running:false,entries:[{id:'once',kind:'once',title:'A one-time task',timing:'Once tomorrow at 8:00 PM',enabled:true,state:'completed'},{id:'repeat',kind:'recurring',title:'A recurring task',schedule:'0 20 * * *',timing:'At 8:00 PM, every day',enabled:true,state:'completed'},{id:'event',kind:'event',title:'An event task',enabled:true}]});
  assert.equal(pane.trigger.hidden,false);assert.equal(pane.trigger.textContent,'');
- assert.doesNotMatch(pane.element.textContent,/0 20 \* \* \*/);assert.match(pane.element.textContent,/Background checks are stopped/);
+ assert.doesNotMatch(pane.element.textContent,/0 20 \* \* \*/);assert.match(pane.element.textContent,/Scheduled runs are stopped/);
  assert.equal(pane.element.querySelectorAll('.scheduled-run').length,3);
  assert.equal(pane.element.querySelector('[aria-label="Task type"]'),null);
  assert.doesNotMatch(pane.element.textContent,/All tasks|Create or manage schedules|Ongoing responsibilities/);
@@ -1478,7 +1479,7 @@ test('scheduled runs show a conditional catch-up and open the reviewed backgroun
   assert.match(pane.element.textContent, /Overdue.*One catch-up run is due when background checks resume/);
   pane.update({ running: false, entries: [{ ...task, catch_up: false, missed: 'skip' }] });
   assert.match(pane.element.querySelector('.run-time').title, /Skips runs missed while offline/);
-  const control = [...pane.element.querySelectorAll('button')].find(button => button.textContent.includes('start at login'));
+  const control = [...pane.element.querySelectorAll('button')].find(button => button.textContent === 'Run in the background');
   // The element may be outside the top layer in this DOM fixture.
   pane.element.hidePopover = () => {};
   control.click();

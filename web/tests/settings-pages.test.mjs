@@ -44,7 +44,7 @@ test('Permissions groups folders, full access, schedules, allowed items and MCP 
   byText(root, 'Ask again: Send email to fixture').click();
   byText(root, 'Ask before calls to fixture-mcp').click();
   root.querySelector('[data-label="Connected account permissions"]').click();
-  byText(root, 'Refresh').click();
+  assert.equal(root.querySelector('[data-label="Refresh"]'), null, 'the page is fresh each time it opens');
   byText(root, 'Something new').click();
   const schedule = root.querySelector('select.settings-select');
   assert.equal(schedule.value, 'ask');
@@ -53,7 +53,7 @@ test('Permissions groups folders, full access, schedules, allowed items and MCP 
   assert.equal(computer.selectedOptions[0].textContent, 'Ask each time');
   computer.selectedIndex = 1; computer.dispatchEvent(new window.Event('change'));
   assert.deepEqual(ran, ['Revoke /fixture/notes', 'Add folder permission', 'Enable full filesystem access', 'Revoke all filesystem access',
-    'Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Connected account permissions', 'Refresh', 'Something new', 'Always allow scheduling', 'Use apps on this Mac: Never']);
+    'Ask again: Send email to fixture', 'Ask before calls to fixture-mcp', 'Connected account permissions', 'Something new', 'Always allow scheduling', 'Use apps on this Mac: Never']);
   assert.ok(root.querySelector('.settings-row-danger'), 'destructive rows are red');
   assert.ok(root.querySelectorAll('.settings-row').length >= 8);
 });
@@ -83,7 +83,7 @@ test('Browser lists browsers on this device, then what an open window may do', a
   const ran = [], entered = [];
   const root = browserPage(panel, row => ran.push(row.label), { enter: () => entered.push(true), status: async () => ({ paired: true }) });
   await new Promise(resolve => setTimeout(resolve));
-  assert.deepEqual(headings(root), ['Browsers on this device', 'Shared tabs and screenshots', 'Allowed sites', 'Next task in this chat']);
+  assert.deepEqual(headings(root), ['Browsers on this device', 'Shared tabs and screenshots', 'Allowed sites', 'For the next task']);
   assert.match(root.textContent, /Bag of Noids extensionConnected/);
   assert.match(root.textContent, /Fixture pagehttps:\/\/fixture.invalid\/a/);
   root.querySelector('[data-label="Share tabs with the browser extension"]').click();
@@ -102,7 +102,7 @@ test('Browser without an open window offers install and keeps the next-task choi
     blocks: [{ title: 'Setup', lines: ['Install the browser once.', 'An update is available.'] }, { title: 'Next task in this chat', lines: ['Selected browser: None', 'Consumed by one task.'] }] };
   const ran = [];
   const root = browserPage(panel, row => ran.push(row.label));
-  assert.deepEqual(headings(root), ['Browsers on this device', 'Next task in this chat']);
+  assert.deepEqual(headings(root), ['Browsers on this device']);
   byText(root, 'Install browser').click();
   assert.deepEqual(ran, ['Install browser']);
   assert.match(root.textContent, /An update is available/);
@@ -242,14 +242,14 @@ test('Skills lists each one with a switch, and a skill page saves its steps in p
 test('Memory & privacy settings sends the backend key for each choice', () => {
   const keys = [], sync = document.createElement('details'); sync.append(document.createElement('summary'));
   const page = memorySettingsPage({ kind: 'memory', title: 'Memory & privacy settings', summary: [{ label: 'Learn from chats', value: 'On' }, { label: 'Refer to earlier chats', value: 'Off' }, { label: 'Summarising memories', value: 'Automatic' },
-    { label: 'Matching', value: 'basic' }, { label: 'Chat history sent for cloud search', value: 'Off' }, { label: 'Chat model', value: 'sample' }] }, key => keys.push(key), { models: () => keys.push('models'), sync });
+    { label: 'Matching', value: 'basic' }, { label: 'Chat history sent for cloud search', value: 'Off' }, { label: 'Chat model', value: 'sample' }] }, key => keys.push(key), { sync });
   document.body.append(page);
-  assert.deepEqual(headings(page), ['Learning', 'Finding things', 'Model and devices']);
+  assert.deepEqual(headings(page), ['Learning', 'Finding things', 'Your devices']);
   for (const node of page.querySelectorAll('.switch')) node.click();
   const [summaries, matching] = page.querySelectorAll('select');
   const pick = (node, value) => { node.value = value; node.dispatchEvent(new window.Event('change')); };
-  pick(summaries, 'review'); pick(summaries, 'off'); pick(matching, 'gemini'); byText(page, 'Open Chat model').click();
-  assert.deepEqual(keys, ['a', 'h', 'v', 'd', 'g', 'models']);
+  pick(summaries, 'review'); pick(summaries, 'off'); pick(matching, 'gemini');
+  assert.deepEqual(keys, ['a', 'h', 'v', 'd', 'g']);
   assert.equal(matching.value, 'basic'); // a cloud service is only shown once it is agreed to
 });
 
@@ -288,7 +288,7 @@ test('A plugin from a friend shows what it does and its code before Add', () => 
   const list = basketPage({ kind: 'basket', title: 'Friends’ bags', blocks: [{ title: 'About', lines: ['How it works.'] }], rows: [
     { group: 'Sent to you', identity: 'g1', label: 'Look at Tides', detail: 'A plugin from Ana' }, { group: 'Sent to you', identity: 'g1', label: 'Decline Tides' },
     { label: 'Invite someone' }, { label: 'Use an invite' }, { label: 'Refresh' }] }, run);
-  assert.deepEqual(headings(list), ['Sent to you', 'In your basket']);
+  assert.deepEqual(headings(list), ['Sent to you', 'Friends']);
   byText(list, 'Look at Tides').click();
   const look = basketPage({ kind: 'basket', title: 'Tides', subtitle: 'Ana sent you this plugin.', blocks: [{ title: 'What it does', lines: ['Shows the tide.', 'Any website.'] }, { title: 'tools/tide.sh', lines: ['#!/bin/sh', 'echo <b>high</b>'] }],
     rows: [{ label: 'Everyone' }, { label: 'Add plugin' }, { label: 'No thanks' }] }, run);

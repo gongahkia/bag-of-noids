@@ -222,7 +222,7 @@ func (r Runtime) executeSubscriptionAction(ctx context.Context, descriptor Descr
 // GoogleRouteRemovedNotice is shown for a Google connection saved before
 // 17 December 2026, when connecting your own Google Cloud project was
 // removed. Saved connections stay in the settings file untouched.
-const GoogleRouteRemovedNotice = "Google connections through your own Google Cloud project were removed on 17 December 2026. In Connections choose Use your subscription's Gmail and Calendar, which needs no project or key. You can remove this old connection."
+const GoogleRouteRemovedNotice = "Google connections through your own Google Cloud project were removed on 17 December 2026. In Connections choose Gmail and Calendar, which needs no project or key. You can remove this old connection."
 
 // RetiredKinds maps a connector kind the app no longer runs to the notice it
 // shows instead. The app sets it at start; the package itself retires none.

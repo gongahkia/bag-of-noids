@@ -197,8 +197,8 @@ func boundedCheckError(err error) string {
 	return text
 }
 
-// subscriptionDescriptors are the connections "Use your subscription's Gmail
-// and Calendar" adds. They hold no credential.
+// subscriptionDescriptors are the connections "Gmail and
+// Calendar" adds. They hold no credential.
 func subscriptionDescriptors(brain string) []connector.Descriptor {
 	out := make([]connector.Descriptor, 0, len(subscriptionServices))
 	for _, service := range subscriptionServices {

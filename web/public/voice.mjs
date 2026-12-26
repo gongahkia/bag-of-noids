@@ -34,7 +34,7 @@ const shownLocalModels = 4;
 // [provider, name, default model, where it is set up]
 const cloudProviders = [
   ['openai', 'OpenAI', 'gpt-transcribe'],
-  ['gemini', 'Google Gemini', 'Configured Gemini default'],
+  ['gemini', 'Google Gemini', 'Uses your Gemini key'],
   ['groq', 'Groq', 'whisper-large-v3-turbo'],
   ['mistral', 'Mistral Voxtral', 'voxtral-mini-latest'],
   ['deepgram', 'Deepgram', 'nova-3 · about $0.26 an hour'],
@@ -55,7 +55,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
   const trigger = element('button', undefined, 'quiet icon-button'); trigger.type = 'button'; trigger.append(icon('mic'));
   const settings = element('section', undefined, 'voice-settings');
   const enabled = element('input'); enabled.type = 'checkbox'; enabled.id = 'voice-enabled';
-  const enabledLabel = element('label', undefined, 'voice-toggle'); enabledLabel.append(enabled, element('span', 'Enable transcription'));
+  const enabledLabel = element('label', undefined, 'voice-toggle'); enabledLabel.append(enabled, element('span', 'Turn speech into text'));
   const elevenToggle = element('input'); elevenToggle.type = 'checkbox'; elevenToggle.id = 'voice-elevenlabs';
   const elevenLabel = element('label', undefined, 'voice-toggle'); elevenLabel.append(elevenToggle, element('span', 'Use ElevenLabs for live conversations'));
   const elevenNote = element('p', undefined, 'hint');
@@ -276,7 +276,7 @@ export function voiceInput({ getDraft, append, previewDraft = () => {}, focusDra
     trigger.disabled = !recording && (!idle || !allowed || starting || loading || downloading || !status?.ready || !browserReady());
     const label = recording ? 'Finish transcription' : 'Transcribe';
     trigger.setAttribute('aria-label', label);
-    trigger.title = !status?.preferences?.enabled ? 'Enable transcription in Settings → Voice' : !browserReady() ? 'Microphone capture is unavailable in this browser' : status?.issue || label;
+    trigger.title = !status?.preferences?.enabled ? 'Turn this on in Settings → Voice' : !browserReady() ? 'Microphone capture is unavailable in this browser' : status?.issue || label;
     trigger.replaceChildren(icon(recording ? 'square' : 'mic'));
   }
   function renderRow(entry, active, locked, description) {

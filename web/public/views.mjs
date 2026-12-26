@@ -19,7 +19,7 @@ function toggleRow(className, title, noid) {
 }
 function action(label, noid, description, run) {
   const node = element('button', undefined, 'view-link'); node.type = 'button';
-  const text = element('span'); text.append(element('strong', label), element('small', description));
+  const text = element('span'); text.append(element('strong', label)); if (description) text.append(element('small', description));
   node.append(pageNoid(noid), text, icon('chevron-right')); node.addEventListener('click', run); return node;
 }
 // "Run in the background": keeps Bag of Noids available after this window
@@ -44,7 +44,7 @@ function backgroundToggle(request) {
 
 function suggestToggle(request) {
   const { box, input, hint } = toggleRow('suggest-replies', 'Suggest my next message', 'idea');
-  const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'After a reply, the chat model guesses what you might ask next. Press Tab or click it to use it. Each guess is a small extra model call.' : 'Off. The message box stays empty.'; };
+  const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'Shown in grey in the message box. Press Tab to use it. Each one is a small extra request to your chat model.' : 'Off. The message box stays empty.'; };
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
   input.addEventListener('change', () => { input.disabled = true; request({ action: input.checked ? 'on' : 'off' }).then(show, error => { hint.textContent = error.message; input.checked = !input.checked; input.disabled = false; }); });
   return box;
@@ -235,31 +235,30 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   group().append(settingsRow({ noid: 'chats', title: 'Chat model', trail: current, run: () => navigate('/model') }));
   const groups = [
     ['Assistant', [
-      ['Models', 'models', 'Choose the chat model and manage providers.', () => navigate('/model')],
-      ['Noids', 'noids', 'Agents with a job and a look of their own.', () => backend('/noids')],
-      ['Your details & time zone', 'details', 'Look over what I know about you, in the chat.', () => navigate('/introduction')],
-      ['Voice', 'voice', 'Talk to your noid and hear it reply.', () => navigate('/voice')],
-      ['Memory & privacy settings', 'memory', 'What it learns from chats, and how it finds things again.', () => backend('/memory')],
+      ['Noids', 'noids', 'Helpers you give one job each.', () => backend('/noids')],
+      ['Your details & time zone', 'details', 'Opens in the chat.', () => navigate('/introduction')],
+      ['Voice', 'voice', '', () => navigate('/voice')],
+      ['Memory & privacy settings', 'memory', '', () => backend('/memory')],
       ['Skills', 'skills', 'Saved steps for doing one job your way.', () => backend('/routines')],
-      ['Scheduled runs', 'scheduled', 'Prompts and skills that run at a set time.', () => navigate('/scheduled')],
+      ['Scheduled runs', 'scheduled', '', () => navigate('/scheduled')],
     ]],
     ['Connectors', [
-      ['Connections', 'connections', 'Accounts, connected sources, and their permissions.', () => navigate('/connections')],
-      ['Web search', 'search', 'Choose a search service and check its access.', () => backend('/search')],
+      ['Connections', 'connections', 'Gmail, Slack, Notion and others.', () => navigate('/connections')],
+      ['Web search', 'search', '', () => backend('/search')],
       ['Friends’ bags', 'friends', 'Let your bag talk to the bags of people you know.', () => backend('/basket')],
       ['Your laptops', 'laptops', 'Ask on one laptop and have another of yours do it.', () => backend('/laptops')],
-      ['Plugins', 'plugins', 'Switch features on or off, and change their settings and checks.', () => backend('/extensions')],
+      ['Plugins', 'plugins', 'Switch features on or off.', () => backend('/extensions')],
     ]],
     ['Access on this device', [
       ['Permissions', 'permissions', 'What your noid may do without asking.', () => backend('/permissions')],
-      ['Browser access', 'browser', 'The browsers, tabs and sites it can use.', () => backend('/browser')],
+      ['Browser access', 'browser', '', () => backend('/browser')],
       // Laptop only: saved passwords stay in this Mac's Keychain (secure-store.mjs).
       ...(secureStore ? [['Secure Store', 'secure', 'Passwords your noid can use to sign in.', secureStore]] : []),
-      ...(phoneAccess ? [['Devices', 'devices', 'This computer, and the phones and browsers paired with it.', () => navigate('/devices')]] : []),
+      ...(phoneAccess ? [['Devices', 'devices', 'Use it from your phone.', () => navigate('/devices')]] : []),
     ]],
     ['Data', [
-      ['Usage', 'usage', 'How much your chat models have been asked.', () => backend('/usage')],
-      ['Data & backups', 'data', 'Back up, restore, and choose how long things are kept.', () => backend('/data')],
+      ['Usage', 'usage', '', () => backend('/usage')],
+      ['Data & backups', 'data', '', () => backend('/data')],
     ]],
   ];
   for (const [name, links] of groups) {
@@ -284,7 +283,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
     if (suggestReplies) box.append(suggestToggle(suggestReplies));
     const row = element('label', undefined, 'settings-toggle settings-choice');
     const text = element('span', undefined, 'settings-text');
-    text.append(element('strong', 'Reactions'), element('small', 'Small noid reactions on your messages. Only changes this browser.', 'hint'));
+    text.append(element('strong', 'Reactions'), element('small', 'From your noid, on your messages.', 'hint'));
     const select = element('select', undefined, 'settings-select'); select.setAttribute('aria-label', 'Reactions');
     for (const [value, text] of [['off', 'Off'], ['subtle', 'Subtle'], ['expressive', 'Expressive']]) {
       const option = element('option', text); option.value = value; select.append(option);

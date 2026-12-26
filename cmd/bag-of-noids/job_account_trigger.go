@@ -100,7 +100,7 @@ func bindAccountTriggerSource(trigger *jobs.AccountTrigger, descriptor connector
 		want, label = "google_calendar", "Google Calendar"
 	}
 	if descriptor.Kind != connector.KindSubscription {
-		return fmt.Errorf("use your subscription's %s for this check (Connections → Use your subscription's Gmail and Calendar)", label)
+		return fmt.Errorf("use your subscription's %s for this check (Connections → Gmail and Calendar)", label)
 	}
 	brain, namespace, err := connector.ParseSubscriptionResource(descriptor.Resource)
 	if err != nil || namespace != want {
