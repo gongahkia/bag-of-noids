@@ -206,7 +206,8 @@ $('composer').addEventListener('beforeinput', event => {
 let noticeReview;
 const reviews = reviewQueue({
   request: body => call({ op: 'review-queue', ...body }),
-  changed: () => updateComposerProgress(),
+  // the end of the answer stays in view when its card appears under it.
+  changed: () => { reading.before(snapshot.state?.conversation_id || snapshot.context); updateComposerProgress(); reading.after(); },
 });
 const progress = composerProgress({ approval: approvalReview.element, proposals: reviews.element, openChat: id => openTaskConversation(id), openFailure: task => {
   if (!task.dialogue_id) { void execute(() => showTaskDetails(task.id)); return; }
