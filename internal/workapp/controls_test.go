@@ -3,6 +3,7 @@ package workapp
 import (
 	"context"
 	"encoding/json"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 	"strings"
 	"testing"
 
@@ -103,5 +104,19 @@ func TestConnectionsRefreshKeepsDetailAndRoutesWithoutTerminal(t *testing.T) {
 	m = next.(Model)
 	if m.BridgeState().PendingConnection != "" || m.connectionPolling {
 		t.Fatal("completed sign-in retained busy state")
+	}
+}
+
+func TestDeletedChatLeavesTheScreenForANewMainChat(t *testing.T) {
+	m := New(Config{CurrentFolder: "/work", EnsureMainConversation: func(string) (string, error) { return "conv-new", nil }})
+	m.conversation, m.dialogueMore = "conv-old", true
+	m.dialogueTurns = []worksession.DialogueTurn{{ID: "turn", Text: "private words"}}
+	m.requests.Requests = []worksession.Request{{ID: "request"}}
+	m.clearRemovedData(ControlScreen{ResetConversation: true})
+	if len(m.dialogueTurns) != 0 || m.dialogueMore || len(m.requests.Requests) != 0 {
+		t.Fatal("the deleted chat stayed on screen")
+	}
+	if !m.primary || m.primaryID != "conv-new" {
+		t.Fatalf("no new main chat was opened: %q", m.primaryID)
 	}
 }

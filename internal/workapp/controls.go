@@ -558,6 +558,11 @@ func (m *Model) clearRemovedData(screen ControlScreen) {
 	m.contextWorkID = ""
 	m.contextEditing = false
 	m.contextConfirm = false
+	m.dialogueMore = false
+	m.restoreRequests()
+	m.restoreDialogue()
+	m.refreshChatUpdates()
+	m.refreshChatMemories()
 	if screen.ClearGoal {
 		m.goalID = ""
 		if m.config.ClearGoal != nil {
@@ -572,6 +577,17 @@ func (m *Model) clearRemovedData(screen ControlScreen) {
 				m.primarySource = fresh.SourcePath
 			}
 		}
+	}
+	// the deleted chat was open: carry on in a new main one, as opening the app does
+	if m.config.EnsureMainConversation == nil {
+		return
+	}
+	id, err := m.config.EnsureMainConversation(m.primarySource)
+	if err != nil {
+		m.bridgeNotice = "Couldn't start a new chat: " + err.Error()
+	} else if id != "" {
+		m.primary, m.primaryID, m.source, m.title = true, id, m.primarySource, "Bag of Noids"
+		m.restoreConversation(id, "")
 	}
 }
 

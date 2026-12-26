@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -428,7 +429,7 @@ func (s Store) applyLocked(ctx context.Context, id string) (int, error) {
 		return 0, err
 	}
 	if !sameItems(current, p.Items) {
-		return 0, errors.New("private data changed after review; preview the deletion again")
+		return 0, ErrChanged
 	}
 	root, err := os.OpenRoot(s.root)
 	if err != nil {
@@ -436,16 +437,26 @@ func (s Store) applyLocked(ctx context.Context, id string) (int, error) {
 	}
 	defer root.Close()
 	removed := 0
-	for i := len(p.Items) - 1; i >= 0; i-- {
+	for i := len(current) - 1; i >= 0; i-- {
 		if err := ctx.Err(); err != nil {
 			return removed, err
 		}
-		item := p.Items[i]
+		item := current[i]
 		if err = root.Remove(item.Path); err != nil {
+			// the app may rewrite its own files, or add one to their folder, while this runs
+			if housekeeping(item.Path) {
+				continue
+			}
 			return removed, err
 		}
 		if !item.Directory {
 			removed++
+		}
+	}
+	if p.Scope == "history" || p.Scope == "chats" || p.Scope == "all" {
+		// holds the text of scheduled results sent to phones; the app starts a new one
+		if err = root.Remove("phone-outbox.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return removed, err
 		}
 	}
 	if p.Scope == "history" || p.Scope == "chats" {
@@ -499,14 +510,36 @@ func (s Store) recreateRoots(p Plan) error {
 	}
 	return nil
 }
+
+// ErrChanged means a chat, memory or other reviewed file changed, arrived or
+// went after the person saw what would be deleted.
+var ErrChanged = errors.New("private data changed after review; preview the deletion again")
+
+// housekeeping is what the running app rewrites by itself every few seconds:
+// its search caches, the plugin events still waiting, and locks. It goes with
+// the rest, but says nothing about whether the reviewed chats changed.
+func housekeeping(path string) bool {
+	path = filepath.ToSlash(path)
+	name := path[strings.LastIndexByte(path, '/')+1:]
+	return path == "cache" || strings.HasPrefix(path, "cache/") || path == "plugin-events" || strings.HasPrefix(path, "plugin-events/waiting.json") ||
+		strings.HasPrefix(name, ".") && strings.HasSuffix(name, "lock")
+}
+
+// sameItems compares what was reviewed. A folder counts by its presence: its
+// time changes with its files, which are compared one by one.
 func sameItems(a, b []Item) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+	reviewed := func(items []Item) []Item {
+		var out []Item
+		for _, item := range items {
+			if housekeeping(item.Path) {
+				continue
+			}
+			if item.Directory {
+				item.Modified = 0
+			}
+			out = append(out, item)
 		}
+		return out
 	}
-	return true
+	return slices.Equal(reviewed(a), reviewed(b))
 }
