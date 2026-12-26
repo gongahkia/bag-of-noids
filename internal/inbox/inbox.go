@@ -44,6 +44,7 @@ type Entry struct {
 	// Image is an optional picture for the follow-up card (ImageRef).
 	Image             string    `json:"image,omitempty"`
 	JobID             string    `json:"job_id,omitempty"`
+	Reminder          bool      `json:"reminder,omitempty"`
 	GoalID            string    `json:"goal_id,omitempty"`
 	ConversationID    string    `json:"conversation_id,omitempty"`
 	RevisionID        string    `json:"revision_id,omitempty"`
@@ -248,7 +249,7 @@ func (s Store) RateForConversation(conversationID, entryID, rating string, versi
 	return s.rate(entryID, rating, conversationID, &version, now)
 }
 
-func (e Entry) CanRate() bool { return e.Kind == "job" && e.Status == "completed" }
+func (e Entry) CanRate() bool { return e.Kind == "job" && e.Status == "completed" && !e.Reminder }
 
 func (e Entry) NeedsAttention(now time.Time) bool {
 	return e.ResolvedAt.IsZero() && !e.SnoozedUntil.After(now) && (e.ReadAt.IsZero() || e.snoozeEndedSinceRead(now))

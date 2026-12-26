@@ -293,6 +293,31 @@ func TestOverviewKeepsAnActiveGoalReachableWithoutAPlan(t *testing.T) {
 	}
 }
 
+func TestAReminderShownInTheChatNeedsNoSecondCard(t *testing.T) {
+	root, now := t.TempDir(), time.Now()
+	mailbox, err := inbox.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reminder := inbox.Entry{Kind: "job", Reminder: true, Title: "Water the basil", Summary: "Water the basil.", Status: "completed", CreatedAt: now.Add(-time.Minute)}
+	waiting, err := mailbox.Add(reminder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reminder.DeliveredAt = now
+	shown, err := mailbox.Add(reminder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := ReadOverview(context.Background(), root, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if section := findSection(t, view, "needs"); !hasOverviewItem(section, "inbox", waiting.ID) || hasOverviewItem(section, "inbox", shown.ID) || waiting.CanRate() {
+		t.Fatalf("wrong reminders raised: %+v", section.Items)
+	}
+}
+
 func TestOverviewDropsUnreadResultsOfCancelledTasksOnly(t *testing.T) {
 	root, now := t.TempDir(), time.Now()
 	schedules, err := jobs.Open(root)

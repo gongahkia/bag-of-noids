@@ -33,7 +33,19 @@ async function settle(group, show, action) {
   finally { for (const node of buttons) node.disabled = false; }
 }
 
+// A reminder is only its words: nothing was checked, so there is nothing to
+// open or rate, and what repeats the title is left out.
+const words = text => String(text || '').toLowerCase().replace(/^remind(er:| me to|er to)/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function reminderCard(update) {
+  const text = visibleSummary(update.summary), article = turn(words(text) === words(update.title) ? '' : text, false, 'Reminder');
+  article.classList.add('update-card');
+  article.dataset.messageId = 'update:' + update.id;
+  article.prepend(element('small', 'Reminder', 'hint'), element('h3', update.title));
+  return article;
+}
+
 export function updateCard(update, { rate, openEvidence } = {}) {
+  if (update.reminder && update.status === 'completed') return reminderCard(update);
   const article = turn(visibleSummary(update.summary), false, 'Update');
   article.classList.add('update-card');
   article.dataset.messageId = 'update:' + update.id;

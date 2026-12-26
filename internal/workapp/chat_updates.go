@@ -17,6 +17,7 @@ type BridgeChatUpdate struct {
 	Summary       string    `json:"summary"`
 	Status        string    `json:"status"`
 	JobID         string    `json:"job_id,omitempty"`
+	Reminder      bool      `json:"reminder,omitempty"`
 	GoalID        string    `json:"goal_id,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
 	Delivered     bool      `json:"delivered"`
@@ -108,7 +109,7 @@ func (m Model) bridgeChatUpdates() []BridgeChatUpdate {
 		e := m.chatUpdates[i]
 		// Only completed results accept alert-quality feedback. A failed check
 		// cannot establish whether a material change happened.
-		result = append(result, BridgeChatUpdate{CanRate: e.CanRate(), Rating: e.Rating, RatingVersion: e.RatingVersion, ID: e.ID, Title: e.Title, Summary: e.Summary, NextStep: e.NextStep, Evidence: append([]string(nil), e.Evidence...), Status: e.Status, JobID: e.JobID, GoalID: e.GoalID, CreatedAt: e.CreatedAt, Delivered: !e.DeliveredAt.IsZero(), Read: !e.ReadAt.IsZero(), Resolved: !e.ResolvedAt.IsZero(), Version: e.ResolutionVersion})
+		result = append(result, BridgeChatUpdate{CanRate: e.CanRate(), Rating: e.Rating, RatingVersion: e.RatingVersion, ID: e.ID, Title: e.Title, Summary: e.Summary, NextStep: e.NextStep, Evidence: append([]string(nil), e.Evidence...), Status: e.Status, JobID: e.JobID, Reminder: e.Reminder, GoalID: e.GoalID, CreatedAt: e.CreatedAt, Delivered: !e.DeliveredAt.IsZero(), Read: !e.ReadAt.IsZero(), Resolved: !e.ResolvedAt.IsZero(), Version: e.ResolutionVersion})
 	}
 	return result
 }

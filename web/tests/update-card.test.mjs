@@ -23,6 +23,14 @@ const { updateCard, quietCard, visibleSummary } = await import("data:text/javasc
 const buttons = node => [...node.querySelectorAll('button')].filter(button => !button.closest('.response-copy') && button.textContent);
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
+test('a reminder is only its words, once', () => {
+  const reminder = { id: 'r1', job_id: 'job-1', reminder: true, status: 'completed', title: 'Water the basil', summary: 'Reminder: Water the basil.' };
+  const card = updateCard(reminder, { rate() {}, openEvidence() {} });
+  assert.equal(buttons(card).length, 0);
+  assert.equal(card.textContent.match(/Water the basil/g).length, 1);
+  assert.match(updateCard({ ...reminder, summary: 'Water the basil, but not the mint.' }).textContent, /not the mint/);
+});
+
 test('an alert shows what changed, the next step, evidence and inline feedback', async () => {
   const update = { id: 'update-1', job_id: 'job-chat-1', title: 'Harbor grant deadline watch', status: 'completed', can_rate: true, rating: '', rating_version: 3, version: 1,
     summary: 'Portal maintenance from 12:00 SGT on 21 Dec makes noon the effective cutoff [evidence: local-abc-1, local-def-2].', next_step: 'Submit before 12:00 SGT on 21 Dec.' };

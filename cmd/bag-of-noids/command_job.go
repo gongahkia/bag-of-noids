@@ -1355,7 +1355,7 @@ func recordJobInbox(stateDir string, definition jobs.Definition, attempt jobs.At
 	if definition.AttentionDigest {
 		kind = "attention_digest"
 	}
-	entry := inbox.Entry{ID: inbox.JobUpdateID(definition.ID, attempt.ID), Kind: kind, Title: definition.Name, Summary: boundedJobError(summary), JobID: definition.ID, GoalID: definition.GoalID, OriginConversationID: definition.OriginConversationID, AttemptID: attempt.ID, ConversationID: attempt.Conversation, RevisionID: attempt.Revision, Status: attempt.Status, Urgent: attempt.Urgent || attempt.Status != "completed"}
+	entry := inbox.Entry{Reminder: definition.Reminder, ID: inbox.JobUpdateID(definition.ID, attempt.ID), Kind: kind, Title: definition.Name, Summary: boundedJobError(summary), JobID: definition.ID, GoalID: definition.GoalID, OriginConversationID: definition.OriginConversationID, AttemptID: attempt.ID, ConversationID: attempt.Conversation, RevisionID: attempt.Revision, Status: attempt.Status, Urgent: attempt.Urgent || attempt.Status != "completed"}
 	if attempt.Status == "completed" {
 		entry.Image = inbox.ImageRef(attempt.Image)
 	}
