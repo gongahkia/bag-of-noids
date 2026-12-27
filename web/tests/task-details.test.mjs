@@ -62,3 +62,9 @@ test('ordinary history is inspectable but never becomes a task reply without a l
   assert.deepEqual(value.history.map(message => message.text), ['Earlier request', 'Earlier result']);
   assert.equal(value.history[1].run, 'run-old');
 });
+
+test('a file made again is listed once, as its newest version', () => {
+  const made = (RunID, ...names) => ({ bundle: { RunID, Artifacts: names.map(Path => ({ Path, Valid: true })) } });
+  const { details } = fixture({ conversation_id: 'chat', messages: [made('first', 'a.md', 'b.md'), made('second', 'a.md')] });
+  assert.deepEqual(details.inspect('chat').artifacts, [{ name: 'a.md', run: 'second' }, { name: 'b.md', run: 'first' }]);
+});

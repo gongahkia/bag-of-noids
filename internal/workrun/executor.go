@@ -1547,11 +1547,6 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 	}
 	outcome.Result = result
 	outcome.Recovery = classifyRequestRecovery(runErr, readOnlyAttempt && !boundary.staged)
-	if outcome.Recovery != nil {
-		if diagnostics := trace.WorkDiagnostics().Summary(); diagnostics != "" {
-			outcome.Recovery.Summary += " " + diagnostics
-		}
-	}
 	if needs := accessNeeds.snapshot(); len(needs) > 0 {
 		if runErr == nil {
 			runErr = errTaskAccess
