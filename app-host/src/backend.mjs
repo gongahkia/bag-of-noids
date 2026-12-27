@@ -24,7 +24,7 @@ export class Backend extends EventEmitter {
     this.#child.stdout.setEncoding("utf8");
     this.#child.stdout.on("data", (chunk) => this.#consume(chunk));
     this.#child.stderr.on("data", (chunk) => {
-      this.#diagnostics = (this.#diagnostics + chunk.toString()).slice(-4000);
+      this.#diagnostics = (this.#diagnostics + chunk.toString()).replace(/^log: .*\n/gm, "").slice(-4000); // "log: " lines are for the log only
       log?.write(stamp(chunk.toString()).replace(/Z /g, `Z [${pid}] `));
     });
     this.#child.stdin.on("error", () => {});

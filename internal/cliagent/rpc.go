@@ -10,6 +10,7 @@ import (
 	"io"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -31,6 +32,8 @@ type rpcWire struct {
 	events  chan json.RawMessage
 	writes  chan rpcWrite
 	maxLine int
+	pid     int          // of a Codex App Server, for watchCodex
+	heard   atomic.Int64 // when it last said something
 }
 type rpcReply struct {
 	data json.RawMessage
@@ -195,6 +198,7 @@ func (w *rpcWire) readLoop() {
 	total := 0
 	for scan.Scan() {
 		line := bytes.TrimSpace(scan.Bytes())
+		w.heard.Store(time.Now().UnixNano())
 		if len(line) == 0 {
 			continue
 		}

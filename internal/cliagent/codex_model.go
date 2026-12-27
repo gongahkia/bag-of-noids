@@ -194,14 +194,30 @@ When you need approval, make the Noids tool call so the host can open its review
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(m.Config.TimeoutSeconds)*time.Second)
 	defer cancel()
 	started := time.Now()
-	proc, fresh, err := m.acquire(ctx, len(dynamic) > 0)
-	if err != nil {
+	var proc *codexProcess
+	var ref codexTurnRef
+	turn, err := onceMoreIfStalled(func() (agent.Turn, error) {
+		var fresh bool
+		var err error
+		if proc, fresh, err = m.acquire(ctx, len(dynamic) > 0); err != nil {
+			return agent.Turn{}, err
+		}
+		watched, stop := watchCodex(ctx, proc.wire)
+		defer stop()
+		var turn agent.Turn
+		if turn, ref, err = m.turn(watched, proc.wire, fresh, proc.threads, system, input, history, schema, dynamic); err != nil {
+			proc.close()
+			if errors.Is(context.Cause(watched), errCodexStalled) {
+				err = errCodexStalled
+			}
+		}
+		return turn, err
+	})
+	logCodex("turn model=%s took=%s tools=%d ok=%t", m.Config.Model, time.Since(started).Round(100*time.Millisecond), len(turn.ToolCalls), err == nil)
+	if err != nil && proc == nil { // it never started
 		return agent.Turn{}, err
 	}
-	turn, ref, err := m.turn(ctx, proc.wire, fresh, proc.threads, system, input, history, schema, dynamic)
-	if err != nil {
-		proc.close()
-	} else {
+	if err == nil {
 		proc.threads[ref.thread] = true
 		if len(turn.ToolCalls) > 0 {
 			proc.stale = append(proc.stale, ref)
@@ -402,6 +418,7 @@ func (m CodexModel) openArgs(ctx context.Context, codeMode bool, args []string, 
 		return nil, nil, err
 	}
 	wire := newProtocolWireLimit(out, in, false, false, maxLine)
+	wire.pid = cmd.Process.Pid
 	return wire, func() {
 		wire.Close()
 		stop()
@@ -577,8 +594,11 @@ func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn st
 					CallID           string `json:"callId"`
 					Tool, Namespace  string
 					Arguments        json.RawMessage
-					Item             struct{ Type, Text string }
-					Turn             struct {
+					Item             struct {
+						Type, Text string
+						DurationMs int64
+					}
+					Turn struct {
 						ID, Status string
 						Error      struct {
 							Info json.RawMessage `json:"codexErrorInfo"`
@@ -628,7 +648,11 @@ func readCodexModelTurnAfter(ctx context.Context, wire *rpcWire, thread, turn st
 			switch event.Method {
 			case "item/started", "item/completed":
 				switch p.Item.Type {
-				case "userMessage", "reasoning", "plan", "contextCompaction", "sleep": // sleep only waits
+				case "sleep": // it only waits, and says for how long
+					if event.Method == "item/started" {
+						wire.heard.Store(time.Now().Add(min(time.Duration(p.Item.DurationMs)*time.Millisecond, 10*time.Minute)).UnixNano())
+					}
+				case "userMessage", "reasoning", "plan", "contextCompaction":
 				case "dynamicToolCall":
 					if len(allowed) == 0 {
 						return fail(unsupportedCodexItem(p.Item.Type))

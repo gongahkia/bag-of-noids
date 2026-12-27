@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -69,4 +69,15 @@ test('recovery waits for its exact typed result and preserves receipt frame vali
     await assert.rejects(backend.recovery({ type: 'receipt', receipt: { ...receipt, action: 'resend' } }), /Invalid receipt/);
     await assert.rejects(backend.recovery({ type: 'arbitrary' }), /Unsupported/);
   } finally { await backend.stop(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test("log lines reach the log but not the reason a chat stopped", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "bag-of-noids-log-")), executable = join(directory, "fixture.cjs");
+  await writeFile(executable, "process.stderr.write('log: codex turn ok=true\\nthe real reason\\n'); process.exitCode = 2;");
+  try {
+    const backend = new Backend(process.execPath, directory, process.env, [executable], { logDir: directory });
+    const [failure] = await once(backend, "closed");
+    assert.equal(failure, "the real reason");
+    const log = await readFile(join(directory, "chat.log"), "utf8"); assert.match(log, /log: codex turn ok=true/); assert.match(log, /the real reason/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
