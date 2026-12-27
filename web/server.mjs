@@ -7,6 +7,7 @@ import { appendFile, readFile, stat } from "node:fs/promises";
 import { statSync, watch } from "node:fs";
 import { dirname, join, isAbsolute, resolve, basename } from 'node:path';
 import { createServer } from "node:http";
+import { homedir } from 'node:os';
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { attachmentPreview } from "./attachment-preview.mjs";
@@ -885,6 +886,8 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         corrections.cancel(body.correction); broadcast(); return draft();
       case 'folder-picker':
         host.mutable();
+        // A form's Choose button (fields.mjs) starts in the home folder.
+        if (body.home === true) return picker.choose(homedir(), body.kind === 'file');
         if (typeof body.path !== 'string' || !isAbsolute(body.path) || Buffer.byteLength(body.path) > 8192 || /[\x00-\x1f\x7f]/.test(body.path)) throw new RequestError(400, 'Choose an absolute folder path.');
         return picker.choose(body.path);
       case 'workspace-select': {

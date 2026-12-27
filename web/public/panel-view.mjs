@@ -174,7 +174,7 @@ export function panelNodes(panel, deps) {
       nodes.push(option);
       continue;
     }
-    const control = panelField(item.input, item.label);
+    const control = panelField(item.input, item.label, deps.choose);
     if (!item.input.read_only) fields.set(row, control);
     nodes.push(control.element);
   }

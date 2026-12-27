@@ -1,7 +1,9 @@
 import { brandIcon, setBrandIcon } from './brands.mjs';
 import { element } from './text.mjs';
 
-export function panelField(field, name) {
+// choose(kind) opens this computer's own window for a file or folder and gives its
+// path, or nothing if the person closes it; a phone has none.
+export function panelField(field, name, choose) {
   const structured = ['multi', 'budget', 'mappings'].includes(field.kind);
   const root = element(structured ? 'fieldset' : 'label', structured ? undefined : name, 'panel-field');
   if (structured) root.append(element('legend', name));
@@ -65,6 +67,16 @@ export function panelField(field, name) {
       const mark = brandIcon(current(), 'link'), group = element('div', undefined, 'brand-select');
       control.addEventListener('change', () => setBrandIcon(mark, current(), 'link'));
       group.append(mark, control); root.append(group);
+    } else if (choose && !field.read_only && ['file', 'directory'].includes(field.kind)) {
+      const group = element('div', undefined, 'choose-path'), button = element('button', field.kind === 'file' ? 'Choose file…' : 'Choose folder…', 'outline-button'), issue = element('small', '', 'issue');
+      button.type = 'button'; issue.hidden = true; issue.setAttribute('role', 'alert');
+      button.addEventListener('click', async () => {
+        button.disabled = true; issue.hidden = true;
+        try { const path = await choose(field.kind); if (path) { control.value = path; control.dispatchEvent(new Event('input', { bubbles: true })); control.scrollLeft = control.scrollWidth; } }
+        catch (error) { issue.textContent = error.message; issue.hidden = false; }
+        finally { button.disabled = false; }
+      });
+      group.append(control, button); root.append(group, issue);
     } else root.append(control);
     read = () => field.kind === 'datetime' && control.value ? new Date(control.value).toISOString() : control.value;
   }

@@ -1317,6 +1317,7 @@ function renderPanel(panel) {
   fromRow = false;
   panelMode = true;
   const { nodes, title, act } = panelNodes(panel, { context: snapshot.context, external: snapshot.state.external, frame, call, execute, navigate, sharing, words, compose,
+    choose: onPhone ? undefined : async kind => (await call({ op: 'folder-picker', context: snapshot.context, home: true, kind })).path,
     copies: copiesAvailable && { open: path => void execute(() => changeCopy('open', path)) } });
   const typed = words.keep(); showDetail(title, ...nodes); words.restore(); typed();
   if (panel.brand) $("detail-title").prepend(brandIcon(panel.brand, "link"));
