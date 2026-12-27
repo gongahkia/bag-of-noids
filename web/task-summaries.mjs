@@ -1,3 +1,4 @@
+import { plainAsk } from './public/ask.mjs';
 import brands from "../internal/branding/catalog.json" with { type: "json" };
 
 // Read only the public projections of already-owned sessions. Inspection never
@@ -36,7 +37,7 @@ export function taskSummaries(host) {
       open: !owner.closed, current: owner === host.backend, state: status, active: !owner.closed && (active || waiting),
       canOpen: owner === host.backend || host.sessions.canOpen(state.conversation_id),
       parent: state.dialogue_task?.parent_id && (state.dialogue_task.parent_id === host.backend?.state?.conversation_id || host.sessions.canOpen(state.dialogue_task.parent_id)) ? state.dialogue_task.parent_id : undefined,
-      summary: !active && !waiting && !state.queued ? String(state.dialogue_task?.summary || retained?.text || '').slice(0, 700) : '',
+      summary: !active && !waiting && !state.queued ? plainAsk(state.dialogue_task?.summary || retained?.text).slice(0, 700) : '',
       error: status === 'failed' && trace === retained?.activity ? String(retained.text || '').slice(0, 700) : undefined,
       started_at: trace?.started_at, finished_at: trace?.finished_at,
       steps: publicSteps(trace?.entries),

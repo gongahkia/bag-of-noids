@@ -44,7 +44,7 @@ func systemPrompt(request Request, compact bool) string {
 	}
 	parts = append(parts, `When asked for an identifier from a source, quote each supporting source's own public value beside its fact, including applicable amendments. If absent, say so. Protect private identifiers. Reserve Noids evidence IDs for citations in link targets and tool fields. Check which earlier facts still apply before calculating consequences.`)
 	if request.ForegroundApp {
-		parts = append(parts, chatGuidance(request.Features))
+		parts = append(parts, chatGuidance(request.Features), askGuidance)
 		if style := request.Features.Text("reply-style", "style"); style != "" {
 			parts = append(parts, "When you answer in the chat (not in a file you make), "+style)
 		}

@@ -1,3 +1,4 @@
+import { plainAsk } from './ask.mjs';
 export function selectVoiceReply(value, submission) {
   if (submission.controlReply) return submission.controlReply;
   const turn = value.dialogue?.find(item => item.id === submission.dialogueId);
@@ -26,5 +27,5 @@ export function selectVoiceReply(value, submission) {
 }
 
 export function voiceText(text) {
-  return text.replace(/```[\s\S]*?```/g, ' Code is shown in the chat. ').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^[#>\s*-]+/gm, '').replace(/[`*_]/g, '').trim();
+  return plainAsk(text).replace(/```[\s\S]*?```/g, ' Code is shown in the chat. ').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^[#>\s*-]+/gm, '').replace(/[`*_]/g, '').trim();
 }

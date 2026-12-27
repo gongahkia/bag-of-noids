@@ -1,3 +1,4 @@
+import { plainAsk } from './public/ask.mjs';
 import { createHash } from 'node:crypto';
 import { marked } from 'marked';
 import { validResponseQuote } from '../app-host/src/response-reference.mjs';
@@ -45,7 +46,7 @@ export function selectedResponse(state, id, digest) {
   return response;
 }
 export function quoteResponse(response, selected) {
-  const plain = decode(plainTokens(marked.lexer(response.text))).trim() || response.text;
+  const plain = decode(plainTokens(marked.lexer(plainAsk(response.text)))).trim() || response.text;
   const text = selected === undefined ? Array.from(plain.trim()).slice(0,1200).join('') : selected;
   const quote = { id: response.id, digest: response.digest, text, ...(response.role === 'user' ? { role: 'user' } : {}) };
   if (!validResponseQuote(quote) || !normalize(text) || ![plain,response.text].some(value => normalize(value).includes(normalize(text)))) throw new Error('Choose a shorter text selection within one response.');

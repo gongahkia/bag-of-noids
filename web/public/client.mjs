@@ -33,6 +33,7 @@ import { queuePanel } from './queue-panel.mjs';
 import { introduction } from './introduction.mjs';
 import { changedFiles, lastExchange, transcriptItems } from './transcript.mjs';
 import { updateCard, quietCard } from './update-card.mjs';
+import { drawQuestions } from './choices.mjs';
 import { followupCard, askText, followupCorrection } from './followup-card.mjs';
 import { merge3, changed } from './draft-merge.mjs';
 import { noidAvatar } from './noid-avatar.mjs';
@@ -682,7 +683,7 @@ $("composer").addEventListener("submit", event => {
     if (control) void execute(() => call({ op: 'stop', context, id: control }));
   } else void execute(submitMessage);
 });
-async function submitMessage() {
+async function submitMessage({ answer = false } = {}) {
     if (queueing()) return queueMessage();
     if (!draft || draft.context !== snapshot.context) return;
     const review = snapshot.state?.approval;
@@ -705,7 +706,7 @@ async function submitMessage() {
     const next = pending || { id: crypto.randomUUID(), context: draft.context, text: input.value, files: draft.uploads.map(file => file.id), ...(!draft.correction ? { preferSteering: true } : {}), ...(draft.correction ? { correction: draft.correction.id } : {}), ...(draft.reply_to_task_id?{reply_to_task_id:draft.reply_to_task_id}:{}), ...(draft.response_quote ? {response_quote:draft.response_quote} : {}) };
     if (!next.text.trim() && !next.files.length) return;
     const state = snapshot.state;
-    const control = !pending && state?.conversation_id && !state.running && !state.working && !state.approval &&
+    const control = !pending && !answer && state?.conversation_id && !state.running && !state.working && !state.approval &&
       !next.files.length && !draft.correction && !draft.response_quote && !draft.reply_to_task_id && !draft.reply_to_update_id && chatControl(next.text);
     if (control) {
       delete next.preferSteering;
@@ -741,6 +742,25 @@ async function submitMessage() {
       }
       throw error;
     }
+}
+
+// A tapped answer is sent as a message of its own. A draft already in the box is
+// never sent with it: the answer joins the draft instead.
+const sentAnswers = new Map();
+async function answerQuestion(text, node) {
+  const context = snapshot.context, task = node.dataset.taskChat; let went = false;
+  if (input.disabled) return false;
+  if (task) await replyToTask(task, context);
+  await execute(async () => {
+    if (pending) throw Error('Wait for your last message to be confirmed.');
+    if (context !== snapshot.context || !draft || task && draft.reply_to_task_id !== task) return;
+    const empty = !input.value.trim() && !draft.uploads.length && !draft.response_quote && !draft.correction;
+    input.setRangeText((input.value.trim() ? '\n\n' : '') + text, input.value.length, input.value.length, 'end');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!empty) { input.focus(); return; }
+    await submitMessage({ answer: true }); went = true;
+  });
+  return went;
 }
 
 async function applyChatControl(control, context) {
@@ -1593,6 +1613,7 @@ function renderTranscript(state) {
           open: () => void execute(() => openTaskConversation(value.task_chat)) }));
         if (value.task_result || peer?.summary) { const result = element('div', undefined, 'response-content'); result.append(prose(value.task_result || peer.summary)); filePreviews.decorate(result, peer?.run_id); card.append(result); }
         // The task's answer takes Reply and React, as a direct reply would.
+        card.dataset.taskChat = value.task_chat;
         card.dataset.messageId = 'dialogue:' + value.id + ':response'; decorate(card);
         nodes.push(card);
       }
@@ -1654,6 +1675,7 @@ function renderTranscript(state) {
       response = value.role === "Bag of Noids" && value.text ? article : undefined;
     }
   }
+  drawQuestions(nodes, { sent: sentAnswers, send: answerQuestion, type: () => input.focus() });
   for (const node of nodes) filePreviews.decorate(node, node.dataset.fileRun);
   // Redrawing replaces every message, so keep keyboard focus on the same
   // control of the same message when it still exists.

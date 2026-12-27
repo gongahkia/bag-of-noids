@@ -1325,6 +1325,20 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .info-card-more { justify-self: start; padding: 0; font-size: .82rem; }
 .info-card-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 
+/* A question with answers to tap (choices.mjs). */
+.info-card[data-kind=question] { margin: .6rem 0; max-width: 34rem; }
+.ask > .response-content, .ask > p { margin: .4rem 0; }
+.ask-answers { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.ask-answers .ask-answer { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .25rem .85rem .25rem .4rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--paper); color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; transition: border-color 140ms, background 140ms; }
+.ask-answer > .noid-icon { flex: none; width: 1.75rem; height: 1.75rem; }
+.ask-answers .ask-answer[aria-pressed=true] { border-color: var(--noid); background: color-mix(in srgb, var(--noid) 12%, var(--paper)); }
+.ask-answer:disabled { cursor: default; }
+.ask-answer:disabled[aria-pressed=false] { opacity: .55; }
+.ask-answer:disabled[aria-pressed=true] { opacity: 1; }
+@media (hover: hover) { .ask-answers .ask-answer:not(:disabled):hover { border-color: var(--noid); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .ask-answer:not(:disabled):hover > .noid-icon { animation: noid-hop 420ms cubic-bezier(.3,0,.3,1); } }
+@media (max-width: 34rem) { .ask-answers { flex-direction: column; } .info-card[data-kind=question] :is(.ask-answers, .info-card-actions) { margin-left: -3.35rem; } .ask-answers .ask-answer { min-height: 2.9rem; } .info-card[data-kind=question] .info-card-actions button { min-height: 2.75rem; } }
+
 /* Follow-ups Bag of Noids raises in the main chat (followup-card.mjs). */
 #followups:empty { display: none; }
 .followup-card .followup-lead { margin: 0 0 .4rem; }

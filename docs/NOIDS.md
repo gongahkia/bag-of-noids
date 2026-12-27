@@ -46,6 +46,7 @@ stand for nothing in particular, and 33 things.
 | A task without a noid | One of the nine plain shapes, worked out from its id |
 | A settings page, or a kind of row on one | Its own drawing (`web/public/page-noids.mjs`), the same wherever that page is named: the menu, Settings, the page's title. Asleep on an empty page, worried where something is deleted |
 | An approval | What the step is about, from a set of its own that repeats none of the others (`web/public/card-noids.mjs`) |
+| A question to tap | A question mark, with a small noid dozing beside each answer until it is picked (`web/public/choices.mjs`) |
 
 For a noid someone makes, the model is given its name and purpose, the listed
 drawings and what the other noids have. It names a listed one or draws a new

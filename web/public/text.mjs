@@ -1,3 +1,4 @@
+import { plainAsk } from './ask.mjs';
 import { marked, DOMPurify, highlight } from "/vendor/render-deps.mjs";
 import { icon } from './icons.mjs';
 import { shineOver } from './copy-shine.mjs';
@@ -282,6 +283,11 @@ renderer.code = function(token) {
   });
 };
 
+// A question before it is made into a card, and wherever it can't be one: its words.
+function askText(source) {
+  const node = element('div', undefined, 'ask'); node.dataset.source = source;
+  node.append(prose(plainAsk('```ask\n' + source + '\n```'), { previews: false })); return node;
+}
 export function prose(text, { previews = true } = {}) {
   const result = DOMPurify.sanitize(marked.parse(String(text ?? ""), { renderer, breaks: true }), {
     USE_PROFILES: { html: true }, RETURN_DOM_FRAGMENT: true,
@@ -339,7 +345,7 @@ export function prose(text, { previews = true } = {}) {
     const language = code.className.match(/^language-([\w+-]+)$/)?.[1] || "";
     const rich = previews && ["html", "svg", "mermaid"].includes(language);
     const block = rich ? richBlock(code, language) :
-      language === 'canvas' ? retainedCanvas(code.textContent) : codeBlock(code.textContent, language);
+      language === 'ask' ? askText(code.textContent) : language === 'canvas' ? retainedCanvas(code.textContent) : codeBlock(code.textContent, language);
     code.parentElement.replaceWith(block);
   }
   for (const table of result.querySelectorAll("table")) resizableTable(table);
@@ -371,6 +377,6 @@ export function turn(text, user, name, options) {
   if (text) {
     const content=element("div",undefined,"response-content");content.append(prose(text,options));article.append(content);
   }
-  if (text && !user) article.append(responseCopy(() => text));
+  if (text && !user) article.append(responseCopy(() => plainAsk(text)));
   return article;
 }

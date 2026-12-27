@@ -1,3 +1,4 @@
+import { plainAsk } from './ask.mjs';
 import { element, prose, responseCopy } from './text.mjs';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -28,7 +29,7 @@ export class StreamingReveal {
 
 export function streamingResponse() {
   const root = element('article', undefined, 'turn live-response'); root.setAttribute('aria-label', 'Live response');
-  const body = element('div'), copy = responseCopy(() => source); root.append(body, copy);
+  const body = element('div'), copy = responseCopy(() => plainAsk(source)); root.append(body, copy);
   const cursor = new StreamingReveal(); let source = '', identity = '', timer, prefix = '', tail, visible = false;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   function cancel() { clearTimeout(timer); timer = undefined; }

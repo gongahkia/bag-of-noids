@@ -1,3 +1,5 @@
+import { hasAsk } from './ask.mjs';
+
 export function transcriptItems(messages, talks, updates, quiet = []) {
   const time = value => Math.max(0, Date.parse(value) || 0);
   let lastMessageTime = 0;
@@ -28,7 +30,7 @@ export function lastExchange(state, most = 6) {
     if (answer) turns.push({ role: 'assistant', text: answer, key: value.id });
   }
   const last = turns.at(-1), busy = state?.running || state?.working || state?.approval || state?.needsApproval;
-  return { key: !busy && last?.role === 'assistant' && turns.length > 1 ? last.key : '', turns: turns.slice(-most).map(({ role, text }) => ({ role, text: text.length > 4000 ? text.slice(0, 2000) + ' … ' + text.slice(-2000) : text })) };
+  return { key: !busy && last?.role === 'assistant' && turns.length > 1 && !hasAsk(last.text) ? last.key : '', turns: turns.slice(-most).map(({ role, text }) => ({ role, text: text.length > 4000 ? text.slice(0, 2000) + ' … ' + text.slice(-2000) : text })) };
 }
 
 // The files an answer made or changed. A follow-up starts from the earlier files,
