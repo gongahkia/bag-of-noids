@@ -949,10 +949,10 @@ test('task details require explicit receipt confirmation and retain uncertainty 
   } });
   document.body.replaceChildren(pane.element); await pane.load();
   const byText = text => [...pane.element.querySelectorAll('button')].find(node => node.textContent === text);
-  byText('Check Sent · read-only').click(); assert.equal(requests.length, 1); assert.match(pane.element.textContent, /never sends or resends/);
-  byText('Check Sent').click(); await new Promise(resolve => setTimeout(resolve, 0));
+  byText('Check Sent mail').click(); assert.equal(requests.length, 1); assert.match(pane.element.textContent, /never sends anything/);
+  byText('Look now').click(); await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(requests.at(-1), { op: 'task-control', selection: 'exact', action: 'check_sent' });
-  assert.match(pane.element.textContent, /No action was replayed/); assert.equal(byText('Check Sent'), undefined);
+  assert.match(pane.element.textContent, /Nothing was sent or done again/); assert.equal(byText('Look now'), undefined);
 });
 
 test('reading positions survive updates, chat switches, and reloads without pulling a reader to the end', () => {
@@ -1003,13 +1003,13 @@ test('recovery access stays disabled until an exact review and preparation requi
   } });
   document.body.replaceChildren(pane.element); await pane.load();
   const byText = text => [...pane.element.querySelectorAll('button')].find(node => node.textContent === text);
-  assert.equal(byText('Prepare recovery plan').disabled, true);
-  byText('Review configured account access').click(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(byText('Prepare recovery plan').disabled, false);
-  byText('Prepare recovery plan').click(); assert.equal(requests.length, 2); assert.match(pane.element.textContent, /may consume model usage/);
-  byText('Confirm preparation').click(); await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(byText('Try again').disabled, true);
+  byText('Choose account').click(); await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(byText('Try again').disabled, false);
+  byText('Try again').click(); assert.equal(requests.length, 2); assert.match(pane.element.textContent, /uses some of your usage/);
+  byText('Make a plan').click(); await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(requests.at(-1), { op: 'task-control', selection: 'original', action: 'prepare_access', connections: ['account-a'] });
-  assert.match(pane.element.textContent, /Nothing has been approved or repeated/);
+  assert.match(pane.element.textContent, /Nothing has been approved or done again/);
 });
 
 test('workspace opens the native folder window and activity badges update without replacing focused chat rows', async () => {
@@ -1538,7 +1538,7 @@ test('task inspection shows retained results and live activity with an explicit 
   assert.equal(view.element.querySelector('.activity-group').dataset.state, 'running');
   assert.deepEqual(decorated, ['run-a', 'run-a']);
   assert.deepEqual(opened, []);
-  [...view.element.querySelectorAll('button')].find(node => node.textContent === 'Reply in Noids').click();
+  [...view.element.querySelectorAll('button')].find(node => node.textContent === 'Reply').click();
   assert.deepEqual(replies, ['task-a']); assert.deepEqual(opened, []);
 });
 

@@ -1556,7 +1556,7 @@ func (e Executor) Execute(ctx context.Context, request Request) (finalOutcome Ou
 		if runErr == nil {
 			runErr = errTaskAccess
 		}
-		outcome.Recovery = &worksession.RequestRecovery{Kind: "source_access", Needs: needs, Summary: "This task needs connection setup or access repair.", Repair: "Open task recovery, repair the required account or permission, then review its exact sources and prepare a fresh plan.", RetrySafe: readOnlyAttempt && !boundary.staged}
+		outcome.Recovery = &worksession.RequestRecovery{Kind: "source_access", Needs: needs, Summary: "This needs an account that isn't connected or allowed yet.", Repair: "Open Task details, choose the account, then look over the new plan.", RetrySafe: readOnlyAttempt && !boundary.staged}
 	}
 	outcome.Events = append([]agent.Event(nil), events...)
 

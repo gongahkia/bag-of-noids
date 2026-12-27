@@ -72,9 +72,9 @@ func missingSourcePreparation(stateDir, source, conversation, prompt string, opt
 			scope.ScopeDigest, scope.ProcessingDigest = original.ScopeDigest, original.ProcessingDigest
 		}
 	}
-	recovery := &worksession.RequestRecovery{Preparation: &boundary, Kind: "source_access", ScopeDigest: scope.ScopeDigest, ProcessingDigest: scope.ProcessingDigest, RetrySafe: true, Summary: "This attempt was rejected before Work execution because a selected source is no longer configured.", Repair: "Repair the original source or explicitly choose a replacement account. Review the exact scope and a fresh plan before starting the retained task."}
+	recovery := &worksession.RequestRecovery{Preparation: &boundary, Kind: "source_access", ScopeDigest: scope.ScopeDigest, ProcessingDigest: scope.ProcessingDigest, RetrySafe: true, Summary: "This didn't start because an account it needs is no longer connected.", Repair: "Connect it again or choose another account, then look over the new plan."}
 	if planning {
-		recovery.Summary = "This task needs source setup before its first plan proposal. No planning model call or Work execution was started."
+		recovery.Summary = "This needs an account connected before it can plan. Nothing has started."
 	}
 	for _, id := range missing {
 		recovery.Needs = append(recovery.Needs, worksession.TaskAccessNeed{ConnectorID: id, Kind: "unconfigured", Operation: "configure"})

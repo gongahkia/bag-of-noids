@@ -15,7 +15,7 @@ test('task inspection exposes only retained evidence, hides authority, and start
   const value = details.inspect('chat'); assert.equal(calls.length, 0); assert.equal(value.identity.find(item => item.name === 'original_turn').value, 'original');
   assert.equal(value.records.length, 1); assert.ok(value.receipts[0].selection); assert.ok(value.records[0].selection);
   assert.doesNotMatch(JSON.stringify(value), /secret token|credentials|private arguments/);
-  assert.throws(() => details.inspect('unowned'), /No replacement was started/);
+  assert.throws(() => details.inspect('unowned'), /Nothing was started in its place/);
 });
 
 test('receipt checks bind exact retained evidence and cannot replay a consumed or stale selection', async () => {
@@ -23,7 +23,7 @@ test('receipt checks bind exact retained evidence and cannot replay a consumed o
   let selection = details.inspect('chat').receipts[0].selection;
   assert.equal((await details.control({ selection, action: 'inspect' })).check.status, 'unconfirmed');
   assert.equal(calls[0].receipt.conversation_id, 'chat'); assert.equal(calls[0].receipt.manifest_sha256, 'c'.repeat(64));
-  await assert.rejects(details.control({ selection, action: 'resend' }), /unavailable/);
+  await assert.rejects(details.control({ selection, action: 'resend' }), /isn’t available/);
   await details.control({ selection, action: 'check_sent' });
   await assert.rejects(details.control({ selection, action: 'check_sent' }), /changed/);
   selection = details.inspect('chat').receipts[0].selection;
@@ -35,7 +35,7 @@ test('receipt checks bind exact retained evidence and cannot replay a consumed o
 test('conflicting snapshots, duplicate receipts, journal-only attempts, and other owners provide no external-check controls', () => {
   const a = bundle(), b = bundle(); b.Actions[0].Status = 'executed';
   const { details, host, owner } = fixture({ conversation_id: 'chat', messages: [{ bundle: a }], work_details: { latest_bundle: b }, action_recoveries: [{ id: 'journal', run_id: 'unsealed', receipt }] });
-  let result = details.inspect('chat'); assert.equal(result.receipts.length, 2); assert.ok(result.receipts.every(item => !item.selection)); assert.match(result.notices[0], /Conflicting/);
+  let result = details.inspect('chat'); assert.equal(result.receipts.length, 2); assert.ok(result.receipts.every(item => !item.selection)); assert.match(result.notices[0], /don’t agree/);
   delete owner.state.work_details; owner.state.messages[0].bundle.Actions.push({ ...receipt });
   assert.ok(details.inspect('chat').receipts.every(item => !item.selection));
   host.sessions.canOpen = () => true; host.backend = { state: { conversation_id: 'different' } };
@@ -47,9 +47,9 @@ test('recovery preparation requires a current original request and exact reviewe
   const { owner, details, calls } = fixture({ conversation_id: 'chat', request_recoveries: [recovery] });
   owner.recovery = async frame => { calls.push(frame); return frame.request_recovery.action === 'review_access' ? { access_review: { token: 'f'.repeat(64), connections: ['account-a'], ready: true, requirements: [] } } : { accepted: true }; };
   const selection = details.inspect('chat').records[0].selection;
-  await assert.rejects(details.control({ selection, action: 'prepare_access', connections: ['account-a'] }), /Review the exact/);
+  await assert.rejects(details.control({ selection, action: 'prepare_access', connections: ['account-a'] }), /Check the accounts first/);
   const reviewed = await details.control({ selection, action: 'review_access' }); assert.equal(reviewed.access.token, undefined);
-  await assert.rejects(details.control({ selection, action: 'prepare_access', connections: ['account-b'] }), /Review the exact/);
+  await assert.rejects(details.control({ selection, action: 'prepare_access', connections: ['account-b'] }), /Check the accounts first/);
   await details.control({ selection, action: 'prepare_access', connections: ['account-a'] });
   assert.equal(calls.at(-1).request_recovery.access_token, 'f'.repeat(64)); assert.equal(calls.at(-1).request_recovery.token, 'e'.repeat(64));
   await assert.rejects(details.control({ selection, action: 'prepare_access', connections: ['account-a'] }), /changed/);

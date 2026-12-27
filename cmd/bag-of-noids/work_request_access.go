@@ -92,19 +92,19 @@ func reviewRequestAccess(r worksession.Request, selected []string) (workapp.Requ
 			}
 			switch {
 			case !configured:
-				choice.Issue = "Enable this operation's provider permission in Connections, then review access again."
+				choice.Issue = "Allow this in Connections, then check again."
 			case d.Authentication != connector.AuthNone && credential == nil:
-				choice.Issue = "Sign in or add this account's token in Connections."
+				choice.Issue = "Sign in to this account in Connections."
 			case credential != nil && credential.Expired(time.Now()) && credential.Refresh == "":
-				choice.Issue = "Reconnect this expired account in Connections."
+				choice.Issue = "This sign-in ran out. Connect it again in Connections."
 			case generic && !usable:
-				choice.Issue = "No configured operation is available under this task's original mode and saved permissions. Review Connections and Permissions before continuing."
+				choice.Issue = "This account isn't allowed to do anything for this task. Check Connections and Permissions."
 			case generic:
 				// No synthetic configure permission grants execution authority.
 			case permission == connector.PermissionDeny:
-				choice.Issue = "This operation is denied by Bag of Noids' saved permissions. Review Permissions before continuing."
+				choice.Issue = "You've set this to never be allowed. Change it in Permissions first."
 			case options.Mode == "inspect" && action.RequiresFreshApproval(capability):
-				choice.Issue = "The original request is read-only. A separately reviewed action task is required."
+				choice.Issue = "This task can only read. Ask for the change in a new message."
 			}
 			row.Choices = append(row.Choices, choice)
 			if d.ID == id {
@@ -152,7 +152,7 @@ func reviewRequestAccess(r worksession.Request, selected []string) (workapp.Requ
 		return review, errors.New("the original processing or execution settings changed; inspect this task before reviewing account access")
 	}
 	review.Connections = ids
-	review.Summary = "Applies only to this retained task. Original inputs, work mode, model and remaining budget stay fixed. Readiness reflects local configuration; provider access is checked during execution. Selected accounts expose their currently permitted operations; each consequential action still requires exact review. Saved source selection for future messages and background checks is unchanged."
+	review.Summary = "This only affects this task. It still asks you before it sends or changes anything. The accounts are tried for the first time when it runs."
 	// Report the actual permitted operation surface, not just the requested one.
 	for _, d := range settings.Connectors {
 		if !slices.Contains(ids, d.ID) {
