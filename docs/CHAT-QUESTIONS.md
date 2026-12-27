@@ -14,7 +14,8 @@ same way and it survives a restart:
 
 - **Who decides:** the model, always. `askGuidance` (`internal/workrun/ask.go`) tells
   it how and when; nothing looks for questions in ordinary text. The short prompts for
-  models with little room leave it out, so those models don't ask this way.
+  models with little room get a shorter wording, and only when a quarter of the model's
+  input stays free (`offerAsk`), so the very smallest don't ask this way.
 - **A tap** sends the answer as an ordinary message. With a draft in the box, the
   answer is added to the draft instead of sending it. It never approves anything:
   approvals keep their own card.

@@ -30,12 +30,18 @@ Also not tried:
 - A question asked by a scheduled run, schedules repeating over several days,
   noids sharing a big job, and very large files.
 
-Known, not fixed:
+Fixed on 27 December 2026, with tests:
 
-- One first model call hung for over four minutes, then worked when run again.
-  The cause is unknown.
-- Restoring a backup means typing the file's location; there is no file chooser.
-- Models with little room (the short prompts) never offer questions to tap.
+- **A model call that hung for minutes.** Codex had lost its connection and said
+  nothing. On macOS, a Codex that is quiet for 45 seconds and connected to nothing
+  at two checks is stopped, and the turn runs once more on a new one
+  (`internal/cliagent/codex_stall.go`). Why Codex lost it is still unknown. Linux and
+  Windows keep the ten-minute limit. Each Codex turn now adds a `log: codex` line to
+  the chat log, which Save diagnostics includes.
+- **Choosing a backup file.** File and folder fields have a Choose button on the
+  laptop. "Folder for the restored copy" is filled in for you.
+- **Questions to tap on small models.** They get a shorter wording when a quarter of
+  their input stays free; the very smallest still go without.
 
 ## Ground rules (unchanged)
 
