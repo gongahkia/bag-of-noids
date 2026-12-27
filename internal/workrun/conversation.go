@@ -98,7 +98,7 @@ var errMixedPlainRoute = errors.New("the model mixed a routing marker with reply
 // ConversationTokens includes the actual routing system and serialized envelope.
 func ConversationTokens(profile agent.ContextPolicy, request ConversationRequest) int {
 	if request.UsesPlainReply() {
-		return profile.RequestTokens(plainConversationTurn(request))
+		return profile.RequestTokens(offerAsk(profile, plainConversationTurn(request), request.RoutingOverheadTokens))
 	}
 	turn, output := conversationTurn(profile, request)
 	turn.System = agent.StructuredSystem(turn.System, output)
@@ -126,7 +126,7 @@ func RouteConversation(ctx context.Context, backend agent.Model, request Convers
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if request.UsesPlainReply() {
-		turn := plainConversationTurn(request)
+		turn := offerAsk(agent.ContextFor(backend), plainConversationTurn(request), request.RoutingOverheadTokens)
 		repairing := false
 		decode := func(text string) (ConversationDecision, error) {
 			if repairing && strings.HasPrefix(strings.TrimSpace(text), "{") {
@@ -282,7 +282,7 @@ func decodePlainConversation(request ConversationRequest, text string) (Conversa
 func conversationTurn(profile agent.ContextPolicy, request ConversationRequest) (agent.TurnRequest, agent.OutputContract) {
 	plainLocal := request.LocalModel && !request.HasFiles && !request.PlanFirst && request.ReplyToTaskID == ""
 	if plainLocal && len(request.Tasks) == 0 {
-		return encodeConversation(compactSystem(request.Features)+request.addedGuidance(), request), request.withChoices(compactConversationOutput)
+		return offerAsk(profile, encodeConversation(compactSystem(request.Features)+request.addedGuidance(), request), request.RoutingOverheadTokens), request.withChoices(compactConversationOutput)
 	}
 	system, output := routingSystem(request.Features), conversationOutput
 	if !request.canReact() {
@@ -311,7 +311,11 @@ func conversationTurn(profile agent.ContextPolicy, request ConversationRequest) 
 			request.Tasks = bare.Tasks
 		}
 	}
-	return encodeConversation(system+request.addedGuidance(), request), request.withChoices(output)
+	turn := encodeConversation(system+request.addedGuidance(), request)
+	if system == compactTaskConversationSystem {
+		turn = offerAsk(profile, turn, request.RoutingOverheadTokens)
+	}
+	return turn, request.withChoices(output)
 }
 
 func (request ConversationRequest) addedGuidance() string {

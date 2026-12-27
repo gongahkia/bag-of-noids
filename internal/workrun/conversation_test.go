@@ -366,7 +366,7 @@ func TestFileRoutingCountsNativeOverheadWhenSelectingPrompt(t *testing.T) {
 	}
 	request.RoutingOverheadTokens = 600
 	turn, _ = conversationTurn(profile, request)
-	if turn.System != compactTaskConversationSystem || ConversationTokens(profile, request)+request.RoutingOverheadTokens > profile.InputLimit() {
+	if !strings.HasPrefix(turn.System, compactTaskConversationSystem) || ConversationTokens(profile, request)+request.RoutingOverheadTokens > profile.InputLimit() {
 		t.Fatal("router did not select a prompt that fits its actual overhead")
 	}
 }

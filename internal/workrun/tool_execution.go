@@ -210,6 +210,9 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 			// Shorten the guidance without changing tools or authority.
 			if guidanceOverBudget(request, policy, turn.System) {
 				turn.System = systemPrompt(request, true) + delegation + knowledge
+				if request.ForegroundApp {
+					turn = offerAsk(policy, turn, 0)
+				}
 			}
 			return turn.System, names
 		}
@@ -225,7 +228,10 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 			full.Tools = append(full.Tools, definition)
 		}
 		if len(full.Tools) == 0 || policy.RequestTokens(full) <= limit-limit/8 {
-			return system, nil
+			if request.ForegroundApp {
+				full = offerAsk(policy, full, 0)
+			}
+			return full.System, nil
 		}
 	}
 	if focused, names := scopedInspectionStartup(request, initial, definitions, policy, startupLimit, explicitCalculation); names != nil {
@@ -290,7 +296,10 @@ func workBootstrap(request Request, initial []agent.Message, surface []agent.Too
 			return focused, only
 		}
 	}
-	return system, names
+	if request.ForegroundApp {
+		turn = offerAsk(policy, turn, 0)
+	}
+	return turn.System, names
 }
 
 // focusedInspection reports whether a question carries nothing that needs the
