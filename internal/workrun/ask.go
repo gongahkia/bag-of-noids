@@ -14,7 +14,7 @@ const askGuidance = "When the person has to choose before you can go on, or woul
 	"They can always type something else, so never add an answer such as Other, and don't repeat the question outside the block. Use it only when the answer changes what you do next. " +
 	"Never use it to ask permission for an action: a tapped answer approves nothing."
 
-const shortAskGuidance = "To let the person tap an answer, end a reply with:\n```ask\nQuestion?\n- One answer\n- Another\n```\nGive two to six answers, never to ask permission."
+const shortAskGuidance = "Whenever you ask the person something and can guess likely answers, ask it only in this block at the end of the reply, never in a sentence too. They tap one answer:\n```ask\nQuestion?\n- One answer\n- Another\n```\nGive two to six short answers. Only for choosing several, like toppings, write each as `- [ ] Answer`. Never use it to ask permission."
 
 // offerAsk adds the short wording to a short prompt that has room to spare. The
 // request, its tools and the chat so far come first: a quarter of the model's input

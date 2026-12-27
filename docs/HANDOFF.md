@@ -42,6 +42,8 @@ Fixed on 27 December 2026, with tests:
   laptop. "Folder for the restored copy" is filled in for you.
 - **Questions to tap on small models.** They get a shorter wording when a quarter of
   their input stays free; the very smallest still go without.
+  A small Codex model (gpt-6-luna) given that prompt used it for 13 of 16 questions.
+  No model running on a laptop has been tried; none is installed here.
 
 ## Ground rules (unchanged)
 
