@@ -746,7 +746,15 @@ async function submitMessage({ answer = false } = {}) {
 
 // A tapped answer is sent as a message of its own. A draft already in the box is
 // never sent with it: the answer joins the draft instead.
-const sentAnswers = new Map();
+const sentAnswers = new Map(), openAnswers = new Map(), answerLooks = new Map();
+// The noids drawn for a question's answers: at once if this page has them, later through show.
+function looksFor(source, fresh, show) {
+  const kept = answerLooks.get(source);
+  if (Array.isArray(kept)) return kept;
+  const asked = kept?.fresh || kept && !fresh ? kept : { fresh, noids: call({ op: 'answer-noids', context: snapshot.context, source, fresh }).then(value => value.noids) };
+  answerLooks.set(source, asked);
+  asked.noids.then(noids => { if (noids.length) { answerLooks.set(source, noids); show(noids); } }, () => { if (answerLooks.get(source) === asked) answerLooks.delete(source); });
+}
 async function answerQuestion(text, node) {
   const context = snapshot.context, task = node.dataset.taskChat; let went = false;
   if (input.disabled) return false;
@@ -959,7 +967,7 @@ function openSettings() {
       backgroundService: body => call({ op: 'background-service', ...body }), desktopNotifications: body => call({ op: 'desktop-notifications', ...body }),
       phoneAccess: body => call({ op: 'phone-access', ...body }), secureStore: () => from(navigate)('/secure-store'),
       ...(openedCopy ? { leaveCopy: () => void execute(() => changeCopy('leave')) } : { factoryReset: () => from(navigate)('/factory-reset') }) } : { phoneNotifications: true }),
-    suggestReplies: body => call({ op: 'suggest-replies', ...body }), dailyLimit: body => call({ op: 'daily-limit', ...body }),
+    suggestReplies: body => call({ op: 'suggest-replies', ...body }), drawAnswers: body => call({ op: 'draw-answers', ...body }), dailyLimit: body => call({ op: 'daily-limit', ...body }),
     navigate: from(navigate), backend: from(route => route === '/recovery' ? showTaskDetails(undefined, 'Recovery') : backendRoute(route)) }));
 }
 async function navigate(route) {
@@ -1675,7 +1683,7 @@ function renderTranscript(state) {
       response = value.role === "Bag of Noids" && value.text ? article : undefined;
     }
   }
-  drawQuestions(nodes, { sent: sentAnswers, send: answerQuestion, type: () => input.focus() });
+  drawQuestions(nodes, { sent: sentAnswers, kept: openAnswers, send: answerQuestion, looks: looksFor });
   for (const node of nodes) filePreviews.decorate(node, node.dataset.fileRun);
   // Redrawing replaces every message, so keep keyboard focus on the same
   // control of the same message when it still exists.

@@ -19,7 +19,7 @@ const { drawQuestions, turn } = await import('data:text/javascript;base64,' + Bu
 const one = 'Sure.\n\n```ask\nWhich day suits you?\n- Saturday\n- Sunday\n```', many = '```ask\nWhat should I pack?\n- [ ] Snacks\n- [ ] Water\n- [ ] A map\n```';
 const reply = (text, id = 'a') => { const node = turn(text, false, 'Bag of Noids'); node.dataset.messageId = id; return node; };
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-const answers = node => [...node.querySelectorAll('.ask-answer')];
+const answers = node => [...node.querySelectorAll('button.ask-answer')];
 
 test('a question is read from its block, and anything else stays text', () => {
   assert.deepEqual(parseAsk('Which day?\n- Saturday\n- Sunday'), { question: 'Which day?', options: ['Saturday', 'Sunday'], many: false });
@@ -53,9 +53,9 @@ test('several can be picked before sending, and an answer that did not go can be
 test('only the newest unanswered question can be tapped', () => {
   const sent = [], old = reply(one, 'old'), said = turn('Saturday', true, 'You'), next = reply(many, 'next');
   drawQuestions([old, said, next], { sent: new Map(), send: async text => { sent.push(text); return true; } });
-  assert.ok(answers(old).every(row => row.disabled)); assert.deepEqual(answers(old).map(row => row.getAttribute('aria-pressed')), ['true', 'false']); assert.ok(answers(next).every(row => !row.disabled));
+  assert.ok(answers(old).every(row => row.disabled)); assert.deepEqual(answers(old).slice(0, 2).map(row => row.getAttribute('aria-pressed')), ['true', 'false']); assert.ok(answers(next).every(row => !row.disabled));
   const typed = reply(one); drawQuestions([typed, turn('Neither, sorry', true, 'You')], { sent: new Map() });
-  assert.ok(answers(typed).every(row => row.disabled && row.getAttribute('aria-pressed') === 'false'));
+  assert.ok(answers(typed).every(row => row.disabled && row.getAttribute('aria-pressed') !== 'true'));
   const waiting = reply(one, 'w'); drawQuestions([waiting], { sent: new Map([['w', 'Sunday']]) }); assert.equal(answers(waiting)[1].getAttribute('aria-pressed'), 'true');
 });
 
@@ -68,4 +68,22 @@ test('a block that is not a question, or markup inside one, is only text', () =>
 test('no next message is suggested over a question', () => {
   const state = text => ({ messages: [{ role: 'You', text: 'Hi', created_at: '2026-12-27T00:00:00Z' }, { role: 'Bag of Noids', text, created_at: '2026-12-27T00:00:01Z' }] });
   assert.equal(lastExchange(state(one)).key, ''); assert.notEqual(lastExchange(state('Done.')).key, '');
+});
+
+test('something else is typed in the card, and drawing the chat again keeps it', async () => {
+  const sent = [], kept = new Map(), draw = () => { const node = reply(many); drawQuestions([node], { sent: new Map(), kept, send: async text => { sent.push(text); return true; } }); return node; };
+  let node = draw(); answers(node)[0].click(); answers(node)[3].click();
+  const type = value => { const field = node.querySelector('.ask-typing input'); field.value = value; field.dispatchEvent(new dom.window.Event('input')); };
+  type('A kite'); node = draw();
+  assert.equal(node.querySelector('.ask-typing').hidden, false); assert.equal(node.querySelector('.ask-typing input').value, 'A kite'); assert.equal(answers(node)[0].getAttribute('aria-pressed'), 'true');
+  node.querySelector('.ask-typing').dispatchEvent(new dom.window.Event('submit', { cancelable: true })); await settle();
+  assert.deepEqual(sent, ['Snacks, A kite']);
+  const later = reply(many); drawQuestions([later, turn('Snacks, A kite', true, 'You')], {}); assert.deepEqual([...later.querySelectorAll('[aria-pressed=true]')].map(row => row.textContent), ['Snacks']);
+});
+
+test('drawn noids replace the plain ones when they come, and a missing one stays plain', () => {
+  let show; const node = reply(one); drawQuestions([node], { looks: (source, fresh, later) => { assert.equal(fresh, true); show = later; } });
+  const plain = answers(node)[1].style.getPropertyValue('--noid');
+  show([{ points: '10 80, 50 10!, 90 80 / @ 42 58, 58 58', color: '#9a5426' }, null]);
+  assert.equal(answers(node)[0].style.getPropertyValue('--noid'), '#9a5426'); assert.equal(answers(node)[1].style.getPropertyValue('--noid'), plain);
 });

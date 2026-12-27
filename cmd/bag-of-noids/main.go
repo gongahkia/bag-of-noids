@@ -86,6 +86,8 @@ func run(args []string, out io.Writer) error {
 		return aboutYouCommand(context.Background(), args[1:], os.Stdin, out)
 	case "suggest-reply":
 		return suggestReplyCommand(context.Background(), args[1:], os.Stdin, out)
+	case "answer-noids":
+		return answerNoidsCommand(context.Background(), args[1:], os.Stdin, out)
 	case "noid-line":
 		return noidLineCommand(context.Background(), args[1:], os.Stdin, out)
 	case "setup":

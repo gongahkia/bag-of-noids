@@ -16,6 +16,7 @@ type DesktopSettings struct {
 	ReferToChats     *bool             `json:"refer_to_chats,omitempty"`
 	LearnFromChats   *bool             `json:"learn_from_chats,omitempty"`
 	SuggestReplies   *bool             `json:"suggest_replies,omitempty"`
+	DrawAnswers      *bool             `json:"draw_answers,omitempty"`
 	AutoModel        AutoModel         `json:"auto_model,omitzero"`
 	Shortcuts        map[string]string `json:"shortcuts,omitempty"`
 	Voice            VoiceSettings     `json:"voice,omitzero"`
@@ -37,6 +38,8 @@ func (d DesktopSettings) RefersToChats() bool { return d.ReferToChats == nil || 
 func (d DesktopSettings) LearnsFromChats() bool { return d.LearnFromChats == nil || *d.LearnFromChats }
 
 func (d DesktopSettings) SuggestsReplies() bool { return d.SuggestReplies == nil || *d.SuggestReplies }
+
+func (d DesktopSettings) DrawsAnswers() bool { return d.DrawAnswers == nil || *d.DrawAnswers }
 
 func (d DesktopSettings) SynthesisMode() string {
 	if d.MemorySynthesis == "" {

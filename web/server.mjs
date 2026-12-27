@@ -15,7 +15,8 @@ import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summar
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
 import { lastExchange } from "./public/transcript.mjs";
-import { drawNoid, drawOldNoids, pluginScreens, suggestReply, aboutYou, dailyLimit } from "./plugin-screens.mjs";
+import { answerNoids } from "./answer-noids.mjs";
+import { drawAnswers, drawNoid, drawOldNoids, pluginScreens, suggestReply, aboutYou, dailyLimit } from "./plugin-screens.mjs";
 import { followupImages } from "./followup-images.mjs";
 import { avatarSettings } from "./avatar-settings.mjs";
 import { activeRunControl, activeVoiceControl } from './run-control.mjs';
@@ -549,6 +550,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     return json(res, 200, { added: file ? 'file' : 'text', chat: result.title || 'Main chat' });
   }
   const suggestions = new Map();
+  const answerLooks = answerNoids(options.userData ? join(options.userData, "answer-noids.json") : undefined, words => drawAnswers(host, [], words));
   let about;
   function requireContext(context) {
     if (!context || context !== host.context || host.sessions.switching) {
@@ -739,6 +741,10 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
       if (!["status", "on", "off"].includes(body.action)) throw new RequestError(400, "Choose whether to suggest the next message.");
       return suggestReply(host, [body.action]);
     }
+    if (op === "draw-answers") {
+      if (!["status", "on", "off"].includes(body.action)) throw new RequestError(400, "Choose whether to draw noids for answers.");
+      return drawAnswers(host, [body.action]);
+    }
     if (op === "daily-limit") {
       if (body.requests !== undefined && !(Number.isInteger(body.requests) && body.requests >= 0 && body.requests <= 1000000)) throw new RequestError(400, "Choose a daily limit.");
       return dailyLimit(host, body.requests);
@@ -788,6 +794,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         about = await aboutYou(host, about || { key: '', text: '' });
         return { text: about.text };
       }
+      case 'answer-noids':
+        if (typeof body.source !== 'string' || body.source.length > 4000) throw new RequestError(400, 'That question could not be read.');
+        return { noids: await answerLooks(body.source, body.fresh === true) };
       case 'suggest-next': {
         const { key, turns } = lastExchange(host.snapshot().state);
         if (!key || body.reply !== key) return { text: '' };

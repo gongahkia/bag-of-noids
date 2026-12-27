@@ -42,6 +42,14 @@ function backgroundToggle(request) {
   return box;
 }
 
+function drawAnswersToggle(request) {
+  const { box, input, hint } = toggleRow('draw-answers', 'Draw noids for answers', 'question');
+  const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'When your noid asks you to pick, each answer gets its own. A small extra request to your chat model.' : 'Off. Answers get plain noids.'; };
+  request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
+  input.addEventListener('change', () => { input.disabled = true; request({ action: input.checked ? 'on' : 'off' }).then(show, error => { hint.textContent = error.message; input.checked = !input.checked; input.disabled = false; }); });
+  return box;
+}
+
 function suggestToggle(request) {
   const { box, input, hint } = toggleRow('suggest-replies', 'Suggest my next message', 'idea');
   const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'Shown in grey in the message box. Press Tab to use it. Each one is a small extra request to your chat model.' : 'Off. The message box stays empty.'; };
@@ -218,7 +226,7 @@ export function phoneNotificationsPanel({ serviceWorker = globalThis.navigator?.
   return box;
 }
 
-export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, leaveCopy, suggestReplies, dailyLimit }) {
+export function settingsView({ state = {}, navigate, backend, reactionMode = 'subtle', setReactionMode, backgroundService, desktopNotifications, phoneAccess, phoneNotifications, secureStore, factoryReset, leaveCopy, suggestReplies, drawAnswers, dailyLimit }) {
   const root = element('section', undefined, 'settings-view');
   const group = title => {
     if (title) root.append(element('h3', title));
@@ -282,6 +290,7 @@ export function settingsView({ state = {}, navigate, backend, reactionMode = 'su
   if (setReactionMode) {
     const box = group('Conversation');
     if (suggestReplies) box.append(suggestToggle(suggestReplies));
+    if (drawAnswers) box.append(drawAnswersToggle(drawAnswers));
     const row = element('label', undefined, 'settings-toggle settings-choice');
     const text = element('span', undefined, 'settings-text');
     text.append(element('strong', 'Reactions'), element('small', 'From your noid, on your messages.', 'hint'));

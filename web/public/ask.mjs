@@ -34,5 +34,6 @@ export function pickedAnswers(ask, reply) {
   const text = String(reply ?? '').trim(), one = ask.options.filter(option => option === text);
   if (one.length || !ask.many) return one;
   const some = ask.options.filter(option => text.includes(option));
-  return answerText(some) === text ? some : [];
+  // typed words come after the picked ones.
+  return some.length && (text === answerText(some) || text.startsWith(answerText(some) + ', ')) ? some : [];
 }
