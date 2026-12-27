@@ -7,6 +7,36 @@ local only, not pushed. The record of what was built is in
 and [ENGINEERING-REVIEW-2026-12.md](ENGINEERING-REVIEW-2026-12.md)
 ("Changes made, 17 December 2026").
 
+## Work on next, noted 27 December 2026
+
+Built and passing tests, but never tried for real. Live checks so far used
+Codex (`gpt-6.2-sol`) on one Mac, with phones only simulated in Chromium.
+
+First:
+
+- **A real phone.** Swiping the menu closed, pulling a page down to close it,
+  the phone's own back gesture, space around the notch, typing with the
+  on-screen keyboard open, and questions with answers to tap (the "Something
+  else" field must not make an iPhone zoom in).
+- **Claude as the model.** Ordinary chat, file edits, memory, schedules,
+  browser use, asking a question to tap, and drawing its answer noids
+  ([CHAT-QUESTIONS.md](CHAT-QUESTIONS.md)). Check how long a drawing takes and
+  what it costs; on Codex it was 12 to 24 seconds and 6,500 to 8,000 tokens.
+
+Also not tried:
+
+- A second laptop, a friend's bag, Gmail and Calendar, voice, and the owner's
+  own Chrome with signed-in sites.
+- A question asked by a scheduled run, schedules repeating over several days,
+  noids sharing a big job, and very large files.
+
+Known, not fixed:
+
+- One first model call hung for over four minutes, then worked when run again.
+  The cause is unknown.
+- Restoring a backup means typing the file's location; there is no file chooser.
+- Models with little room (the short prompts) never offer questions to tap.
+
 ## Ground rules (unchanged)
 
 - Keep README.txt and every other README byte-for-byte unchanged; notes go
