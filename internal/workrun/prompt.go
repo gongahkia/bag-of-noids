@@ -44,12 +44,12 @@ func systemPrompt(request Request, compact bool) string {
 	}
 	parts = append(parts, `When asked for an identifier from a source, quote each supporting source's own public value beside its fact, including applicable amendments. If absent, say so. Protect private identifiers. Reserve Noids evidence IDs for citations in link targets and tool fields. Check which earlier facts still apply before calculating consequences.`)
 	if request.ForegroundApp {
-		parts = append(parts, chatGuidance(request.Features), askGuidance)
+		parts = append(parts, chatGuidance(request.Features))
 		if style := request.Features.Text("reply-style", "style"); style != "" {
 			parts = append(parts, "When you answer in the chat (not in a file you make), "+style)
 		}
 		if !compact {
-			parts = append(parts, request.Features.Text("reply-style", "outcome"), request.Features.Text("to-do-list", "todo"))
+			parts = append(parts, askGuidance, request.Features.Text("reply-style", "outcome"), request.Features.Text("to-do-list", "todo"))
 		}
 		parts = append(parts, request.Features.Text("skills", "using"))
 		if compact {
