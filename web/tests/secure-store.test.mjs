@@ -42,6 +42,22 @@ async function files(root, skip) {
   return found;
 }
 
+async function passwordNotSaved(root) {
+  for (const path of await files(root, join(root, 'secrets'))) {
+    // Windows refuses to read a file while the app has it locked. Wait, never skip it.
+    for (let tries = 0; ; tries++) try {
+      assert.ok(!(await readFile(path)).includes(password), 'password written to ' + path.slice(root.length));
+      break;
+    } catch (error) {
+      // Work-control files come and go while a task finishes; one gone since the listing held nothing.
+      if (error.code === 'ENOENT') break;
+      if (error.code !== 'EBUSY') throw error;
+      if (tries >= 100) throw new Error('still locked after 5 seconds: ' + path.slice(root.length), { cause: error });
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+}
+
 async function start(t, options) {
   const app = await fixture({ chatCount: 1, ...options });
   t.after(() => app.close());
@@ -124,12 +140,7 @@ test('Secure Store adds, lists masked, edits and removes sign-ins on the laptop 
 
   // Nothing the page can see carries the password, and no profile file but the test vault does.
   assert.doesNotMatch(await events(app), /Synthetic-Pass/);
-  const root = dirname(app.stateDir);
-  for (const path of await files(root, join(root, 'secrets'))) {
-    // Work-control files come and go while a task finishes; one gone since the listing held nothing.
-    const data = await readFile(path).catch(error => { if (error.code === 'ENOENT') return Buffer.alloc(0); throw error; });
-    assert.ok(!data.includes(password), 'password written to ' + path.slice(root.length));
-  }
+  await passwordNotSaved(dirname(app.stateDir));
   await action({ op: 'credentials', action: 'remove', id: added.id });
   assert.deepEqual(await action({ op: 'credentials' }), { credentials: [] });
 });
@@ -175,12 +186,7 @@ test('a browser task signs in only after approval, and the password never reache
   assert.doesNotMatch(await events(app), /Synthetic-Pass/);
   assert.ok(app.payloads.length);
   assert.doesNotMatch(JSON.stringify(app.payloads), /Synthetic-Pass|casey\.fixture/);
-  const root = dirname(app.stateDir);
-  for (const path of await files(root, join(root, 'secrets'))) {
-    // Work-control files come and go while a task finishes; one gone since the listing held nothing.
-    const data = await readFile(path).catch(error => { if (error.code === 'ENOENT') return Buffer.alloc(0); throw error; });
-    assert.ok(!data.includes(password), 'password written to ' + path.slice(root.length));
-  }
+  await passwordNotSaved(dirname(app.stateDir));
 });
 
 test('without a saved password the sign-in review cannot be approved', { timeout: 60000, skip: offline }, async t => {
