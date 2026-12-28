@@ -186,7 +186,7 @@ func (m Model) launchTaskPlanRevision(request worksession.Request, lease *os.Fil
 	m.home = false
 	m.runStarted = time.Now()
 	m.loadingRun++
-	m.status = "Preparing a revised plan for your review…"
+	m.status = "Changing the plan…"
 	revise := m.config.RevisePlan
 	command := func() tea.Msg {
 		defer lease.Close()
@@ -250,7 +250,7 @@ func (m Model) finishTaskPlanRevision(value taskPlanRevised) (tea.Model, tea.Cmd
 			m.running, m.cancelling, m.cancel = false, false, nil
 			m.loadingRun++
 			m.publishPlanEditOutcome(r.ID)
-			m.status = "Plan revision stopped without implementation. Inspect its retained outcome."
+			m.status = "Stopped changing the plan. Nothing was started."
 			return m, nil
 		}
 	}
@@ -284,13 +284,13 @@ func (m Model) finishTaskPlanRevision(value taskPlanRevised) (tea.Model, tea.Cmd
 		}
 		m.publishPlanEditOutcome(r.ID)
 		if r.Plan.Edit.State == "applied" {
-			m.status = "Revised plan saved. Review it before starting."
+			m.status = "The plan is updated. Have a look before it starts."
 		} else {
-			m.status = "Plan revision ended without implementation. Inspect the retained plan."
+			m.status = "The plan couldn’t be changed. Nothing was started."
 		}
 		return m, nil
 	}
-	m.bridgeNotice = "The plan changed while its revision was prepared. Inspect the original task; no implementation was started."
+	m.bridgeNotice = "The plan changed while I was editing it. Nothing was started; have a look at it again."
 	return m, nil
 }
 

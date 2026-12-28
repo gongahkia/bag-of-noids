@@ -73,7 +73,7 @@ func TestPlanEditsRevokeOldReviewsRetainScopeAndPublishActualResult(t *testing.T
 		t.Fatal("revision executed or changed task identity")
 	}
 	result, err := s.PublishPlanEditResult(id, revised.ID)
-	if err != nil || result.State != "guided" || !strings.Contains(result.Response, "no implementation") || result.ID != turn.ID || !bytes.Equal(result.Options, turn.Options) {
+	if err != nil || result.State != "guided" || !strings.Contains(result.Response, "Nothing has started") || result.ID != turn.ID || !bytes.Equal(result.Options, turn.Options) {
 		t.Fatal("actual result was not retained in the requesting conversation", err)
 	}
 	if _, err := s.FinishTaskPlanEdit(id, pending.ID, pending.Plan.Revision, pending.Plan.Digest, turn.ID, &changed, ""); err == nil {

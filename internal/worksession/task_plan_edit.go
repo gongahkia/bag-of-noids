@@ -305,14 +305,14 @@ func (s Store) PublishPlanEditResult(id, request string) (DialogueTurn, error) {
 		}
 		switch e.State {
 		case "applied":
-			turn.State, turn.Response = "guided", "I saved the revised plan in the original task. Review the new plan before starting; no implementation was started."
+			turn.State, turn.Response = "guided", "I’ve updated the plan. Have a look and tell me if it’s good to go. Nothing has started yet."
 		case "cancelled":
 			turn.State, turn.Issue = "interrupted", e.Issue
 			turn.Response = ""
 		default:
-			suffix := " The previous plan is retained for fresh review; no implementation was started."
+			suffix := " The plan is as it was, and nothing has started."
 			if r.Plan.Content == nil {
-				suffix = " No proposal was saved. The original task and inputs are retained; ask to retry its plan. No implementation was started."
+				suffix = " There’s no plan yet, and nothing has started. Ask me to try again."
 			}
 			if r.Plan.DrainingRun != "" {
 				suffix = " The original execution and its receipts must be accounted before a replacement can be reviewed. It will not replay automatically."
@@ -350,7 +350,7 @@ func (s Store) PublishPriorPlanEdits(id, request string) error {
 				continue
 			}
 			turn.State, turn.Response = "interrupted", ""
-			turn.Issue = "A later correction superseded this proposal attempt. Your instruction is retained for the replacement; no implementation was started."
+			turn.Issue = "You changed the plan again before this was done, so I used both. Nothing has started."
 			turn.UpdatedAt = time.Now().UTC()
 			if _, err := s.UpdateDialogue(turn, turn.Revision); err != nil {
 				return err
