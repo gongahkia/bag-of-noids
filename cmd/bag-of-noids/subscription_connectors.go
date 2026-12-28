@@ -140,7 +140,7 @@ func checkSubscriptionConnectors(ctx context.Context, bridge connector.Subscript
 
 // subscriptionBrains names each subscription and how to connect a service in it.
 var subscriptionBrains = map[string]struct{ Label, Fix, SignIn string }{
-	"codex":  {"Codex", "In Codex, open /plugins (or ChatGPT's connected apps) and connect %s with the same account Codex is signed in with, then check again.", "Sign in with codex login and try again."},
+	"codex":  {"Codex", "Connect %s in ChatGPT's connected apps, with the account Codex uses, then check again.", "Sign in with codex login and try again."},
 	"claude": {"Claude Code", "Connect %s at claude.ai (Settings → Connectors), then run claude, open /mcp and make sure it shows connected, and check again.", "Sign in with claude and try again."},
 }
 
@@ -171,7 +171,7 @@ func checkSubscriptionService(ctx context.Context, bridge connector.Subscription
 		}
 		check.Tool = probe
 		if _, err := bridge.CallSubscriptionTool(ctx, brain, probe, json.RawMessage(`{}`)); err != nil {
-			check.Detail = service.Label + " is listed but a real read failed (" + boundedCheckError(err) + "). " + fmt.Sprintf(subscriptionFix, service.Label)
+			check.Detail = "I couldn't open " + service.Label + ". " + fmt.Sprintf(subscriptionFix, service.Label) + " (" + boundedCheckError(err) + ")"
 			return check
 		}
 		check.OK, check.Detail = true, service.Label+" works through "+via.Label+": a real read-only call succeeded."

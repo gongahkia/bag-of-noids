@@ -127,7 +127,7 @@ func verifyConversationScopeFor(input workapp.ConversationInput, conversationOnl
 		return err
 	}
 	if input.ScopeDigest == "" || input.ScopeDigest != current.ScopeDigest || !maps.Equal(input.OAuthRefreshPins, current.OAuthRefreshPins) {
-		return errors.New("accounts, permissions or processing configuration changed after this message; review the retained task and send a new request")
+		return errors.New("your accounts, permissions or settings changed after you sent this, so I stopped. Send it again to start fresh")
 	}
 	return nil
 }

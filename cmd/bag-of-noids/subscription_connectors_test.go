@@ -40,7 +40,7 @@ func TestSubscriptionSelfTestMakesARealRead(t *testing.T) {
 	if len(checks) != 2 || !checks[0].OK || checks[1].OK {
 		t.Fatalf("checks = %+v", checks)
 	}
-	if !strings.Contains(checks[1].Detail, "/plugins") || !strings.Contains(checks[1].Detail, "not connected") {
+	if !strings.Contains(checks[1].Detail, "ChatGPT's connected apps") || !strings.Contains(checks[1].Detail, "not connected") {
 		t.Fatalf("calendar detail = %q", checks[1].Detail)
 	}
 	if strings.Join(bridge.calls, ",") != "gmail.get_profile,google_calendar.get_profile" {
@@ -51,7 +51,7 @@ func TestSubscriptionSelfTestMakesARealRead(t *testing.T) {
 func TestSubscriptionSelfTestWithNoToolsSaysHowToFix(t *testing.T) {
 	checks := checkSubscriptionConnectors(context.Background(), &syntheticSubscription{}, "codex")
 	for _, check := range checks {
-		if check.OK || !strings.Contains(check.Detail, "/plugins") {
+		if check.OK || !strings.Contains(check.Detail, "ChatGPT's connected apps") {
 			t.Fatalf("check = %+v", check)
 		}
 	}

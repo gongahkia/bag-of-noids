@@ -29,7 +29,7 @@ func TestScheduledCheckStopsWhenASubscriptionSourceIsDown(t *testing.T) {
 		t.Fatalf("working sources must pass: %v", err)
 	}
 	err = preflightServices(context.Background(), registry, failingCallBridge{tools: tools}, []string{"gmail", "page"})
-	if err == nil || !strings.Contains(err.Error(), "Gmail") || !strings.Contains(err.Error(), "connect Gmail") {
+	if err == nil || !strings.Contains(err.Error(), "Gmail") || !strings.Contains(err.Error(), "Connect Gmail in") {
 		t.Fatalf("a failed read must stop the check and name the fix: %v", err)
 	}
 	if err := preflightServices(context.Background(), registry, failingCallBridge{}, []string{"page"}); err != nil {
