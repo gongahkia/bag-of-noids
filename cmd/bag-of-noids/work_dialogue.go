@@ -260,9 +260,16 @@ func routeInteractiveConversation(stateDir string) func(context.Context, workrun
 				overhead += agent.StructuredRepairTokens(profile)
 			}
 			request.RoutingOverheadTokens = overhead
+			if !request.UsesPlainReply() {
+				request.Cards = shownCards(stateDir, input.ConversationID)
+			}
 			bare := request
 			bare.Recent, bare.Continuity = nil, ""
 			reserved := workrun.ConversationTokens(profile, bare) + overhead
+			if len(request.Cards) > 0 && reserved > profile.InputLimit() { // the message matters more than the cards
+				request.Cards, bare.Cards = nil, nil
+				reserved = workrun.ConversationTokens(profile, bare) + overhead
+			}
 			if reserved > profile.InputLimit() {
 				return workrun.ConversationDecision{}, errors.New("the current message and task references exceed the selected model's input budget; shorten the message or choose a larger context window")
 			}
@@ -314,7 +321,11 @@ func routeInteractiveConversation(stateDir string) func(context.Context, workrun
 			ctx = agent.WithStructuredTrace(ctx, trace.Record, time.Now, 1)
 		}
 		request.Features = savedFeatures(stateDir)
-		return workrun.RouteConversation(sharedusage.WithState(sharedusage.WithCategory(ctx, "routing"), stateDir), backend, request)
+		decision, err = workrun.RouteConversation(sharedusage.WithState(sharedusage.WithCategory(ctx, "routing"), stateDir), backend, request)
+		if err != nil {
+			return decision, err
+		}
+		return answerCard(stateDir, decision)
 	}
 }
 

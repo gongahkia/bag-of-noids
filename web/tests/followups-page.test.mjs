@@ -12,7 +12,7 @@ const runtime = process.env.NOIDS_BROWSER_EVAL_RUNTIME;
 const options = { skip: !runtime && 'set NOIDS_BROWSER_EVAL_RUNTIME to run', timeout: 240000 };
 const due = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
-test('the main chat raises what needs you, asks about it, and puts it off', options, async t => {
+test('the main chat raises what needs you, asks about it, and dismisses it', options, async t => {
   const overview = { sections: [
     { id: 'needs', items: [{ id: 'decision-r1-1', kind: 'decision', title: 'Send the quarterly invoice', detail: 'Waiting for your approval' }] },
     { id: 'next', items: [{ id: 'check-weekly', kind: 'check', title: 'Weekly inbox review', detail: 'Due now', at: due }] },
@@ -33,9 +33,9 @@ test('the main chat raises what needs you, asks about it, and puts it off', opti
   assert.equal(await page.locator('#message').inputValue(), 'Let’s follow up on “Send the quarterly invoice” (Waiting for your approval). What should I do next?');
   await page.waitForFunction(() => document.activeElement === document.querySelector('#message') || !!document.querySelector('.rich-composer')?.contains(document.activeElement), null, { timeout: 5000 });
 
-  await card.getByRole('button', { name: 'Not now' }).click();
+  for (const name of ['Dismiss Send the quarterly invoice', 'Dismiss Weekly inbox review']) { await card.getByRole('button', { name }).click(); await card.getByRole('button', { name }).waitFor({ state: 'detached', timeout: 15000 }); }
   await card.waitFor({ state: 'detached', timeout: 15000 });
-  // Still put off after a reload (followups.test.mjs covers new items).
+  // Still gone after a reload (followups.test.mjs covers new items).
   await page.reload();
   await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -68,13 +68,18 @@ test('a new follow-up appears in an open page, and its notification opens the ma
   assert.deepEqual(errors, []);
 });
 
-test('one follow-up can be dismissed and another corrected from the card', options, async t => {
+test('a reply in the chat puts away the card it turns down, and only that one', options, async t => {
   const overview = { sections: [
     { id: 'needs', items: [{ id: 'decision-r1-1', kind: 'decision', title: 'Send the quarterly invoice', detail: 'Waiting for your approval' }] },
     { id: 'next', items: [{ id: 'check-weekly', kind: 'check', title: 'Weekly inbox review', detail: 'Due now', at: due }] },
   ] };
+  const asked = [];
   const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright/index.mjs')));
-  const app = await fixture({ chatCount: 2, introductionStatus: 'skipped', readOverview: async () => overview });
+  const app = await fixture({ chatCount: 2, introductionStatus: 'skipped', readOverview: async () => overview, respond: (body, { decision, routed }) => {
+    if (!decision || routed.message !== 'nah, not that review') return;
+    asked.push(routed);
+    return { role: 'assistant', content: JSON.stringify({ kind: 'reply', text: 'No problem.', card: 'next:check-weekly', card_answer: 'dismiss' }) };
+  } });
   const profile = await mkdtemp(join(tmpdir(), 'noids-chromium-followups-'));
   const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: ['--no-first-run'] });
   t.after(async () => { await context.close(); await app.close(); await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
@@ -84,23 +89,13 @@ test('one follow-up can be dismissed and another corrected from the card', optio
   const card = page.getByRole('article', { name: 'Follow-ups from Bag of Noids' });
   await card.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
-
-  await card.getByRole('button', { name: 'Dismiss Weekly inbox review' }).click();
+  await page.locator('#message').evaluate(node => node.focus());
+  await page.keyboard.type('nah, not that review');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.body.innerText.includes('No problem.'), null, { timeout: 30000 });
   await page.waitForFunction(() => !document.querySelector('.followup-card')?.innerText.includes('Weekly inbox review'), null, { timeout: 15000 });
   assert.match(await card.innerText(), /Send the quarterly invoice/);
-
-  await card.getByRole('button', { name: 'Correct Send the quarterly invoice' }).click();
-  const field = card.getByRole('textbox', { name: 'What is wrong with Send the quarterly invoice' });
-  await field.fill('I already sent it on Monday');
-  await card.getByRole('button', { name: 'Send correction' }).click();
-  await card.waitFor({ state: 'detached', timeout: 15000 });
-  await page.waitForFunction(() => [...document.querySelectorAll('.turn.user')].some(turn => turn.innerText.includes('is wrong: I already sent it on Monday')), null, { timeout: 15000 });
-  assert.equal(await page.locator('#message').inputValue(), '');
-  // Both stay gone after a reload.
-  await page.reload();
-  await page.waitForFunction(() => !document.querySelector('#message').disabled, null, { timeout: 30000 });
-  await page.waitForTimeout(1500);
-  assert.equal(await card.count(), 0);
+  assert.deepEqual(asked[0].cards.map(shown => shown.title), ['Send the quarterly invoice', 'Weekly inbox review']);
   assert.deepEqual(errors, []);
 });
 

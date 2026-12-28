@@ -1354,10 +1354,6 @@ input.switch:disabled { opacity: .5; cursor: default; }
 #followups:empty { display: none; }
 .followup-card .followup-lead { margin: 0 0 .4rem; }
 .followup-card .followup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
-.followup-card .followup-correct { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
-.followup-card .followup-correct[hidden] { display: none; }
-.followup-card .followup-correct input { flex: 1 1 14rem; min-width: 0; }
-.followup-card .followup-controls { display: flex; gap: .4rem; margin-top: .45rem; }
 @media (max-width: 34rem) {
   .info-card { gap: .55rem; padding: .6rem .65rem; }
   .info-card-image { flex-basis: 2rem; width: 2rem; height: 2rem; }

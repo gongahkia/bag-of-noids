@@ -39,10 +39,10 @@ test('every follow-up kind renders through the same card, varied only by its dat
     assert.ok(view.classList.contains('followup-item'));
     assert.equal(view.querySelector('.info-card-eyebrow').textContent, item.section);
     assert.equal(view.querySelector('.info-card-title').textContent, item.title);
-    assert.ok(view.querySelectorAll('.info-card-actions button').length <= 3);
+    assert.equal(view.querySelectorAll('.info-card-actions button').length, 2);
   }
   assert.deepEqual([...cards[0].querySelectorAll('.info-card-actions button')].map(button => button.textContent), ['Connect', 'Dismiss']);
-  assert.deepEqual([...cards[1].querySelectorAll('.info-card-actions button')].map(button => button.textContent), ['Ask about this', 'Dismiss', 'That’s wrong…']);
+  assert.deepEqual([...cards[1].querySelectorAll('.info-card-actions button')].map(button => button.textContent), ['Ask about this', 'Dismiss']);
   // The same structure, whatever the kind: only data differs.
   const shape = view => [...view.querySelectorAll('*')].map(child => child.className).filter(name => name.startsWith('info-card')).filter(name => !/image|more|folded/.test(name));
   assert.deepEqual(shape(cards[3]), shape(cards[1]).filter(name => name !== 'info-card-image'));
@@ -104,23 +104,16 @@ test('the card shows the longer body when there is one, else the detail', () => 
 
 test('the card actions do what each kind needs', () => {
   const calls = [];
-  const handlers = { ask: item => calls.push(['ask', item.id]), act: item => calls.push(['act', item.id]), drop: item => calls.push(['drop', item.id]),
-    correct: (item, text) => calls.push(['correct', item.id, text]), dismiss: ids => calls.push(['later', ids.length]) };
+  const handlers = { ask: item => calls.push(['ask', item.id]), act: item => calls.push(['act', item.id]), drop: item => calls.push(['drop', item.id]) };
   const node = followupCard({ items }, handlers);
   document.body.replaceChildren(node);
   const button = name => [...node.querySelectorAll('button')].find(value => value.getAttribute('aria-label') === name || value.textContent === name);
   button('Connect: Connect Gmail and Calendar').click();
   button('Ask about Check NVIDIA stock next week').click();
   button('Dismiss Weekly review').click();
-  const wrong = button('Correct Check NVIDIA stock next week');
-  wrong.click();
-  assert.equal(wrong.getAttribute('aria-expanded'), 'true');
-  const form = wrong.closest('.info-card').querySelector('form');
-  assert.equal(form.hidden, false);
-  form.querySelector('input').value = 'I sold it';
-  form.dispatchEvent(new window.Event('submit', { cancelable: true }));
-  button('Not now').click();
-  assert.deepEqual(calls, [['act', 'setup:google'], ['ask', 'needs:inbox-1'], ['drop', 'delayed:check-1'], ['correct', 'needs:inbox-1', 'I sold it'], ['later', 4]]);
+  // Two buttons a card, and none for the lot: the rest is said in the chat.
+  assert.equal(node.querySelectorAll('button:not(.info-card-more)').length, 8);
+  assert.deepEqual(calls, [['act', 'setup:google'], ['ask', 'needs:inbox-1'], ['drop', 'delayed:check-1']]);
   // At most three actions, whatever the data asks for.
   assert.equal(card({ title: 'x', actions: Array.from({ length: 5 }, (_, i) => ({ label: 'A' + i })) }).querySelectorAll('button').length, 3);
   assert.equal(followupView(items[0]).actions.length, 2);

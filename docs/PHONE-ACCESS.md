@@ -157,8 +157,13 @@ four items as a Bag of Noids message at the end of the main chat: what
 needs you, steps that are due, blocked work and late checks
 (`web/followups.mjs`, `web/public/followup-card.mjs`). No model is called.
 **Ask about this** starts a message about the item in the composer.
-**Not now** puts the shown items off for 20 hours; this is saved in
-`<web user data>/followups.json`. Task chats never show follow-ups.
+**Dismiss** drops an item while it stays the same. Those are the only two
+buttons. The rest is said in the chat: the cards on screen go to the model with
+each main-chat message, so "nah" dismisses the card it answers and "not now" puts
+it off for 20 hours (`web/card-answers.mjs`, `cmd/bag-of-noids/followup_cards.go`).
+The model decides which card is meant; only a card still on screen can go, and an
+answer never approves anything. This is saved in `<web user data>/followups.json`.
+Task chats never show follow-ups.
 
 The laptop also checks every ten minutes on its own, so a new item appears in
 an open page without a reload. A paired phone with notifications on gets
@@ -170,7 +175,7 @@ scrolls to the card (`/#noids-followups`). It stays quiet otherwise:
 - the first check after setting up only learns what is already pending;
 - an item is announced once, and that is remembered across restarts (the IDs
   are kept in `followups.json` next to what was put off);
-- items put off with **Not now** are not announced;
+- items put off are not announced;
 - an item that goes away and later returns counts as new.
 
 `web/tests/followups.test.mjs` covers these rules,

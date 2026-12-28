@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { followupItems, followups, readOverview } from '../followups.mjs';
+import { heedCardAnswers, showCards } from '../card-answers.mjs';
 
 const runtime = fileURLToPath(new URL('../../runtime/bag-of-noids-runtime', import.meta.url));
 
@@ -46,7 +47,7 @@ test('saved preferences mute or lift follow-ups, and raised clashes are follow-u
     'blocked:interrupted-b', 'needs:decision-a-1', 'needs:clash-1', 'next:check-due']);
 });
 
-test('Not now hides shown items until the next day, a new one is raised at once, and it is remembered', async t => {
+test('later hides shown items until the next day, a new one is raised at once, and it is remembered', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'noids-followups-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   let clock = now, view = overview(), changes = 0, reads = 0;
@@ -162,7 +163,22 @@ test('what happens to each follow-up is recorded for the scorecard', async () =>
   sections = [{ id: 'needs', items: [{ id: 'a', title: 'Approve the invoice' }, { id: 'b', title: 'Reply to Sam' }, { id: 'c', title: 'Call the plumber' }] }];
   await raised.refresh(true);
   raised.acted('needs:a');
-  await raised.drop('needs:b', true);
+  await raised.drop('needs:b');
   await raised.dismiss(['needs:c']);
-  assert.deepEqual(events, ['raised:needs:b', 'raised:needs:c', 'acted:needs:a', 'corrected:needs:b', 'not_now:needs:c']);
+  assert.deepEqual(events, ['raised:needs:b', 'raised:needs:c', 'acted:needs:a', 'dismissed:needs:b', 'not_now:needs:c']);
+});
+
+test('the noid is told which cards show, and its answers reach only those', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'noids-card-answers-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const raised = followups({ read: async () => overview(), now: () => now, show: items => showCards(root, items) });
+  const shown = async () => JSON.parse(await readFile(join(root, 'cards-shown.json'), 'utf8')).cards.map(card => card.id);
+  await raised.refresh();
+  assert.deepEqual(await shown(), ['needs:decision-a-1', 'next:check-due', 'blocked:interrupted-b']);
+  await heedCardAnswers(root, raised); // nothing answered yet
+  await writeFile(join(root, 'card-answers.jsonl'), ['{"id":"next:check-due","answer":"dismiss"}', 'not json', '{"id":"needs:made-up","answer":"dismiss"}', '{"id":"blocked:interrupted-b","answer":"later"}', '{"id":"needs:decision-a-1","answer":"approve"}', ''].join('\n'));
+  await heedCardAnswers(root, raised);
+  assert.deepEqual(raised.current().items.map(item => item.id), ['needs:decision-a-1']);
+  assert.deepEqual(await shown(), ['needs:decision-a-1']);
+  assert.equal(existsSync(join(root, 'card-answers.jsonl')), false, 'each answer is used once');
 });

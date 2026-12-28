@@ -2,10 +2,10 @@
 // needs you, what is due now, what is blocked and which checks are delayed,
 // read from the same local overview as the scheduled attention digest
 // (`bag-of-noids overview --json`; no model calls and no account reads).
-// "Not now" hides the items shown until the next day; a new item is raised
-// at once. "Dismiss" (or a correction sent from the card) drops one item for
-// as long as it stays the same: if its title or detail changes it is raised
-// again, and once it leaves the overview it is forgotten.
+// "Dismiss" drops one item for as long as it stays the same: if its title or
+// detail changes it is raised again, and once it leaves the overview it is
+// forgotten. Saying "later" in the chat hides it until the next day, and
+// saying no dismisses it (card-answers.mjs).
 //
 // The laptop also checks on its own every few minutes (server.mjs), so a new
 // item appears in an open page without a reload, and a paired phone gets one
@@ -77,7 +77,7 @@ async function withImages(items, images) {
   }));
 }
 
-export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {}, images }) {
+export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {}, images, show }) {
   // record(event): what happened to each item, for the scorecard (Go topic
   // scorecard): raised, acted, corrected, dismissed or not_now.
   const score = (outcome, item) => { try { record({ at: new Date(now()).toISOString(), outcome, id: item.id, section: item.section, title: item.title }); } catch {} };
@@ -123,6 +123,14 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       try { await announce(fresh); } catch {}
     }
   };
+  // Tells the noid which cards are on screen, in order (card-answers.mjs).
+  let showing = Promise.resolve(), shownNow;
+  const tell = () => {
+    const cards = visible(), key = JSON.stringify(cards);
+    if (!show || key === shownNow) return showing;
+    shownNow = key;
+    return showing = showing.then(() => show(cards)).catch(() => { shownNow = undefined; });
+  };
   const visible = () => items.filter(item => !(now() - (dismissed.get(item.id) ?? -Infinity) < QUIET) && dropped.get(item.id) !== mark(item)).slice(0, LIMIT);
   return {
     // What the main chat shows now.
@@ -143,6 +151,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
           const signingIn = steps.some(step => step.id === 'setup:coding');
           items = await withImages([...steps, ...followupItems(await read(), now()).filter(item => !signingIn || item.kind !== 'model')], images);
           loadedAt = now();
+          await tell();
           if (JSON.stringify(visible()) !== before) changed();
           await notice();
         } catch {
@@ -152,14 +161,15 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       return loading;
     },
     // Drops one shown item while it stays as it is.
-    async drop(id, corrected = false) {
+    async drop(id) {
       ready ||= load();
       await ready;
       const item = visible().find(value => value.id === id);
       if (!item) return;
       dropped.set(id, mark(item));
-      score(corrected ? 'corrected' : 'dismissed', item);
+      score('dismissed', item);
       await save();
+      await tell();
       changed();
     },
     // The person took an item up (asked about it, or did a setup step).
@@ -169,6 +179,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       await ready;
       for (const item of visible()) if (Array.isArray(ids) && ids.includes(item.id)) { dismissed.set(item.id, now()); score('not_now', item); }
       await save();
+      await tell();
       changed();
     },
   };

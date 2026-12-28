@@ -15,6 +15,7 @@ import { editAttachment } from '../app-host/src/attachment-edit.mjs';
 import { taskSummaries, delegatedSummaries, agentSummaries } from "./task-summaries.mjs";
 import { decompose, diff } from "./frame-diff.mjs";
 import { followups, readOverview } from "./followups.mjs";
+import { heedCardAnswers, showCards } from './card-answers.mjs';
 import { lastExchange } from "./public/transcript.mjs";
 import { answerNoids } from "./answer-noids.mjs";
 import { drawAnswers, drawNoid, drawOldNoids, pluginScreens, suggestReply, aboutYou, dailyLimit } from "./plugin-screens.mjs";
@@ -337,7 +338,11 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const images = options.followupImages ?? followupImages({ dir: options.userData ? join(options.userData, 'followup-images') : undefined, brands: brandCatalog });
   const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()), record: recordScore, images,
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
-    announce: items => notifyPhones(followupNotice(items)) });
+    announce: items => notifyPhones(followupNotice(items)),
+    show: items => showCards(host.backendStateRoot, items) });
+  // A reply such as "nah" can put a card away: the noid says which (card-answers.mjs).
+  let answersTimer;
+  const heedAnswers = () => { answersTimer ||= setTimeout(async () => { answersTimer = undefined; if (!closing) await heedCardAnswers(host.backendStateRoot, raised).catch(() => {}); }, 150); answersTimer.unref?.(); };
   // Looks every few seconds whether a sign-in that was started is finished, so
   // the page moves on by itself.
   let signInTimer;
@@ -778,13 +783,9 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
     requireContext(context);
     switch (op) {
-      case 'followups-dismiss':
-        if (!Array.isArray(body.ids) || body.ids.length > 20 || body.ids.some(id => typeof id !== 'string' || id.length > 300)) throw new RequestError(400, 'Choose follow-ups to put off.');
-        await raised.dismiss(body.ids);
-        return {};
       case 'followups-drop':
         if (typeof body.id !== 'string' || body.id.length > 300) throw new RequestError(400, 'Choose a follow-up to dismiss.');
-        await raised.drop(body.id, body.corrected === true);
+        await raised.drop(body.id);
         return {};
       case 'followups-acted':
         if (typeof body.id === 'string' && body.id.length <= 300) raised.acted(body.id);
@@ -1296,6 +1297,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
     }
   }
   host.on("change", broadcast);
+  host.on("change", heedAnswers);
   // An idle stream gets the current state again every 20 s. This keeps
   // connections open through sleep-prone proxies and lets a dead one be
   // noticed; a full frame, unlike an SSE comment, suits every reader.
