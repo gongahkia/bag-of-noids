@@ -30,6 +30,22 @@ Also not tried:
 - A question asked by a scheduled run, schedules repeating over several days,
   noids sharing a big job, and very large files.
 
+The owner's real copy, since 28 December 2026:
+
+- **It runs as a background service** on port 4317
+  ([BACKGROUND-SERVICE.md](BACKGROUND-SERVICE.md)). Started from
+  `.claude/launch.json`, it was stopped by the Claude app after 38 minutes, and its
+  schedules with it. Treat 4317 and 4396 as real.
+- **To rebuild it, only when asked:** check it isn't busy, run `make build`, then
+  reinstall the service with Node 26.7.0. Don't start the launch entry; the port is
+  taken.
+- **The service keeps the `PATH` of the shell that installs it.** Leave out
+  temporary folders (`fnm_multishells`, `.claude/rm-guard`) and include
+  `~/.local/share/fnm/aliases/default/bin`, where Codex is. A plain
+  `make service-install` doesn't do this.
+- It runs from this folder, so moving or renaming the folder means reinstalling.
+- Untried: starting at sign-in, and a schedule or a Codex reply from the service.
+
 Changed on 28 December 2026, with tests and a real Codex check:
 
 - **Replying to a card.** "nah" puts away the follow-up card it answers
