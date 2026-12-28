@@ -1345,7 +1345,10 @@ function showPlan(plan, context, conversation) {
       if (pending) throw new Error('Resolve the unconfirmed message before answering plan questions.');
       await flush();
       const value = await call({op:'begin-correction',context,kind:'plan',id:plan.id,revision:plan.revision,digest:plan.digest});
+      // Answering goes back to the chat that asked, and the page may not show it yet.
+      for (let wait = 0; value.context !== snapshot.context && wait < 100; wait++) await new Promise(resolve => setTimeout(resolve, 50));
       if (value.context !== snapshot.context) throw new Error('The conversation changed. Reopen the current plan.');
+      await draftReady;
       showDraft({...value,text}); draft.text = text; await save(); dialog.close(); await submitMessage();
     })) : null;
     if (review.phase === 'review' && plan.canRevise) controls.append(button('Request revision', () => void execute(() => beginCorrection({ kind: 'plan', id: plan.id, revision: plan.revision, digest: plan.digest }, context))));

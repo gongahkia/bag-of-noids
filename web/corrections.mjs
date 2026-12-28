@@ -32,8 +32,14 @@ export function correctionDrafts(host, reviewFor) {
     }
     const parent = owner.state.dialogue_task?.parent_id;
     const requester = parent ? [...host.sessions.workers].find(worker => !worker.closed && worker.state?.conversation_id === parent) : owner;
-    if (!requester || active.has(requester)) fail('The requesting chat is unavailable or already has a correction draft.');
-    const value = { id: randomUUID(), owner, requester, kind: body.kind, plan: plan && { id: plan.id, revision: plan.revision }, signature: target(owner, body.kind, plan?.id), text: '', submitted: false };
+    const signature = target(owner, body.kind, plan?.id), open = active.get(requester);
+    // Asking again about the same proposal picks its draft up again.
+    if (open && fresh(open) && open.owner === owner && open.signature === signature) {
+      if (requester !== owner) await host.sessions.open({ conversation_id: requester.state.conversation_id });
+      return open.id;
+    }
+    if (!requester || open) fail('The requesting chat is unavailable or already has a correction draft.');
+    const value = { id: randomUUID(), owner, requester, kind: body.kind, plan: plan && { id: plan.id, revision: plan.revision }, signature, text: '', submitted: false };
     if (!value.signature || !fresh(value)) fail('The original owner is not ready for a correction. Your normal draft is kept.');
     if (requester !== owner) await host.sessions.open({ conversation_id: requester.state.conversation_id });
     if (!fresh(value) || host.backend !== requester) fail('The proposal changed while opening its requesting chat. Nothing was submitted.');

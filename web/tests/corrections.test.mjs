@@ -29,3 +29,13 @@ test('plan corrections use the retained requester and reject a changed revision 
   assert.throws(() => drafts.edit('invented', 'text'), /no longer selected/);
   drafts.complete(id); assert.equal(drafts.current(), undefined);
 });
+
+test('asking again about the same proposal picks its draft up instead of refusing', async () => {
+  const { owner, host, drafts } = fixture();
+  const parent = { state: { conversation_id: 'parent', dialogue_active: true } }; owner.state.dialogue_task = { parent_id: 'parent' }; host.sessions.workers.add(parent);
+  const plan = { kind: 'plan', id: 'plan', revision: 2, digest: 'digest' }, id = await drafts.begin(plan, 'context');
+  host.backend = owner;
+  assert.equal(await drafts.begin(plan, 'context'), id); assert.equal(host.backend, parent);
+  host.backend = owner;
+  await assert.rejects(drafts.begin({ kind: 'action', review: 'review' }, 'context'), /already has a correction draft/);
+});
