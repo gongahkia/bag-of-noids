@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/gongahkia/bag-of-noids/internal/fileaccess"
 )
 
 // alwaysAskSetting marks settings changes that remove, forget or reset
@@ -19,6 +21,46 @@ var alwaysAskSetting = regexp.MustCompile(`(?i)remove|forget|delete|uninstall|cl
 var alwaysAskSettings = map[string]bool{"memory": true, "extension_setup": true, "mcp_setup": true, "connection_setup": true, "connections": true,
 	"data_action": true, "retention": true, "memory_sync": true, "usage_limits": true, "folder": true, "output_action": true, "schedule": true,
 	"followup": true, "routine": true, "feature": true, "noid": true}
+
+// wordsSettings are always reviewed, but the whole change is on the card and
+// it can be undone, so a typed yes is enough.
+var wordsSettings = map[string]bool{"memory": true, "schedule": true, "followup": true, "routine": true}
+
+// ApprovableInWords says which cards a plain "yes" in the chat may answer, and
+// what each asks. The model reads the yes, so anything it could get wrong at a
+// cost keeps its button: sends and account changes, browser and computer
+// control, commands, plugin and MCP tools, and settings that install, connect,
+// remove or widen something.
+func ApprovableInWords(kind string, preview any) (asks string, ok bool) {
+	switch kind {
+	case "schedule_change":
+		return "saving or changing a reminder or schedule", true
+	case "file_access":
+		review, ok := preview.(fileaccess.Review)
+		if !ok || review.Access != "read" && review.Access != "write" {
+			return "", false
+		}
+		if review.Access == "read" {
+			return "reading a folder for this task", true
+		}
+		return "reading and changing files in a folder for this task", true
+	case "web_access":
+		return "looking things up on the web", true
+	case "connected_read":
+		return "reading from a connected account", true
+	case "app_change":
+		raw, err := json.Marshal(preview)
+		var value struct{ Setting string }
+		if err != nil || json.Unmarshal(raw, &value) != nil {
+			return "", false
+		}
+		if _, _, routine := rememberScope(kind, preview); !routine && !wordsSettings[value.Setting] {
+			return "", false
+		}
+		return "changing " + strings.ReplaceAll(value.Setting, "_", " "), true
+	}
+	return "", false
+}
 
 // rememberScope decides what "Always allow" would cover for one approval.
 // ok is false for approvals that must always ask: external sends and

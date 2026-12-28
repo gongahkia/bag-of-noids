@@ -116,7 +116,7 @@ func (m Model) dialogueTaskState() *DialogueTaskState {
 		if r.State == "discarded" {
 			result.State = "stopped"
 			if r.Plan != nil {
-				result.Summary = "Plan cancelled before implementation."
+				result.Summary = "Plan dropped. Nothing was changed."
 			}
 		}
 		if r.Plan != nil && r.State == "queued" {
@@ -128,6 +128,10 @@ func (m Model) dialogueTaskState() *DialogueTaskState {
 			result.PreparationControlID = task.PreparationControlID
 			result.CanCorrectAction, result.ReviewControlID = task.CanCorrectAction, task.ReviewControlID
 			result.CanReviewInputs = task.CanReviewInputs
+			// The main chat shows a waiting plan's steps, but not a card inside this
+			// task, and a yes only counts for what the person can see.
+			result.CanApprove = task.CanApprove && m.interaction == nil
+			result.WaitingFor, result.WaitingSince = task.WaitingFor, task.WaitingSince
 		}
 		if r.ID == m.activeRequest && m.running {
 			result.State = "running"
@@ -193,7 +197,7 @@ func (m Model) retainedDialoguePeer(turn worksession.DialogueTurn) *DialoguePeer
 				}
 				peer.Summary = boundedConversation(requestIssue(r), 8192)
 				if peer.Summary == "" && r.State == "discarded" && r.Plan != nil {
-					peer.Summary = "Plan cancelled before implementation."
+					peer.Summary = "Plan dropped. Nothing was changed."
 				}
 				if r.RevisionID != "" {
 					if revision, err := m.config.SessionStore.LoadRevision(turn.TaskChat, r.RevisionID); err == nil {
@@ -326,7 +330,7 @@ func (m Model) validateDialogueInputs(input ConversationInput) error {
 }
 
 // ControlDialogue checks provenance and the live operation in its own owner.
-// It cannot grant approval. Corrections retire an exact old review before the
+// Approve carries the person's typed yes to the exact card or plan it answered. Corrections retire an exact old review before the
 // original owner prepares new content requiring fresh review.
 func (m Model) ControlDialogue(control DialogueControl) (Model, tea.Cmd) {
 	result := DialogueControlResult{RequestID: control.RequestID, control: control}
@@ -374,7 +378,7 @@ func (m Model) ControlDialogue(control DialogueControl) (Model, tea.Cmd) {
 	if state != nil && control.Action == "revise_plan" && control.RunID != "" && state.PreparationControlID == control.RunID {
 		matches = true
 	}
-	if control.Action == "revise_action" {
+	if control.Action == "revise_action" || control.Action == "approve" {
 		matches = state != nil && control.RunID != "" && state.ReviewControlID == control.RunID
 	}
 	if !m.config.ManagedSessions || state == nil || state.ParentID != control.ParentID || state.TurnID != control.TurnID || !matches {
@@ -382,6 +386,15 @@ func (m Model) ControlDialogue(control DialogueControl) (Model, tea.Cmd) {
 	}
 	var command tea.Cmd
 	switch control.Action {
+	case "approve":
+		if !state.CanApprove || control.Instruction != "" {
+			return fail("this needs its button")
+		}
+		var err error
+		m, command, err = m.approveInWords(control.RunID)
+		if err != nil {
+			return fail(err.Error())
+		}
 	case "revise_action":
 		if !state.CanCorrectAction {
 			return fail("this task has no single correctable pending action")

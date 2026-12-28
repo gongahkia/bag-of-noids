@@ -43,20 +43,23 @@ type ConversationInput struct {
 // DialoguePeer comes from another native owner through the host-only channel.
 // Every peer is checked against this conversation's durable task origin.
 type DialoguePeer struct {
-	PlanPhase            string `json:"plan_phase,omitempty"`
-	NeedsInspection      bool   `json:"needs_inspection,omitempty"`
-	ConversationID       string `json:"conversation_id"`
-	TurnID               string `json:"turn_id"`
-	RunID                string `json:"run_id,omitempty"`
-	State                string `json:"state"`
-	CanGuide             bool   `json:"can_guide"`
-	CanStop              bool   `json:"can_stop"`
-	CanReviewInputs      bool   `json:"can_review_inputs"`
-	CanRevisePlan        bool   `json:"can_revise_plan"`
-	CanCorrectAction     bool   `json:"can_correct_action"`
-	ReviewControlID      string `json:"review_control_id,omitempty"`
-	PreparationControlID string `json:"preparation_control_id,omitempty"`
-	Summary              string `json:"summary,omitempty"`
+	PlanPhase            string    `json:"plan_phase,omitempty"`
+	NeedsInspection      bool      `json:"needs_inspection,omitempty"`
+	ConversationID       string    `json:"conversation_id"`
+	TurnID               string    `json:"turn_id"`
+	RunID                string    `json:"run_id,omitempty"`
+	State                string    `json:"state"`
+	CanGuide             bool      `json:"can_guide"`
+	CanStop              bool      `json:"can_stop"`
+	CanReviewInputs      bool      `json:"can_review_inputs"`
+	CanRevisePlan        bool      `json:"can_revise_plan"`
+	CanCorrectAction     bool      `json:"can_correct_action"`
+	CanApprove           bool      `json:"can_approve,omitempty"`
+	WaitingFor           string    `json:"waiting_for,omitempty"`
+	WaitingSince         time.Time `json:"waiting_since,omitzero"`
+	ReviewControlID      string    `json:"review_control_id,omitempty"`
+	PreparationControlID string    `json:"preparation_control_id,omitempty"`
+	Summary              string    `json:"summary,omitempty"`
 }
 type DialogueHost struct {
 	CanStart  bool           `json:"can_start"`
@@ -299,7 +302,7 @@ func (m Model) conversationTasks() []workrun.ConversationTask {
 			if err != nil || turn.TaskChat != peer.ConversationID {
 				continue
 			}
-			tasks = append(tasks, workrun.ConversationTask{NeedsInspection: peer.NeedsInspection, ID: peer.ConversationID, Title: m.taskDisplayTitle(peer.ConversationID, turn.Text), State: peer.State, Summary: boundedConversation(peer.Summary, 2048), CanGuide: peer.CanGuide && peer.RunID != "", CanStop: peer.CanStop && peer.RunID != "", CanRevisePlan: peer.CanRevisePlan && peer.RunID != "", CanReviewInputs: peer.CanReviewInputs && peer.RunID != "", ControlID: peer.RunID, PreparationControlID: peer.PreparationControlID, CanCorrectAction: peer.CanCorrectAction && peer.ReviewControlID != "", ReviewControlID: peer.ReviewControlID})
+			tasks = append(tasks, workrun.ConversationTask{NeedsInspection: peer.NeedsInspection, ID: peer.ConversationID, Title: m.taskDisplayTitle(peer.ConversationID, turn.Text), State: peer.State, Summary: boundedConversation(peer.Summary, 2048), CanGuide: peer.CanGuide && peer.RunID != "", CanStop: peer.CanStop && peer.RunID != "", CanRevisePlan: peer.CanRevisePlan && peer.RunID != "", CanReviewInputs: peer.CanReviewInputs && peer.RunID != "", ControlID: peer.RunID, PreparationControlID: peer.PreparationControlID, CanCorrectAction: peer.CanCorrectAction && peer.ReviewControlID != "", ReviewControlID: peer.ReviewControlID, CanApprove: peer.CanApprove && peer.ReviewControlID != "", WaitingFor: peer.WaitingFor, WaitingSince: peer.WaitingSince})
 			seen[peer.ConversationID] = true
 		}
 	}
@@ -486,6 +489,11 @@ func (m Model) startConversationRoute() (tea.Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.dialogueCancel = cancel
 	request := workrun.ConversationRequest{ReplyToTaskID: input.RunOptions.ReplyToTaskID, Text: turn.Text, Recent: input.Recent, Tasks: m.conversationTasks(), HasFiles: len(input.RunOptions.Uploads) > 0 || len(input.RunOptions.Attachments) > 0 || input.RunOptions.ReplyToUpdateID != "", PlanFirst: input.RunOptions.PlanFirst, CanStart: m.dialogueCanStart, CanWork: m.config.Run != nil && (m.dialogueCanStart || m.running) && len(m.queue) < 16}
+	for i := range request.Tasks {
+		if !turn.CreatedAt.After(request.Tasks[i].WaitingSince) {
+			request.Tasks[i].CanApprove = false // sent before this card was there to answer
+		}
+	}
 	request.Noids = m.conversationNoids()
 	if m.interaction != nil {
 		request.CanWork = false // inline work would wait behind this decision
@@ -568,18 +576,22 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 		return m.failConversation(turn, "The task or available controls changed while Bag of Noids considered this message. Send a new message after reviewing its current state.")
 	}
 	var controlID string
-	if value.Decision.Kind == "guide" || value.Decision.Kind == "stop" || value.Decision.Kind == "revise_plan" || value.Decision.Kind == "revise_action" {
+	if value.Decision.Kind == "guide" || value.Decision.Kind == "stop" || value.Decision.Kind == "revise_plan" || value.Decision.Kind == "revise_action" || value.Decision.Kind == "approve" {
+		reviewed := value.Decision.Kind == "revise_action" || value.Decision.Kind == "approve"
 		for _, task := range value.Request.Tasks {
 			if task.ID == value.Decision.Target {
 				controlID = task.ControlID
-				if value.Decision.Kind == "revise_action" {
+				if reviewed {
 					controlID = task.ReviewControlID
+				}
+				if value.Decision.Kind == "approve" && !task.CanApprove {
+					controlID = ""
 				}
 			}
 		}
 		matched := false
 		for _, task := range current.Tasks {
-			if task.ID == value.Decision.Target && controlID != "" && (value.Decision.Kind == "revise_action" && task.ReviewControlID == controlID || value.Decision.Kind != "revise_action" && (task.ControlID == controlID || value.Decision.Kind == "revise_plan" && task.PreparationControlID == controlID)) {
+			if task.ID == value.Decision.Target && controlID != "" && (reviewed && task.ReviewControlID == controlID || !reviewed && (task.ControlID == controlID || value.Decision.Kind == "revise_plan" && task.PreparationControlID == controlID)) {
 				matched = true
 			}
 		}
@@ -628,7 +640,7 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 	}
 	turn.State = "dispatching"
 	if value.Decision.Kind == "revise_plan" {
-		turn.State, turn.Response = "editing_plan", "Requesting a revised plan for review…"
+		turn.State, turn.Response = "editing_plan", "Changing the plan…"
 	}
 	turn, err = m.saveDialogue(turn)
 	if err != nil {
@@ -636,6 +648,19 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 		return m.startConversationRoute()
 	}
 	if m.ownsConversationTask(value.Decision.Target) {
+		if value.Decision.Kind == "approve" {
+			next, command, err := m.approveInWords(controlID)
+			if err != nil {
+				return m.failConversation(turn, err.Error())
+			}
+			m = next
+			turn.State, turn.Response = "guided", approvedInWords
+			if _, err := m.saveDialogue(turn); err != nil {
+				m.dialogueIssue = "Your yes went through, but this message could not be saved: " + err.Error()
+			}
+			routed, more := m.startConversationRoute()
+			return routed, tea.Batch(command, more)
+		}
 		if value.Decision.Kind == "revise_plan" {
 			// Both current-chat and delegated revisions cross the same host
 			// admission boundary before their owner starts the model call.
@@ -661,7 +686,7 @@ func (m Model) finishConversationRoute(value conversationRouted) (tea.Model, tea
 		if value.Decision.Kind == "stop" {
 			turn.State, turn.Response = "stopped", "I'm stopping that task. Any external action already in progress may still need its receipt checked."
 			if cancelledPlan {
-				turn.Response = "I cancelled that plan. No implementation was started."
+				turn.Response = planDropped
 			}
 		}
 		if _, err := m.saveDialogue(turn); err != nil {
@@ -714,16 +739,18 @@ func (m Model) FinishDialogueDispatch(result DialogueDispatchResult) (tea.Model,
 			turn.Response = "I’m following up in that task."
 		}
 		if json.Unmarshal(turn.Decision, &decision) == nil && json.Unmarshal(turn.Options, &input) == nil && (decision.Kind == "plan" || input.RunOptions.PlanFirst) {
-			turn.Response = "I'm preparing a plan for your review. I'll ask any necessary questions before implementation."
+			turn.Response = "I’m working out a plan. I’ll show you before I do anything, and ask if I’m unsure."
 		}
 	case "guide":
 		turn.State, turn.Response = "guided", "I passed that correction to the selected task."
 	case "revise_action":
 		turn.State, turn.Response = "guided", actionCorrectionAccepted
+	case "approve":
+		turn.State, turn.Response = "guided", approvedInWords
 	case "stop":
 		turn.State, turn.Response = "stopped", "I'm stopping the selected task. Retained results and external-action receipts remain available."
 		if result.CancelledPlan {
-			turn.Response = "I cancelled the selected plan. No implementation was started."
+			turn.Response = planDropped
 		}
 	default:
 		return m.failConversation(turn, "Unknown task dispatch result.")

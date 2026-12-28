@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gongahkia/bag-of-noids/internal/workrun"
 	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
@@ -47,6 +48,11 @@ func (m Model) localConversationTask(request worksession.Request) (workrun.Conve
 				task.CanCorrectAction, task.ReviewControlID = true, m.bridgeApprovalToken()
 			}
 		}
+		if m.interaction != nil && len(m.pendingInteractions) == 0 && !m.cancelling {
+			if asks, ok := workrun.ApprovableInWords(m.interaction.Kind, m.interaction.Preview); ok {
+				task.CanApprove, task.WaitingFor, task.WaitingSince, task.ReviewControlID = true, asks, m.interactionAt, m.bridgeApprovalToken()
+			}
+		}
 		return task, true
 	}
 	p := request.Plan
@@ -86,7 +92,42 @@ func (m Model) localConversationTask(request worksession.Request) (workrun.Conve
 	task.PreparationControlID = initialPreparationControl(request)
 	// Revision, digest and phase must all still match after tool-free routing.
 	task.ControlID = fmt.Sprintf("plan-%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%s", request.ID, p.Revision, p.Digest, p.Phase))))
+	if p.Phase == "review" && p.Content != nil && len(p.Content.Questions) == 0 && len(p.Attempts) == 0 && len(p.InputChanges) == 0 && request.Recovery == nil && !m.running && (!m.dialogueHost || m.dialogueCanStart) {
+		task.CanApprove, task.WaitingFor, task.WaitingSince, task.ReviewControlID = true, "starting this plan", request.UpdatedAt, task.ControlID
+	}
 	return task, true
+}
+
+const approvedInWords = "OK, doing it now."
+const planDropped = "OK, I’ve dropped the plan. Nothing was changed."
+
+// approveInWords is a typed yes: the same as Allow once, or Approve and start,
+// for exactly the card or plan version that was showing when it was sent.
+func (m Model) approveInWords(token string) (Model, tea.Cmd, error) {
+	gone := errors.New("What you said yes to has changed or is already settled, so I didn’t approve anything. Have a look at what it asks now.")
+	for _, request := range m.requests.Requests {
+		task, ok := m.localConversationTask(request)
+		if !ok || !task.CanApprove || token == "" || task.ReviewControlID != token {
+			continue
+		}
+		if m.interaction != nil {
+			id := m.interaction.ID
+			m.status = ""
+			next, command := m.RespondBridgeApproval(id, token, true)
+			m = next.(Model)
+			if m.interaction != nil && m.interaction.ID == id || m.status == "interaction is no longer pending" {
+				return m, nil, gone
+			}
+			return m, command, nil
+		}
+		next, command := m.ApplyTaskPlan(TaskPlanAction{ConversationID: m.conversation, TaskID: request.ID, Revision: request.Plan.Revision, Digest: request.Plan.Digest, Action: "approve", RequestID: request.ID})
+		m = next.(Model)
+		if m.planResult != nil && m.planResult.Error != "" {
+			return m, command, errors.New(m.planResult.Error)
+		}
+		return m, command, nil
+	}
+	return m, nil, gone
 }
 
 const actionCorrectionAccepted = "OK, I’ve dropped that version and I’m changing it. Nothing has been done yet. I’ll ask you again if the new one needs your OK."
@@ -173,7 +214,7 @@ func (m *Model) stopConversationTask(id, controlID string) (bool, error) {
 			if id == m.planPreparing || id == m.planRevising {
 				m.interruptRun()
 			}
-			m.status = "Plan cancelled. No implementation was started."
+			m.status = "Plan dropped. Nothing was changed."
 			return true, nil
 		}
 		m.interruptRun()

@@ -482,6 +482,7 @@ type Model struct {
 	operation                 *workrun.Operation
 	interaction               *workrun.Interaction
 	pendingInteractions       []workrun.Interaction
+	interactionAt             time.Time // when the current card appeared
 	config                    Config
 	width                     int
 	height                    int

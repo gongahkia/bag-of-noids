@@ -149,6 +149,15 @@ func TestDialogueTaskLaunchHasIndependentDurableAdmissionAndNoRetryReplay(t *tes
 	if retry != nil || child.dialogueBootstrapResult.Error != "" {
 		t.Fatal("duplicate bootstrap dispatched again")
 	}
+	// The main chat does not show this card, so a yes there cannot allow it.
+	child.interaction = &workrun.Interaction{ID: 1, Kind: "web_access"}
+	if own, _ := child.localConversationTask(child.requests.Requests[0]); !own.CanApprove {
+		t.Fatal("a yes inside the task was refused")
+	}
+	if peer := child.dialogueTaskState(); peer.CanApprove || peer.WaitingFor == "" {
+		t.Fatal("the main chat could allow a card it does not show", peer)
+	}
+	child.interaction = nil
 	next, _ = m.FinishDialogueDispatch(*child.dialogueBootstrapResult)
 	m = next.(Model)
 	if m.dialogueTurns[0].State != "delegated" || m.dialogueDispatch != nil {

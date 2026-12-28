@@ -391,6 +391,9 @@ test("action corrections reuse the exact local or delegated owner without alloca
       assert.equal(parent.results.at(-1).error, undefined);
       assert.equal(sessions.current, parent);
     }
+    parent.change({ dialogue_dispatch: { sequence: 9, kind: "approve", turn_id: "yes", child_id: "child", target_run: "exact-review" } });
+    await sessions.settled();
+    assert.deepEqual(child.controls.at(-1), { parent_id: "parent", turn_id: "original", request_id: "yes", run_id: "exact-review", action: "approve", instruction: "" });
     assert.equal(spawned, 2);
   } finally { await sessions.stop(); }
 });

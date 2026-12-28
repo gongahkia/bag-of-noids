@@ -134,7 +134,7 @@ func (m Model) finishTaskPlan(value taskPlanPrepared) (tea.Model, tea.Cmd) {
 		}
 	}
 	if r.Plan == nil {
-		m.bridgeNotice = "The retained plan is unavailable. No implementation was started."
+		m.bridgeNotice = "That plan is no longer available. Nothing was changed."
 		return m, nil
 	}
 	if m.planRevising == value.ID && m.planEditTurn != "" {
@@ -148,7 +148,7 @@ func (m Model) finishTaskPlan(value taskPlanPrepared) (tea.Model, tea.Cmd) {
 			}
 			m.requests = saved
 			m.publishPlanEditOutcome(r.ID)
-			m.status = "Plan cancelled before implementation."
+			m.status = "Plan dropped. Nothing was changed."
 			return m, nil
 		}
 		if r.State == "queued" && r.Plan.Phase == "revising" && r.Plan.Edit != nil && r.Plan.Edit.State == "preparing" && r.Plan.Edit.TurnID == m.planEditTurn {
@@ -175,7 +175,7 @@ func (m Model) finishTaskPlan(value taskPlanPrepared) (tea.Model, tea.Cmd) {
 				r.State = "interrupted"
 				r.Plan = r.Plan.Clone()
 				r.Plan.Phase = "interrupted"
-				r.Issue = "Plan preparation ended without a retained proposal. No implementation was started."
+				r.Issue = "I couldn’t finish the plan. Nothing was changed."
 				var setup *worksession.PreparationError
 				if !stopRequested && errors.As(value.Err, &setup) {
 					r.State, r.Recovery, r.Issue = "failed", &setup.Recovery, setup.Issue
@@ -191,13 +191,13 @@ func (m Model) finishTaskPlan(value taskPlanPrepared) (tea.Model, tea.Cmd) {
 	}
 	if value.Err != nil {
 		interrupt()
-		m.status = "Plan preparation stopped. No implementation was started."
+		m.status = "Stopped working out the plan. Nothing was changed."
 		return m, nil
 	}
 	saved, err := m.config.SessionStore.ReviseTaskPlan(m.conversation, r.ID, r.Plan.Revision, r.Plan.Digest, value.Content)
 	if err != nil {
 		interrupt()
-		m.bridgeNotice = "The proposed plan could not be retained. No implementation was started: " + err.Error()
+		m.bridgeNotice = "The plan couldn’t be saved. Nothing was changed: " + err.Error()
 		return m, nil
 	}
 	m.requests = saved
@@ -214,7 +214,7 @@ func (m Model) ApplyTaskPlan(action TaskPlanAction) (tea.Model, tea.Cmd) {
 		return fail(errors.New("invalid plan owner or identity"))
 	}
 	cancelPreparation := action.Action == "cancel" && (action.TaskID == m.planPreparing || action.TaskID == m.planRevising)
-	if !m.retainsRequests() || m.background || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.receiptBusy || m.running && action.Action != "inspect" && !cancelPreparation {
+	if !m.retainsRequests() || m.background && action.Action != "approve" || m.section != "" || m.launcher || m.models != nil || m.controlBusy || m.followupSaving || m.bridgeExternal != nil || m.pendingBundleAction != nil || m.receiptBusy || m.running && action.Action != "inspect" && !cancelPreparation {
 		return fail(errors.New("return to the idle conversation before changing this plan"))
 	}
 	j, err := m.config.SessionStore.LoadRequests(m.conversation)

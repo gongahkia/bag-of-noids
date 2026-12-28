@@ -309,7 +309,7 @@ func (m Model) updateInteraction(value workrun.Interaction) (tea.Model, tea.Cmd)
 		m.pendingInteractions = append(m.pendingInteractions, value)
 		return m, waitWorkEvent(m.live)
 	}
-	m.interaction = &value
+	m.interaction, m.interactionAt = &value, time.Now().UTC()
 	m.messages = append(m.messages, approvalMessage(value))
 	return m, waitWorkEvent(m.live)
 }
@@ -930,7 +930,7 @@ func (m Model) submitRunningInput() (tea.Model, tea.Cmd) {
 		if len(m.pendingInteractions) > 0 {
 			next := m.pendingInteractions[0]
 			m.pendingInteractions = m.pendingInteractions[1:]
-			m.interaction = &next
+			m.interaction, m.interactionAt = &next, time.Now().UTC()
 			m.messages = append(m.messages, approvalMessage(next))
 		}
 		return m, nil

@@ -42,7 +42,7 @@ func (request ConversationRequest) canReact() bool {
 // outstanding question may be asking for a consequential confirmation.
 func AcknowledgementContextSafe(tasks []ConversationTask, recent []ConversationMessage) bool {
 	for _, task := range tasks {
-		if task.NeedsInspection || task.CanCorrectAction || task.CanRevisePlan || task.CanReviewInputs || (task.State != "running" && task.State != "completed") {
+		if task.NeedsInspection || task.CanCorrectAction || task.CanApprove || task.CanRevisePlan || task.CanReviewInputs || (task.State != "running" && task.State != "completed") {
 			return false
 		}
 	}
