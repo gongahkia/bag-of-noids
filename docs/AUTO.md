@@ -8,7 +8,7 @@
 - Picking a model or an effort turns Auto off.
 - Code: `internal/config/auto_model.go`, `internal/workapp/composer_auto.go`, `cmd/bag-of-noids/work_auto.go`, `web/public/model-picker.mjs`.
 
-**Suggested next message**: after a reply arrives in an open chat, the page asks for one suggestion and shows it in grey in the empty message box. Tab or a click takes it, Escape clears it, typing hides it.
+**Suggested next message**: after a reply arrives in an open chat, the page asks for one suggestion and shows it in grey in the empty message box. The right arrow key takes it (on a phone, a tap on the words), Escape clears it, and typing hides it until the box is empty again.
 
 - It is one small model call per reply, using the Low model while Auto is on. Opening an old chat never asks. The switch is Settings → Conversation → Suggest my next message.
 - It is only text in the box: nothing is sent until the person sends it.

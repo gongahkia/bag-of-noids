@@ -26,7 +26,7 @@ test('an answer lists only the files it made or changed', () => {
   assert.deepEqual(names([file('a.md', '3'), file('b.md', '2'), file('c.md', '4', false)]), ['a.md']);
   assert.deepEqual(changedFiles(undefined, seen), []);
 });
-test('clicking the message box to type leaves the suggestion alone; Tab takes it', async () => {
+test('clicking the message box to type leaves the suggestion alone; the right arrow takes it', async () => {
   const { window } = new JSDOM('<div id="box"><span class="cm-placeholder"></span><textarea></textarea></div>');
   Object.assign(globalThis, { document: window.document, Event: window.Event });
   const box = window.document.getElementById('box'), input = box.querySelector('textarea');
@@ -43,5 +43,12 @@ test('clicking the message box to type leaves the suggestion alone; Tab takes it
   input.focus(); press('mouse'); assert.equal(input.value, '');
   press('touch'); assert.equal(input.value, 'And tomorrow?');
   input.value = ''; next.update('c', 'r2'); await new Promise(done => setTimeout(done));
-  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); assert.equal(input.value, 'And tomorrow?');
+  const key = name => input.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  key('Tab'); assert.equal(input.value, '');
+  key('ArrowRight'); assert.equal(input.value, 'And tomorrow?');
+  // Emptied again, the same suggestion is back; with words in the box the arrow only moves the cursor.
+  input.value = ''; assert.equal(next.text(), 'And tomorrow?');
+  input.value = 'My own words'; key('ArrowRight'); assert.equal(input.value, 'My own words');
+  input.value = ''; key('ArrowRight'); assert.equal(input.value, 'And tomorrow?');
+  input.value = ''; next.clear(); key('ArrowRight'); assert.equal(input.value, '');
 });

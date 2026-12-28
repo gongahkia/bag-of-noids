@@ -52,7 +52,7 @@ function drawAnswersToggle(request) {
 
 function suggestToggle(request) {
   const { box, input, hint } = toggleRow('suggest-replies', 'Suggest my next message', 'idea');
-  const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'Shown in grey in the message box. Press Tab to use it. Each one is a small extra request to your chat model.' : 'Off. The message box stays empty.'; };
+  const show = value => { input.checked = !!value.enabled; input.disabled = false; hint.textContent = value.enabled ? 'Shown in grey in the message box. Press the right arrow key to use it. Each one is a small extra request to your chat model.' : 'Off. The message box stays empty.'; };
   request({ action: 'status' }).then(show, error => { hint.textContent = error.message; });
   input.addEventListener('change', () => { input.disabled = true; request({ action: input.checked ? 'on' : 'off' }).then(show, error => { hint.textContent = error.message; input.checked = !input.checked; input.disabled = false; }); });
   return box;

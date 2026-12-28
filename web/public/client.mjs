@@ -717,6 +717,7 @@ async function submitMessage({ answer = false } = {}) {
     // With shared tabs ticked, the message goes to the browser task instead.
     if (!pending && !control && !next.files.length && !draft.correction && !draft.response_quote &&
         !draft.reply_to_task_id && !draft.reply_to_update_id && await sharing?.route(next.text)) {
+      nextHint.clear();
       input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
       reading.latest();
       return;
@@ -724,6 +725,7 @@ async function submitMessage({ answer = false } = {}) {
     pending = next;
     remember(":pending", pending);
     if (!control) flight.launch(next.text);
+    nextHint.clear();
     try {
       await call({ op: "send", ...next, origin: pageId });
       acceptMessage(next.id);
