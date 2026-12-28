@@ -264,7 +264,7 @@ type BridgeWorkDetails struct {
 
 func (m Model) BridgeState() BridgeState {
 	desktop := m.desktop
-	desktop.IntroductionChat = nil
+	desktop.IntroductionChat, desktop.Questions = nil, nil
 	desktop.Shortcuts = m.desktop.ResolvedShortcuts()
 	state := BridgeState{
 		ContextInspectResult:     m.contextInspectResult,
@@ -439,6 +439,11 @@ func (m Model) BridgeState() BridgeState {
 	}
 	if intake := m.desktop.IntroductionChat; intake != nil && intake.ConversationID == m.conversation {
 		state.Messages = append(state.Messages, BridgeMessage{Introduction: true, Role: "Bag of Noids", Text: intake.Greeting, CreatedAt: intake.StartedAt})
+	}
+	for _, question := range m.desktop.Questions {
+		if question.ConversationID == m.conversation {
+			state.Messages = append(state.Messages, BridgeMessage{Introduction: true, Role: "Bag of Noids", Text: question.Text, CreatedAt: question.At})
+		}
 	}
 	for _, item := range m.availableCommandEntries() {
 		state.Commands = append(state.Commands, BridgeCommand{

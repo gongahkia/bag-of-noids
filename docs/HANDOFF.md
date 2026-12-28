@@ -34,6 +34,11 @@ Changed on 28 December 2026, with tests and a real Codex check:
 
 - **Replying to a card.** "nah" puts away the follow-up card it answers
   ([PHONE-ACCESS.md](PHONE-ACCESS.md)); cards have two buttons.
+- **Setup is asked in the chat.** After the introduction, the noid asks about
+  one setup step at a time in a plain message, and a yes does it
+  (`web/setup-checklist.mjs`, `web/followups.mjs`). Only signing in keeps a
+  button, since there is no model to answer before it. Untried: a yes with a
+  real Gmail connection, and the brief it then offers.
 - **Quicker replies once something was forgotten.** Old messages are checked against
   what was forgotten before each reply. The newest ones are now checked right after
   the reply before (`cmd/bag-of-noids/history_ahead.go`), so that step took 0.9

@@ -40,11 +40,23 @@ export function followupView(item, { ask, act, drop, basket } = {}) {
 }
 
 export function followupCard(followups, { ask, act, drop, basket, disabled = false } = {}) {
-  const items = followups?.items || [];
-  if (!items.length) return;
+  const items = (followups?.items || []).filter(item => item.kind !== 'setup'), steps = (followups?.items || []).filter(item => item.kind === 'setup');
+  if (!items.length && !steps.length) return;
   const wrapper = element('article', undefined, 'turn assistant followup-card');
   wrapper.setAttribute('aria-label', 'Follow-ups from Bag of Noids');
-  wrapper.dataset.followups = items.map(item => item.id).join(' ');
+  wrapper.dataset.followups = [...steps, ...items].map(item => item.id).join(' ');
+  // Setup is talked through in plain messages; only signing in, which comes
+  // before there is anyone to answer, is raised here, with its button.
+  for (const item of steps) {
+    const actions = element('div', undefined, 'info-card-actions');
+    for (const action of followupView(item, { act, drop }).actions) {
+      const control = element('button', action.label, action.tone || 'secondary');
+      control.type = 'button'; control.disabled = disabled; control.setAttribute('aria-label', action.ariaLabel); control.addEventListener('click', action.onClick);
+      actions.append(control);
+    }
+    wrapper.append(element('p', item.detail, 'followup-lead'), actions);
+  }
+  if (!items.length) return wrapper;
   wrapper.append(element('p', items.length === 1 ? 'One thing to follow up on while you’re here:' : `${items.length} things to follow up on while you’re here:`, 'followup-lead'));
   const list = element('ul', undefined, 'followup-list');
   for (const item of items) {

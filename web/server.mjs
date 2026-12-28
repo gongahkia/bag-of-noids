@@ -322,7 +322,15 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   // Tests that supply their own overview get it only by passing `setup`.
   const desktopNotifications = async action => JSON.parse((await helper(host.binary, ["desktop-notifications", action], { maxBytes: 4096,
     env: { ...host.env, BAG_OF_NOIDS_INTERNAL_COMMANDS: "1", BAG_OF_NOIDS_STATE_DIR: host.backendStateRoot } })).toString("utf8"));
-  const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args),
+  // The introduction is asked in the chat first, one question at a time. It
+  // starts by itself in an empty main chat once there is a model to answer.
+  const introducing = () => {
+    const state = host.snapshot().state, status = state?.desktop?.introduction;
+    if (!state) return true;
+    if (!state.provider) return false;
+    return status === 'started' || !status && !!state.primary && !state.messages?.length && !state.dialogue?.length;
+  };
+  const checklist = options.setup ?? (options.readOverview ? undefined : setupChecklist({ clis, read: args => runSetup(host, args), introducing,
     // The open chat reads its model again, so its box works without a reload.
     gotModel: async () => { await host.backend.refreshPreferences(); broadcast(); },
     notifications: async () => ({ desktop: !!(await desktopNotifications('status')).enabled, phones: (await phone.pushTargets()).length }) }));
@@ -339,10 +347,27 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   const raised = followups({ read: options.readOverview ?? (() => readOverview(host)), setup: checklist && (() => checklist.items()), record: recordScore, images,
     file: options.userData ? join(options.userData, 'followups.json') : undefined, changed: () => broadcast(),
     announce: items => notifyPhones(followupNotice(items)),
-    show: items => showCards(host.backendStateRoot, items) });
+    show: items => showCards(host.backendStateRoot, items, { phone: askedOnPhone }),
+    ask: async text => { await runSetup(host, ['ask', text]); await host.backend.refreshPreferences(); broadcast(); },
+    act: step => setupStep(step.kind) });
+  // Whether the last message came from a paired phone, which cannot change setup.
+  let askedOnPhone = false;
+  async function setupStep(kind) {
+    if (kind === 'use-subscription-google') { if (checklist?.connect) await checklist.connect(); else await runSetup(host, ['use-subscription-google']); }
+    else if (kind === 'notifications-on') await desktopNotifications('on');
+    else if (kind !== 'recheck-google') throw new Error('This setup step is unavailable.');
+    checklist?.changed?.();
+  }
   // A reply such as "nah" can put a card away: the noid says which (card-answers.mjs).
   let answersTimer;
   const heedAnswers = () => { answersTimer ||= setTimeout(async () => { answersTimer = undefined; if (!closing) await heedCardAnswers(host.backendStateRoot, raised).catch(() => {}); }, 150); answersTimer.unref?.(); };
+  // Once the introduction ends, the next setup step may be asked about.
+  let introducedLast = true;
+  const heedIntroduction = () => {
+    const now = introducing(), ended = introducedLast && !now;
+    introducedLast = now;
+    if (ended && !closing && followupsReadable()) void raised.refresh().then(() => raised.refresh(true));
+  };
   // Looks every few seconds whether a sign-in that was started is finished, so
   // the page moves on by itself.
   let signInTimer;
@@ -1298,6 +1323,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
   }
   host.on("change", broadcast);
   host.on("change", heedAnswers);
+  host.on("change", heedIntroduction);
   // An idle stream gets the current state again every 20 s. This keeps
   // connections open through sleep-prone proxies and lets a dead one be
   // noticed; a full frame, unlike an SSE comment, suits every reader.
@@ -1509,6 +1535,7 @@ export async function startWeb(options, port = 4317, voiceOptions = {}) {
         try { body = JSON.parse(await readBody(req, 256 * 1024)); }
         catch (error) { if (error.status) throw error; throw new RequestError(400, "Invalid JSON."); }
         if (remote && laptopOnly.has(body?.op)) throw new RequestError(403, "Change this on your laptop.");
+        if (body?.op === 'send' && remote !== askedOnPhone) { askedOnPhone = remote; await raised.reshow(); }
         // Network probes are read-only and must not delay composer or task actions.
         const result = ['technical-activity', 'local-app-status', 'agent-changes'].includes(body?.op)
           ? await action(body)

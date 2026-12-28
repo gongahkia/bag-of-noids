@@ -11,10 +11,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/gongahkia/bag-of-noids/internal/agent"
 	"github.com/gongahkia/bag-of-noids/internal/auth"
+	"github.com/gongahkia/bag-of-noids/internal/config"
 	"github.com/gongahkia/bag-of-noids/internal/connector"
 	"github.com/gongahkia/bag-of-noids/internal/continuity"
 	"github.com/gongahkia/bag-of-noids/internal/goal"
@@ -387,6 +389,27 @@ func prepareDialogueContinuity(ctx context.Context, stateDir string, model agent
 	}
 	if err := verifyConversationScopeFor(input, true); err != nil {
 		return continuity.Context{}, err
+	}
+	return withChatQuestions(sessions, settings.Desktop.Questions, input, result)
+}
+
+// withChatQuestions adds what the noid asked by itself since the last turn, so
+// a short answer such as "yes" is read with its question.
+func withChatQuestions(sessions worksession.Store, questions []config.ChatQuestion, input workapp.ConversationInput, result continuity.Context) (continuity.Context, error) {
+	if len(questions) == 0 {
+		return result, nil
+	}
+	turns, _, err := sessions.DialoguePage(input.ConversationID, input.BeforeSequence, 1)
+	if err != nil {
+		return result, err
+	}
+	for _, question := range questions {
+		if question.ConversationID != input.ConversationID || !input.BeforeTime.IsZero() && question.At.After(input.BeforeTime) ||
+			len(turns) > 0 && question.At.Before(turns[len(turns)-1].CreatedAt) ||
+			slices.ContainsFunc(result.Recent, func(message continuity.Message) bool { return message.Text == question.Text }) {
+			continue
+		}
+		result.Recent = append(slices.Clone(result.Recent), continuity.Message{Role: "assistant", Text: question.Text})
 	}
 	return result, nil
 }

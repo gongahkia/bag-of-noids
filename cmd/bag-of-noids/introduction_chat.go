@@ -219,7 +219,7 @@ func finishIntroduction(ctx context.Context, stateDir string, store config.Store
 		return workrun.ConversationDecision{Kind: "reply", Text: "Okay, I’ve kept everything as it is."}, true, nil
 	}
 	if kind == "skip" {
-		return workrun.ConversationDecision{Kind: "reply", Text: "No problem—we can skip the introduction. I haven’t saved these answers to memory. What would you like to do?"}, true, nil
+		return workrun.ConversationDecision{Kind: "reply", Text: "No problem—we can skip the introduction. I haven’t saved these answers to memory. Ask me for anything whenever you like."}, true, nil
 	}
 	return workrun.ConversationDecision{Kind: "reply", Text: introductionSummary(answers)}, true, nil
 }
@@ -287,7 +287,7 @@ func confirmIntroduction(ctx context.Context, stateDir string, store config.Stor
 	if _, err := personalization.SyncMarkdown(stateDir); err != nil {
 		return fail(err)
 	}
-	return workrun.ConversationDecision{Kind: "reply", Text: "Saved to memory. What would you like to work on?"}, true, nil
+	return workrun.ConversationDecision{Kind: "reply", Text: "Saved to memory. Ask me for anything whenever you like."}, true, nil
 }
 
 func boundedIntroduction(text string, limit int) string {

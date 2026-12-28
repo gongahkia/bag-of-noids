@@ -21,7 +21,7 @@ const { outputFiles } = await build({
 const { followupCard, followupView, card, FOLD_AT } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 
 const items = [
-  { id: 'setup:google', section: 'Setup', kind: 'setup', title: 'Connect Gmail and Calendar', detail: 'No Google Cloud project or key is needed.',
+  { id: 'setup:google', section: 'Needs you', kind: 'account', title: 'Connect Gmail and Calendar', detail: 'No Google Cloud project or key is needed.',
     image: '/brands/google-color.png', action: { kind: 'use-subscription-google', label: 'Connect' } },
   { id: 'needs:inbox-1', section: 'Needs you', kind: 'inbox', title: 'Check NVIDIA stock next week', image: '/brands/nvidia-color.png',
     detail: 'Unread · Delayed by 18h55m0s. Scheduled Work needs attention: `OPENAI_API_KEY` is required' },
@@ -29,6 +29,17 @@ const items = [
     detail: 'Unread · Confirmed: the one-time catch-up reminder arrived once at **1:20:35 PM Singapore time**, ' + 'and nothing else was delivered twice. '.repeat(6) },
   { id: 'delayed:check-1', section: 'Delayed check', kind: 'check_delay', title: 'Weekly review', detail: 'The check is overdue.' },
 ];
+
+test('signing in is a plain message with its button, not a card', () => {
+  const step = { id: 'setup:coding', section: 'Setup', kind: 'setup', title: 'Sign in with ChatGPT', detail: 'Your browser opens to sign in.', action: { kind: 'sign-in', label: 'Sign in' } };
+  const calls = [], node = followupCard({ items: [step] }, { act: item => calls.push(item.id) });
+  assert.equal(node.querySelector('.info-card'), null);
+  assert.equal(node.querySelector('p').textContent, step.detail);
+  const buttons = [...node.querySelectorAll('button')];
+  assert.deepEqual(buttons.map(button => button.textContent), ['Sign in', 'Dismiss']);
+  buttons[0].click();
+  assert.deepEqual(calls, ['setup:coding']);
+});
 
 test('every follow-up kind renders through the same card, varied only by its data', () => {
   const node = followupCard({ items }, {});

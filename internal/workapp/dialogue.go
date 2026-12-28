@@ -220,6 +220,11 @@ func (m Model) conversationRecent() []workrun.ConversationMessage {
 	if intake := m.desktop.IntroductionChat; intake != nil && intake.ConversationID == m.conversation {
 		entries = append(entries, entry{intake.StartedAt, workrun.ConversationMessage{Role: "assistant", Text: intake.Greeting}})
 	}
+	for _, question := range m.desktop.Questions {
+		if question.ConversationID == m.conversation {
+			entries = append(entries, entry{question.At, workrun.ConversationMessage{Role: "assistant", Text: question.Text}})
+		}
+	}
 	for _, message := range m.messages {
 		if (message.role == "You" || message.role == "Bag of Noids") && message.text != "" {
 			role := "assistant"

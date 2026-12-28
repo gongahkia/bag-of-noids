@@ -7,6 +7,10 @@
 // forgotten. Saying "later" in the chat hides it until the next day, and
 // saying no dismisses it (card-answers.mjs).
 //
+// A setup step with words of its own (`say`, setup-checklist.mjs) is asked once
+// as an ordinary message (`ask`) instead of shown as a card, and again when it
+// changes or "later" is over.
+//
 // The laptop also checks on its own every few minutes (server.mjs), so a new
 // item appears in an open page without a reload, and a paired phone gets one
 // notification per check that finds something new (`announce`). Items seen
@@ -77,13 +81,13 @@ async function withImages(items, images) {
   }));
 }
 
-export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {}, images, show }) {
+export function followups({ read, file, now = () => Date.now(), changed = () => {}, announce, setup, record = () => {}, images, show, ask, act }) {
   // record(event): what happened to each item, for the scorecard (Go topic
   // scorecard): raised, acted, corrected, dismissed or not_now.
   const score = (outcome, item) => { try { record({ at: new Date(now()).toISOString(), outcome, id: item.id, section: item.section, title: item.title }); } catch {} };
   // announced: item ID → when it was first seen; undefined until the first
   // successful check (nothing is announced then).
-  let items = [], loadedAt = 0, loading, dismissed = new Map(), dropped = new Map(), announced, ready;
+  let items = [], loadedAt = 0, loading, dismissed = new Map(), dropped = new Map(), asked = new Map(), announced, ready;
   const load = async () => {
     if (!file) return;
     try {
@@ -93,6 +97,9 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       }
       if (saved?.version === 1 && saved.dropped && typeof saved.dropped === 'object') {
         dropped = new Map(Object.entries(saved.dropped).filter(([, mark]) => typeof mark === 'string'));
+      }
+      if (saved?.version === 1 && saved.asked && typeof saved.asked === 'object') {
+        asked = new Map(Object.entries(saved.asked).filter(([, mark]) => typeof mark === 'string'));
       }
       if (saved?.version === 1 && saved.announced && typeof saved.announced === 'object') {
         announced = new Map(Object.entries(saved.announced).filter(([, at]) => Number.isFinite(at)));
@@ -104,7 +111,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     const kept = Object.fromEntries([...dismissed].filter(([, at]) => now() - at < QUIET));
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     const temporary = file + '.' + process.pid + '.tmp';
-    await writeFile(temporary, JSON.stringify({ version: 1, dismissed: kept, ...(dropped.size ? { dropped: Object.fromEntries(dropped) } : {}), ...(announced ? { announced: Object.fromEntries(announced) } : {}) }), { mode: 0o600 });
+    await writeFile(temporary, JSON.stringify({ version: 1, dismissed: kept, ...(dropped.size ? { dropped: Object.fromEntries(dropped) } : {}), ...(asked.size ? { asked: Object.fromEntries(asked) } : {}), ...(announced ? { announced: Object.fromEntries(announced) } : {}) }), { mode: 0o600 });
     await rename(temporary, file);
   };
   // New items since the last check: remembered, and announced together.
@@ -118,6 +125,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     let pruned = false;
     for (const id of announced.keys()) if (!current.has(id)) { announced.delete(id); pruned = true; }
     for (const id of dropped.keys()) if (!current.has(id)) { dropped.delete(id); pruned = true; }
+    for (const id of asked.keys()) if (!current.has(id)) { asked.delete(id); pruned = true; }
     if (first || fresh.length || pruned) await save().catch(() => {});
     if (!first && fresh.length && announce) {
       try { await announce(fresh); } catch {}
@@ -132,9 +140,19 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
     return showing = showing.then(() => show(cards)).catch(() => { shownNow = undefined; });
   };
   const visible = () => items.filter(item => !(now() - (dismissed.get(item.id) ?? -Infinity) < QUIET) && dropped.get(item.id) !== mark(item)).slice(0, LIMIT);
+  // Asks about shown items that have words of their own, once each.
+  const speak = async () => {
+    if (!ask) return;
+    for (const item of visible()) {
+      if (!item.say || asked.get(item.id) === mark(item)) continue;
+      try { await ask(item.say); } catch { continue; } // tried again on the next check
+      asked.set(item.id, mark(item));
+      await save().catch(() => {});
+    }
+  };
   return {
-    // What the main chat shows now.
-    current() { const shown = visible(); return shown.length ? { items: shown } : undefined; },
+    // The cards the main chat shows now; what is asked in words is not one.
+    current() { const shown = visible().filter(item => !ask || !item.say); return shown.length ? { items: shown } : undefined; },
     // Reads the overview again unless it was read in the last ten minutes.
     async refresh(force = false) {
       ready ||= load();
@@ -152,6 +170,7 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
           items = await withImages([...steps, ...followupItems(await read(), now()).filter(item => !signingIn || item.kind !== 'model')], images);
           loadedAt = now();
           await tell();
+          await speak();
           if (JSON.stringify(visible()) !== before) changed();
           await notice();
         } catch {
@@ -160,6 +179,8 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       })();
       return loading;
     },
+    // Tells the noid again, after something about the cards changed.
+    reshow() { shownNow = undefined; return tell(); },
     // Drops one shown item while it stays as it is.
     async drop(id) {
       ready ||= load();
@@ -172,12 +193,23 @@ export function followups({ read, file, now = () => Date.now(), changed = () => 
       await tell();
       changed();
     },
+    // The person said yes to an asked item: do it, and look what comes next. A
+    // step that is still open afterwards is asked about again.
+    async accept(id) {
+      const item = visible().find(value => value.id === id);
+      if (!item?.say || !item.action || !act) return;
+      score('acted', item);
+      try { await act(item.action); }
+      catch { await ask?.('I couldn’t do that just now. Tell me to try again whenever you like.').catch(() => {}); return; }
+      asked.delete(id);
+      await loading; await this.refresh(true);
+    },
     // The person took an item up (asked about it, or did a setup step).
     acted(id) { const item = visible().find(value => value.id === id); if (item) score('acted', item); },
     async dismiss(ids) {
       ready ||= load();
       await ready;
-      for (const item of visible()) if (Array.isArray(ids) && ids.includes(item.id)) { dismissed.set(item.id, now()); score('not_now', item); }
+      for (const item of visible()) if (Array.isArray(ids) && ids.includes(item.id)) { dismissed.set(item.id, now()); asked.delete(item.id); score('not_now', item); }
       await save();
       await tell();
       changed();

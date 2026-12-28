@@ -8,14 +8,25 @@ import (
 	"github.com/gongahkia/bag-of-noids/internal/agent"
 )
 
+func TestAgreeingToWorkStartsIt(t *testing.T) {
+	model := &conversationModel{turn: agent.Turn{Text: `{"kind":"reply","text":"I'll set it up.","title":"","reaction":"","target":"","instruction":"","tool":"","card":"setup:brief","card_answer":"accept"}`}}
+	got, err := RouteConversation(context.Background(), model, ConversationRequest{Text: "yes", CanWork: true, Cards: []ConversationCard{{ID: "setup:brief", Title: "Want a brief?", Yes: true, Work: true}}})
+	if err != nil || got != (ConversationDecision{Kind: "work"}) {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
 func TestReplyCanPutAwayOnlyACardOnScreen(t *testing.T) {
-	cards := []ConversationCard{{ID: "setup:google-check", Section: "Setup", Title: "Gmail isn't answering yet", Button: "Check again"}}
+	cards := []ConversationCard{{ID: "setup:google-check", Section: "Setup", Title: "Gmail isn't answering yet", Button: "Check again"}, {ID: "setup:google", Title: "Want me to connect Gmail?", Yes: true}, {ID: "setup:notifications", Title: "Turn on notifications?", Laptop: true}}
 	for name, test := range map[string]struct {
 		cards               []ConversationCard
 		reply, card, answer string
 	}{
 		"turned down":     {cards, `"card":"setup:google-check","card_answer":"dismiss"`, "setup:google-check", "dismiss"},
 		"another time":    {cards, `"card":"setup:google-check","card_answer":"later"`, "setup:google-check", "later"},
+		"agreed":          {cards, `"card":"setup:google","card_answer":"accept"`, "setup:google", "accept"},
+		"laptop only":     {cards, `"card":"setup:notifications","card_answer":"accept"`, "", ""},
+		"has a button":    {cards, `"card":"setup:google-check","card_answer":"accept"`, "", ""},
 		"unrelated":       {cards, `"card":"","card_answer":""`, "", ""},
 		"no such card":    {cards, `"card":"needs:invoice","card_answer":"dismiss"`, "", ""},
 		"no answer given": {cards, `"card":"setup:google-check","card_answer":""`, "", ""},

@@ -8,10 +8,13 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/gongahkia/bag-of-noids/internal/config"
 	"github.com/gongahkia/bag-of-noids/internal/connector"
 	"github.com/gongahkia/bag-of-noids/internal/jobs"
 	"github.com/gongahkia/bag-of-noids/internal/state"
+	"github.com/gongahkia/bag-of-noids/internal/worksession"
 )
 
 // setupStatus is what the setup checklist observes. It holds no account
@@ -29,6 +32,7 @@ type setupStatus struct {
 //	bag-of-noids setup check [--google] --json
 //	bag-of-noids setup use-subscription-google
 //	bag-of-noids setup use-codex
+//	bag-of-noids setup ask TEXT
 func setupCommand(args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("usage: bag-of-noids setup check [--google] --json | setup use-subscription-google")
@@ -50,6 +54,14 @@ func setupCommand(args []string, out io.Writer) error {
 			return err
 		}
 		return json.NewEncoder(out).Encode(status)
+	case "ask":
+		if len(args) != 2 {
+			return errors.New("usage: bag-of-noids setup ask TEXT")
+		}
+		if err := askInMainChat(args[1]); err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(map[string]bool{"asked": true})
 	case "use-codex":
 		// Someone who just signed in with ChatGPT has a model to talk to. A
 		// model they chose themselves is never replaced.
@@ -80,6 +92,33 @@ func setupCommand(args []string, out io.Writer) error {
 		return json.NewEncoder(out).Encode(status)
 	}
 	return fmt.Errorf("unknown setup action %q", args[0])
+}
+
+// askInMainChat adds a message from the noid to the main chat, without a model.
+func askInMainChat(text string) error {
+	root, err := state.ResolveDir("")
+	if err != nil {
+		return err
+	}
+	sessions, err := worksession.Open(root)
+	if err != nil {
+		return err
+	}
+	main, err := sessions.Primary()
+	if err != nil {
+		return err
+	}
+	if main == "" {
+		return errors.New("there is no main chat yet")
+	}
+	store, _, err := connectorSettings()
+	if err != nil {
+		return err
+	}
+	return store.Update(func(s *config.Settings) error {
+		s.Desktop.Ask(config.ChatQuestion{ConversationID: main, At: time.Now().UTC(), Text: text})
+		return nil
+	})
 }
 
 func readSetupStatus(ctx context.Context, bridge connector.SubscriptionBridge, google bool) (setupStatus, error) {

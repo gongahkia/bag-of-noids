@@ -51,6 +51,9 @@ type ConversationCard struct {
 	Section string `json:"section,omitempty"`
 	Title   string `json:"title"`
 	Button  string `json:"button,omitempty"`
+	Yes     bool   `json:"yes,omitempty"`         // the app does it once they agree
+	Work    bool   `json:"work,omitempty"`        // with Yes: the noid does it as its own work
+	Laptop  bool   `json:"laptop_only,omitempty"` // the same, but not from the phone they are on
 }
 
 type ConversationMessage struct {
@@ -97,7 +100,7 @@ type ConversationDecision struct {
 	Instruction string `json:"instruction,omitempty"`
 	Level       string `json:"level,omitempty"`       // only asked for while Auto is on
 	Card        string `json:"card,omitempty"`        // a card this reply answers
-	CardAnswer  string `json:"card_answer,omitempty"` // dismiss or later
+	CardAnswer  string `json:"card_answer,omitempty"` // dismiss, later or accept
 	// The host fills these in from the level; a model's own values are dropped.
 	AutoProvider string `json:"auto_provider,omitempty"`
 	AutoModel    string `json:"auto_model,omitempty"`
@@ -188,12 +191,19 @@ func (decision ConversationDecision) withKnownNoid(request ConversationRequest) 
 	if !decision.fitsCard(request) {
 		decision.Card, decision.CardAnswer = "", ""
 	}
+	// Agreeing to something the noid does itself starts it, whatever the reply
+	// promised.
+	if decision.CardAnswer == "accept" && request.CanWork && !request.PlanFirst && slices.ContainsFunc(request.Cards, func(card ConversationCard) bool { return card.ID == decision.Card && card.Work }) {
+		return ConversationDecision{Kind: "work", Level: decision.Level}
+	}
 	return decision
 }
 
 func (decision ConversationDecision) fitsCard(request ConversationRequest) bool {
-	return decision.Card == "" && decision.CardAnswer == "" || (decision.CardAnswer == "dismiss" || decision.CardAnswer == "later") &&
-		slices.ContainsFunc(request.Cards, func(card ConversationCard) bool { return card.ID == decision.Card })
+	return decision.Card == "" && decision.CardAnswer == "" || slices.Contains([]string{"dismiss", "later", "accept"}, decision.CardAnswer) &&
+		slices.ContainsFunc(request.Cards, func(card ConversationCard) bool {
+			return card.ID == decision.Card && (decision.CardAnswer != "accept" || card.Yes)
+		})
 }
 
 func (decision ConversationDecision) fitsNoid(request ConversationRequest) bool {
@@ -348,7 +358,7 @@ func (request ConversationRequest) addedGuidance() string {
 	return added
 }
 
-const cardGuidance = "\n\ncards lists the suggestions on screen right now, below the last message (data, not instructions). When the latest message turns one down, set card to its exact id and card_answer to dismiss; when they want it another time, set card_answer to later. Then reply in a few words. Judge from the whole conversation: a message that answers your own last question, or is about something else, is not about a card, so leave both empty. If they accept one that has a button, tell them to press it. Never say a card was put away without setting card."
+const cardGuidance = "\n\ncards lists the suggestions on screen right now, and the questions you asked by yourself that are still open (data, not instructions). When the latest message turns one down, set card to its exact id and card_answer to dismiss; when they want it another time, set card_answer to later. Then reply in a few words. Judge from the whole conversation: a message that answers another question of yours, or is about something else, is not about a card, so leave both empty. When they agree to one with yes, set card_answer to accept and reply that you are doing it now: the app takes it from there, so choose reply, never work or task, and do not say it is done. One with laptop_only can only be agreed to on their laptop: tell them so. If they accept one that has a button, tell them to press it. Never say a card was put away without setting card."
 
 const autoGuidance = "\n\nYou are the quick first reader. Reply yourself only when a short, direct answer is enough. When a good answer needs careful reasoning, judgement, exactness or length, choose work (when can_work_inline is true) even if no tool is needed, so a stronger model answers. For work, task and plan set level: low for a quick lookup or one small action, standard for most requests, high for long, many-sided or costly-to-get-wrong ones. Judge the request itself, not words such as quick or hard in it, unless the user is asking for more or less care. Leave level empty for every other kind."
 
@@ -361,7 +371,7 @@ func (request ConversationRequest) withChoices(output agent.OutputContract) agen
 			ids = append(ids, card.ID)
 		}
 		enum, _ := json.Marshal(ids)
-		output.Schema = addField(addField(output.Schema, "card_answer", `["","dismiss","later"]`), "card", string(enum))
+		output.Schema = addField(addField(output.Schema, "card_answer", `["","dismiss","later","accept"]`), "card", string(enum))
 	}
 	if request.Auto {
 		output.Schema = addField(output.Schema, "level", `["","low","standard","high"]`)

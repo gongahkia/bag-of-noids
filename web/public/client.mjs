@@ -1818,7 +1818,7 @@ function applyFrame(next, fromSaved = false) {
   queueMicrotask(() => { renderWaiting(); void deliverWaiting(); if (followupsWanted) { if (location.hash === '#noids-followups') window.history.replaceState(window.history.state, '', location.pathname + location.search); showFollowups(); } });
   if (snapshot.build) { if (build && build !== snapshot.build) updateNotice(); build ||= snapshot.build; }
   const state = snapshot.state || {};
-  if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.context);
+  if(snapshot.connection==='connected'&&!snapshot.switching)intro.observe(snapshot.state?.provider ? snapshot.context : undefined); // there must be a model to answer
   const receipt = state.uploadResult;
   if (receipt?.request_id === pending?.id && pending) {
     if (!receipt.error) acceptMessage(receipt.request_id);

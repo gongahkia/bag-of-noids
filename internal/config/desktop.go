@@ -12,6 +12,7 @@ import (
 type DesktopSettings struct {
 	MemorySynthesis  string            `json:"memory_synthesis,omitempty"`
 	IntroductionChat *IntroductionChat `json:"introduction_chat,omitempty"`
+	Questions        []ChatQuestion    `json:"questions,omitempty"`
 	Introduction     string            `json:"introduction,omitempty"`
 	ReferToChats     *bool             `json:"refer_to_chats,omitempty"`
 	LearnFromChats   *bool             `json:"learn_from_chats,omitempty"`
@@ -20,6 +21,22 @@ type DesktopSettings struct {
 	AutoModel        AutoModel         `json:"auto_model,omitzero"`
 	Shortcuts        map[string]string `json:"shortcuts,omitempty"`
 	Voice            VoiceSettings     `json:"voice,omitzero"`
+}
+
+// ChatQuestion is a message the noid sent by itself in the main chat, such as
+// the next setup step. Only the last few are kept.
+type ChatQuestion struct {
+	ConversationID string    `json:"conversation_id"`
+	At             time.Time `json:"at"`
+	Text           string    `json:"text"`
+}
+
+const maxChatQuestions = 20
+
+// Ask adds a question, dropping the oldest once there are too many.
+func (d *DesktopSettings) Ask(question ChatQuestion) {
+	d.Questions = append(slices.Clone(d.Questions), question)
+	d.Questions = d.Questions[max(0, len(d.Questions)-maxChatQuestions):]
 }
 
 // IntroductionChat is a bounded intake, not active memory. Only an explicitly
@@ -216,6 +233,14 @@ func (d DesktopSettings) Validate() error {
 			if (subject != "profile.name" && subject != "preference.tone" && subject != "profile.projects" && subject != "schedule.timezone") || strings.TrimSpace(quote) == "" || len(quote) > 2000 {
 				return errors.New("invalid introduction proposal")
 			}
+		}
+	}
+	if len(d.Questions) > maxChatQuestions {
+		return errors.New("too many chat questions")
+	}
+	for _, question := range d.Questions {
+		if !introductionConversationID.MatchString(question.ConversationID) || question.At.IsZero() || strings.TrimSpace(question.Text) == "" || len(question.Text) > 2048 {
+			return errors.New("invalid chat question")
 		}
 	}
 	for action := range d.Shortcuts {
