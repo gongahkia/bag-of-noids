@@ -61,6 +61,18 @@ func TestActionCorrectionRejectsChangedAuthorityWithoutRetiringReview(t *testing
 	}
 }
 
+func TestScheduleAndSettingProposalsCanBeCorrected(t *testing.T) {
+	for _, kind := range []string{"schedule_change", "app_change"} {
+		operation := correctionOperation()
+		pending := operation.pending[1]
+		pending.interaction.Kind = kind
+		operation.pending[1] = pending
+		if err := operation.CorrectAction(1, "exact", "Make it 8:30"); err != nil || <-pending.response || <-operation.steering != "Make it 8:30" {
+			t.Fatal("the proposal was not declined with its correction", kind, err)
+		}
+	}
+}
+
 func TestActionCorrectionAndApprovalHaveOneWinner(t *testing.T) {
 	for index := 0; index < 100; index++ {
 		operation := correctionOperation()

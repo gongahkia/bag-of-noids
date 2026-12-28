@@ -38,16 +38,21 @@ func preferredSteering(request workrun.ConversationRequest, input ConversationIn
 		}
 		return workrun.ConversationDecision{Kind: "guide", Target: targets[0].ID, Instruction: request.Text}, true
 	}
-	if len(targets) == 1 && targets[0].CanCorrectAction {
-		// Let the dialogue router distinguish a correction from an unrelated
-		// question. The execution owner still checks the exact review token.
+	guidable := 0
+	for _, task := range targets {
+		if task.CanGuide {
+			guidable++
+		}
+	}
+	if len(targets) > 0 && guidable < 2 {
+		// A task waiting for a decision takes no steering, so the message may be a
+		// correction, an answer or about something else: the dialogue router reads
+		// it. The execution owner still checks the exact review token.
 		return workrun.ConversationDecision{}, false
 	}
 	text := "That task has finished or changed. Send a new request after checking its result."
 	if len(targets) > 1 {
 		text = "Which running task should I steer? Open that task or reply to its task update so I can apply your instruction to the right work."
-	} else if len(targets) == 1 {
-		text = "This task cannot accept steering during its current preparation, approval or plan review. Use its review controls to request a correction, or stop it before starting different work."
 	}
 	return workrun.ConversationDecision{Kind: "clarify", Text: text}, true
 }

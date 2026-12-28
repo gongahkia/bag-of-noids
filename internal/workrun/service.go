@@ -251,8 +251,11 @@ func (o *Operation) Steer(text string) error {
 	}
 }
 
-// CanCorrectAction reports only an exact, single pending external-action
-// proposal. Plan-bound work needs a revised plan, not in-place guidance.
+// Declining one of these leaves the task free to propose a changed version.
+var correctableKinds = []string{"action", "schedule_change", "app_change"}
+
+// CanCorrectAction reports only an exact, single pending proposal to act, or to
+// change a schedule or setting. Plan-bound work needs a revised plan, not in-place guidance.
 func (o *Operation) CanCorrectAction(id int, digest string) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -272,7 +275,7 @@ func (o *Operation) correctableAction(id int, digest string) error {
 	default:
 	}
 	pending, ok := o.pending[id]
-	if !ok || digest == "" || pending.digest != digest || pending.interaction.Kind != "action" {
+	if !ok || digest == "" || pending.digest != digest || !slices.Contains(correctableKinds, pending.interaction.Kind) {
 		return errors.New("this exact action is no longer pending; inspect its current outcome")
 	}
 	if len(o.pending) != 1 {

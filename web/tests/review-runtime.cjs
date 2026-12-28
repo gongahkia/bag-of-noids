@@ -8,7 +8,7 @@ if (process.argv.includes('ui-maintenance-lease')) {
   const state = { conversation_id: 'review-fixture', source: process.cwd(), title: 'A quiet update · fictional fixture', foreground: false,
     running: true, dialogue_active: true, can_correct_action: true, can_revise_plans: [planID], task_plans: [plan],
     messages: [{ role: 'Bag of Noids', text: 'A fictional draft is ready for review.', result: { kind: 'approval', title: 'Review draft update', summary: 'Fictional fixture only. Nothing is sent.', preview: { to: 'reader@example.invalid', subject: 'A little update', body: 'A quiet note for tomorrow.' } } }],
-    pending_approval: { id: 1, token: 'a'.repeat(64), message_index: 0 },
+    pending_approval: { kind: 'action', id: 1, token: 'a'.repeat(64), message_index: 0 },
     provider: 'fixture', model: 'fixture', composer: { id: 'b'.repeat(64), effort: 'standard', readiness: { state: 'configured' }, models: [] }, queue: [],
   };
   const emit = () => process.stdout.write(JSON.stringify({ version: 1, type: 'state', state }) + '\n'); emit();

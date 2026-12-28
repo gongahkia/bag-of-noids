@@ -89,7 +89,7 @@ func (m Model) localConversationTask(request worksession.Request) (workrun.Conve
 	return task, true
 }
 
-const actionCorrectionAccepted = "I withdrew that pending proposal and passed your correction to the same task. Any replacement still needs a fresh exact review; this correction did not send or approve anything."
+const actionCorrectionAccepted = "OK, I’ve dropped that version and I’m changing it. Nothing has been done yet. I’ll ask you again if the new one needs your OK."
 
 func (m *Model) correctPendingAction(token, instruction string) error {
 	if m.operation == nil || m.interaction == nil || !m.running || m.cancelling || token == "" || token != m.bridgeApprovalToken() {
@@ -116,6 +116,24 @@ func initialPreparationControl(request worksession.Request) string {
 		return ""
 	}
 	return fmt.Sprintf("plan-%x", sha256.Sum256([]byte(fmt.Sprintf("%s:0::preparing", request.ID))))
+}
+
+// waitingPlan is the one plan waiting for review while nothing runs here, which
+// Stop puts away.
+func (m Model) waitingPlan() (workrun.ConversationTask, bool) {
+	var found []workrun.ConversationTask
+	for _, request := range m.requests.Requests {
+		if request.Plan == nil || request.State != "queued" || request.Plan.Phase != "review" && request.Plan.Phase != "approved" {
+			continue
+		}
+		if task, ok := m.localConversationTask(request); ok && task.CanStop {
+			found = append(found, task)
+		}
+	}
+	if m.running || len(found) != 1 {
+		return workrun.ConversationTask{}, false
+	}
+	return found[0], true
 }
 
 func (m Model) ownsConversationTask(id string) bool {

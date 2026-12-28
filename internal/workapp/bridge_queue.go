@@ -63,6 +63,9 @@ func (m Model) bridgeStopID() string {
 	if !m.running && m.dialogueCancel != nil && m.dialogueRouting != "" {
 		return fmt.Sprintf("%x", sha256.Sum256([]byte(m.conversation+":routing:"+m.dialogueRouting)))
 	}
+	if plan, ok := m.waitingPlan(); ok {
+		return fmt.Sprintf("%x", sha256.Sum256([]byte(m.conversation+":plan:"+plan.ControlID)))
+	}
 	return ""
 }
 
@@ -94,6 +97,12 @@ func (m Model) ApplyBridgeQueue(action BridgeQueueAction) (tea.Model, tea.Cmd) {
 		}
 		if m.running {
 			m.interruptRun()
+			return m, nil
+		}
+		if plan, ok := m.waitingPlan(); ok && (m.dialogueCancel == nil || m.dialogueRouting == "") {
+			if _, err := m.stopConversationTask(plan.ID, plan.ControlID); err != nil {
+				return fail(err.Error())
+			}
 			return m, nil
 		}
 		turn, err := m.dialogueByID(m.dialogueRouting)

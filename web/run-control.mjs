@@ -5,8 +5,10 @@ export function activeRunControl(host) {
   if (current.state?.stop_id) return { owner: current, id: current.state.stop_id };
   if (!current.state?.primary) return null;
   const children = [...host.sessions.workers].filter(owner => !owner.closed &&
-    owner.state?.running && owner.state?.dialogue_task?.parent_id === current.state.conversation_id);
-  return children.length === 1 && children[0].state.stop_id ? { owner: children[0], id: children[0].state.stop_id } : null;
+    (owner.state?.running || owner.state?.stop_id) && owner.state.dialogue_task?.parent_id === current.state.conversation_id);
+  const running = children.filter(owner => owner.state.running);
+  const [child, another] = running.length ? running : children; // else a plan waiting for review
+  return child?.state.stop_id && !another ? { owner: child, id: child.state.stop_id } : null;
 }
 
 export function activeVoiceControl(host) {

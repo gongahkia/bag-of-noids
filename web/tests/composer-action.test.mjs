@@ -30,3 +30,16 @@ test('stop follows the foreground owner or sole provenance-bound child, never un
   delete main.state.stop_id; main.state.primary = false;
   assert.equal(activeRunControl(host), null);
 });
+
+test('stop puts away a plan waiting for review only when nothing is running', () => {
+  const main = { state: { primary: true, conversation_id: 'main' } };
+  const child = (id, running) => ({ state: { running, stop_id: id, dialogue_task: { parent_id: 'main' } } });
+  const plan = child('plan', false), host = { backend: main, sessions: { workers: new Set([main, plan]) } };
+  assert.equal(activeRunControl(host).id, 'plan');
+  const run = child('run', true); host.sessions.workers.add(run);
+  assert.equal(activeRunControl(host).id, 'run');
+  run.state.stop_id = '';
+  assert.equal(activeRunControl(host), null, 'a run that cannot stop yet never gives its Stop to the plan');
+  host.sessions.workers.delete(run); host.sessions.workers.add(child('another', false));
+  assert.equal(activeRunControl(host), null);
+});

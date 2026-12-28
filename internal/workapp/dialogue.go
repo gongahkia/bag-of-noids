@@ -487,6 +487,9 @@ func (m Model) startConversationRoute() (tea.Model, tea.Cmd) {
 	m.dialogueCancel = cancel
 	request := workrun.ConversationRequest{ReplyToTaskID: input.RunOptions.ReplyToTaskID, Text: turn.Text, Recent: input.Recent, Tasks: m.conversationTasks(), HasFiles: len(input.RunOptions.Uploads) > 0 || len(input.RunOptions.Attachments) > 0 || input.RunOptions.ReplyToUpdateID != "", PlanFirst: input.RunOptions.PlanFirst, CanStart: m.dialogueCanStart, CanWork: m.config.Run != nil && (m.dialogueCanStart || m.running) && len(m.queue) < 16}
 	request.Noids = m.conversationNoids()
+	if m.interaction != nil {
+		request.CanWork = false // inline work would wait behind this decision
+	}
 	request.AcknowledgementBlocked = input.RunOptions.RefreshSource || m.acknowledgementBlocked() || !workrun.AcknowledgementContextSafe(input.TaskContext, input.Recent)
 	input.ConversationID, input.BeforeSequence, input.BeforeTime = m.conversation, turn.Sequence, turn.CreatedAt
 	if request.ReplyToTaskID != "" {
