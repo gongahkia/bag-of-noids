@@ -36,6 +36,7 @@ test('Plan is scoped to active retained planning rather than draft preferences o
   assert.equal(currentPlan({plans:[{id:'old',state:'completed',phase:'finished'}]}),null);
   assert.equal(currentPlan({plans:[{id:'current',state:'queued',phase:'review'}]}).plan.id,'current');
   assert.equal(currentPlan({peers:[{conversation_id:'child',plan_phase:'preparing'}]}).conversation,'child');
+  assert.equal(currentPlan({peers:[{conversation_id:'left',state:'unconfirmed',plan_phase:'review'}]}),null); // left from before a restart
 });
 
 test('answer context opens with actual saved text and source excerpts without command hints or extra clicks', async () => {

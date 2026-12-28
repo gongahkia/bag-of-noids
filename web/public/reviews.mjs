@@ -9,7 +9,7 @@ export function currentPlan(state = {}) {
   const phases = ['preparing','revising','review','approved','dispatching'];
   const local = state.plans?.find(plan => ['queued','running'].includes(plan.state) && phases.includes(plan.phase));
   if (local) return {plan:local};
-  const peer = state.peers?.find(peer => phases.includes(peer.plan_phase));
+  const peer = state.peers?.find(peer => peer.state !== 'unconfirmed' && phases.includes(peer.plan_phase));
   return peer ? {conversation:peer.conversation_id} : null;
 }
 
