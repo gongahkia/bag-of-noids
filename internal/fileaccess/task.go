@@ -188,7 +188,7 @@ func (t *Task) Access(ctx context.Context, path, access, operation, reason strin
 	}
 	folder := target
 	info, statErr := os.Lstat(folder)
-	if statErr != nil || !info.IsDir() || operation == "delete" {
+	if statErr != nil || !info.IsDir() || operation == "delete" || operation == "move" {
 		folder = filepath.Dir(folder)
 	}
 	for {

@@ -40,6 +40,7 @@ type FileOptions struct {
 	Sheet       string  `json:"sheet,omitempty"`
 	Cell        string  `json:"cell,omitempty"`
 	CellType    string  `json:"cell_type,omitempty"`
+	Destination string  `json:"destination,omitempty"`
 }
 
 type Match struct {
@@ -74,12 +75,17 @@ func IsReplacement(operation string) bool {
 }
 
 func IsMutation(operation string) bool {
-	return IsReplacement(operation) || operation == "mkdir" || operation == "delete"
+	return IsReplacement(operation) || operation == "mkdir" || operation == "delete" || operation == "move"
 }
 
 func (o FileOptions) validate(operation string) error {
 	var allowed FileOptions
 	switch operation {
+	case "move":
+		if o.Destination == "" || len(o.Destination) > 4096 || !validText(o.Destination) {
+			return errors.New("move needs destination: the full new path, including the file name")
+		}
+		allowed.Destination = o.Destination
 	case "read_lines", "read_document":
 		if o.StartLine < 0 || o.StartLine > MaxBytes+1 || o.EndLine < 0 || o.EndLine > MaxBytes+1 || o.EndLine != 0 && o.EndLine < max(1, o.StartLine) {
 			return errors.New("choose an ascending 1-based line range")

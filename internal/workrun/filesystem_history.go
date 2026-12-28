@@ -168,7 +168,7 @@ func projectFilesystemHistory(messages []agent.Message) ([]agent.Message, int) {
 				projected[location.message].ToolCalls[location.index].Arguments = shortened
 				entries++
 			}
-		case "delete", "mkdir":
+		case "delete", "mkdir", "move":
 			delete(reads, file.Path)
 		}
 	}

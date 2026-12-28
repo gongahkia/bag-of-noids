@@ -31,6 +31,7 @@ func (r *liveFileReferences) record(payload string, arguments json.RawMessage) {
 		OK     bool `json:"ok"`
 		Result struct {
 			Path, SHA256, Operation string
+			NewPath                 string `json:"new_path"`
 			Change                  *fileaccess.Change
 		}
 	}
@@ -39,6 +40,13 @@ func (r *liveFileReferences) record(payload string, arguments json.RawMessage) {
 	}
 	result := response.Result
 	i := slices.IndexFunc(r.refs, func(ref worksession.LiveFileReference) bool { return ref.Path == result.Path })
+	if result.Operation == "move" {
+		r.touched = true
+		if i >= 0 {
+			r.refs[i].Path = result.NewPath
+		}
+		return
+	}
 	if result.Operation == "delete" {
 		r.touched = true
 		if i >= 0 {

@@ -17,6 +17,7 @@ import (
 type Result struct {
 	Path      string  `json:"path"`
 	Operation string  `json:"operation"`
+	NewPath   string  `json:"new_path,omitempty"`
 	Text      string  `json:"text,omitempty"`
 	SHA256    string  `json:"sha256,omitempty"`
 	Entries   []Entry `json:"entries,omitempty"`
@@ -142,6 +143,11 @@ func (t *Task) ExecuteFile(ctx context.Context, operation, path, content, expect
 		return Result{}, err
 	}
 	out := Result{Path: target, Operation: operation}
+	if operation == "move" {
+		if out.NewPath, err = t.Access(ctx, options.Destination, access, operation, reason); err != nil {
+			return out, err
+		}
+	}
 	if operation == "request_access" {
 		return out, nil
 	}
@@ -151,6 +157,15 @@ func (t *Task) ExecuteFile(ctx context.Context, operation, path, content, expect
 			return out, err
 		}
 		defer release()
+	}
+	if operation == "move" {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		if observe.Started != nil {
+			observe.Started()
+		}
+		return out, t.move(target, out.NewPath)
 	}
 	root, rel, err := t.open(target)
 	if err != nil {

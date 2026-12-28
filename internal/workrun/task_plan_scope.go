@@ -151,7 +151,7 @@ func planToolEffects(tool agent.Tool, call agent.ToolCall) ([]string, error) {
 				return []string{"read"}, nil
 			}
 			return []string{"filesystem"}, nil
-		case "write", "mkdir", "delete", "edit", "edit_cell", "edit_document":
+		case "write", "mkdir", "delete", "move", "edit", "edit_cell", "edit_document":
 			return []string{"filesystem"}, nil
 		default:
 			return nil, errors.New("unknown filesystem operation")
