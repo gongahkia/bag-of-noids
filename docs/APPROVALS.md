@@ -54,7 +54,22 @@ message and decides what it is about:
   version. This works for sends, schedules and settings; for other kinds the
   noid asks you to decline and say what you want.
 - "Forget it", or Stop, puts away the request or the plan.
-- "Yes" in words does not approve anything. The noid points to the button.
+- A plain "yes" is the same as **Allow once**, or **Approve and start** for a
+  plan, for the exact version on screen when it was sent. A yes with a change is
+  a change, and a yes sent before the card appeared does not count.
+
+### What a typed yes can approve
+
+`ApprovableInWords` in `internal/workrun/approval_rules.go` is a fixed list,
+because the model reads the yes and can misread it. It covers reminders and
+schedules, folder access for the task, web lookups, reading a connected account,
+memory, follow-ups, routines, ordinary settings, and starting a plan that has no
+open questions.
+
+These keep their button: sends and other account changes, browser and computer
+control, commands, plugin and MCP tools, and settings that install, connect,
+remove or widen something. So does a card inside a separate task when you answer
+from the main chat, which does not show it; inside that task a yes works.
 
 ## What "Always allow" covers
 

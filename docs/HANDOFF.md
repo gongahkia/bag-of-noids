@@ -51,8 +51,13 @@ Changed on 28 December 2026, with tests and a real Codex check:
 - **A waiting card or plan no longer blocks the chat.** Every message reaches
   the noid, a change in words redoes the request, and Stop or "forget it" puts
   a plan away ([APPROVALS.md](APPROVALS.md), "Talking while something waits").
-  Saying yes in words still does not approve. Known gap: a plan left from
-  before a restart keeps the Plan button in the composer.
+  A plain yes approves the small, undoable kinds and plans; sends, browser steps
+  and commands keep their button.
+- **It can rename and move files** (`filesystem` operation `move`,
+  `internal/fileaccess/move.go`), with the usual folder approval. It never
+  replaces a file and cannot move to another drive.
+- **A plan left from before a restart** no longer keeps the Plan button in the
+  message box. It is still there to open from its task in the chat.
 - **Replying to a card.** "nah" puts away the follow-up card it answers
   ([PHONE-ACCESS.md](PHONE-ACCESS.md)); cards have two buttons.
 - **Setup is asked in the chat.** After the introduction, the noid asks about
