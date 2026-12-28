@@ -155,9 +155,34 @@ func Build(ctx context.Context, stateDir string, model agent.Model, options Opti
 	for i := range result.Reports {
 		result.Reports[i].CanGuide, result.Reports[i].CanStop, result.Reports[i].CanCorrectAction = false, false, false
 	}
-	recent, err := screen(ctx, memories, model, options.GoalID, archive.recent)
+	result.Commitments, err = commitments(stateDir, options)
 	if err != nil {
 		return result, err
+	}
+	result.Tasks, result.Results, err = taskRecords(sessions, options.ConversationID, archive.tasks)
+	if err != nil {
+		return result, err
+	}
+	result.Schedules, err = schedules(stateDir, options)
+	if err != nil {
+		return result, err
+	}
+	if len(result.Commitments) == 6 || len(result.Tasks) == 12 || len(result.Schedules) == 6 {
+		result.Notices = append(result.Notices, "Commitment, task, or schedule context reached its bounded limit and may be incomplete. Inspect the owning views for the complete list.")
+	}
+	// Both checks can be slow model calls, so neither waits for the other.
+	var recent []worksession.ContextTurn
+	var recentErr error
+	var group sync.WaitGroup
+	group.Add(1)
+	go func() {
+		defer group.Done()
+		recent, recentErr = screen(ctx, memories, model, options.GoalID, archive.recent)
+	}()
+	err = screenReferences(ctx, memories, model, options.GoalID, &result)
+	group.Wait()
+	if err := errors.Join(recentErr, err); err != nil {
+		return Context{}, err
 	}
 	remaining := budget.recent
 	completeRecent := make(map[string]bool, len(recent))
@@ -248,25 +273,6 @@ func Build(ctx context.Context, stateDir string, model agent.Model, options Opti
 	}
 	if len(chosen) < len(candidates) {
 		result.Notices = append(result.Notices, "Personal memory is selectively supplied within the prepared context budget. Omitted context is not evidence that a fact was never stated.")
-	}
-	result.Commitments, err = commitments(stateDir, options)
-	if err != nil {
-		return result, err
-	}
-	result.Tasks, result.Results, err = taskRecords(sessions, options.ConversationID, archive.tasks)
-	if err != nil {
-		return result, err
-	}
-	result.Schedules, err = schedules(stateDir, options)
-	if err != nil {
-		return result, err
-	}
-	if len(result.Commitments) == 6 || len(result.Tasks) == 12 || len(result.Schedules) == 6 {
-		result.Notices = append(result.Notices, "Commitment, task, or schedule context reached its bounded limit and may be incomplete. Inspect the owning views for the complete list.")
-	}
-
-	if err := screenReferences(ctx, memories, model, options.GoalID, &result); err != nil {
-		return Context{}, err
 	}
 	result.Recalled, err = recall(ctx, stateDir, sessions, memories, model, options, completeRecent, &result.Notices)
 	if err != nil {

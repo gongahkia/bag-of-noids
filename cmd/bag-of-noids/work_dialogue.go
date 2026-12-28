@@ -248,6 +248,7 @@ func routeInteractiveConversation(stateDir string) func(context.Context, workrun
 			request.ReferToChats = settings.Desktop.RefersToChats()
 			summaryInput := input
 			summaryInput.RunOptions.ModelProvider, summaryInput.RunOptions.ModelName = provider, model
+			lastAsked.Store(input.ConversationID, summaryInput)
 			finishRecall := func(error) {}
 			if trace != nil {
 				finishRecall = trace.Phase("context_retrieval")

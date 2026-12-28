@@ -71,15 +71,25 @@ func prepareArchive(ctx context.Context, s worksession.Store, memories memory.St
 	// Recheck only selected summary sections when withdrawal policy changes.
 	for pass := 0; pass < 2; pass++ {
 		changed := false
+		var stale []worksession.ContextTurn // checked together: each check can be a slow model call
+		for _, n := range nodes {
+			if n.Policy != policy {
+				stale = append(stale, worksession.ContextTurn{ID: n.ID, User: n.Text, At: time.Unix(0, n.FirstAt)})
+			}
+		}
+		safe, err := screen(ctx, memories, model, o.GoalID, stale)
+		if err != nil {
+			return result, err
+		}
+		allowed := map[string]bool{}
+		for _, t := range safe {
+			allowed[t.ID] = true
+		}
 		for _, n := range nodes {
 			if n.Policy == policy {
 				continue
 			}
-			allowed, err := screen(ctx, memories, model, o.GoalID, []worksession.ContextTurn{{ID: n.ID, User: n.Text, At: time.Unix(0, n.FirstAt)}})
-			if err != nil {
-				return result, err
-			}
-			blocked := len(allowed) == 0
+			blocked := !allowed[n.ID]
 			if err := s.SetHistoryNodePolicy(ctx, n, policy, blocked); err != nil {
 				return archiveFallback(result, recent.Turns), nil
 			}

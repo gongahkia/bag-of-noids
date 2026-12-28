@@ -498,3 +498,26 @@ func TestUncheckableHistoryIsReportedAsUnscreenedWithoutReleasingIt(t *testing.T
 		t.Fatal("unchecked history was released", string(data))
 	}
 }
+
+func TestCheckingAheadLeavesNothingToCheckBeforeTheNextReply(t *testing.T) {
+	root, _, chat := fixture(t, 6)
+	memories, err := memory.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := memories.RememberChat(memory.ChatInput{Subject: "profile.city", Kind: "fact", Quote: "I live in Harbor City.", ConversationID: chat.ID, RunID: "run-first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := memories.Forget(record.ID); err != nil {
+		t.Fatal(err)
+	}
+	ahead, next := &testModel{}, &testModel{}
+	if _, err := Build(context.Background(), root, ahead, Options{ConversationID: chat.ID, Main: true}); err != nil || len(ahead.requests) == 0 {
+		t.Fatal("nothing was checked ahead", len(ahead.requests), err)
+	}
+	got, err := Build(context.Background(), root, next, Options{ConversationID: chat.ID, Query: "nah", Main: true, BeforeSequence: 99, BeforeTime: time.Now()})
+	if err != nil || len(got.Recent) != 12 || len(next.requests) != 0 {
+		t.Fatal("the next reply waited for a check", len(got.Recent), len(next.requests), err)
+	}
+}

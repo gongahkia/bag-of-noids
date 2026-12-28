@@ -187,6 +187,7 @@ func workInteractiveConversationForGoal(startConversationID, goalID string) erro
 	application := workapp.New(workapp.Config{
 		Replied: func(conversation, message, reply string) {
 			tellPlugins(stateDir, "reply", map[string]string{"chat": conversation, "message": message, "reply": reply})
+			go func() { _ = checkHistoryAhead(context.Background(), stateDir, conversation) }() // best effort: the next reply checks whatever is left
 		},
 		MaintainHistory:          func(ctx context.Context) error { return runSummaryMaintenance(ctx, stateDir) },
 		CaptureConversationInput: captureConversationAdmission,
