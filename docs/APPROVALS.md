@@ -43,6 +43,19 @@ Request details are folded away under the card title. When a review can be
 corrected instead, a small "Request a correction instead" link sits under the
 choices.
 
+## Talking while something waits
+
+A card or plan that waits for you never blocks the chat. The noid reads each
+message and decides what it is about:
+
+- Something else is answered as usual. If it needs tools it runs as its own
+  task, so it does not queue behind the card.
+- A change ("make it 8:30") withdraws the request and asks again with the new
+  version. This works for sends, schedules and settings; for other kinds the
+  noid asks you to decline and say what you want.
+- "Forget it", or Stop, puts away the request or the plan.
+- "Yes" in words does not approve anything. The noid points to the button.
+
 ## What "Always allow" covers
 
 | Review | Rule scope | Store |
