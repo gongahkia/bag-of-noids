@@ -30,6 +30,15 @@ Also not tried:
 - A question asked by a scheduled run, schedules repeating over several days,
   noids sharing a big job, and very large files.
 
+Changed on 28 December 2026, with tests and a real Codex check:
+
+- **Replying to a card.** "nah" puts away the follow-up card it answers
+  ([PHONE-ACCESS.md](PHONE-ACCESS.md)); cards have two buttons.
+- **Quicker replies once something was forgotten.** Old messages are checked against
+  what was forgotten before each reply. The newest ones are now checked right after
+  the reply before (`cmd/bag-of-noids/history_ahead.go`), so that step took 0.9
+  seconds instead of 7.0. The first message after a start can still wait for it.
+
 Fixed on 27 December 2026, with tests:
 
 - **A model call that hung for minutes.** Codex had lost its connection and said
